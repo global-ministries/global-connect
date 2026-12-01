@@ -129,9 +129,13 @@ describe('SupervisionUnoAUno — Líderes: counters (S8.1)', () => {
   it('shows Líderes N, Sin 1 a 1 en 30 días and Al día', () => {
     renderLideres()
     const grupo = within(resumen())
-    expect(grupo.getByRole('button', { name: 'Líderes 4' })).toHaveAttribute('aria-pressed', 'true')
-    expect(grupo.getByRole('button', { name: 'Sin 1 a 1 en 30 días 2' })).toHaveAttribute('aria-pressed', 'false')
-    expect(grupo.getByRole('button', { name: 'Al día 2' })).toHaveAttribute('aria-pressed', 'false')
+    // Each card reads label, value and hint (MetricasAtencion, T13d-3).
+    expect(grupo.getByRole('button', { name: /^Líderes/ })).toHaveTextContent(/^Líderes4$/)
+    expect(grupo.getByRole('button', { name: /^Líderes/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(grupo.getByRole('button', { name: /^Sin 1 a 1 en 30 días/ })).toHaveTextContent(/^Sin 1 a 1 en 30 días2/)
+    expect(grupo.getByRole('button', { name: /^Sin 1 a 1 en 30 días/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(grupo.getByRole('button', { name: /^Al día/ })).toHaveTextContent(/^Al día2$/)
+    expect(grupo.getByRole('button', { name: /^Al día/ })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('filters the table by the counter tapped, and "Líderes" removes the estado filter', async () => {
@@ -229,6 +233,7 @@ describe('SupervisionUnoAUno — Líderes: filters (S8.2)', () => {
       'Sin 1 a 1 en 30 días',
       'Al día',
       'Con agendados',
+      'Con acuerdos vencidos',
     ])
     await userEvent.selectOptions(selector, 'Con agendados')
     expect(nombresEnTabla()).toEqual(ordenEsperado('José Álvarez', 'Ana Pérez'))
@@ -279,12 +284,22 @@ describe('SupervisionUnoAUno — Líderes: filters (S8.2)', () => {
 })
 
 describe('SupervisionUnoAUno — Líderes: table (S8.3)', () => {
-  it('has the six columns and one row per leader with its data', () => {
+  it('has the columns and one row per leader with its data', () => {
     renderLideres([lider({ contextos: ['GDV: Norte', 'Dream Team: Sonido'] })])
     const encabezados = within(tablaLideres()).getAllByRole('columnheader').map((th) => th.textContent)
-    expect(encabezados).toEqual(['Líder', 'Rol', 'Qué lidera', 'Dirigidos', 'Realizados (30 días)', 'Agendados', 'Último 1 a 1'])
+    expect(encabezados).toEqual([
+      'Líder',
+      'Rol',
+      'Qué lidera',
+      'Dirigidos',
+      'Realizados (30 días)',
+      'Agendados',
+      'Último 1 a 1',
+      'Acuerdos pendientes',
+    ])
     const celdas = within(filasDe(tablaLideres())[0]).getAllByRole('cell').map((td) => td.textContent)
-    expect(celdas).toEqual(['Ana Pérez', 'Líder', 'GDV: Norte, Dream Team: Sonido', '3', '2', '1', '20 oct 2026'])
+    // A row from before the acuerdos columns says «—» instead of a count (T13d-3).
+    expect(celdas).toEqual(['Ana Pérez', 'Líder', 'GDV: Norte, Dream Team: Sonido', '3', '2', '1', '20 oct 2026', '—'])
   })
 
   it('shows a couple who lead the same thing in one row (S11.2)', () => {
