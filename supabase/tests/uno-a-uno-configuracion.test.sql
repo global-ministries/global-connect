@@ -1110,6 +1110,39 @@ SELECT pg_temp.assert_eq('S13.24: another pastor reads every 1:1 and acuerdo', $
 SELECT pg_temp.assert_eq('S13.24: PAS''s row for another pastor counts every 1:1 and acuerdo of PAS', $q$SELECT pg_temp.fila_txt('PAS')$q$,
   '2/3/2/1/Y/false');
 
+-- S13.24 couples: every context of every participant pair counts.
+RESET ROLE;
+SELECT pg_temp.assert_ok('fixture: DG also lider in D1 (PSA leads him there); DR1 married to CO (PAS leads CO through D3)', $q$
+  INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado)
+  VALUES (pg_temp.id('sv', 90), pg_temp.u('DG'), pg_temp.id('eq', 1), pg_temp.id('ro', 5), 'activo');
+  INSERT INTO public.relaciones_usuarios (usuario1_id, usuario2_id, tipo_relacion)
+  VALUES (pg_temp.u('DR1'), pg_temp.u('CO'), 'conyuge')$q$);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('PAS'));
+SELECT pg_temp.capture('S13.24: PAS with DG, PSA joins (leads DG through D1)', 'q1', $q$
+  SELECT public.uno_a_uno_agendar(p_dirigido_id => pg_temp.u('DG'), p_fecha_hora => now() + interval '3 days')$q$);
+SELECT pg_temp.capture('S13.24: PAS alone with DG', 'q2', $q$
+  SELECT public.uno_a_uno_agendar(p_dirigido_id => pg_temp.u('DG'), p_fecha_hora => now() + interval '3 days',
+           p_con_conyuge_lider => false)$q$);
+SELECT pg_temp.capture('S13.24: PAS with DR1, CO joins (PAS leads CO through D3)', 'q3', $q$
+  SELECT public.uno_a_uno_agendar(p_dirigido_id => pg_temp.u('DR1'), p_fecha_hora => now() + interval '3 days')$q$);
+SELECT pg_temp.capture('S13.24: PAS with DR1 without CO', 'q4', $q$
+  SELECT public.uno_a_uno_agendar(p_dirigido_id => pg_temp.u('DR1'), p_fecha_hora => now() + interval '3 days',
+           p_con_conyuge_dirigido => false)$q$);
+RESET ROLE;
+SELECT pg_temp.assert_eq('S13.24/S13.18: a spouse who leads by another role makes it false; without that spouse it is true', $q$
+  SELECT string_agg(i.k || '=' || o.por_linea_pastor || ':' ||
+           (SELECT count(*) FROM public.uno_a_uno_personas p WHERE p.uno_a_uno_id = o.id), ',' ORDER BY i.k)
+    FROM t_u13b_ids i JOIN public.uno_a_uno o ON o.id = i.id WHERE i.k IN ('q1','q2','q3','q4')$q$,
+  'q1=false:3,q2=true:2,q3=false:3,q4=true:2');
+SELECT pg_temp.assert_ok('cleanup: q1-q4, the D1 servicio of DG and DR1-CO', $q$
+  DELETE FROM public.uno_a_uno WHERE id IN (SELECT id FROM t_u13b_ids WHERE k IN ('q1','q2','q3','q4'));
+  DELETE FROM t_u13b_ids WHERE k IN ('q1','q2','q3','q4');
+  DELETE FROM public.dream_team_servicios WHERE id = pg_temp.id('sv', 90);
+  DELETE FROM public.relaciones_usuarios WHERE tipo_relacion = 'conyuge'
+     AND usuario1_id = pg_temp.u('DR1') AND usuario2_id = pg_temp.u('CO')$q$);
+SET LOCAL ROLE authenticated;
+
 -- S12 / T13b: rango 0 and rol Pastor, before every other rango.
 SELECT pg_temp.as_persona(pg_temp.a('ADM'));
 SELECT pg_temp.assert_eq('S12/T13b: a pastor with a line is rango 0 Pastor, also when he directs D3', $q$
