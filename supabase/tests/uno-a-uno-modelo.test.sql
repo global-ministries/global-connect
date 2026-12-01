@@ -345,31 +345,33 @@ INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, esta
 
 -- ── j (catalog, as postgres) ────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('j: both tables exist with RLS on and no policy', $q$
+SELECT pg_temp.assert_eq('j: the tables exist with RLS on and no policy', $q$
   SELECT string_agg(c.relname || '=' || c.relrowsecurity::text || '/' ||
                     (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)::text, ',' ORDER BY c.relname)
     FROM pg_class c
-   WHERE c.oid IN ('public.uno_a_uno'::regclass, 'public.uno_a_uno_personas'::regclass)
-$q$, 'uno_a_uno=true/0,uno_a_uno_personas=true/0');
+   WHERE c.oid IN ('public.uno_a_uno'::regclass, 'public.uno_a_uno_personas'::regclass,
+                   'public.uno_a_uno_acuerdos'::regclass)
+$q$, 'uno_a_uno=true/0,uno_a_uno_acuerdos=true/0,uno_a_uno_personas=true/0');
 
-SELECT pg_temp.assert_eq('j: anon / authenticated hold no privilege on either table; service_role does', $q$
+SELECT pg_temp.assert_eq('j: anon / authenticated hold no privilege on any of the tables; service_role does', $q$
   SELECT string_agg(t || ':' || r || '=' ||
            (has_table_privilege(r, t, 'SELECT') OR has_table_privilege(r, t, 'INSERT')
             OR has_table_privilege(r, t, 'UPDATE') OR has_table_privilege(r, t, 'DELETE'))::text, ',' ORDER BY t, r)
-    FROM unnest(ARRAY['public.uno_a_uno', 'public.uno_a_uno_personas']) t
+    FROM unnest(ARRAY['public.uno_a_uno', 'public.uno_a_uno_personas', 'public.uno_a_uno_acuerdos']) t
    CROSS JOIN unnest(ARRAY['anon', 'authenticated', 'service_role']) r
 $q$, 'public.uno_a_uno:anon=false,public.uno_a_uno:authenticated=false,public.uno_a_uno:service_role=true,'
+     || 'public.uno_a_uno_acuerdos:anon=false,public.uno_a_uno_acuerdos:authenticated=false,public.uno_a_uno_acuerdos:service_role=true,'
      || 'public.uno_a_uno_personas:anon=false,public.uno_a_uno_personas:authenticated=false,public.uno_a_uno_personas:service_role=true');
 
 -- The new functions: name → who may execute it (anon/authenticated/service_role).
 CREATE TEMP TABLE t_u1_funciones (firma text PRIMARY KEY, esperado text NOT NULL) ON COMMIT DROP;
 INSERT INTO t_u1_funciones (firma, esperado) VALUES
   ('public.uno_a_uno_dirigidos_de(uuid)', 'false/false/true'),
-  ('public.uno_a_uno_crear(uuid,uuid,text,timestamp with time zone,text,text,text,text)', 'false/false/true'),
+  ('public.uno_a_uno_crear(uuid,uuid,text,timestamp with time zone,text,text,text,text,boolean,boolean)', 'false/false/true'),
   ('public.mis_dirigidos()', 'false/true/true'),
-  ('public.uno_a_uno_agendar(uuid,timestamp with time zone,text)', 'false/true/true'),
-  ('public.uno_a_uno_registrar_sin_agenda(uuid,timestamp with time zone,text,text,text,text)', 'false/true/true'),
-  ('public.uno_a_uno_registrar(uuid,text,text,timestamp with time zone,text)', 'false/true/true'),
+  ('public.uno_a_uno_agendar(uuid,timestamp with time zone,text,boolean,boolean)', 'false/true/true'),
+  ('public.uno_a_uno_registrar_sin_agenda(uuid,timestamp with time zone,text,text,text,text,jsonb,boolean,boolean)', 'false/true/true'),
+  ('public.uno_a_uno_registrar(uuid,text,text,timestamp with time zone,text,jsonb)', 'false/true/true'),
   ('public.uno_a_uno_reprogramar(uuid,timestamp with time zone)', 'false/true/true'),
   ('public.uno_a_uno_cancelar(uuid,text)', 'false/true/true'),
   ('public.mis_uno_a_uno(timestamp with time zone,timestamp with time zone)', 'false/true/true'),
@@ -379,7 +381,12 @@ INSERT INTO t_u1_funciones (firma, esperado) VALUES
   ('public.uno_a_uno_ubicaciones()', 'false/false/true'),
   ('public.uno_a_uno_supervision(timestamp with time zone,timestamp with time zone)', 'false/true/true'),
   ('public.uno_a_uno_supervision_lideres(integer)', 'false/true/true'),
-  ('public.uno_a_uno_acceso()', 'false/true/true');
+  ('public.uno_a_uno_acceso()', 'false/true/true'),
+  -- T13a (20261201100000): acuerdos.
+  ('public.uno_a_uno_acuerdos_crear(uuid,uuid,jsonb)', 'false/false/true'),
+  ('public.uno_a_uno_acuerdo_estado(uuid,text,text)', 'false/true/true'),
+  ('public.uno_a_uno_acuerdo_editar(uuid,text,uuid[],date)', 'false/true/true'),
+  ('public.mis_acuerdos()', 'false/true/true');
 
 SELECT pg_temp.assert_eq('j: execute privileges of ' || f.firma, format($q$
   SELECT has_function_privilege('anon', %1$L, 'EXECUTE')::text || '/'
@@ -404,7 +411,7 @@ $q$, f.firma), 'true')
 SELECT pg_temp.assert_eq('j: no other uno_a_uno function exists', $q$
   SELECT count(*)::text FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace
-     AND (p.proname LIKE 'uno\_a\_uno%' OR p.proname IN ('mis_dirigidos', 'mis_uno_a_uno'))
+     AND (p.proname LIKE 'uno\_a\_uno%' OR p.proname IN ('mis_dirigidos', 'mis_uno_a_uno', 'mis_acuerdos'))
      AND p.oid NOT IN (SELECT firma::regprocedure::oid FROM t_u1_funciones)
 $q$, '0');
 
@@ -650,7 +657,7 @@ SELECT pg_temp.capture('i: LA agenda a second one with MI2', 'u2',
 -- LA leads three (u1 now, co at +7 days, u2 at +10 days) and is a dirigido in
 -- one (de, two hours ago, as LA2's spouse).
 SELECT pg_temp.assert_eq('i: LA reads four 1:1 in order of fecha_hora, from both sides',
-  $q$SELECT string_agg(estado || ':' || mi_lado, ',' ORDER BY ord) FROM public.mis_uno_a_uno() WITH ORDINALITY AS t(id, estado, fecha_hora, lugar, mi_lado, lideres, dirigidos, resumen, nota_privada, motivo_cancelacion, realizado_en, cancelado_en, celebracion, ord)$q$,
+  $q$SELECT string_agg(estado || ':' || mi_lado, ',' ORDER BY ord) FROM public.mis_uno_a_uno() WITH ORDINALITY AS t(id, estado, fecha_hora, lugar, mi_lado, lideres, dirigidos, resumen, nota_privada, motivo_cancelacion, realizado_en, cancelado_en, celebracion, acuerdos_total, acuerdos_pendientes, ord)$q$,
   'realizado:dirigido,realizado:lider,cancelado:lider,agendado:lider');
 SELECT pg_temp.assert_eq('i: as a dirigido LA reads no resumen of DE1''s 1:1',
   $q$SELECT pg_temp.uno_txt(pg_temp.k('de'))$q$, 'realizado|dirigido|DE1|LA+LA2|-|-|-');
