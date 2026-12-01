@@ -12,13 +12,22 @@
  * time and are turned into a timestamptz here, never trusted pre-built.
  * T7: both register actions take an optional celebración
  * (20261024120000_uno_a_uno_supervision.sql).
+ * T13d-1: both register actions take the acuerdos (S13.1); agendar and
+ * registrar sin agenda take the couple choice (S13.18); the leader side marks
+ * and edits an acuerdo (S13.2, S13.19); the admin saves the expected
+ * frequency (S13.16) and adjusts a pastor's line (S13.20)
+ * (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql).
+ * The limits mirror the database's, so a bad input never reaches it.
  */
 
 import { revalidatePath } from 'next/cache'
 
+import type { Json } from '@/lib/supabase/database.types'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { diasValidos } from '@/lib/uno-a-uno/configuracion'
 import { LIMITES_UNO_A_UNO, MENSAJE_SIN_SESION, traducirErrorUnoAUno } from '@/lib/uno-a-uno/errores'
-import { fechaHoraCaracasAIso } from '@/lib/uno-a-uno/fecha'
+import { esFechaReal, fechaHoraCaracasAIso } from '@/lib/uno-a-uno/fecha'
+import { ESTADOS_ACUERDO, type EstadoAcuerdo } from '@/lib/uno-a-uno/vista'
 
 export type UnoAUnoActionResult =
   | { readonly ok: true }
@@ -66,6 +75,54 @@ function celebracion(value: unknown): string | undefined {
   return opcional(value, LIMITES_UNO_A_UNO.celebracion, 'La celebración')
 }
 
+/** One acuerdo as the form sends it (S13.1). */
+export interface AcuerdoNuevoInput {
+  readonly texto: string
+  /** People of the 1:1; none = sin responsable. */
+  readonly responsables?: readonly string[] | null
+  /** YYYY-MM-DD; blank or null = sin fecha límite. */
+  readonly fechaLimite?: string | null
+}
+
+function textoAcuerdo(value: unknown): string {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  if (!trimmed) return invalido('Cada acuerdo necesita un texto.')
+  if (trimmed.length > LIMITES_UNO_A_UNO.acuerdo) return invalido('Un acuerdo no puede superar 300 caracteres.')
+  return trimmed
+}
+
+function responsables(value: unknown): string[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) return invalido('Los responsables de un acuerdo deben ser una lista.')
+  return value.map((id) => uuid(id, 'El responsable de un acuerdo debe ser una persona de este 1 a 1.'))
+}
+
+function fechaLimite(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  const trimmed = typeof value === 'string' ? value.trim() : invalido('La fecha límite de un acuerdo no es válida.')
+  if (!trimmed) return null
+  return esFechaReal(trimmed) ? trimmed : invalido('La fecha límite de un acuerdo no es válida.')
+}
+
+/** The acuerdos as p_acuerdos; undefined (left out, the function defaults to []) when there are none. */
+function acuerdos(value: unknown): Json | undefined {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value)) return invalido('Los acuerdos deben ser una lista.')
+  if (value.length > LIMITES_UNO_A_UNO.acuerdos) return invalido('Puedes registrar hasta 20 acuerdos.')
+  if (value.length === 0) return undefined
+  return value.map((item: AcuerdoNuevoInput | null) => ({
+    texto: textoAcuerdo(item?.texto),
+    responsables: responsables(item?.responsables),
+    fecha_limite: fechaLimite(item?.fechaLimite),
+  }))
+}
+
+/** «En pareja» (true) or only one person of that side (false); undefined = the function's default (S13.18). */
+function conConyuge(value: unknown): boolean | undefined {
+  if (value === undefined || value === null) return undefined
+  return typeof value === 'boolean' ? value : invalido('La elección de pareja no es válida.')
+}
+
 /**
  * Session gate, input parsing and error mapping shared by every action.
  * `parse` throws EntradaInvalida for bad input; `run` calls the RPC.
@@ -104,6 +161,9 @@ export interface AgendarUnoAUnoInput {
   readonly fecha: string
   readonly hora: string
   readonly lugar?: string | null
+  /** S13.18: omitted = the spouses join as today. */
+  readonly conConyugeLider?: boolean | null
+  readonly conConyugeDirigido?: boolean | null
 }
 
 export async function agendarUnoAUno(input: AgendarUnoAUnoInput): Promise<UnoAUnoActionResult> {
@@ -112,6 +172,8 @@ export async function agendarUnoAUno(input: AgendarUnoAUnoInput): Promise<UnoAUn
       p_dirigido_id: uuid(input.dirigidoId, 'Elige a la persona.'),
       p_fecha_hora: fechaHora(input.fecha, input.hora),
       p_lugar: opcional(input.lugar, LIMITES_UNO_A_UNO.lugar, 'El lugar'),
+      p_con_conyuge_lider: conConyuge(input.conConyugeLider),
+      p_con_conyuge_dirigido: conConyuge(input.conConyugeDirigido),
     }),
     (client, args) => client.rpc('uno_a_uno_agendar', args),
     'No se pudo agendar el 1 a 1.',
@@ -123,6 +185,7 @@ export interface RegistrarUnoAUnoInput {
   readonly resumen: string
   readonly notaPrivada?: string | null
   readonly celebracion?: string | null
+  readonly acuerdos?: readonly AcuerdoNuevoInput[] | null
 }
 
 export async function registrarUnoAUno(input: RegistrarUnoAUnoInput): Promise<UnoAUnoActionResult> {
@@ -132,6 +195,7 @@ export async function registrarUnoAUno(input: RegistrarUnoAUnoInput): Promise<Un
       p_resumen: resumen(input.resumen),
       p_nota_privada: opcional(input.notaPrivada, LIMITES_UNO_A_UNO.notaPrivada, 'La nota privada'),
       p_celebracion: celebracion(input.celebracion),
+      p_acuerdos: acuerdos(input.acuerdos),
     }),
     (client, args) => client.rpc('uno_a_uno_registrar', args),
     'No se pudo registrar el 1 a 1.',
@@ -146,6 +210,10 @@ export interface RegistrarSinAgendaInput {
   readonly notaPrivada?: string | null
   readonly celebracion?: string | null
   readonly lugar?: string | null
+  readonly acuerdos?: readonly AcuerdoNuevoInput[] | null
+  /** S13.18: omitted = the spouses join as today. */
+  readonly conConyugeLider?: boolean | null
+  readonly conConyugeDirigido?: boolean | null
 }
 
 export async function registrarSinAgenda(input: RegistrarSinAgendaInput): Promise<UnoAUnoActionResult> {
@@ -157,6 +225,9 @@ export async function registrarSinAgenda(input: RegistrarSinAgendaInput): Promis
       p_nota_privada: opcional(input.notaPrivada, LIMITES_UNO_A_UNO.notaPrivada, 'La nota privada'),
       p_lugar: opcional(input.lugar, LIMITES_UNO_A_UNO.lugar, 'El lugar'),
       p_celebracion: celebracion(input.celebracion),
+      p_acuerdos: acuerdos(input.acuerdos),
+      p_con_conyuge_lider: conConyuge(input.conConyugeLider),
+      p_con_conyuge_dirigido: conConyuge(input.conConyugeDirigido),
     }),
     (client, args) => client.rpc('uno_a_uno_registrar_sin_agenda', args),
     'No se pudo registrar el 1 a 1.',
@@ -193,5 +264,102 @@ export async function cancelarUnoAUno(input: CancelarUnoAUnoInput): Promise<UnoA
     }),
     (client, args) => client.rpc('uno_a_uno_cancelar', args),
     'No se pudo cancelar el 1 a 1.',
+  )
+}
+
+export interface MarcarAcuerdoInput {
+  readonly id: string
+  /** cumplido or descartado from pendiente; pendiente reopens (S13.19). */
+  readonly estado: EstadoAcuerdo
+  /** Only for descartado. */
+  readonly motivo?: string | null
+}
+
+export async function marcarAcuerdo(input: MarcarAcuerdoInput): Promise<UnoAUnoActionResult> {
+  return ejecutar(
+    () => {
+      const id = uuid(input.id, 'No encontramos este acuerdo.')
+      const estado =
+        typeof input.estado === 'string' && ESTADOS_ACUERDO.has(input.estado)
+          ? input.estado
+          : invalido('El estado de un acuerdo debe ser pendiente, cumplido o descartado.')
+      const motivo = opcional(input.motivo, LIMITES_UNO_A_UNO.motivoDescarte, 'El motivo')
+      if (motivo && estado !== 'descartado') return invalido('Solo un acuerdo descartado lleva motivo.')
+      return { p_id: id, p_estado: estado, p_motivo: motivo }
+    },
+    (client, args) => client.rpc('uno_a_uno_acuerdo_estado', args),
+    'No se pudo actualizar el acuerdo.',
+  )
+}
+
+export interface EditarAcuerdoInput {
+  readonly id: string
+  readonly texto: string
+  readonly responsables?: readonly string[] | null
+  /** YYYY-MM-DD; blank or null = sin fecha límite. */
+  readonly fechaLimite?: string | null
+}
+
+export async function editarAcuerdo(input: EditarAcuerdoInput): Promise<UnoAUnoActionResult> {
+  return ejecutar(
+    () => ({
+      p_id: uuid(input.id, 'No encontramos este acuerdo.'),
+      p_texto: textoAcuerdo(input.texto),
+      p_responsables: responsables(input.responsables),
+      // No defaults in the function: a cleared date is sent as null.
+      p_fecha_limite: fechaLimite(input.fechaLimite),
+    }),
+    (client, args) => client.rpc('uno_a_uno_acuerdo_editar', args),
+    'No se pudo editar el acuerdo.',
+  )
+}
+
+export interface GuardarConfiguracionInput {
+  /** For everybody, 7 to 365. */
+  readonly dias: number
+  /** Every active dirección; dias null = uses the general value (S13.16). */
+  readonly direcciones: readonly { readonly direccionId: string; readonly dias: number | null }[]
+}
+
+function diasEsperados(value: unknown): number {
+  return diasValidos(value) ?? invalido('Los días esperados deben estar entre 7 y 365.')
+}
+
+export async function guardarConfiguracion(input: GuardarConfiguracionInput): Promise<UnoAUnoActionResult> {
+  return ejecutar(
+    () => {
+      const dias = diasEsperados(input.dias)
+      if (!Array.isArray(input.direcciones)) return invalido('Las direcciones deben ser una lista.')
+      const vistas = new Set<string>()
+      const direcciones = input.direcciones.map((d: GuardarConfiguracionInput['direcciones'][number] | null) => {
+        const id = uuid(d?.direccionId, 'Esa dirección no existe.')
+        if (vistas.has(id)) return invalido('Cada dirección puede aparecer una sola vez.')
+        vistas.add(id)
+        return { direccion_id: id, dias: d?.dias === null ? null : diasEsperados(d?.dias) }
+      })
+      return { p_dias: dias, p_direcciones: direcciones }
+    },
+    (client, args) => client.rpc('uno_a_uno_config_guardar', args),
+    'No se pudo guardar la configuración.',
+  )
+}
+
+export interface AjustarLineaPastorInput {
+  readonly pastorId: string
+  readonly personaId: string
+  /** true adds the person, false removes them, null returns them to the default rule (S13.20). */
+  readonly incluido: boolean | null
+}
+
+export async function ajustarLineaPastor(input: AjustarLineaPastorInput): Promise<UnoAUnoActionResult> {
+  return ejecutar(
+    () => ({
+      p_pastor: uuid(input.pastorId, 'Elige al pastor.'),
+      p_persona: uuid(input.personaId, 'Elige a la persona.'),
+      p_incluido:
+        input.incluido === null || typeof input.incluido === 'boolean' ? input.incluido : invalido('El ajuste no es válido.'),
+    }),
+    (client, args) => client.rpc('uno_a_uno_linea_pastor_ajustar', args),
+    'No se pudo ajustar la línea del pastor.',
   )
 }

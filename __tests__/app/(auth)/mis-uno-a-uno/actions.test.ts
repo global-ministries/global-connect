@@ -9,7 +9,11 @@
 
 import {
   agendarUnoAUno,
+  ajustarLineaPastor,
   cancelarUnoAUno,
+  editarAcuerdo,
+  guardarConfiguracion,
+  marcarAcuerdo,
   registrarSinAgenda,
   registrarUnoAUno,
   reprogramarUnoAUno,
@@ -281,9 +285,460 @@ describe('database errors', () => {
     expect(result).toEqual({ ok: false, error: 'not-found', message: 'No encontramos este 1 a 1.' })
   })
 
+  // T13d-1 passes the known P0002 messages through; any other still reads as before.
+  it('keeps reading an unknown P0002 message as «No encontramos este 1 a 1.»', async () => {
+    setup({ rpcResult: { data: null, error: { code: 'P0002', message: 'no rows' } } })
+    const result = await cancelarUnoAUno({ id: UNO })
+    expect(result).toEqual({ ok: false, error: 'not-found', message: 'No encontramos este 1 a 1.' })
+  })
+
   it('falls back to a generic message for anything else', async () => {
     setup({ rpcResult: { data: null, error: { code: '08006', message: 'connection failure' } } })
     const result = await registrarSinAgenda(sinAgendaInput)
     expect(result).toEqual({ ok: false, error: 'unknown', message: 'No se pudo registrar el 1 a 1.' })
+  })
+})
+
+// ─── T13d-1: acuerdos, parejas, configuración y línea del pastor ─────────
+// (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql)
+
+const LUIS = '33333333-3333-4333-8333-333333333333'
+const MARIA = '44444444-4444-4444-8444-444444444444'
+const ACUERDO = '55555555-5555-4555-8555-555555555555'
+const DIRECCION = '66666666-6666-4666-8666-666666666666'
+const DIRECCION_2 = '77777777-7777-4777-8777-777777777777'
+const PASTOR = '88888888-8888-4888-8888-888888888888'
+
+const ok = { data: null, error: null }
+
+describe('session gate (T13d-1 actions)', () => {
+  it.each([
+    ['marcarAcuerdo', () => marcarAcuerdo({ id: ACUERDO, estado: 'cumplido' })],
+    ['editarAcuerdo', () => editarAcuerdo({ id: ACUERDO, texto: 'Orar' })],
+    ['guardarConfiguracion', () => guardarConfiguracion({ dias: 30, direcciones: [] })],
+    ['ajustarLineaPastor', () => ajustarLineaPastor({ pastorId: PASTOR, personaId: LUIS, incluido: true })],
+  ])('%s returns unauthorized without a session and never calls the RPC', async (_name, run) => {
+    const { rpc } = setup({ user: null })
+    expect(await run()).toEqual({ ok: false, error: 'unauthorized', message: 'Necesitas iniciar sesión.' })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(revalidatePathMock).not.toHaveBeenCalled()
+  })
+})
+
+// S13.1: the acuerdos go one by one with the register actions.
+describe('acuerdos when registering (S13.1)', () => {
+  it('registrarUnoAUno sends each acuerdo trimmed, with its responsables and fecha límite', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(
+      await registrarUnoAUno({
+        id: UNO,
+        resumen: 'Bien',
+        acuerdos: [
+          { texto: '  Buscar líder de sonido ', responsables: [LUIS, MARIA], fechaLimite: '2027-02-01' },
+          { texto: 'Orar juntos' },
+          { texto: 'Llamar a María', responsables: [], fechaLimite: '  ' },
+        ],
+      }),
+    ).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_registrar', {
+      p_id: UNO,
+      p_resumen: 'Bien',
+      p_nota_privada: undefined,
+      p_celebracion: undefined,
+      p_acuerdos: [
+        { texto: 'Buscar líder de sonido', responsables: [LUIS, MARIA], fecha_limite: '2027-02-01' },
+        { texto: 'Orar juntos', responsables: [], fecha_limite: null },
+        { texto: 'Llamar a María', responsables: [], fecha_limite: null },
+      ],
+    })
+    expect(revalidatePathMock).toHaveBeenCalledWith('/mis-uno-a-uno')
+  })
+
+  it('registrarSinAgenda sends the acuerdos too', async () => {
+    const { rpc } = setup()
+    expect(await registrarSinAgenda({ ...sinAgendaInput, acuerdos: [{ texto: 'Orar', responsables: [LUIS] }] })).toEqual({
+      ok: true,
+    })
+    expect(rpc.mock.calls[0][1]).toMatchObject({
+      p_acuerdos: [{ texto: 'Orar', responsables: [LUIS], fecha_limite: null }],
+    })
+  })
+
+  it.each([
+    ['without acuerdos', undefined],
+    ['with an empty list', []],
+  ])('leaves p_acuerdos out %s (the function defaults it to [])', async (_name, acuerdos) => {
+    const { rpc } = setup({ rpcResult: ok })
+    await registrarUnoAUno({ id: UNO, resumen: 'Bien', acuerdos })
+    await registrarSinAgenda({ ...sinAgendaInput, acuerdos })
+    expect(JSON.stringify(rpc.mock.calls[0][1])).not.toContain('p_acuerdos')
+    expect(JSON.stringify(rpc.mock.calls[1][1])).not.toContain('p_acuerdos')
+  })
+
+  it.each([
+    ['21 acuerdos', Array.from({ length: 21 }, () => ({ texto: 'x' })), 'Puedes registrar hasta 20 acuerdos.'],
+    ['a blank text', [{ texto: 'Orar' }, { texto: '   ' }], 'Cada acuerdo necesita un texto.'],
+    ['a text over 300 characters', [{ texto: 'x'.repeat(301) }], 'Un acuerdo no puede superar 300 caracteres.'],
+    [
+      'a responsable that is not a uuid',
+      [{ texto: 'Orar', responsables: ['abc'] }],
+      'El responsable de un acuerdo debe ser una persona de este 1 a 1.',
+    ],
+    ['a date that does not exist', [{ texto: 'Orar', fechaLimite: '2027-02-30' }], 'La fecha límite de un acuerdo no es válida.'],
+    ['a date in another format', [{ texto: 'Orar', fechaLimite: '01/02/2027' }], 'La fecha límite de un acuerdo no es válida.'],
+  ])('rejects %s before calling the RPC', async (_name, acuerdos, message) => {
+    const { rpc } = setup()
+    expect(await registrarUnoAUno({ id: UNO, resumen: 'Bien', acuerdos })).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message,
+    })
+    expect(await registrarSinAgenda({ ...sinAgendaInput, acuerdos })).toEqual({ ok: false, error: 'invalid-input', message })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(revalidatePathMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts 20 acuerdos of exactly 300 characters', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    const acuerdos = Array.from({ length: 20 }, () => ({ texto: 'x'.repeat(300) }))
+    expect(await registrarUnoAUno({ id: UNO, resumen: 'Bien', acuerdos })).toEqual({ ok: true })
+    expect((rpc.mock.calls[0][1] as { p_acuerdos: unknown[] }).p_acuerdos).toHaveLength(20)
+  })
+
+  it('maps the database acuerdo errors (22023) to invalid-input with their message', async () => {
+    setup({
+      rpcResult: {
+        data: null,
+        error: { code: '22023', message: 'El responsable de un acuerdo debe ser una persona de este 1 a 1.' },
+      },
+    })
+    expect(await registrarUnoAUno({ id: UNO, resumen: 'Bien', acuerdos: [{ texto: 'Orar', responsables: [LUIS] }] })).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message: 'El responsable de un acuerdo debe ser una persona de este 1 a 1.',
+    })
+  })
+})
+
+// S13.18: «en pareja» or only one person of each side.
+describe('the couple choice (S13.18)', () => {
+  it('agendarUnoAUno sends the choice when given', async () => {
+    const { rpc } = setup()
+    await agendarUnoAUno({ ...agendarInput, conConyugeLider: false, conConyugeDirigido: true })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_agendar', {
+      p_dirigido_id: DIRIGIDO,
+      p_fecha_hora: '2026-10-20T18:30:00-04:00',
+      p_lugar: 'Café Centro',
+      p_con_conyuge_lider: false,
+      p_con_conyuge_dirigido: true,
+    })
+  })
+
+  it('registrarSinAgenda sends the choice when given', async () => {
+    const { rpc } = setup()
+    await registrarSinAgenda({ ...sinAgendaInput, conConyugeLider: true, conConyugeDirigido: false })
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_con_conyuge_lider: true, p_con_conyuge_dirigido: false })
+  })
+
+  it('leaves the choice out when omitted or null (today\'s behavior: the spouses join)', async () => {
+    const { rpc } = setup()
+    await agendarUnoAUno(agendarInput)
+    await registrarSinAgenda({ ...sinAgendaInput, conConyugeLider: null, conConyugeDirigido: null })
+    for (const [, args] of rpc.mock.calls) {
+      expect(JSON.stringify(args)).not.toContain('p_con_conyuge')
+    }
+  })
+
+  it('rejects a choice that is not a boolean', async () => {
+    const { rpc } = setup()
+    const result = await agendarUnoAUno({ ...agendarInput, conConyugeLider: 'no' as unknown as boolean })
+    expect(result).toEqual({ ok: false, error: 'invalid-input', message: 'La elección de pareja no es válida.' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+// S13.2, S13.19: only the leader side marks, reopens or discards.
+describe('marcarAcuerdo (S13.2, S13.19)', () => {
+  it.each(['cumplido', 'pendiente'] as const)('sends %s without a motivo', async (estado) => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(await marcarAcuerdo({ id: ACUERDO, estado })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_acuerdo_estado', { p_id: ACUERDO, p_estado: estado, p_motivo: undefined })
+    expect(revalidatePathMock).toHaveBeenCalledWith('/mis-uno-a-uno')
+  })
+
+  it('sends a descartado with its trimmed motivo, and leaves a blank motivo out', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    await marcarAcuerdo({ id: ACUERDO, estado: 'descartado', motivo: ' Ya no aplica ' })
+    expect(rpc).toHaveBeenLastCalledWith('uno_a_uno_acuerdo_estado', {
+      p_id: ACUERDO,
+      p_estado: 'descartado',
+      p_motivo: 'Ya no aplica',
+    })
+    await marcarAcuerdo({ id: ACUERDO, estado: 'descartado', motivo: '  ' })
+    expect(JSON.stringify(rpc.mock.calls[1][1])).not.toContain('p_motivo')
+  })
+
+  it.each([
+    ['an id that is not a uuid', { id: 'x', estado: 'cumplido' }, 'No encontramos este acuerdo.'],
+    [
+      'an unknown estado',
+      { id: ACUERDO, estado: 'borrado' },
+      'El estado de un acuerdo debe ser pendiente, cumplido o descartado.',
+    ],
+    ['a motivo over 300 characters', { id: ACUERDO, estado: 'descartado', motivo: 'x'.repeat(301) }, 'El motivo admite hasta 300 caracteres.'],
+    ['a motivo without discarding', { id: ACUERDO, estado: 'cumplido', motivo: 'Porque sí' }, 'Solo un acuerdo descartado lleva motivo.'],
+  ])('rejects %s before calling the RPC', async (_name, input, message) => {
+    const { rpc } = setup()
+    expect(await marcarAcuerdo(input as Parameters<typeof marcarAcuerdo>[0])).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message,
+    })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(revalidatePathMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts a motivo of exactly 300 characters', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(await marcarAcuerdo({ id: ACUERDO, estado: 'descartado', motivo: 'x'.repeat(300) })).toEqual({ ok: true })
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_motivo: 'x'.repeat(300) })
+  })
+
+  it('maps «only the leader side» (42501) to forbidden with its message', async () => {
+    setup({
+      rpcResult: { data: null, error: { code: '42501', message: 'Solo quien lidera este 1 a 1 puede cambiar sus acuerdos.' } },
+    })
+    expect(await marcarAcuerdo({ id: ACUERDO, estado: 'cumplido' })).toEqual({
+      ok: false,
+      error: 'forbidden',
+      message: 'Solo quien lidera este 1 a 1 puede cambiar sus acuerdos.',
+    })
+    expect(revalidatePathMock).not.toHaveBeenCalled()
+  })
+
+  it('maps a forbidden transition (22023) to invalid-input with its message', async () => {
+    setup({ rpcResult: { data: null, error: { code: '22023', message: 'Un acuerdo cumplido no puede pasar a descartado.' } } })
+    expect(await marcarAcuerdo({ id: ACUERDO, estado: 'descartado' })).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message: 'Un acuerdo cumplido no puede pasar a descartado.',
+    })
+  })
+
+  it('maps a missing acuerdo (P0002) to not-found with its message', async () => {
+    setup({ rpcResult: { data: null, error: { code: 'P0002', message: 'No encontramos este acuerdo.' } } })
+    expect(await marcarAcuerdo({ id: ACUERDO, estado: 'cumplido' })).toEqual({
+      ok: false,
+      error: 'not-found',
+      message: 'No encontramos este acuerdo.',
+    })
+  })
+
+  it('falls back to a generic message for anything else', async () => {
+    setup({ rpcResult: { data: null, error: { code: '08006', message: 'connection failure' } } })
+    expect(await marcarAcuerdo({ id: ACUERDO, estado: 'cumplido' })).toEqual({
+      ok: false,
+      error: 'unknown',
+      message: 'No se pudo actualizar el acuerdo.',
+    })
+  })
+})
+
+// S13.19: the leader side corrects texto, responsables or fecha.
+describe('editarAcuerdo (S13.19)', () => {
+  it('sends the trimmed text, the responsables and the fecha límite', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(
+      await editarAcuerdo({ id: ACUERDO, texto: ' Orar juntos ', responsables: [LUIS], fechaLimite: '2027-01-15' }),
+    ).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_acuerdo_editar', {
+      p_id: ACUERDO,
+      p_texto: 'Orar juntos',
+      p_responsables: [LUIS],
+      p_fecha_limite: '2027-01-15',
+    })
+    expect(revalidatePathMock).toHaveBeenCalledWith('/mis-uno-a-uno')
+  })
+
+  it('sends no responsables and a null fecha límite when they are cleared (the function has no defaults)', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    await editarAcuerdo({ id: ACUERDO, texto: 'Orar', fechaLimite: '' })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_acuerdo_editar', {
+      p_id: ACUERDO,
+      p_texto: 'Orar',
+      p_responsables: [],
+      p_fecha_limite: null,
+    })
+  })
+
+  it.each([
+    ['an id that is not a uuid', { id: 'x', texto: 'Orar' }, 'No encontramos este acuerdo.'],
+    ['a blank text', { id: ACUERDO, texto: '  ' }, 'Cada acuerdo necesita un texto.'],
+    ['a text over 300 characters', { id: ACUERDO, texto: 'x'.repeat(301) }, 'Un acuerdo no puede superar 300 caracteres.'],
+    [
+      'a responsable that is not a uuid',
+      { id: ACUERDO, texto: 'Orar', responsables: ['x'] },
+      'El responsable de un acuerdo debe ser una persona de este 1 a 1.',
+    ],
+    ['an invalid date', { id: ACUERDO, texto: 'Orar', fechaLimite: '2027-13-01' }, 'La fecha límite de un acuerdo no es válida.'],
+  ])('rejects %s before calling the RPC', async (_name, input, message) => {
+    const { rpc } = setup()
+    expect(await editarAcuerdo(input)).toEqual({ ok: false, error: 'invalid-input', message })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('maps the database error and falls back to a generic message', async () => {
+    setup({ rpcResult: { data: null, error: { code: '08006', message: 'x' } } })
+    expect(await editarAcuerdo({ id: ACUERDO, texto: 'Orar' })).toEqual({
+      ok: false,
+      error: 'unknown',
+      message: 'No se pudo editar el acuerdo.',
+    })
+  })
+})
+
+// S13.16: the admin's expected frequency, for everybody and per dirección.
+describe('guardarConfiguracion (S13.16)', () => {
+  it('sends the general days and every dirección, null giving it back to the general value', async () => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(
+      await guardarConfiguracion({
+        dias: 45,
+        direcciones: [
+          { direccionId: DIRECCION, dias: 21 },
+          { direccionId: DIRECCION_2, dias: null },
+        ],
+      }),
+    ).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_config_guardar', {
+      p_dias: 45,
+      p_direcciones: [
+        { direccion_id: DIRECCION, dias: 21 },
+        { direccion_id: DIRECCION_2, dias: null },
+      ],
+    })
+    expect(revalidatePathMock).toHaveBeenCalledWith('/mis-uno-a-uno')
+  })
+
+  it.each([7, 365])('accepts the limit %p', async (dias) => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(await guardarConfiguracion({ dias, direcciones: [{ direccionId: DIRECCION, dias }] })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['6 days', { dias: 6, direcciones: [] }, 'Los días esperados deben estar entre 7 y 365.'],
+    ['366 days', { dias: 366, direcciones: [] }, 'Los días esperados deben estar entre 7 y 365.'],
+    ['a fraction', { dias: 10.5, direcciones: [] }, 'Los días esperados deben estar entre 7 y 365.'],
+    [
+      'a dirección under 7',
+      { dias: 30, direcciones: [{ direccionId: DIRECCION, dias: 6 }] },
+      'Los días esperados deben estar entre 7 y 365.',
+    ],
+    [
+      'a dirección over 365',
+      { dias: 30, direcciones: [{ direccionId: DIRECCION, dias: 366 }] },
+      'Los días esperados deben estar entre 7 y 365.',
+    ],
+    ['a dirección id that is not a uuid', { dias: 30, direcciones: [{ direccionId: 'x', dias: 10 }] }, 'Esa dirección no existe.'],
+    [
+      'the same dirección twice',
+      {
+        dias: 30,
+        direcciones: [
+          { direccionId: DIRECCION, dias: 10 },
+          { direccionId: DIRECCION, dias: null },
+        ],
+      },
+      'Cada dirección puede aparecer una sola vez.',
+    ],
+    ['direcciones that are not a list', { dias: 30, direcciones: 'x' }, 'Las direcciones deben ser una lista.'],
+  ])('rejects %s before calling the RPC', async (_name, input, message) => {
+    const { rpc } = setup()
+    expect(await guardarConfiguracion(input as Parameters<typeof guardarConfiguracion>[0])).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message,
+    })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(revalidatePathMock).not.toHaveBeenCalled()
+  })
+
+  it('maps «only an admin» (42501) to forbidden with its message', async () => {
+    setup({
+      rpcResult: { data: null, error: { code: '42501', message: 'Solo un administrador puede cambiar esta configuración.' } },
+    })
+    expect(await guardarConfiguracion({ dias: 30, direcciones: [] })).toEqual({
+      ok: false,
+      error: 'forbidden',
+      message: 'Solo un administrador puede cambiar esta configuración.',
+    })
+  })
+
+  it('maps an inactive dirección (22023) with its message and falls back to a generic one', async () => {
+    setup({ rpcResult: { data: null, error: { code: '22023', message: 'Esa dirección no existe.' } } })
+    expect(await guardarConfiguracion({ dias: 30, direcciones: [{ direccionId: DIRECCION, dias: 10 }] })).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message: 'Esa dirección no existe.',
+    })
+    setup({ rpcResult: { data: null, error: { code: '08006', message: 'x' } } })
+    expect(await guardarConfiguracion({ dias: 30, direcciones: [] })).toEqual({
+      ok: false,
+      error: 'unknown',
+      message: 'No se pudo guardar la configuración.',
+    })
+  })
+})
+
+// S13.20: the admin adjusts a pastor's direct line.
+describe('ajustarLineaPastor (S13.20)', () => {
+  it.each([true, false, null])('sends incluido = %p (null goes back to the default rule)', async (incluido) => {
+    const { rpc } = setup({ rpcResult: ok })
+    expect(await ajustarLineaPastor({ pastorId: PASTOR, personaId: LUIS, incluido })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_linea_pastor_ajustar', {
+      p_pastor: PASTOR,
+      p_persona: LUIS,
+      p_incluido: incluido,
+    })
+    expect(revalidatePathMock).toHaveBeenCalledWith('/mis-uno-a-uno')
+  })
+
+  it.each([
+    ['a pastor id that is not a uuid', { pastorId: 'x', personaId: LUIS, incluido: true }, 'Elige al pastor.'],
+    ['a persona id that is not a uuid', { pastorId: PASTOR, personaId: 'x', incluido: true }, 'Elige a la persona.'],
+    ['an incluido that is not true, false or null', { pastorId: PASTOR, personaId: LUIS, incluido: 'si' }, 'El ajuste no es válido.'],
+    ['an omitted incluido', { pastorId: PASTOR, personaId: LUIS }, 'El ajuste no es válido.'],
+  ])('rejects %s before calling the RPC', async (_name, input, message) => {
+    const { rpc } = setup()
+    expect(await ajustarLineaPastor(input as Parameters<typeof ajustarLineaPastor>[0])).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message,
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['42501', 'Solo un administrador puede cambiar esta configuración.', 'forbidden'],
+    ['22023', 'Esta persona no tiene el rol de pastor.', 'invalid-input'],
+    ['22023', 'El pastor y su cónyuge no pueden estar en su propia línea directa.', 'invalid-input'],
+    ['P0002', 'No encontramos a esta persona.', 'not-found'],
+  ])('maps %s «%s» to %s with its message', async (code, message, error) => {
+    setup({ rpcResult: { data: null, error: { code, message } } })
+    expect(await ajustarLineaPastor({ pastorId: PASTOR, personaId: LUIS, incluido: true })).toEqual({
+      ok: false,
+      error,
+      message,
+    })
+  })
+
+  it('falls back to a generic message for anything else', async () => {
+    setup({ rpcResult: { data: null, error: { code: '08006', message: 'x' } } })
+    expect(await ajustarLineaPastor({ pastorId: PASTOR, personaId: LUIS, incluido: true })).toEqual({
+      ok: false,
+      error: 'unknown',
+      message: 'No se pudo ajustar la línea del pastor.',
+    })
   })
 })

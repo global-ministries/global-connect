@@ -104,4 +104,52 @@ describe('MetricasAtencion', () => {
     expect(activa).toHaveClass('focus-ring')
     expect(activa.className).not.toContain('brand-accent')
   })
+
+  // T13d-1 (S13.23): a metric may carry a text instead of a number, e.g. the
+  // leader's own status «Hace 1 día» / «Aún ninguno».
+  describe('a text value', () => {
+    function renderTexto() {
+      render(
+        <MetricasAtencion
+          etiqueta="Tu seguimiento"
+          onAlternar={() => {}}
+          metricas={[
+            { id: 'ultimo', etiqueta: 'Tu último 1 a 1', valor: 'Hace 1 día', total: 10, pista: 'Cada 30 días', tono: 'success', activa: false },
+            { id: 'vencidos', etiqueta: 'Acuerdos vencidos', valor: 2, tono: 'danger', activa: false },
+          ]}
+        />,
+      )
+    }
+
+    it('renders in the sans font, 16px on a 26px line below md and 17px on the 30px line of the numbers from md, on one truncated line', () => {
+      renderTexto()
+      const texto = within(screen.getByRole('button', { name: /^Tu último 1 a 1/ })).getByText('Hace 1 día')
+      expect(texto).toHaveClass(
+        'font-sans',
+        'font-semibold',
+        'text-base',
+        'leading-[26px]',
+        'md:text-[17px]',
+        'md:leading-[30px]',
+        'truncate',
+        'text-foreground',
+      )
+      expect(texto).not.toHaveClass('font-mono')
+      expect(texto).not.toHaveClass('tabular-nums')
+    })
+
+    it('is part of the button name and draws no proportion bar', () => {
+      renderTexto()
+      const boton = screen.getByRole('button', { name: 'Tu último 1 a 1 Hace 1 día Cada 30 días' })
+      expect(boton.querySelector('[data-barra]')).toBeNull()
+    })
+
+    it('leaves a number next to it exactly as before', () => {
+      renderTexto()
+      const numero = within(screen.getByRole('button', { name: /^Acuerdos vencidos/ })).getByText('2')
+      expect(numero.className).toBe(
+        'font-mono text-[26px] font-semibold leading-none tracking-[-0.02em] text-foreground tabular-nums md:text-3xl',
+      )
+    })
+  })
 })

@@ -323,3 +323,99 @@ describe('opcionesDirigidos', () => {
     ).toEqual([{ valor: 'd-1', etiqueta: 'Luis Gómez' }])
   })
 })
+
+// T13d-1 (S13.4, S13.19, S13.16, S13.20): the columns T13a / T13b added at
+// the end of mis_uno_a_uno, uno_a_uno_supervision and
+// uno_a_uno_supervision_lideres. Without them a row parses as before.
+describe('the acuerdo and frequency columns (T13a, T13b)', () => {
+  it('reads acuerdos_total and acuerdos_pendientes of mis_uno_a_uno, both sides', () => {
+    const [lider, dirigido] = parsearUnoAUno([
+      fila({ acuerdos_total: 3, acuerdos_pendientes: 1 }),
+      fila({ id: 'u-2', mi_lado: 'dirigido', acuerdos_total: 2, acuerdos_pendientes: 2 }),
+    ])
+    expect([lider.acuerdosTotal, lider.acuerdosPendientes]).toEqual([3, 1])
+    expect([dirigido.acuerdosTotal, dirigido.acuerdosPendientes]).toEqual([2, 2])
+  })
+
+  it('defaults malformed acuerdo counts to 0', () => {
+    const [u] = parsearUnoAUno([fila({ acuerdos_total: 'x', acuerdos_pendientes: null })])
+    expect([u.acuerdosTotal, u.acuerdosPendientes]).toEqual([0, 0])
+  })
+
+  it('leaves a mis_uno_a_uno row without the new columns as before', () => {
+    const [u] = parsearUnoAUno([fila({})])
+    expect(u).not.toHaveProperty('acuerdosTotal')
+    expect(u).not.toHaveProperty('acuerdosPendientes')
+  })
+
+  it('reads the acuerdos of a supervised 1:1 in their order, dropping malformed ones', () => {
+    const [u] = parsearSupervision([
+      filaSupervision({
+        acuerdos: [
+          {
+            texto: 'Buscar líder de sonido',
+            responsables: [{ id: 'd-1', nombre: 'Luis', apellido: 'Gómez' }, 'basura'],
+            fecha_limite: '2026-11-15',
+            estado: 'pendiente',
+            vencido: true,
+          },
+          { texto: 'Orar juntos', responsables: [], fecha_limite: null, estado: 'cumplido', vencido: false },
+          { texto: 'Sin estado válido', estado: 'raro' },
+          { estado: 'pendiente' },
+          'basura',
+        ],
+      }),
+    ])
+    expect(u.acuerdos).toEqual([
+      {
+        texto: 'Buscar líder de sonido',
+        responsables: [{ id: 'd-1', nombre: 'Luis', apellido: 'Gómez' }],
+        fechaLimite: '2026-11-15',
+        estado: 'pendiente',
+        vencido: true,
+      },
+      { texto: 'Orar juntos', responsables: [], fechaLimite: null, estado: 'cumplido', vencido: false },
+    ])
+  })
+
+  it('leaves a supervised 1:1 without the acuerdos column as before, and malformed acuerdos as none', () => {
+    expect(parsearSupervision([filaSupervision({})])[0]).not.toHaveProperty('acuerdos')
+    expect(parsearSupervision([filaSupervision({ acuerdos: 'no' })])[0].acuerdos).toEqual([])
+  })
+
+  it('reads the acuerdo counts, the expected days and atrasado of a leader row', () => {
+    const [fila1] = parsearLideresSupervision([
+      {
+        usuario_id: 'l-1',
+        nombre: 'Ana',
+        acuerdos_pendientes: 4,
+        acuerdos_vencidos: 1,
+        dias_esperados: 21,
+        atrasado: true,
+      },
+    ])
+    expect(fila1).toMatchObject({ acuerdosPendientes: 4, acuerdosVencidos: 1, diasEsperados: 21, atrasado: true })
+  })
+
+  it('defaults malformed counts to 0, malformed days to null and a non-true atrasado to false', () => {
+    const [fila1] = parsearLideresSupervision([
+      { usuario_id: 'l-1', nombre: 'Ana', acuerdos_pendientes: 'x', acuerdos_vencidos: null, dias_esperados: 'y', atrasado: 'si' },
+    ])
+    expect(fila1).toMatchObject({ acuerdosPendientes: 0, acuerdosVencidos: 0, diasEsperados: null, atrasado: false })
+  })
+
+  it('leaves a leader row without the new columns as before', () => {
+    const [fila1] = parsearLideresSupervision([{ usuario_id: 'l-1', nombre: 'Ana' }])
+    for (const campo of ['acuerdosPendientes', 'acuerdosVencidos', 'diasEsperados', 'atrasado']) {
+      expect(fila1).not.toHaveProperty(campo)
+    }
+  })
+
+  // T13b: a pastor with a line is a row with rango 0 and rol «Pastor».
+  it('reads the pastor row, rango 0', () => {
+    const [fila1] = parsearLideresSupervision([
+      { usuario_id: 'p-1', nombre: 'Carlos', apellido: 'Díaz', rango: 0, rol: 'Pastor' },
+    ])
+    expect([fila1.rango, fila1.rol]).toEqual([0, 'Pastor'])
+  })
+})

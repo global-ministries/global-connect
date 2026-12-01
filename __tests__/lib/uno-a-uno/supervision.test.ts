@@ -11,6 +11,7 @@ import {
   FILTROS_RECIENTES_VACIOS,
   contadoresLideres,
   coincideTexto,
+  diasEsperadosDe,
   filtrarLideres,
   filtrarRecientes,
   hayFiltrosLideres,
@@ -347,5 +348,40 @@ describe('filtrarRecientes (S8.5)', () => {
     expect(idsDe(filtrarRecientes(RECIENTES, { q: 'inigo nunez', estado: null }))).toEqual(['s-2'])
     expect(idsDe(filtrarRecientes(RECIENTES, { q: 'pedro', estado: null }))).toEqual(['s-3'])
     expect(idsDe(filtrarRecientes(RECIENTES, { q: 'perez', estado: 'realizado' }))).toEqual(['s-1'])
+  })
+})
+
+// T13d-1 (S13.16, S13.23): the server now says how many days each leader is
+// expected to go between 1:1s and whether they are behind; without those
+// columns the rule stays «no realizado in the window».
+describe('the expected frequency from the server (T13b)', () => {
+  // Realizados in the 30-day window but behind their own 14 days, and the opposite.
+  const atrasadaConRealizados = lider({ usuarioId: 'l-5', realizados: 2, atrasado: true, diasEsperados: 14 })
+  const alDiaSinRealizados = lider({ usuarioId: 'l-6', realizados: 0, atrasado: false, diasEsperados: 60 })
+
+  it('filters «sin 1 a 1» and «al día» by atrasado when the server sends it', () => {
+    const lista = [atrasadaConRealizados, alDiaSinRealizados]
+    expect(ids(filtrarLideres(lista, filtros({ estado: 'sin_uno_a_uno' })))).toEqual(['l-5'])
+    expect(ids(filtrarLideres(lista, filtros({ estado: 'al_dia' })))).toEqual(['l-6'])
+  })
+
+  it('counts by atrasado when the server sends it, by realizados otherwise', () => {
+    expect(contadoresLideres([atrasadaConRealizados, alDiaSinRealizados, pedro, marta])).toEqual({
+      total: 4,
+      sinUnoAUno: 2,
+      alDia: 2,
+    })
+  })
+
+  it('gives the expected days of a row, 30 without the column', () => {
+    expect(diasEsperadosDe(atrasadaConRealizados)).toBe(14)
+    expect(diasEsperadosDe(lider({}))).toBe(30)
+    expect(diasEsperadosDe(lider({ diasEsperados: null }))).toBe(30)
+  })
+
+  it('sorts the pastor row (rango 0) before the directores generales by Rol', () => {
+    const pastor = lider({ usuarioId: 'p-1', rango: 0, rol: 'Pastor' })
+    const general = lider({ usuarioId: 'g-1', rango: 1, rol: 'Director general' })
+    expect(ids(ordenarLideres([general, pastor], { columna: 'rol', sentido: 'asc' }))).toEqual(['p-1', 'g-1'])
   })
 })

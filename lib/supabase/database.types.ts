@@ -11027,6 +11027,29 @@ export type Database = {
       }
       mi_campus_principal: { Args: { p_auth_uid: string }; Returns: string }
       mis_campus_ids: { Args: { p_auth_uid: string }; Returns: string[] }
+      mis_acuerdos: {
+        Args: never
+        Returns: {
+          cumplido_en: string
+          descartado_en: string
+          dirigidos: Json
+          editado_en: string
+          editado_por: string
+          estado: string
+          fecha_hora: string
+          fecha_limite: string
+          id: string
+          lideres: Json
+          mi_lado: string
+          motivo_descarte: string
+          orden: number
+          responsables: Json
+          texto: string
+          uno_a_uno_id: string
+          vencido: boolean
+        }[]
+      }
+      mis_dias_esperados: { Args: never; Returns: number }
       mis_dirigidos: {
         Args: never
         Returns: {
@@ -11040,6 +11063,8 @@ export type Database = {
       mis_uno_a_uno: {
         Args: { p_desde?: string; p_hasta?: string }
         Returns: {
+          acuerdos_pendientes: number
+          acuerdos_total: number
           cancelado_en: string
           celebracion: string
           dirigidos: Json
@@ -12429,14 +12454,38 @@ export type Database = {
       }
       tiene_rol_de_liderazgo: { Args: { p_auth_id: string }; Returns: boolean }
       uno_a_uno_acceso: { Args: never; Returns: Json }
+      uno_a_uno_acuerdo_editar: {
+        Args: {
+          p_fecha_limite: string | null
+          p_id: string
+          p_responsables: string[]
+          p_texto: string
+        }
+        Returns: undefined
+      }
+      uno_a_uno_acuerdo_estado: {
+        Args: { p_estado: string; p_id: string; p_motivo?: string }
+        Returns: undefined
+      }
       uno_a_uno_agendar: {
-        Args: { p_dirigido_id: string; p_fecha_hora: string; p_lugar?: string }
+        Args: {
+          p_con_conyuge_dirigido?: boolean
+          p_con_conyuge_lider?: boolean
+          p_dirigido_id: string
+          p_fecha_hora: string
+          p_lugar?: string
+        }
         Returns: string
       }
       uno_a_uno_cancelar: {
         Args: { p_id: string; p_motivo?: string }
         Returns: undefined
       }
+      uno_a_uno_config_guardar: {
+        Args: { p_dias: number; p_direcciones?: Json }
+        Returns: undefined
+      }
+      uno_a_uno_config_leer: { Args: never; Returns: Json }
       uno_a_uno_crear: {
         Args: {
           p_celebracion?: string
@@ -12454,6 +12503,29 @@ export type Database = {
         Args: { p_usuario: string }
         Returns: {
           contextos: string[]
+          usuario_id: string
+        }[]
+      }
+      uno_a_uno_linea_pastor_ajustar: {
+        Args: { p_incluido: boolean | null; p_pastor: string; p_persona: string }
+        Returns: undefined
+      }
+      uno_a_uno_linea_pastor_leer: {
+        Args: { p_pastor: string }
+        Returns: {
+          apellido: string
+          contexto: string
+          incluido: boolean
+          nombre: string
+          origen: string
+          persona_id: string
+        }[]
+      }
+      uno_a_uno_pastores: {
+        Args: never
+        Returns: {
+          apellido: string
+          nombre: string
           usuario_id: string
         }[]
       }
@@ -12482,6 +12554,7 @@ export type Database = {
       }
       uno_a_uno_registrar: {
         Args: {
+          p_acuerdos?: Json
           p_celebracion?: string
           p_fecha_hora?: string
           p_id: string
@@ -12492,7 +12565,10 @@ export type Database = {
       }
       uno_a_uno_registrar_sin_agenda: {
         Args: {
+          p_acuerdos?: Json
           p_celebracion?: string
+          p_con_conyuge_dirigido?: boolean
+          p_con_conyuge_lider?: boolean
           p_dirigido_id: string
           p_fecha_hora: string
           p_lugar?: string
@@ -12522,6 +12598,7 @@ export type Database = {
       uno_a_uno_supervision: {
         Args: { p_desde?: string; p_hasta?: string }
         Returns: {
+          acuerdos: Json
           cancelado_en: string
           celebracion: string
           dirigidos: Json
@@ -12538,9 +12615,13 @@ export type Database = {
       uno_a_uno_supervision_lideres: {
         Args: { p_dias?: number }
         Returns: {
+          acuerdos_pendientes: number
+          acuerdos_vencidos: number
           agendados: number
           apellido: string
+          atrasado: boolean
           contextos: string[]
+          dias_esperados: number
           dirigidos: number
           nombre: string
           pareja: Json

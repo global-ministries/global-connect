@@ -3,8 +3,13 @@
  * mis_uno_a_uno(), the page's three sections, and the dirigido picker built
  * from mis_dirigidos(). T7: the "Supervisión" view's rows from
  * uno_a_uno_supervision() and uno_a_uno_supervision_lideres(). T9: each
- * leader's places in the Dream Team tree. Pure, so the page and the tests
- * share them.
+ * leader's places in the Dream Team tree. T13d-1: the acuerdo columns of
+ * mis_uno_a_uno and uno_a_uno_supervision, and the acuerdo counts, expected
+ * days and atrasado of uno_a_uno_supervision_lideres
+ * (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql);
+ * each one is absent when the row does not carry it, so a row from before
+ * those migrations parses as it did. Pure, so the page and the tests share
+ * them.
  */
 
 export type EstadoUnoAUno = 'agendado' | 'realizado' | 'cancelado'
@@ -30,6 +35,22 @@ export interface UnoAUno {
   readonly motivoCancelacion: string | null
   /** Both sides read it (T7). */
   readonly celebracion: string | null
+  /** Every acuerdo of this 1:1 and the pendientes among them; both sides read them (T13a). */
+  readonly acuerdosTotal?: number
+  readonly acuerdosPendientes?: number
+}
+
+export type EstadoAcuerdo = 'pendiente' | 'cumplido' | 'descartado'
+
+/** An acuerdo of a supervised 1:1 (uno_a_uno_supervision, T13a S13.3), read-only. */
+export interface AcuerdoSupervisado {
+  readonly texto: string
+  readonly responsables: readonly PersonaUnoAUno[]
+  /** YYYY-MM-DD or none. */
+  readonly fechaLimite: string | null
+  readonly estado: EstadoAcuerdo
+  /** Pendiente with a fecha límite before today in Caracas (the database decides). */
+  readonly vencido: boolean
 }
 
 /**
@@ -47,6 +68,8 @@ export interface UnoAUnoSupervisado {
   readonly resumen: string | null
   readonly celebracion: string | null
   readonly motivoCancelacion: string | null
+  /** Its acuerdos in their order (T13a). */
+  readonly acuerdos?: readonly AcuerdoSupervisado[]
 }
 
 /**
@@ -82,9 +105,16 @@ export interface LiderSupervisado {
    * thing. Empty means the leader alone.
    */
   readonly pareja: readonly PersonaUnoAUno[]
-  /** The highest role of the row (T12): 1 director general, 2 director, 3 coordinador, 4 líder. */
+  /** The highest role of the row (T12): 0 pastor (T13b), 1 director general, 2 director, 3 coordinador, 4 líder. */
   readonly rango: number
   readonly rol: string
+  /** Pendientes (vencidos included) and vencidos of the 1:1s the row leads (T13a). */
+  readonly acuerdosPendientes?: number
+  readonly acuerdosVencidos?: number
+  /** Days the row is expected to go between 1:1s (S13.16); null when the value was malformed. */
+  readonly diasEsperados?: number | null
+  /** No realizado in the last diasEsperados days; never = atrasado (S13.23). */
+  readonly atrasado?: boolean
 }
 
 /** The two views of /mis-uno-a-uno, picked with ?vista=. */
@@ -109,21 +139,28 @@ export interface OpcionDirigido {
 }
 
 const ESTADOS: ReadonlySet<string> = new Set(['agendado', 'realizado', 'cancelado'])
-const LADOS: ReadonlySet<string> = new Set(['lider', 'dirigido'])
+export const LADOS: ReadonlySet<string> = new Set(['lider', 'dirigido'])
+export const ESTADOS_ACUERDO: ReadonlySet<string> = new Set(['pendiente', 'cumplido', 'descartado'])
 
-function texto(value: unknown): string | null {
+export function texto(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
-function entero(value: unknown): number {
+export function entero(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+/** The `campo` key with `valor`, or nothing when the row does not carry the column. */
+function siViene<K extends string, V>(row: Record<string, unknown>, columna: string, campo: K, valor: () => V) {
+  return row[columna] === undefined ? {} : ({ [campo]: valor() } as { [P in K]: V })
 }
 
 function textos(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-function personas(value: unknown): PersonaUnoAUno[] {
+/** The well-formed {id, nombre, apellido} of a jsonb list; anything else is dropped. */
+export function personas(value: unknown): PersonaUnoAUno[] {
   if (!Array.isArray(value)) return []
   const result: PersonaUnoAUno[] = []
   for (const item of value) {
@@ -163,6 +200,27 @@ function ubicaciones(value: unknown): UbicacionLider[] {
   return result
 }
 
+/** The well-formed acuerdos of the `acuerdos` jsonb of uno_a_uno_supervision; no text or an unknown estado is dropped. */
+export function parsearAcuerdosSupervisados(value: unknown): AcuerdoSupervisado[] {
+  if (!Array.isArray(value)) return []
+  const result: AcuerdoSupervisado[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const fila = item as Record<string, unknown>
+    const textoAcuerdo = texto(fila.texto)
+    const estado = texto(fila.estado)
+    if (!textoAcuerdo || !estado || !ESTADOS_ACUERDO.has(estado)) continue
+    result.push({
+      texto: textoAcuerdo,
+      responsables: personas(fila.responsables),
+      fechaLimite: texto(fila.fecha_limite),
+      estado: estado as EstadoAcuerdo,
+      vencido: fila.vencido === true,
+    })
+  }
+  return result
+}
+
 /** Typed 1:1s from mis_uno_a_uno(); rows with an unknown estado or lado are dropped. */
 export function parsearUnoAUno(rows: readonly Record<string, unknown>[] | null | undefined): UnoAUno[] {
   const result: UnoAUno[] = []
@@ -184,6 +242,8 @@ export function parsearUnoAUno(rows: readonly Record<string, unknown>[] | null |
       notaPrivada: texto(row.nota_privada),
       motivoCancelacion: texto(row.motivo_cancelacion),
       celebracion: texto(row.celebracion),
+      ...siViene(row, 'acuerdos_total', 'acuerdosTotal', () => entero(row.acuerdos_total)),
+      ...siViene(row, 'acuerdos_pendientes', 'acuerdosPendientes', () => entero(row.acuerdos_pendientes)),
     })
   }
   return result
@@ -207,6 +267,7 @@ export function parsearSupervision(rows: readonly Record<string, unknown>[] | nu
       resumen: texto(row.resumen),
       celebracion: texto(row.celebracion),
       motivoCancelacion: texto(row.motivo_cancelacion),
+      ...siViene(row, 'acuerdos', 'acuerdos', () => parsearAcuerdosSupervisados(row.acuerdos)),
     })
   }
   return result
@@ -234,6 +295,12 @@ export function parsearLideresSupervision(
       pareja: row.pareja === undefined ? [{ id: usuarioId, nombre, apellido: texto(row.apellido) }] : personas(row.pareja),
       rango: typeof row.rango === 'number' && Number.isFinite(row.rango) ? row.rango : 4,
       rol: texto(row.rol) ?? 'Líder',
+      ...siViene(row, 'acuerdos_pendientes', 'acuerdosPendientes', () => entero(row.acuerdos_pendientes)),
+      ...siViene(row, 'acuerdos_vencidos', 'acuerdosVencidos', () => entero(row.acuerdos_vencidos)),
+      ...siViene(row, 'dias_esperados', 'diasEsperados', () =>
+        Number.isInteger(row.dias_esperados) ? (row.dias_esperados as number) : null,
+      ),
+      ...siViene(row, 'atrasado', 'atrasado', () => row.atrasado === true),
     })
   }
   return result
