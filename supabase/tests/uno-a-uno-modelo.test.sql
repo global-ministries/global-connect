@@ -386,7 +386,16 @@ INSERT INTO t_u1_funciones (firma, esperado) VALUES
   ('public.uno_a_uno_acuerdos_crear(uuid,uuid,jsonb)', 'false/false/true'),
   ('public.uno_a_uno_acuerdo_estado(uuid,text,text)', 'false/true/true'),
   ('public.uno_a_uno_acuerdo_editar(uuid,text,uuid[],date)', 'false/true/true'),
-  ('public.mis_acuerdos()', 'false/true/true');
+  ('public.mis_acuerdos()', 'false/true/true'),
+  -- T13b (20261201110000): expected frequency and the pastor's line.
+  ('public.uno_a_uno_dias_esperados_en(text[])', 'false/false/true'),
+  ('public.uno_a_uno_dias_esperados_de(uuid)', 'false/false/true'),
+  ('public.uno_a_uno_config_leer()', 'false/true/true'),
+  ('public.uno_a_uno_config_guardar(integer,jsonb)', 'false/true/true'),
+  ('public.uno_a_uno_lineas_pastor(uuid)', 'false/false/true'),
+  ('public.uno_a_uno_pastores()', 'false/true/true'),
+  ('public.uno_a_uno_linea_pastor_leer(uuid)', 'false/true/true'),
+  ('public.uno_a_uno_linea_pastor_ajustar(uuid,uuid,boolean)', 'false/true/true');
 
 SELECT pg_temp.assert_eq('j: execute privileges of ' || f.firma, format($q$
   SELECT has_function_privilege('anon', %1$L, 'EXECUTE')::text || '/'
