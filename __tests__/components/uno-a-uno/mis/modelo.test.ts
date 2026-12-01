@@ -198,6 +198,30 @@ describe('lideresDelUsuario with today’s leaders (T13d-5)', () => {
     expect(lineaTiempoConLider(lideres[1])).toBe('Aún no has tenido 1 a 1 con Carla')
   })
 
+  // R3-002: one person, one card. A 1:1 led by a current leader with a former co-leader is the current leader's.
+  it('puts a 1:1 of a current leader with a former co-leader in the current leader card; all-former sides keep their own', () => {
+    const mixtos = [
+      ...lista,
+      uno({ id: 'm5', miLado: 'dirigido', lideres: [ISAAC, ROSA], dirigidos: [YO], fechaHora: '2026-11-28T20:00:00Z' }),
+      uno({ id: 'm6', miLado: 'dirigido', lideres: [ENGELS, MIGUEL], dirigidos: [YO], fechaHora: '2026-11-01T20:00:00Z' }),
+    ]
+    const conMixtos = [
+      ...acuerdos,
+      acuerdo({ id: 'a8', miLado: 'dirigido', lideres: [ISAAC, ROSA], dirigidos: [YO], unoAUnoId: 'm5' }),
+      acuerdo({ id: 'a9', miLado: 'dirigido', lideres: [ENGELS, MIGUEL], dirigidos: [YO], unoAUnoId: 'm6' }),
+    ]
+    const lideres = lideresDelUsuario(mixtos, conMixtos, ACTUALES, AHORA)
+    expect(lideres.map((l) => [l.clave, l.personas.map((p) => p.id), l.dias, l.acuerdos.map((a) => a.id)])).toEqual([
+      ['l-1,l-2', ['l-1', 'l-2'], 5, ['a7']],
+      ['l-5', ['l-5'], null, []],
+      ['d-2,d-3', ['d-2', 'd-3'], 30, ['a9']],
+      ['l-9', ['l-9'], 3, ['a6', 'a8']],
+      ['d-3', ['d-3'], 30, []],
+    ])
+    expect(lideres.filter((l) => l.personas.some((p) => p.id === ISAAC.id))).toHaveLength(1)
+    expect(lideres.flatMap((l) => l.acuerdos.map((a) => a.id)).filter((id) => id === 'a8')).toHaveLength(1)
+  })
+
   it('shows current leaders even without any 1:1 (14b)', () => {
     expect(lideresDelUsuario([], [], ACTUALES.slice(2), AHORA).map((l) => [l.clave, l.dias, l.acuerdos.length])).toEqual([
       ['l-5', null, 0],

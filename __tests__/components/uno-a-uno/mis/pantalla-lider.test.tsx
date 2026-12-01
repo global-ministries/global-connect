@@ -245,6 +245,73 @@ describe('PantallaLider — acuerdos (S13.2, S13.4)', () => {
   })
 })
 
+// S13.2, S13.3, S13.15: what the user can do on a 1:1 or an acuerdo depends on their side in THAT 1:1.
+describe('PantallaLider — the side in each 1:1', () => {
+  it('gives no action to an agenda row where the user is led', () => {
+    pantalla({ lista: [...LISTA, uno({ id: 'm2', estado: 'agendado', fechaHora: enDias(2), miLado: 'dirigido', lideres: [ISAAC], dirigidos: [YO] })] })
+    const agenda = screen.getByRole('list', { name: 'Agenda' })
+    const fila = within(agenda).getByText('Isaac Paez').closest('li') as HTMLElement
+    expect(fila).toHaveTextContent('Te lidera')
+    expect(within(fila).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(agenda).getByRole('button', { name: 'Registrar 1 a 1 con Engels Galindez' })).toBeInTheDocument()
+  })
+
+  it('renders no control for the user own acuerdos under «Quienes te lideran», whatever their state', () => {
+    const comoDirigido = { miLado: 'dirigido' as const, lideres: [ISAAC], dirigidos: [YO] }
+    pantalla({
+      acuerdos: [
+        acuerdo({ ...comoDirigido, id: 'p1', texto: 'Pendiente con Isaac' }),
+        acuerdo({ ...comoDirigido, id: 'c1', texto: 'Cumplido con Isaac', estado: 'cumplido', cumplidoEn: enDias(-2) }),
+        acuerdo({ ...comoDirigido, id: 'x1', texto: 'Descartado con Isaac', estado: 'descartado', descartadoEn: enDias(-2) }),
+      ],
+    })
+    const region = screen.getByRole('region', { name: 'Quienes te lideran' })
+    expect(region).toHaveTextContent('Pendiente con Isaac')
+    expect(region).toHaveTextContent('Cumplido con Isaac')
+    expect(region).toHaveTextContent('Descartado con Isaac')
+    expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(within(region).queryByRole('button', { name: /^(Editar|Descartar|Reabrir)/ })).not.toBeInTheDocument()
+  })
+
+  it('opens no panel for ?persona= with one of the user own leaders', () => {
+    pantalla({ inicial: { ...ESTADO_URL_VACIO, persona: ISAAC.id } })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a former leader with no first line keeps the leader side of their 1:1s, without what needs a current dirigido', async () => {
+    render(
+      <ProveedorAcciones yoId="yo" lista={LISTA} acuerdos={ACUERDOS} opciones={[]}>
+        <PantallaLider yoId="yo" lista={LISTA} acuerdos={ACUERDOS} linea={[]} diasEsperados={30} inicial={ESTADO_URL_VACIO} />
+      </ProveedorAcciones>,
+    )
+    expect(screen.getByRole('list', { name: 'Agenda' })).toHaveTextContent('Engels Galindez')
+    expect(screen.getByRole('button', { name: 'Registrar 1 a 1 con Engels Galindez' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Indicadores de tu primera línea' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Más tiempo sin 1 a 1 contigo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agendar 1 a 1' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver los acuerdos de Rosaura Afonso' }))
+    const panel = await screen.findByRole('dialog', { name: 'Rosaura Afonso' })
+    expect(within(panel).getAllByRole('checkbox')).toHaveLength(3)
+    expect(within(panel).getByRole('button', { name: 'Registrar' })).toBeInTheDocument()
+  })
+
+  it('a former leader with nothing scheduled is not sent to «Agendar 1 a 1»', async () => {
+    const lista = LISTA.filter((u) => u.estado !== 'agendado')
+    render(
+      <ProveedorAcciones yoId="yo" lista={lista} acuerdos={ACUERDOS} opciones={[]}>
+        <PantallaLider yoId="yo" lista={lista} acuerdos={ACUERDOS} linea={[]} diasEsperados={30} inicial={ESTADO_URL_VACIO} />
+      </ProveedorAcciones>,
+    )
+    const agenda = screen.getByRole('region', { name: 'Agenda' })
+    expect(agenda).toHaveTextContent('Nada agendado')
+    expect(agenda).not.toHaveTextContent('Agendar 1 a 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Ver los acuerdos de Engels Galindez' }))
+    const panel = await screen.findByRole('dialog', { name: 'Engels Galindez' })
+    expect(panel).toHaveTextContent('Sin 1 a 1 agendado con Engels.')
+    expect(within(panel).queryByRole('button', { name: 'Agendar 1 a 1' })).not.toBeInTheDocument()
+  })
+})
+
 describe('PantallaLider — empty states (14a, 14c)', () => {
   it('first use: «Aún ninguno», what a 1 a 1 is and the two ways to start', () => {
     pantalla({ lista: [], acuerdos: [] })

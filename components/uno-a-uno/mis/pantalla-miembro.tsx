@@ -21,7 +21,7 @@ import { agruparUnoAUno, nombresDe, type LiderActual, type UnoAUno } from '@/lib
 
 import { ListaUnoAUno } from '../lista-uno-a-uno'
 import { CLASE_PARES, ListaLideres, TarjetaLider } from './lideres'
-import { fechaDe, fechaLarga, horaDe, lideresDelUsuario, nombreCompleto } from './modelo'
+import { fechaDe, fechaLarga, horaDe, lideresDelUsuario, nombreCompleto, otroLado } from './modelo'
 import { BloqueFecha, EncabezadoSeccion } from './partes'
 
 interface Props {
@@ -34,13 +34,15 @@ interface Props {
 
 function Proximo({ u }: { readonly u: UnoAUno }): ReactElement {
   const fecha = fechaDe(u.fechaHora)
+  // The other side, never the user.
+  const otros = otroLado(u)
   return (
     <li className="flex min-w-0 gap-3 py-3">
       <BloqueFecha fecha={fecha} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <AvatarIniciales nombres={u.lideres.map(nombreCompleto)} className="size-8 text-xs" />
-          <p className="truncate text-sm font-semibold text-foreground">{nombresDe(u.lideres)}</p>
+          <AvatarIniciales nombres={otros.map(nombreCompleto)} className="size-8 text-xs" />
+          <p className="truncate text-sm font-semibold text-foreground">{nombresDe(otros)}</p>
         </div>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">

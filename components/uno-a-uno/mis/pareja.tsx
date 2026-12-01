@@ -119,10 +119,9 @@ export function CampoPareja({
   if (!conyuge && !parejaDirigida) return null
   const nombres = opcion.personas.map(nombreCompleto)
   const verbo = pasado ? 'fue' : 'es'
+  // «Tú y …» always names the user's spouse (conyuge_lider), never someone the user leads.
   const ayuda = conyuge
-    ? parejaDirigida
-      ? `Tú y ${primerNombre(opcion.personas[0])} sirven en pareja. Elige si este 1 a 1 ${verbo} en pareja o solo con uno de cada lado.`
-      : `Tú y ${primerNombre(conyuge)} sirven en pareja. Elige si este 1 a 1 ${verbo} en pareja o solo contigo.`
+    ? `Tú y ${primerNombre(conyuge)} sirven en pareja. Elige si este 1 a 1 ${verbo} en pareja o solo ${parejaDirigida ? 'con uno de cada lado' : 'contigo'}.`
     : `${unirConY(opcion.personas.map(primerNombre))} sirven en pareja. Elige si este 1 a 1 ${verbo} en pareja o solo con uno de los dos.`
 
   return (

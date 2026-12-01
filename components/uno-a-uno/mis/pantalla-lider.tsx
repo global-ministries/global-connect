@@ -17,6 +17,10 @@
  *     T13d-5), also with no 1:1 yet, and the user's own acuerdos with them,
  *     read-only.
  *
+ * Someone with no first line today who still has 1:1s or acuerdos on the
+ * leader side (S13.15) keeps all of the above for them, without the
+ * indicators, «Más tiempo sin 1 a 1 contigo» and scheduling a new one.
+ *
  * The pressed indicator, the selected day, the calendar month and the open
  * person live in the URL (replaceState, so the page is not reloaded).
  */
@@ -182,18 +186,21 @@ export function PantallaLider({
 
   return (
     <div className="grid gap-6 max-md:pb-28">
-      <section aria-labelledby="mis-indicadores" className="grid gap-3">
-        <EncabezadoSeccion
-          id="mis-indicadores"
-          titulo="Tu primera línea"
-          pista={lista.length === 0 ? 'Empiezan a contar con tu primer 1 a 1' : 'Toca una tarjeta para filtrar'}
-        />
-        <MetricasAtencion
-          metricas={metricas}
-          etiqueta="Indicadores de tu primera línea"
-          onAlternar={(id) => cambiar({ filtro: filtro === id ? null : (id as FiltroLider) })}
-        />
-      </section>
+      {/* The indicators are about the first line: none without anyone in it (a former leader keeps the rest, S13.15). */}
+      {linea.length > 0 ? (
+        <section aria-labelledby="mis-indicadores" className="grid gap-3">
+          <EncabezadoSeccion
+            id="mis-indicadores"
+            titulo="Tu primera línea"
+            pista={lista.length === 0 ? 'Empiezan a contar con tu primer 1 a 1' : 'Toca una tarjeta para filtrar'}
+          />
+          <MetricasAtencion
+            metricas={metricas}
+            etiqueta="Indicadores de tu primera línea"
+            onAlternar={(id) => cambiar({ filtro: filtro === id ? null : (id as FiltroLider) })}
+          />
+        </section>
+      ) : null}
 
       {masTiempo.length > 0 ? (
         <Seccion
@@ -292,7 +299,13 @@ export function PantallaLider({
                   <EstadoVacioSistema
                     icono={CalendarDays}
                     titulo={dia ? 'Ese día no hay 1 a 1' : 'Nada agendado'}
-                    subtitulo={dia ? 'Elige otro día o vuelve a toda la agenda.' : 'Usa «Agendar 1 a 1» para programar el próximo.'}
+                    subtitulo={
+                      dia
+                        ? 'Elige otro día o vuelve a toda la agenda.'
+                        : puedeAgendar
+                          ? 'Usa «Agendar 1 a 1» para programar el próximo.'
+                          : 'No tienes 1 a 1 agendados.'
+                    }
                     className="py-8"
                   />
                 )}

@@ -367,7 +367,9 @@ function claveDe(personas: readonly PersonaUnoAUno[]): string {
  * mis_lideres; a couple who both lead the user is one entry), plus every
  * leader side of the 1:1s where the user is on the dirigido side, with their
  * acuerdos. A 1:1 held by part of today's couple joins that couple's entry;
- * a leader who no longer leads the user keeps their own (S13.15). Sorted by
+ * one held by a current leader with someone who no longer leads the user
+ * joins the current leader's entry, so a person is in one card only; a leader
+ * side where nobody leads the user today keeps its own (S13.15). Sorted by
  * name.
  */
 export function lideresDelUsuario(
@@ -394,9 +396,8 @@ export function lideresDelUsuario(
     })
   }
   function grupoDe(lideres: readonly PersonaUnoAUno[]): Grupo {
-    const claves = new Set(lideres.map((p) => unidadDe.get(p.id) ?? null))
-    const [unica] = claves
-    const clave = claves.size === 1 && unica ? unica : claveDe(lideres)
+    const actual = lideres.map((p) => unidadDe.get(p.id)).find((c) => c !== undefined)
+    const clave = actual ?? claveDe(lideres)
     const grupo = grupos.get(clave) ?? { personas: lideres, contextos: [], acuerdos: [] }
     grupos.set(clave, grupo)
     return grupo

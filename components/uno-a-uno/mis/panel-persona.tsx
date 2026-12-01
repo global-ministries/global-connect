@@ -62,7 +62,8 @@ export function PanelPersona({ personaId, abierto, onCambioAbierto, yoId, linea,
   const persona = personaId ? buscarPersona(personaId, linea, lista, acuerdos) : null
   if (!persona) return null
 
-  const contextos = linea.find((p) => p.id === persona.id)?.contextos ?? []
+  const deLinea = linea.find((p) => p.id === persona.id)
+  const contextos = deLinea?.contextos ?? []
   const proximo = proximoCon(lista, persona.id)
   const [tiempo] = tiempoSinUnoAUno([persona], lista)
   const suyos = acuerdos.filter((a) => a.miLado === 'lider' && a.dirigidos.some((p) => p.id === persona.id))
@@ -110,9 +111,12 @@ export function PanelPersona({ personaId, abierto, onCambioAbierto, yoId, linea,
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground">{`Sin 1 a 1 agendado con ${nombre}.`}</p>
-              <BotonSistema type="button" variante="primario" tamaño="sm" icono={CalendarPlus} onClick={() => accion({ tipo: 'agendar', personaId: persona.id })}>
-                Agendar 1 a 1
-              </BotonSistema>
+              {/* A new 1:1 only with someone the user leads today (S13.15: the old acuerdos stay theirs). */}
+              {deLinea ? (
+                <BotonSistema type="button" variante="primario" tamaño="sm" icono={CalendarPlus} onClick={() => accion({ tipo: 'agendar', personaId: persona.id })}>
+                  Agendar 1 a 1
+                </BotonSistema>
+              ) : null}
             </div>
           )}
           <p className="text-xs text-muted-foreground">

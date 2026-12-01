@@ -295,6 +295,82 @@ describe('MisUnoAUnoPage — profiles (S13.7)', () => {
     })
   })
 
+  // S13.2, S13.15: the side in THAT 1:1 (mi_lado) decides, never whether the caller leads someone today.
+  it('a former leader keeps the leader side of their own 1:1s', async () => {
+    const LUIS = { id: 'd-1', nombre: 'Luis', apellido: 'Gómez' }
+    const YO = { id: 'u-yo', nombre: 'Ana', apellido: 'Pérez' }
+    const comoLider = {
+      ...COMO_DIRIGIDO,
+      id: 'u-2',
+      mi_lado: 'lider',
+      lideres: [YO],
+      dirigidos: [LUIS],
+    }
+    setup({
+      uno_a_uno_acceso: ok({ lidera: false, supervisa: false, participa: true }),
+      mis_dirigidos: ok([]),
+      mis_uno_a_uno: ok([
+        comoLider,
+        {
+          ...comoLider,
+          id: 'u-3',
+          estado: 'realizado',
+          fecha_hora: '2026-11-20T22:00:00Z',
+          resumen: 'Hablamos de su equipo',
+          nota_privada: 'Nota de Ana',
+        },
+        {
+          ...COMO_DIRIGIDO,
+          id: 'u-4',
+          estado: 'realizado',
+          fecha_hora: '2026-11-10T22:00:00Z',
+          dirigidos: [YO],
+          resumen: 'Escrito por el líder',
+          nota_privada: 'Nota del líder',
+          celebracion: 'Celebración del líder',
+        },
+      ]),
+      mis_acuerdos: ok([
+        {
+          id: 'a-1',
+          uno_a_uno_id: 'u-3',
+          fecha_hora: '2026-11-20T22:00:00Z',
+          mi_lado: 'lider',
+          lideres: [YO],
+          dirigidos: [LUIS],
+          orden: 1,
+          texto: 'Armar el equipo de sonido',
+          responsables: [],
+          fecha_limite: null,
+          estado: 'pendiente',
+          vencido: false,
+          editado_en: null,
+          cumplido_en: null,
+          descartado_en: null,
+          motivo_descarte: null,
+          editado_por: null,
+        },
+      ]),
+    })
+    await renderPage()
+    const agenda = screen.getByRole('list', { name: 'Agenda' })
+    expect(within(agenda).getByRole('button', { name: 'Registrar 1 a 1 con Luis Gómez' })).toBeInTheDocument()
+    expect(within(agenda).getByRole('button', { name: 'Reprogramar 1 a 1 con Luis Gómez' })).toBeInTheDocument()
+    expect(within(agenda).getByRole('button', { name: 'Cancelar 1 a 1 con Luis Gómez' })).toBeInTheDocument()
+    expect(agenda).not.toHaveTextContent('Ana Pérez')
+    expect(screen.getAllByRole('checkbox', { name: 'Cumplido: Armar el equipo de sonido' }).length).toBeGreaterThan(0)
+    const historial = screen.getByRole('list', { name: 'Historial' })
+    expect(historial).toHaveTextContent('Hablamos de su equipo')
+    expect(historial).toHaveTextContent('Nota de Ana')
+    expect(historial).not.toHaveTextContent('Escrito por el líder')
+    expect(historial).not.toHaveTextContent('Nota del líder')
+    expect(historial).not.toHaveTextContent('Celebración del líder')
+    // No one in the first line: nothing to schedule a new 1:1 with.
+    expect(within(screen.getByRole('banner')).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Indicadores de tu primera línea' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Más tiempo sin 1 a 1 contigo' })).not.toBeInTheDocument()
+  })
+
   it.each(['mis_uno_a_uno', 'mis_dirigidos', 'mis_acuerdos'])('shows the load error when %s fails', async (nombre) => {
     setup({ [nombre]: fallo })
     await renderPage()

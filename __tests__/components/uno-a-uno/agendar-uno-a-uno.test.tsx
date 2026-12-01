@@ -194,7 +194,7 @@ describe('AgendarUnoAUno — «De tu lado» (S13.18)', () => {
     abrirCon()
     llenar(/^Carlos Torcate y Carolina de Torcate/)
     const grupo = screen.getByRole('group', { name: 'Quiénes participan' })
-    expect(grupo).toHaveTextContent('Tú y Carlos sirven en pareja. Elige si este 1 a 1 es en pareja o solo con uno de cada lado.')
+    expect(grupo).toHaveTextContent('Tú y Blanca Raquel sirven en pareja. Elige si este 1 a 1 es en pareja o solo con uno de cada lado.')
     const lado = within(grupo).getByRole('group', { name: 'De tu lado' })
     const con = within(grupo).getByRole('group', { name: 'Con' })
     expect(within(con).getByRole('radio', { name: /En pareja · por defecto/ })).toBeChecked()

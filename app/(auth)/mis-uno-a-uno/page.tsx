@@ -2,12 +2,16 @@
  * "Mis 1 a 1" — /mis-uno-a-uno (RSC), odd/tasks/uno-a-uno.md T4, T7 and
  * T13d-2 (S13.7, S13.8, S13.23; design/uno-a-uno-acuerdos/06, 07, 11, 14).
  *
- * Two profiles, from uno_a_uno_acceso and mis_dirigidos:
- *   - whoever leads someone gets the leader view: their own status and the
- *     acuerdo indicators, «Más tiempo sin 1 a 1 contigo», the agenda with the
- *     month calendar, the pending acuerdos per person (only the leader side
- *     marks them), «Quienes te lideran» and the actions to schedule, register,
- *     reschedule and cancel;
+ * Two profiles, from uno_a_uno_acceso, mis_dirigidos and the side the user
+ * holds in each 1:1 (mi_lado):
+ *   - whoever leads someone, or has any 1:1 or acuerdo on the leader side
+ *     (S13.2, S13.15: someone who no longer leads anyone keeps their own),
+ *     gets the leader view: their own status and the acuerdo indicators,
+ *     «Más tiempo sin 1 a 1 contigo», the agenda with the month calendar,
+ *     the pending acuerdos per person (only the leader side marks them),
+ *     «Quienes te lideran» and the actions to register, reschedule and
+ *     cancel; scheduling a new one and the first-line parts need someone in
+ *     mis_dirigidos;
  *   - whoever only takes part gets the member view: próximos, historial and
  *     their acuerdos per leader, read-only, never anything the leader wrote.
  *
@@ -142,7 +146,9 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
   const acuerdos = parsearAcuerdos(misAcuerdos.data ?? [])
   const misLideres = parsearMisLideres(lideresHoy.error ? [] : lideresHoy.data)
 
-  if (!acceso.lidera && linea.length === 0) {
+  // The side in each 1:1 decides (S13.2, S13.15), never only whether the user leads someone today.
+  const ladoLider = lista.some((u) => u.miLado === 'lider') || acuerdos.some((a) => a.miLado === 'lider')
+  if (!acceso.lidera && linea.length === 0 && !ladoLider) {
     const r = resumenMiembro(lista, acuerdos, misLideres)
     const resumen =
       r.lideres === 0 ? (
