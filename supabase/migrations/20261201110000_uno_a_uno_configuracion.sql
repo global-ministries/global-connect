@@ -10,6 +10,10 @@
 --   uno_a_uno_linea_pastor            new table: the admin's adjustments to a
 --                                     pastor's direct line (incluido true =
 --                                     added, false = removed)
+--   uno_a_uno.por_linea_pastor        new column: the 1:1 was born only
+--                                     through the pastor line (S13.24)
+--   uno_a_uno_crear                   sets por_linea_pastor when it creates
+--                                     the 1:1; nothing changes it afterwards
 --   uno_a_uno_dias_esperados_en(...)  internal: the expected days of a set of
 --                                     direcciones (the smallest; a dirección
 --                                     without its own value uses the general)
@@ -20,7 +24,8 @@
 --   uno_a_uno_config_leer()           the general value and every active
 --                                     dirección with its own value or null
 --   uno_a_uno_config_guardar(...)     admin only: saves the general value and
---                                     replaces the values per dirección
+--                                     replaces the values of the active
+--                                     direcciones
 --   uno_a_uno_lineas_pastor(...)      internal: every pastor's direct line
 --                                     (or one pastor's with p_pastor),
 --                                     default rule plus the admin's
@@ -36,8 +41,8 @@
 --   uno_a_uno_supervisados_de         the chain does not follow 'Pastor' rows
 --   uno_a_uno_acceso                  supervisa does not count 'Pastor' rows
 --   uno_a_uno_supervision             leaves out, for a caller who is not
---                                     admin nor pastor, a 1:1 that exists only
---                                     through the pastor line
+--                                     admin nor pastor, a 1:1 with
+--                                     por_linea_pastor
 --   uno_a_uno_supervision_lideres     adds dias_esperados and atrasado at the
 --                                     end; 'Pastor' rows only for admin and
 --                                     pastor; rango 0 / rol 'Pastor' for a
@@ -45,8 +50,8 @@
 --                                     its counts leave out the same 1:1s as
 --                                     uno_a_uno_supervision
 --
--- Why: odd/tasks/uno-a-uno.md, T13 (S13.16, S13.17, S13.20). The admin sets how
--- often a 1:1 is expected, for everybody and per dirección; "Sin 1 a 1 en N
+-- Why: odd/tasks/uno-a-uno.md, T13 (S13.16, S13.17, S13.20, S13.24). The admin
+-- sets how often a 1:1 is expected, for everybody and per dirección; "Sin 1 a 1 en N
 -- días" uses it. The pastor leads, by default, the directors (nivel director,
 -- active servicio) of each active root equipo of Dream Team and the directores
 -- generales of Grupos de Vida (director_general_segmentos, the rule T3 uses),
@@ -70,16 +75,21 @@
 -- in uno_a_uno_supervision_lideres ignore the 'Pastor' rows. uno_a_uno_supervision
 -- walks the chain only through uno_a_uno_supervisados_de, so it follows. The
 -- pastor's own 1:1s stay visible to whoever has the pastor in their chain, as
--- before, except the ones that exist only through the pastor line: a 1:1 with
--- a 'Pastor' pair between its two sides and no other leading pair (evaluated
--- with today's structure) is left out of uno_a_uno_supervision and of the
--- counts of uno_a_uno_supervision_lideres for a caller who is not admin nor
--- pastor. Admin and pastor already saw every 1:1; for them a pastor with a line
--- is a leader row with rango 0 and rol 'Pastor', before the directores
--- generales.
+-- before, except the ones born only through the pastor line (S13.24): when
+-- uno_a_uno_crear stores a 1:1 whose every context between its two sides is
+-- 'Pastor', it sets por_linea_pastor, and nothing changes it afterwards, even
+-- when the line or the roles change later. Those 1:1s are left out of
+-- uno_a_uno_supervision and of the counts of uno_a_uno_supervision_lideres for
+-- a caller who is not admin nor pastor; their participants read them as any
+-- other (mis_uno_a_uno, mis_acuerdos). Admin and pastor already saw every 1:1;
+-- for them a pastor with a line is a leader row with rango 0 and rol 'Pastor',
+-- before the directores generales.
 --
--- Data safety: three new tables, empty. uno_a_uno_dirigidos_de and
+-- Data safety: three new tables, empty. One new column of uno_a_uno, false for
+-- every 1:1 that already exists. uno_a_uno_crear, uno_a_uno_dirigidos_de and
 -- uno_a_uno_relaciones keep their signature, columns and privileges.
+-- uno_a_uno_config_guardar never deletes the value of a dirección that is not
+-- active (it cannot be listed nor sent).
 -- uno_a_uno_supervision_lideres keeps its argument and every column in order;
 -- the two new columns come last (DROP + CREATE in this transaction, no
 -- overload left).
@@ -88,8 +98,9 @@
 -- 20261102120000_uno_a_uno_dirigidos_tlr.sql, uno_a_uno_relaciones from
 -- 20261024160000_uno_a_uno_regla_pareja.sql, uno_a_uno_supervisados_de and
 -- uno_a_uno_acceso from 20261024120000_uno_a_uno_supervision.sql and
--- uno_a_uno_supervision and uno_a_uno_supervision_lideres from
--- 20261201100000_uno_a_uno_acuerdos.sql, with their grants):
+-- uno_a_uno_crear, uno_a_uno_supervision and uno_a_uno_supervision_lideres
+-- from 20261201100000_uno_a_uno_acuerdos.sql, with their grants; after
+-- those, the column por_linea_pastor of public.uno_a_uno can be dropped):
 --   DROP FUNCTION IF EXISTS public.uno_a_uno_supervision_lideres(integer);
 --   DROP FUNCTION IF EXISTS public.uno_a_uno_linea_pastor_ajustar(uuid, uuid, boolean);
 --   DROP FUNCTION IF EXISTS public.uno_a_uno_linea_pastor_leer(uuid);
@@ -140,6 +151,13 @@ create table public.uno_a_uno_linea_pastor (
 
 comment on table public.uno_a_uno_linea_pastor is
   'The admin''s adjustments to a pastor''s direct line over the default rule. Read and written only through the uno_a_uno_linea_pastor_* functions.';
+
+-- S13.24: set once by uno_a_uno_crear, never changed afterwards.
+alter table public.uno_a_uno
+  add column por_linea_pastor boolean not null default false;
+
+comment on column public.uno_a_uno.por_linea_pastor is
+  'True when the 1:1 was born only through the pastor line: every context between its leader side and its dirigido side was ''Pastor'' when it was created. Set by uno_a_uno_crear; nothing changes it afterwards.';
 
 alter table public.uno_a_uno_config enable row level security;
 alter table public.uno_a_uno_config_direccion enable row level security;
@@ -242,9 +260,10 @@ revoke all on function public.uno_a_uno_config_leer() from public, anon;
 grant execute on function public.uno_a_uno_config_leer() to authenticated, service_role;
 
 -- p_direcciones = [{"direccion_id": uuid, "dias": 7..365 | null}] replaces
--- every value per dirección: a dirección with dias null or absent from the
--- list goes back to the general value. Everything is checked before anything
--- is written.
+-- the values of the active direcciones: an active dirección with dias null or
+-- absent from the list goes back to the general value. The value of a
+-- dirección that is not active is kept (the admin can neither list nor send
+-- it). Everything is checked before anything is written.
 create or replace function public.uno_a_uno_config_guardar(p_dias integer, p_direcciones jsonb default '[]'::jsonb)
 returns void
 language plpgsql
@@ -314,7 +333,10 @@ begin
   on conflict (id) do update set dias_esperados = excluded.dias_esperados;
 
   delete from public.uno_a_uno_config_direccion cd
-   where cd.direccion_id is not null;
+   using public.dream_team_equipos e
+   where e.id = cd.direccion_id
+     and e.parent_equipo_id is null
+     and e.activo;
 
   insert into public.uno_a_uno_config_direccion (direccion_id, dias_esperados)
   select x.id, x.dias
@@ -324,7 +346,7 @@ end;
 $$;
 
 comment on function public.uno_a_uno_config_guardar(integer, jsonb) is
-  'Admin only: saves the expected days for everybody (7-365) and replaces the values per dirección.';
+  'Admin only: saves the expected days for everybody (7-365) and replaces the values of the active direcciones.';
 
 revoke all on function public.uno_a_uno_config_guardar(integer, jsonb) from public, anon;
 grant execute on function public.uno_a_uno_config_guardar(integer, jsonb) to authenticated, service_role;
@@ -930,13 +952,108 @@ comment on function public.uno_a_uno_linea_pastor_ajustar(uuid, uuid, boolean) i
 revoke all on function public.uno_a_uno_linea_pastor_ajustar(uuid, uuid, boolean) from public, anon;
 grant execute on function public.uno_a_uno_linea_pastor_ajustar(uuid, uuid, boolean) to authenticated, service_role;
 
--- ─── supervision without the 1:1s only the pastor line allows ──────
+-- ─── The origin of a 1:1 ─────────────────────────────────────────────
+-- Latest body (20261201100000_uno_a_uno_acuerdos.sql) with one addition at
+-- the end (S13.24): once the people of the 1:1 are stored, por_linea_pastor is
+-- set when every context that relates its leader side to its dirigido side at
+-- this moment (uno_a_uno_dirigidos_de) is 'Pastor'. Nothing changes it
+-- afterwards: reprogramar, registrar and cancelar do not touch it. Signature,
+-- checks and privileges are the same.
+
+create or replace function public.uno_a_uno_crear(
+  p_lider uuid,
+  p_dirigido uuid,
+  p_estado text,
+  p_fecha_hora timestamptz,
+  p_lugar text,
+  p_resumen text,
+  p_nota_privada text,
+  p_celebracion text default null,
+  p_con_conyuge_lider boolean default true,
+  p_con_conyuge_dirigido boolean default true
+)
+returns uuid
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  v_id uuid;
+  v_lider_conyuge uuid;
+  v_dirigido_conyuge uuid;
+  v_por_linea_pastor boolean;
+begin
+  if p_dirigido is null
+     or not exists (select 1 from public.uno_a_uno_dirigidos_de(p_lider) d where d.usuario_id = p_dirigido) then
+    raise exception 'No lideras a esta persona.' using errcode = '42501';
+  end if;
+
+  insert into public.uno_a_uno (estado, fecha_hora, lugar, resumen, nota_privada, celebracion, creado_por, realizado_en) -- noqa: insert-into
+  values (p_estado, p_fecha_hora, nullif(btrim(p_lugar), ''), p_resumen, nullif(btrim(p_nota_privada), ''),
+          nullif(btrim(p_celebracion), ''), p_lider,
+          case when p_estado = 'realizado' then now() end)
+  returning id into v_id;
+
+  -- A spouse joins only when they share the relationship (T10): the leader's
+  -- spouse when they also lead this dirigido, the dirigido's spouse when the
+  -- leader also leads them. A Matrimonios couple goes together; in a Hombres
+  -- or Mujeres group nobody's spouse is added.
+  v_lider_conyuge := public.talleres_conyuge_unico(p_lider);
+  if v_lider_conyuge is not null
+     and not exists (select 1 from public.uno_a_uno_dirigidos_de(v_lider_conyuge) d where d.usuario_id = p_dirigido) then
+    v_lider_conyuge := null;
+  end if;
+  v_dirigido_conyuge := public.talleres_conyuge_unico(p_dirigido);
+  if v_dirigido_conyuge is not null
+     and not exists (select 1 from public.uno_a_uno_dirigidos_de(p_lider) d where d.usuario_id = v_dirigido_conyuge) then
+    v_dirigido_conyuge := null;
+  end if;
+  -- The caller chose a 1:1 without that spouse (S13.18).
+  if p_con_conyuge_lider is false then
+    v_lider_conyuge := null;
+  end if;
+  if p_con_conyuge_dirigido is false then
+    v_dirigido_conyuge := null;
+  end if;
+
+  insert into public.uno_a_uno_personas (uno_a_uno_id, usuario_id, lado)
+  select v_id, x.usuario_id, x.lado
+  from (values (p_lider, 'lider'),
+               (v_lider_conyuge, 'lider'),
+               (p_dirigido, 'dirigido'),
+               (v_dirigido_conyuge, 'dirigido')) as x(usuario_id, lado)
+  where x.usuario_id is not null
+    and (x.lado = 'lider' or x.usuario_id not in (p_lider, coalesce(v_lider_conyuge, p_lider)))
+  on conflict (uno_a_uno_id, usuario_id) do nothing;
+
+  -- S13.24: born only through the pastor line when every context between a
+  -- leader-side person and a dirigido-side person of this 1:1 is 'Pastor'.
+  select coalesce(bool_and(c.contexto = 'Pastor'), false)
+    into v_por_linea_pastor
+    from public.uno_a_uno_personas pl
+    cross join lateral public.uno_a_uno_dirigidos_de(pl.usuario_id) d
+    join public.uno_a_uno_personas pd
+      on pd.uno_a_uno_id = pl.uno_a_uno_id and pd.lado = 'dirigido' and pd.usuario_id = d.usuario_id
+    cross join lateral unnest(d.contextos) as c(contexto)
+   where pl.uno_a_uno_id = v_id
+     and pl.lado = 'lider';
+  if v_por_linea_pastor then
+    update public.uno_a_uno o
+       set por_linea_pastor = true
+     where o.id = v_id;
+  end if;
+
+  return v_id;
+end;
+$$;
+
+revoke all on function public.uno_a_uno_crear(uuid, uuid, text, timestamptz, text, text, text, text, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.uno_a_uno_crear(uuid, uuid, text, timestamptz, text, text, text, text, boolean, boolean) to service_role;
+
+-- ─── supervision without the 1:1s born through the pastor line ────
 -- Latest body (20261201100000_uno_a_uno_acuerdos.sql) with one exclusion:
--- for a caller who is not admin nor pastor, a 1:1 that holds a 'Pastor' pair
--- (a leader-side person who leads a dirigido-side person through the pastor
--- line) and no other leading pair between its two sides is left out (T13b,
--- decision B). Who leads whom is read once per call, and not at all for admin
--- and pastor. Everything else is the same.
+-- for a caller who is not admin nor pastor, a 1:1 with por_linea_pastor is
+-- left out (T13b, decision B, S13.24). Everything else is the same.
 
 create or replace function public.uno_a_uno_supervision(
   p_desde timestamptz default null,
@@ -969,27 +1086,6 @@ as $$
     cross join lateral public.uno_a_uno_supervisados_de(yo.id) s
     where yo.id is not null
       and not yo.todo
-  ),
-  rel as materialized (
-    select r.lider_id, r.dirigido_id, r.contexto
-    from public.uno_a_uno_relaciones() r
-    where (select y.id is not null and not y.todo from yo y)
-  ),
-  solo_pastor as materialized (
-    select distinct pl.uno_a_uno_id as id
-    from rel r
-    join public.uno_a_uno_personas pl on pl.usuario_id = r.lider_id and pl.lado = 'lider'
-    join public.uno_a_uno_personas pd
-      on pd.uno_a_uno_id = pl.uno_a_uno_id and pd.usuario_id = r.dirigido_id and pd.lado = 'dirigido'
-    where r.contexto = 'Pastor'
-      and not exists (select 1
-                        from public.uno_a_uno_personas l2
-                        join public.uno_a_uno_personas d2
-                          on d2.uno_a_uno_id = l2.uno_a_uno_id and d2.lado = 'dirigido'
-                        join rel r2 on r2.lider_id = l2.usuario_id and r2.dirigido_id = d2.usuario_id
-                       where l2.uno_a_uno_id = pl.uno_a_uno_id
-                         and l2.lado = 'lider'
-                         and r2.contexto <> 'Pastor')
   )
   select o.id,
          o.estado,
@@ -1034,14 +1130,14 @@ as $$
                     where p.uno_a_uno_id = o.id and p.lado = 'lider'))
     and not exists (select 1 from public.uno_a_uno_personas p
                     where p.uno_a_uno_id = o.id and p.usuario_id = yo.id)
-    and (yo.todo or not exists (select 1 from solo_pastor x where x.id = o.id))
+    and (yo.todo or not o.por_linea_pastor)
     and (p_desde is null or o.fecha_hora >= p_desde)
     and (p_hasta is null or o.fecha_hora < p_hasta)
   order by o.fecha_hora desc, o.id;
 $$;
 
 comment on function public.uno_a_uno_supervision(timestamptz, timestamptz) is
-  'The 1:1s of the caller''s chain (admin and pastor: all) with their acuerdos, without nota_privada, without the caller''s own and, for a caller who is not admin nor pastor, without those that exist only through the pastor line.';
+  'The 1:1s of the caller''s chain (admin and pastor: all) with their acuerdos, without nota_privada, without the caller''s own and, for a caller who is not admin nor pastor, without those born only through the pastor line (por_linea_pastor).';
 
 revoke all on function public.uno_a_uno_supervision(timestamptz, timestamptz) from public, anon;
 grant execute on function public.uno_a_uno_supervision(timestamptz, timestamptz) to authenticated, service_role;
@@ -1052,9 +1148,9 @@ grant execute on function public.uno_a_uno_supervision(timestamptz, timestamptz)
 -- and atrasado (no realizado in the last dias_esperados days; never = true)
 -- at the end; the 'Pastor' rows, which only admin and pastor read (anyone
 -- else reads the rows, contextos and dirigidos as before this file); for them
--- the counts also leave out the 1:1s that exist only through the pastor line,
--- the same ones uno_a_uno_supervision leaves out; and rango 0 / rol 'Pastor'
--- for a row that leads through the pastor line.
+-- the counts also leave out the 1:1s with por_linea_pastor, the same ones
+-- uno_a_uno_supervision leaves out; and rango 0 / rol 'Pastor' for a row that
+-- leads through the pastor line.
 
 drop function if exists public.uno_a_uno_supervision_lideres(integer);
 
@@ -1098,32 +1194,9 @@ begin
   v_conyuge := public.talleres_conyuge_unico(v_caller);
 
   return query
-  with rel_todas as materialized (
+  with rel as materialized (
     select r.lider_id, r.dirigido_id, r.contexto from public.uno_a_uno_relaciones() r
-  ),
-  rel as materialized (
-    select r.lider_id, r.dirigido_id, r.contexto from rel_todas r
     where v_todo or r.contexto <> 'Pastor'
-  ),
-  -- As in uno_a_uno_supervision: a 1:1 with a 'Pastor' pair and no other
-  -- leading pair between its two sides, only for a caller who is not admin
-  -- nor pastor.
-  solo_pastor as materialized (
-    select distinct pl.uno_a_uno_id as id
-    from rel_todas r
-    join public.uno_a_uno_personas pl on pl.usuario_id = r.lider_id and pl.lado = 'lider'
-    join public.uno_a_uno_personas pd
-      on pd.uno_a_uno_id = pl.uno_a_uno_id and pd.usuario_id = r.dirigido_id and pd.lado = 'dirigido'
-    where not v_todo
-      and r.contexto = 'Pastor'
-      and not exists (select 1
-                        from public.uno_a_uno_personas l2
-                        join public.uno_a_uno_personas d2
-                          on d2.uno_a_uno_id = l2.uno_a_uno_id and d2.lado = 'dirigido'
-                        join rel_todas r2 on r2.lider_id = l2.usuario_id and r2.dirigido_id = d2.usuario_id
-                       where l2.uno_a_uno_id = pl.uno_a_uno_id
-                         and l2.lado = 'lider'
-                         and r2.contexto <> 'Pastor')
   ),
   quienes as materialized (
     select distinct r.lider_id
@@ -1193,16 +1266,17 @@ begin
     from public.uno_a_uno o
     where exists (select 1 from public.uno_a_uno_personas pe
                    where pe.uno_a_uno_id = o.id and pe.lado = 'lider' and pe.usuario_id = any (p.ids))
-      and not exists (select 1 from solo_pastor x where x.id = o.id)
+      and (v_todo or not o.por_linea_pastor)
   ) st on true
   left join lateral (
     -- The acuerdos of those same 1:1s, each once.
     select count(*) filter (where a.estado = 'pendiente') as pendientes,
            count(*) filter (where a.estado = 'pendiente' and a.fecha_limite < v_hoy) as vencidos
     from public.uno_a_uno_acuerdos a
+    join public.uno_a_uno o on o.id = a.uno_a_uno_id
     where exists (select 1 from public.uno_a_uno_personas pe
                    where pe.uno_a_uno_id = a.uno_a_uno_id and pe.lado = 'lider' and pe.usuario_id = any (p.ids))
-      and not exists (select 1 from solo_pastor x where x.id = a.uno_a_uno_id)
+      and (v_todo or not o.por_linea_pastor)
   ) ac on true
   -- The expected days of the row: the direcciones where its people lead.
   cross join lateral (
