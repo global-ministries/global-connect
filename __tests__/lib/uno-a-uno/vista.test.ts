@@ -11,6 +11,7 @@ import {
   nombresDe,
   opcionesDirigidos,
   parsearLideresSupervision,
+  parsearMisLideres,
   parsearSupervision,
   parsearUnoAUno,
   vistaUnoAUno,
@@ -301,6 +302,38 @@ describe('nombresDe', () => {
 
   it('handles a missing apellido', () => {
     expect(nombresDe([{ id: '1', nombre: 'Ana', apellido: null }])).toBe('Ana')
+  })
+})
+
+// T13d-5 (S13.5, S13.7): who leads the user today, from mis_lideres().
+describe('parsearMisLideres', () => {
+  it('types each leader with their contextos and the spouse who also leads the user', () => {
+    expect(
+      parsearMisLideres([
+        { usuario_id: 'l-1', nombre: 'Ana', apellido: 'Pérez', contextos: ['GDV: Norte'], conyuge_id: 'l-2' },
+        { usuario_id: 'l-2', nombre: 'Beto', apellido: null, contextos: ['GDV: Norte', 'Dream Team: Sonido'], conyuge_id: 'l-1' },
+        { usuario_id: 'l-3', nombre: 'Carla', apellido: 'Díaz', contextos: ['Pastor'], conyuge_id: null },
+      ]),
+    ).toEqual([
+      { id: 'l-1', nombre: 'Ana', apellido: 'Pérez', contextos: ['GDV: Norte'], conyugeId: 'l-2' },
+      { id: 'l-2', nombre: 'Beto', apellido: null, contextos: ['GDV: Norte', 'Dream Team: Sonido'], conyugeId: 'l-1' },
+      { id: 'l-3', nombre: 'Carla', apellido: 'Díaz', contextos: ['Pastor'], conyugeId: null },
+    ])
+  })
+
+  it('drops rows without id or nombre and repeated leaders; malformed contextos and spouse are none', () => {
+    expect(
+      parsearMisLideres([
+        { usuario_id: null, nombre: 'Sin id' },
+        { usuario_id: 'l-9', nombre: 7 },
+        { usuario_id: 'l-1', nombre: 'Ana', apellido: 'Pérez', contextos: 'GDV', conyuge_id: 4 },
+        { usuario_id: 'l-1', nombre: 'Ana otra vez', apellido: null, contextos: [], conyuge_id: null },
+      ]),
+    ).toEqual([{ id: 'l-1', nombre: 'Ana', apellido: 'Pérez', contextos: [], conyugeId: null }])
+  })
+
+  it('returns an empty list for null', () => {
+    expect(parsearMisLideres(null)).toEqual([])
   })
 })
 

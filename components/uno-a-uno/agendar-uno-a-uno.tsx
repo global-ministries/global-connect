@@ -5,7 +5,8 @@
  * 10, 16, 17): a side panel of at least half the screen (a bottom sheet on
  * phones) with «Con quién» (the user's first line; «Otros de tu cadena» is
  * phase 2), «Quiénes participan» when the person is a couple the user leads
- * (S13.18, «en pareja» by default and only sent when changed) and «Cuándo y
+ * or the user's spouse also leads them (S13.18, «De tu lado» and «Con», «en
+ * pareja» by default and each sent only when changed) and «Cuándo y
  * dónde». The parent owns the open state and remounts it on each open, so the
  * fields start empty (or with the person chosen from a row). Submits through
  * agendarUnoAUno, which revalidates /mis-uno-a-uno; a failure shows the
@@ -44,6 +45,7 @@ export function AgendarUnoAUno({ abierto, onAbiertoChange, opciones, lista, pers
     dirigidoId: opcionDePersona(opciones, personaId)?.valor ?? '',
   }))
   const [pareja, setPareja] = useState(EN_PAREJA)
+  const [ladoLider, setLadoLider] = useState(EN_PAREJA)
   const opcion = opciones.find((o) => o.valor === valores.dirigidoId) ?? null
   const puedeEnviar = !pendiente && opcion !== null && citaCompleta(valores)
 
@@ -52,7 +54,7 @@ export function AgendarUnoAUno({ abierto, onAbiertoChange, opciones, lista, pers
     setError(null)
     startTransition(async () => {
       const resultado = await agendarUnoAUno({
-        ...argumentosPareja(opcion, pareja),
+        ...argumentosPareja(opcion, pareja, ladoLider),
         fecha: valores.fecha,
         hora: valores.hora,
         lugar: valores.lugar,
@@ -102,9 +104,12 @@ export function AgendarUnoAUno({ abierto, onAbiertoChange, opciones, lista, pers
           onCambio={(dirigidoId) => {
             setValores({ ...valores, dirigidoId })
             setPareja(EN_PAREJA)
+            setLadoLider(EN_PAREJA)
           }}
         />
-        {opcion ? <CampoPareja opcion={opcion} valor={pareja} onCambio={setPareja} /> : null}
+        {opcion ? (
+          <CampoPareja opcion={opcion} valor={pareja} onCambio={setPareja} valorLider={ladoLider} onCambioLider={setLadoLider} />
+        ) : null}
         <section aria-labelledby={`${formulario}-cuando`} className="grid gap-3">
           <h3 id={`${formulario}-cuando`} className="text-sm font-semibold text-foreground">
             Cuándo y dónde

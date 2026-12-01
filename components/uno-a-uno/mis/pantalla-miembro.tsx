@@ -3,7 +3,9 @@
  * profile 1; design/uno-a-uno-acuerdos/06, 04, 14b): no tabs of their own and
  * no indicators. Próximos and Historial side by side, then their acuerdos
  * separated by each leader (read-only; only the leader side marks them) with
- * how long since the last 1:1 with that leader. Never a resumen, a
+ * how long since the last 1:1 with that leader. Every leader of today
+ * (mis_lideres, T13d-5) shows, also one with no 1:1 yet; before any acuerdo
+ * they are listed under «Quienes te lideran» (14b). Never a resumen, a
  * celebración, a private note or the motivo of a cancelled one, even if a
  * row carried them. Server-safe.
  */
@@ -15,10 +17,10 @@ import { AvatarIniciales } from '@/components/grupos-vida/planner/avatar-inicial
 import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
 import { TarjetaSistema } from '@/components/ui/sistema-diseno'
 import type { Acuerdo } from '@/lib/uno-a-uno/acuerdos'
-import { agruparUnoAUno, nombresDe, type UnoAUno } from '@/lib/uno-a-uno/vista'
+import { agruparUnoAUno, nombresDe, type LiderActual, type UnoAUno } from '@/lib/uno-a-uno/vista'
 
 import { ListaUnoAUno } from '../lista-uno-a-uno'
-import { CLASE_PARES, TarjetaLider } from './lideres'
+import { CLASE_PARES, ListaLideres, TarjetaLider } from './lideres'
 import { fechaDe, fechaLarga, horaDe, lideresDelUsuario, nombreCompleto } from './modelo'
 import { BloqueFecha, EncabezadoSeccion } from './partes'
 
@@ -26,6 +28,8 @@ interface Props {
   readonly yoId: string | null
   readonly lista: readonly UnoAUno[]
   readonly acuerdos: readonly Acuerdo[]
+  /** Who leads the user today (mis_lideres). */
+  readonly misLideres?: readonly LiderActual[]
 }
 
 function Proximo({ u }: { readonly u: UnoAUno }): ReactElement {
@@ -57,10 +61,11 @@ function Proximo({ u }: { readonly u: UnoAUno }): ReactElement {
 
 const CLASE_TARJETA = 'grid content-start gap-2 p-4 md:p-5'
 
-export function PantallaMiembro({ yoId, lista, acuerdos }: Props): ReactElement {
+export function PantallaMiembro({ yoId, lista, acuerdos, misLideres = [] }: Props): ReactElement {
   const { proximos, realizados, cancelados } = agruparUnoAUno(lista)
-  const lideres = lideresDelUsuario(lista, acuerdos)
+  const lideres = lideresDelUsuario(lista, acuerdos, misLideres)
   const conHistorial = realizados.length + cancelados.length > 0
+  const conAcuerdos = lideres.some((l) => l.acuerdos.length > 0)
 
   return (
     <div className="grid gap-6">
@@ -92,7 +97,7 @@ export function PantallaMiembro({ yoId, lista, acuerdos }: Props): ReactElement 
               <ListaUnoAUno lista={lista} etiqueta="Historial" soloLectura visibles={5} />
             </TarjetaSistema>
           </section>
-        ) : lideres.length === 0 ? (
+        ) : !conAcuerdos ? (
           <section aria-labelledby="mis-acuerdos-vacio" className="grid content-start gap-3">
             <EncabezadoSeccion id="mis-acuerdos-vacio" titulo="Tus acuerdos" />
             <TarjetaSistema className={`${CLASE_TARJETA} h-full`}>
@@ -107,7 +112,7 @@ export function PantallaMiembro({ yoId, lista, acuerdos }: Props): ReactElement 
         ) : null}
       </div>
 
-      {lideres.length > 0 ? (
+      {conAcuerdos ? (
         <section aria-labelledby="mis-acuerdos" className="grid gap-3">
           <EncabezadoSeccion id="mis-acuerdos" titulo="Tus acuerdos" pista="Los marca quien lidera el 1 a 1" />
           <div className={CLASE_PARES}>
@@ -115,6 +120,11 @@ export function PantallaMiembro({ yoId, lista, acuerdos }: Props): ReactElement 
               <TarjetaLider key={lider.clave} lider={lider} yoId={yoId} />
             ))}
           </div>
+        </section>
+      ) : lideres.length > 0 ? (
+        <section aria-labelledby="mis-lideres" className="grid gap-3">
+          <EncabezadoSeccion id="mis-lideres" titulo="Quienes te lideran" />
+          <ListaLideres lideres={lideres} />
         </section>
       ) : null}
 

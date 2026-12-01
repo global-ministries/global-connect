@@ -11043,6 +11043,8 @@ export type Database = {
           mi_lado: string
           motivo_descarte: string
           orden: number
+          reabierto_en: string
+          reabierto_por: string
           responsables: Json
           texto: string
           uno_a_uno_id: string
@@ -11051,6 +11053,17 @@ export type Database = {
       }
       mis_dias_esperados: { Args: never; Returns: number }
       mis_dirigidos: {
+        Args: never
+        Returns: {
+          apellido: string
+          contextos: string[]
+          conyuge_id: string
+          conyuge_lider: Json
+          nombre: string
+          usuario_id: string
+        }[]
+      }
+      mis_lideres: {
         Args: never
         Returns: {
           apellido: string
@@ -12586,7 +12599,7 @@ export type Database = {
         }[]
       }
       uno_a_uno_reprogramar: {
-        Args: { p_fecha_hora: string; p_id: string }
+        Args: { p_fecha_hora: string; p_id: string; p_lugar?: string }
         Returns: undefined
       }
       uno_a_uno_supervisados_de: {

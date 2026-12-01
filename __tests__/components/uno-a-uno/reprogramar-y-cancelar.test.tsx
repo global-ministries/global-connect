@@ -62,7 +62,42 @@ describe('ReprogramarUnoAUno', () => {
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-10-22' } })
     fireEvent.click(screen.getByRole('button', { name: /^reprogramar$/i }))
     await waitFor(() => expect(reprogramarMock).toHaveBeenCalledWith({ id: 'u-1', fecha: '2099-10-22', hora: '21:15' }))
+    expect(reprogramarMock.mock.calls[0][0]).not.toHaveProperty('lugar')
     await waitFor(() => expect(onAbiertoChange).toHaveBeenCalledWith(false))
+  })
+
+  // T13d-5 (design 19): the place can change too; it is sent only when it changes.
+  it('starts the place from the current one and sends it only when it changes', async () => {
+    reprogramarMock.mockResolvedValue({ ok: true })
+    abrir()
+    const lugar = screen.getByLabelText('Lugar (opcional)')
+    expect(lugar).toHaveValue('Salón Waumba')
+    expect(lugar).toHaveAttribute('maxLength', '200')
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-10-22' } })
+    fireEvent.change(lugar, { target: { value: '  Oficina de DPS ' } })
+    fireEvent.click(screen.getByRole('button', { name: /^reprogramar$/i }))
+    await waitFor(() =>
+      expect(reprogramarMock).toHaveBeenCalledWith({ id: 'u-1', fecha: '2099-10-22', hora: '21:15', lugar: 'Oficina de DPS' }),
+    )
+  })
+
+  it('sends an empty place to clear it', async () => {
+    reprogramarMock.mockResolvedValue({ ok: true })
+    abrir()
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-10-22' } })
+    fireEvent.change(screen.getByLabelText('Lugar (opcional)'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: /^reprogramar$/i }))
+    await waitFor(() => expect(reprogramarMock).toHaveBeenCalledWith({ id: 'u-1', fecha: '2099-10-22', hora: '21:15', lugar: '' }))
+  })
+
+  it('starts empty for a 1:1 without a place and sends nothing while it stays empty', async () => {
+    reprogramarMock.mockResolvedValue({ ok: true })
+    render(<ReprogramarUnoAUno abierto onAbiertoChange={onAbiertoChange} unoAUno={{ ...AGENDADO, lugar: null }} />)
+    expect(screen.getByLabelText('Lugar (opcional)')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-10-22' } })
+    fireEvent.click(screen.getByRole('button', { name: /^reprogramar$/i }))
+    await waitFor(() => expect(reprogramarMock).toHaveBeenCalledWith({ id: 'u-1', fecha: '2099-10-22', hora: '21:15' }))
+    expect(reprogramarMock.mock.calls[0][0]).not.toHaveProperty('lugar')
   })
 
   it('shows the server message and keeps the new date', async () => {

@@ -459,12 +459,13 @@ $q$, 'TABLE(usuario_id uuid, nombre text, apellido text, contextos text[], dirig
   || 'agendados integer, ultimo_realizado timestamp with time zone, ubicaciones jsonb, pareja jsonb, rango integer, '
   || 'rol text, acuerdos_pendientes integer, acuerdos_vencidos integer, dias_esperados integer, atrasado boolean)');
 
+-- T13d-5 (20261201120000) appends reabierto_en and reabierto_por after editado_por.
 SELECT pg_temp.assert_eq('P: mis_acuerdos returns the contract columns', $q$
   SELECT pg_get_function_result('public.mis_acuerdos()'::regprocedure)
 $q$, 'TABLE(id uuid, uno_a_uno_id uuid, fecha_hora timestamp with time zone, mi_lado text, lideres jsonb, '
   || 'dirigidos jsonb, orden integer, texto text, responsables jsonb, fecha_limite date, estado text, vencido boolean, '
   || 'editado_en timestamp with time zone, cumplido_en timestamp with time zone, descartado_en timestamp with time zone, '
-  || 'motivo_descarte text, editado_por uuid)');
+  || 'motivo_descarte text, editado_por uuid, reabierto_en timestamp with time zone, reabierto_por uuid)');
 
 SELECT pg_temp.assert_eq('P: anon / authenticated hold no privilege on uno_a_uno_acuerdos; service_role does', $q$
   SELECT string_agg(r || '=' ||

@@ -109,6 +109,33 @@ describe('parsearAcuerdos', () => {
   })
 })
 
+// T13d-5 (S13.2): «reabierto · quién · cuándo», read by both sides like editado.
+describe('parsearAcuerdos — reabierto (T13d-5)', () => {
+  it('reads who reopened an acuerdo and when, on either side', () => {
+    const [lider, dirigido] = parsearAcuerdos([
+      fila({ reabierto_en: '2026-12-01T14:00:00Z', reabierto_por: 'l-2' }),
+      fila({ id: 'a-2', mi_lado: 'dirigido', reabierto_en: '2026-12-01T14:00:00Z', reabierto_por: 'l-2' }),
+    ])
+    expect([lider.reabiertoEn, lider.reabiertoPor]).toEqual(['2026-12-01T14:00:00Z', 'l-2'])
+    expect([dirigido.reabiertoEn, dirigido.reabiertoPor]).toEqual(['2026-12-01T14:00:00Z', 'l-2'])
+  })
+
+  it('reads a never reopened acuerdo as null and malformed values as null', () => {
+    const [nunca, raro] = parsearAcuerdos([
+      fila({ reabierto_en: null, reabierto_por: null }),
+      fila({ id: 'a-2', reabierto_en: 5, reabierto_por: {} }),
+    ])
+    expect([nunca.reabiertoEn, nunca.reabiertoPor]).toEqual([null, null])
+    expect([raro.reabiertoEn, raro.reabiertoPor]).toEqual([null, null])
+  })
+
+  it('leaves a row without the columns as before', () => {
+    const [a] = parsearAcuerdos([fila({})])
+    expect(a).not.toHaveProperty('reabiertoEn')
+    expect(a).not.toHaveProperty('reabiertoPor')
+  })
+})
+
 describe('contarAcuerdos', () => {
   it('counts total, pendientes (vencidos included), vencidos, cumplidos and descartados', () => {
     const lista = parsearAcuerdos([

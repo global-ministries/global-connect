@@ -13,6 +13,7 @@ import {
   entero,
   nombresDe,
   personas,
+  siViene,
   texto,
   type EstadoAcuerdo,
   type LadoUnoAUno,
@@ -43,6 +44,12 @@ export interface Acuerdo {
   readonly cumplidoEn: string | null
   readonly descartadoEn: string | null
   readonly motivoDescarte: string | null
+  /**
+   * «Reabierto» with who and when, visible to both sides (S13.2; T13d-5,
+   * 20261201120000_uno_a_uno_cierres.sql). Absent when the row does not carry it.
+   */
+  readonly reabiertoEn?: string | null
+  readonly reabiertoPor?: string | null
 }
 
 /** Typed acuerdos from mis_acuerdos(), in its order; rows missing what identifies them are dropped. */
@@ -75,6 +82,8 @@ export function parsearAcuerdos(rows: readonly Record<string, unknown>[] | null 
       cumplidoEn: texto(row.cumplido_en),
       descartadoEn: texto(row.descartado_en),
       motivoDescarte: texto(row.motivo_descarte),
+      ...siViene(row, 'reabierto_en', 'reabiertoEn', () => texto(row.reabierto_en)),
+      ...siViene(row, 'reabierto_por', 'reabiertoPor', () => texto(row.reabierto_por)),
     })
   }
   return result

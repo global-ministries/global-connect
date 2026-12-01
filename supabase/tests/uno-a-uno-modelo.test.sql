@@ -372,7 +372,8 @@ INSERT INTO t_u1_funciones (firma, esperado) VALUES
   ('public.uno_a_uno_agendar(uuid,timestamp with time zone,text,boolean,boolean)', 'false/true/true'),
   ('public.uno_a_uno_registrar_sin_agenda(uuid,timestamp with time zone,text,text,text,text,jsonb,boolean,boolean)', 'false/true/true'),
   ('public.uno_a_uno_registrar(uuid,text,text,timestamp with time zone,text,jsonb)', 'false/true/true'),
-  ('public.uno_a_uno_reprogramar(uuid,timestamp with time zone)', 'false/true/true'),
+  -- T13d-5 (20261201120000): reprogramar takes p_lugar.
+  ('public.uno_a_uno_reprogramar(uuid,timestamp with time zone,text)', 'false/true/true'),
   ('public.uno_a_uno_cancelar(uuid,text)', 'false/true/true'),
   ('public.mis_uno_a_uno(timestamp with time zone,timestamp with time zone)', 'false/true/true'),
   -- T7 (20261024120000) and T9 (20261024140000): supervision.

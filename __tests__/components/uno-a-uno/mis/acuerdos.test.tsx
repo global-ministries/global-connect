@@ -152,6 +152,46 @@ describe('ListaAcuerdos — leader side (S13.2, S13.19)', () => {
     lider([acuerdo({ editadoEn: '2026-11-30T15:00:00Z', editadoPor: 'yo' })])
     expect(screen.getByText('editado · tú · 30 nov')).toBeInTheDocument()
   })
+
+  // T13d-5 (S13.2; design 18): «reabierto · quién · cuándo», next to «editado».
+  it('marks a reopened acuerdo with who and when', () => {
+    lider([acuerdo({ reabiertoEn: '2026-12-01T14:00:00Z', reabiertoPor: 'yo' })])
+    expect(screen.getByText('reabierto · tú · 1 dic')).toBeInTheDocument()
+  })
+
+  it('shows no reabierto mark on an acuerdo never reopened', () => {
+    lider([acuerdo({ reabiertoEn: null, reabiertoPor: null })])
+    expect(screen.queryByText(/reabierto/)).not.toBeInTheDocument()
+  })
+})
+
+// T13d-5: people carry usuarios.id, so «Tú» needs the caller's usuarios.id, not the auth uid.
+describe('ListaAcuerdos — who is «Tú»', () => {
+  const YO_INTERNO = { id: 'usuario-7', nombre: 'Rosaura', apellido: 'Afonso' }
+
+  function lista(yoId: string) {
+    render(
+      <ListaAcuerdos
+        acuerdos={[acuerdo({ miLado: 'dirigido', dirigidos: [YO_INTERNO], responsables: [YO_INTERNO] })]}
+        yoId={yoId}
+        editable={false}
+        etiqueta="Acuerdos con María Laura"
+        vacio="Sin pendientes."
+      />,
+    )
+  }
+
+  it('resolves «Tú» with the internal id', () => {
+    lista('usuario-7')
+    expect(screen.getByText('Tú')).toBeInTheDocument()
+    expect(screen.queryByText('Rosaura Afonso')).not.toBeInTheDocument()
+  })
+
+  it('does not take an auth uid for the user', () => {
+    lista('auth-uid-7')
+    expect(screen.queryByText('Tú')).not.toBeInTheDocument()
+    expect(screen.getByText('Rosaura Afonso')).toBeInTheDocument()
+  })
 })
 
 describe('ListaAcuerdos — dirigido side (S13.3, read-only)', () => {
@@ -161,6 +201,7 @@ describe('ListaAcuerdos — dirigido side (S13.3, read-only)', () => {
         acuerdos={[
           acuerdo({ miLado: 'dirigido', responsables: [ROSA], editadoEn: '2026-11-30T15:00:00Z', editadoPor: 'yo' }),
           acuerdo({ id: 'a-2', miLado: 'dirigido', estado: 'cumplido', cumplidoEn: '2026-11-20T15:00:00Z' }),
+          acuerdo({ id: 'a-3', miLado: 'dirigido', texto: 'Hacer 1 a 1 con Miguel', responsables: [], reabiertoEn: '2026-12-01T14:00:00Z', reabiertoPor: 'yo' }),
         ]}
         yoId="d-1"
         editable={false}
@@ -170,6 +211,7 @@ describe('ListaAcuerdos — dirigido side (S13.3, read-only)', () => {
     )
     expect(screen.getByText('Tú')).toBeInTheDocument()
     expect(screen.getByText('editado · María Laura · 30 nov')).toBeInTheDocument()
+    expect(screen.getByText('reabierto · María Laura · 1 dic')).toBeInTheDocument()
     expect(screen.getByText('Cumplido el 20 nov')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Editar|Descartar|Reabrir/ })).not.toBeInTheDocument()

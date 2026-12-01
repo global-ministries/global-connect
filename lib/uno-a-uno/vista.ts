@@ -8,8 +8,9 @@
  * days and atrasado of uno_a_uno_supervision_lideres
  * (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql);
  * each one is absent when the row does not carry it, so a row from before
- * those migrations parses as it did. Pure, so the page and the tests share
- * them.
+ * those migrations parses as it did. T13d-5: who leads the user today
+ * (mis_lideres, 20261201120000_uno_a_uno_cierres.sql). Pure, so the page and
+ * the tests share them.
  */
 
 export type EstadoUnoAUno = 'agendado' | 'realizado' | 'cancelado'
@@ -131,6 +132,19 @@ export interface DirigidoFila {
   readonly apellido: string | null
   readonly conyuge_id: string | null
   readonly contextos: readonly string[] | null
+  /**
+   * T13d-5 (S13.18): {id, nombre, apellido} of the user's own spouse when that
+   * spouse also leads this person (they join the leader side by default).
+   */
+  readonly conyuge_lider?: unknown
+}
+
+/** One leader of the user today (mis_lideres, T13d-5). */
+export interface LiderActual extends PersonaUnoAUno {
+  /** What they lead the user by, e.g. "GDV: Norte". */
+  readonly contextos: readonly string[]
+  /** Their spouse when that spouse also leads the user (a couple shows together). */
+  readonly conyugeId: string | null
 }
 
 export interface OpcionDirigido {
@@ -151,7 +165,7 @@ export function entero(value: unknown): number {
 }
 
 /** The `campo` key with `valor`, or nothing when the row does not carry the column. */
-function siViene<K extends string, V>(row: Record<string, unknown>, columna: string, campo: K, valor: () => V) {
+export function siViene<K extends string, V>(row: Record<string, unknown>, columna: string, campo: K, valor: () => V) {
   return row[columna] === undefined ? {} : ({ [campo]: valor() } as { [P in K]: V })
 }
 
@@ -302,6 +316,20 @@ export function parsearLideresSupervision(
       ),
       ...siViene(row, 'atrasado', 'atrasado', () => row.atrasado === true),
     })
+  }
+  return result
+}
+
+/** Typed leaders from mis_lideres(), in its order; rows without id or nombre and repeated ids are dropped. */
+export function parsearMisLideres(rows: readonly Record<string, unknown>[] | null | undefined): LiderActual[] {
+  const vistos = new Set<string>()
+  const result: LiderActual[] = []
+  for (const row of rows ?? []) {
+    const id = texto(row.usuario_id)
+    const nombre = texto(row.nombre)
+    if (!id || !nombre || vistos.has(id)) continue
+    vistos.add(id)
+    result.push({ id, nombre, apellido: texto(row.apellido), contextos: textos(row.contextos), conyugeId: texto(row.conyuge_id) })
   }
   return result
 }

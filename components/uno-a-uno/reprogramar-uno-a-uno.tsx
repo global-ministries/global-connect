@@ -4,9 +4,10 @@
  * «Reprogramar» a scheduled 1:1 (odd/tasks/uno-a-uno.md, T4; T13d-2,
  * design/uno-a-uno-acuerdos/19): a side panel of at least half the screen (a
  * bottom sheet on phones) with the current date struck through, the new
- * Caracas date and time (starting from the current ones) and what happens to
- * the reminder. The database requires a future date and resets the reminder.
- * The place cannot change here: reprogramarUnoAUno only moves the date.
+ * Caracas date and time (starting from the current ones), the place (starting
+ * from the current one; sent only when it changes, blank clears it, T13d-5)
+ * and what happens to the reminder. The database requires a future date and
+ * resets the reminder.
  */
 
 import { useId, useState, useTransition, type ReactElement } from 'react'
@@ -15,6 +16,7 @@ import { BellRing, CalendarClock } from 'lucide-react'
 import { DetalleResponsivo } from '@/components/ui/detalle-responsivo'
 import { BotonSistema, InputSistema } from '@/components/ui/sistema-diseno'
 import { reprogramarUnoAUno } from '@/app/(auth)/mis-uno-a-uno/actions'
+import { LIMITES_UNO_A_UNO } from '@/lib/uno-a-uno/errores'
 import { hoyEnCaracas, partesEnCaracas } from '@/lib/uno-a-uno/fecha'
 import { nombresDe, type UnoAUno } from '@/lib/uno-a-uno/vista'
 
@@ -33,6 +35,7 @@ export function ReprogramarUnoAUno({ abierto, onAbiertoChange, unoAUno }: Props)
   const [hoy] = useState(() => hoyEnCaracas())
   const [fecha, setFecha] = useState(() => partesEnCaracas(unoAUno.fechaHora).fecha)
   const [hora, setHora] = useState(() => partesEnCaracas(unoAUno.fechaHora).hora)
+  const [lugar, setLugar] = useState(unoAUno.lugar ?? '')
   const otros = unirConY(unoAUno.dirigidos.map(primerNombre))
   const pendientes = unoAUno.acuerdosPendientes ?? 0
   const puedeEnviar = !pendiente && fecha !== '' && hora !== ''
@@ -41,7 +44,13 @@ export function ReprogramarUnoAUno({ abierto, onAbiertoChange, unoAUno }: Props)
     if (!puedeEnviar) return
     setError(null)
     startTransition(async () => {
-      const resultado = await reprogramarUnoAUno({ id: unoAUno.id, fecha, hora })
+      const nuevoLugar = lugar.trim()
+      const resultado = await reprogramarUnoAUno({
+        id: unoAUno.id,
+        fecha,
+        hora,
+        ...(nuevoLugar === (unoAUno.lugar ?? '').trim() ? {} : { lugar: nuevoLugar }),
+      })
       if (resultado.ok) onAbiertoChange(false)
       else setError(resultado.message)
     })
@@ -90,6 +99,12 @@ export function ReprogramarUnoAUno({ abierto, onAbiertoChange, unoAUno }: Props)
             <InputSistema label="Fecha" type="date" min={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} />
             <InputSistema label="Hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
           </div>
+          <InputSistema
+            label="Lugar (opcional)"
+            value={lugar}
+            maxLength={LIMITES_UNO_A_UNO.lugar}
+            onChange={(e) => setLugar(e.target.value)}
+          />
         </section>
         <div className="flex gap-3 rounded-xl border border-info/30 bg-info/5 p-3 text-sm">
           <BellRing aria-hidden className="mt-0.5 size-4 shrink-0 text-info-text" />

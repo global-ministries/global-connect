@@ -6,13 +6,14 @@
  */
 
 import type { Acuerdo } from '@/lib/uno-a-uno/acuerdos'
-import type { PersonaUnoAUno, UnoAUno } from '@/lib/uno-a-uno/vista'
+import type { LiderActual, PersonaUnoAUno, UnoAUno } from '@/lib/uno-a-uno/vista'
 import {
   fechaCorta,
   hora12,
   lideresDelUsuario,
   lineaFechaLimite,
   lineaTiempoConLider,
+  marcaReabierto,
   masTiempoSinUnoAUno,
   metricasLider,
   opcionDePersona,
@@ -154,13 +155,88 @@ describe('lideresDelUsuario (S13.5)', () => {
       uno({ id: 'm1', miLado: 'dirigido', lideres: [ISAAC], dirigidos: [YO], fechaHora: '2026-11-18T20:00:00Z' }),
       uno({ id: 'm2', estado: 'agendado', miLado: 'dirigido', lideres: [MIGUEL], dirigidos: [YO] }),
     ]
-    const lideres = lideresDelUsuario(lista, ACUERDOS, AHORA)
+    const lideres = lideresDelUsuario(lista, ACUERDOS, [], AHORA)
     expect(lideres.map((l) => [l.clave, l.dias, l.acuerdos.map((a) => a.id)])).toEqual([
       ['l-9', 13, ['a6']],
       ['d-3', null, []],
     ])
     expect(lineaTiempoConLider(lideres[0])).toBe('Llevas 13 días sin 1 a 1 con Isaac')
     expect(lineaTiempoConLider(lideres[1])).toBe('Aún no has tenido 1 a 1 con Miguel')
+  })
+})
+
+// T13d-5 (S13.5, S13.23): every current leader (mis_lideres), also with no 1:1 yet.
+describe('lideresDelUsuario with today’s leaders (T13d-5)', () => {
+  const ANA: PersonaUnoAUno = { id: 'l-1', nombre: 'Ana', apellido: 'Pérez' }
+  const ACTUALES: LiderActual[] = [
+    { ...ANA, contextos: ['GDV: Norte'], conyugeId: 'l-2' },
+    { id: 'l-2', nombre: 'Beto', apellido: 'Rojas', contextos: ['GDV: Norte'], conyugeId: 'l-1' },
+    { id: 'l-5', nombre: 'Carla', apellido: 'Díaz', contextos: ['Pastor'], conyugeId: null },
+    { ...ISAAC, contextos: ['Dream Team: Experiencia'], conyugeId: null },
+  ]
+  const lista = [
+    uno({ id: 'm1', miLado: 'dirigido', lideres: [ISAAC], dirigidos: [YO], fechaHora: '2026-11-18T20:00:00Z' }),
+    // Only Ana took part: it still is a 1:1 with the couple that leads the user.
+    uno({ id: 'm3', miLado: 'dirigido', lideres: [ANA], dirigidos: [YO], fechaHora: '2026-11-26T20:00:00Z' }),
+    // Miguel no longer leads the user: his card stays, without contexts.
+    uno({ id: 'm4', miLado: 'dirigido', lideres: [MIGUEL], dirigidos: [YO], fechaHora: '2026-10-01T20:00:00Z' }),
+  ]
+  const acuerdos = [
+    ...ACUERDOS,
+    acuerdo({ id: 'a7', miLado: 'dirigido', lideres: [ANA], dirigidos: [YO], unoAUnoId: 'm3' }),
+  ]
+
+  it('lists every current leader, a couple once, with their contexts, days and acuerdos', () => {
+    const lideres = lideresDelUsuario(lista, acuerdos, ACTUALES, AHORA)
+    expect(lideres.map((l) => [l.clave, l.personas.map((p) => p.id), l.contextos, l.dias, l.acuerdos.map((a) => a.id)])).toEqual([
+      ['l-1,l-2', ['l-1', 'l-2'], ['GDV: Norte'], 5, ['a7']],
+      ['l-5', ['l-5'], ['Pastor'], null, []],
+      ['l-9', ['l-9'], ['Dream Team: Experiencia'], 13, ['a6']],
+      ['d-3', ['d-3'], [], 61, []],
+    ])
+    expect(lineaTiempoConLider(lideres[0])).toBe('Llevas 5 días sin 1 a 1 con Ana y Beto')
+    expect(lineaTiempoConLider(lideres[1])).toBe('Aún no has tenido 1 a 1 con Carla')
+  })
+
+  it('shows current leaders even without any 1:1 (14b)', () => {
+    expect(lideresDelUsuario([], [], ACTUALES.slice(2), AHORA).map((l) => [l.clave, l.dias, l.acuerdos.length])).toEqual([
+      ['l-5', null, 0],
+      ['l-9', null, 0],
+    ])
+  })
+
+  it('counts today’s leaders in the member summary', () => {
+    expect(resumenMiembro([], [], ACTUALES)).toEqual({ lideres: 4, proximo: null, pendientes: 0 })
+  })
+})
+
+describe('the caller’s spouse in the first line (T13d-5, S13.18)', () => {
+  it('reads conyuge_lider as a person, or none when absent or malformed', () => {
+    const BLANCA = { id: 'yo-c', nombre: 'Blanca Raquel', apellido: 'Rojas' }
+    const linea = personasPrimeraLinea([
+      { usuario_id: 'd-1', nombre: 'Rosaura', apellido: 'Afonso', conyuge_id: null, contextos: [], conyuge_lider: BLANCA },
+      { usuario_id: 'd-2', nombre: 'Engels', apellido: null, conyuge_id: null, contextos: [], conyuge_lider: null },
+      { usuario_id: 'd-3', nombre: 'Miguel', apellido: null, conyuge_id: null, contextos: [], conyuge_lider: { nombre: 'sin id' } },
+      { usuario_id: 'd-4', nombre: 'Kelly', apellido: null, conyuge_id: null, contextos: [] },
+    ])
+    expect(linea.map((p) => p.conyugeLider)).toEqual([BLANCA, null, null, null])
+  })
+})
+
+describe('marcaReabierto (T13d-5, S13.2)', () => {
+  it('says who reopened it and when, «tú» for the user', () => {
+    expect(marcaReabierto(acuerdo({ reabiertoEn: '2026-12-01T14:00:00Z', reabiertoPor: 'yo' }), 'yo')).toBe('reabierto · tú · 1 dic')
+    expect(
+      marcaReabierto(
+        acuerdo({ miLado: 'dirigido', lideres: [ISAAC], dirigidos: [YO], reabiertoEn: '2026-11-30T14:00:00Z', reabiertoPor: 'l-9' }),
+        'yo',
+      ),
+    ).toBe('reabierto · Isaac · 30 nov')
+  })
+
+  it('is nothing for an acuerdo never reopened', () => {
+    expect(marcaReabierto(acuerdo({}), 'yo')).toBeNull()
+    expect(marcaReabierto(acuerdo({ reabiertoEn: null, reabiertoPor: null }), 'yo')).toBeNull()
   })
 })
 

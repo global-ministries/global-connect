@@ -6,7 +6,8 @@
  * and «Descartados · n» folded below. The leader side ticks one as cumplido
  * (unticking reopens it), edits it in the same row («editado · quién ·
  * cuándo» for both sides), discards it with an optional motivo after a
- * confirmation and reopens a descartado. The dirigido side sees the same
+ * confirmation and reopens a descartado («reabierto · quién · cuándo» for
+ * both sides, T13d-5). The dirigido side sees the same
  * marks without any control. Each action shows the server's message and keeps
  * what the user typed when it fails; a success refreshes the page data
  * (the actions revalidate /mis-uno-a-uno).
@@ -32,6 +33,7 @@ import {
   lineaCierre,
   lineaFechaLimite,
   marcaEditado,
+  marcaReabierto,
   nombreCompleto,
   opcionesResponsable,
   primerNombre,
@@ -203,6 +205,16 @@ function DialogoDescartar({ acuerdo, yoId, abierto, onCerrar }: DescartarProps):
   )
 }
 
+/** «editado · quién · cuándo», «reabierto · quién · cuándo» (design 18), the same for both sides. */
+function Marca({ icono: Icono, texto }: { readonly icono: typeof Pencil; readonly texto: string }): ReactElement {
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground italic">
+      <Icono aria-hidden className="size-3.5 shrink-0" />
+      {texto}
+    </span>
+  )
+}
+
 const TONO_FECHA = {
   vencido: 'text-danger-text',
   pronto: 'text-warning-text',
@@ -238,6 +250,7 @@ export function ItemAcuerdo({ acuerdo, yoId, editable, compacto = false }: ItemA
   const [pendiente, startTransition] = useTransition()
   const hoy = hoyEnCaracas()
   const editado = marcaEditado(acuerdo, yoId)
+  const reabierto = marcaReabierto(acuerdo, yoId)
   const cierre = lineaCierre(acuerdo)
 
   function marcar(estado: EstadoAcuerdo): void {
@@ -299,7 +312,8 @@ export function ItemAcuerdo({ acuerdo, yoId, editable, compacto = false }: ItemA
             : null}
           <LineaFecha acuerdo={acuerdo} hoy={hoy} />
           {cierre ? <span className="text-xs text-muted-foreground">{cierre}</span> : null}
-          {editado ? <span className="text-xs text-muted-foreground italic">{editado}</span> : null}
+          {editado ? <Marca icono={Pencil} texto={editado} /> : null}
+          {reabierto ? <Marca icono={RotateCcw} texto={reabierto} /> : null}
         </div>
         {acuerdo.estado === 'descartado' && acuerdo.motivoDescarte ? (
           <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{`Motivo: ${acuerdo.motivoDescarte}`}</p>

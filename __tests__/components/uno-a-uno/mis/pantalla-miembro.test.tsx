@@ -19,7 +19,7 @@ import { sumarDias } from '@/components/uno-a-uno/mis/modelo'
 import { PantallaMiembro } from '@/components/uno-a-uno/mis/pantalla-miembro'
 import type { Acuerdo } from '@/lib/uno-a-uno/acuerdos'
 import { fechaHoraCaracasAIso, hoyEnCaracas } from '@/lib/uno-a-uno/fecha'
-import type { PersonaUnoAUno, UnoAUno } from '@/lib/uno-a-uno/vista'
+import type { LiderActual, PersonaUnoAUno, UnoAUno } from '@/lib/uno-a-uno/vista'
 
 const HOY = hoyEnCaracas()
 const enDias = (dias: number): string => fechaHoraCaracasAIso(sumarDias(HOY, dias), '19:30') as string
@@ -104,7 +104,9 @@ describe('PantallaMiembro (S13.7 profile 1)', () => {
     expect(region).toHaveTextContent('Llevas 11 días sin 1 a 1 con Daniel')
     expect(region).toHaveTextContent('Llevas 2 días sin 1 a 1 con María Laura')
     expect(region).toHaveTextContent('Aún no has tenido 1 a 1 con Carlos')
-    expect(region).toHaveTextContent('Sin acuerdos pendientes con Carlos.')
+    // T13d-5 (design 06): a leader without acuerdos shows no list.
+    expect(region).not.toHaveTextContent('Sin acuerdos pendientes con Carlos.')
+    expect(within(region).queryByRole('list', { name: 'Acuerdos con Carlos Pérez' })).not.toBeInTheDocument()
     expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
     expect(within(region).queryByRole('button')).not.toBeInTheDocument()
   })
@@ -116,6 +118,60 @@ describe('PantallaMiembro (S13.7 profile 1)', () => {
     expect(
       screen.getByText(/El resumen y las notas de tus líderes no se muestran aquí\./),
     ).toBeInTheDocument()
+  })
+
+  // T13d-5 (S13.5, S13.23; design 06): every current leader, with what they lead.
+  it('lists every current leader in «Tus acuerdos», also one without a 1:1 yet, with their contexts', () => {
+    const ROSAURA: LiderActual = { id: 'l-4', nombre: 'Rosaura', apellido: 'Afonso', contextos: ['Dream Team: DPS'], conyugeId: null }
+    const actuales: LiderActual[] = [
+      { ...DANIEL, contextos: ['Dream Team: Producción Técnica'], conyugeId: null },
+      { ...CARLOS, contextos: ['GDV: Hombres de 26 a 35 - 3'], conyugeId: null },
+      ROSAURA,
+    ]
+    render(<PantallaMiembro yoId="yo" lista={LISTA} acuerdos={ACUERDOS} misLideres={actuales} />)
+    const region = screen.getByRole('region', { name: 'Tus acuerdos' })
+    expect(region).toHaveTextContent('Dream Team: Producción Técnica')
+    expect(region).toHaveTextContent('GDV: Hombres de 26 a 35 - 3')
+    expect(region).toHaveTextContent('Rosaura Afonso')
+    expect(region).toHaveTextContent('Aún no has tenido 1 a 1 con Rosaura')
+  })
+
+  it('member with leaders and no 1:1 yet: lists them under «Quienes te lideran» (14b)', () => {
+    const actuales: LiderActual[] = [
+      { ...DANIEL, contextos: ['Dream Team: Producción Técnica'], conyugeId: null },
+      { id: 'l-5', nombre: 'Yohana', apellido: 'Pérez', contextos: ['GDV: Barquisimeto Mujeres +36 - 2'], conyugeId: null },
+    ]
+    render(<PantallaMiembro yoId="yo" lista={[]} acuerdos={[]} misLideres={actuales} />)
+    expect(screen.getByText('Nadie te ha agendado un 1 a 1 todavía')).toBeInTheDocument()
+    expect(screen.getByText('Sin acuerdos todavía')).toBeInTheDocument()
+    const lista = screen.getByRole('list', { name: 'Quienes te lideran' })
+    const filas = within(lista).getAllByRole('listitem')
+    expect(filas).toHaveLength(2)
+    expect(filas[0]).toHaveTextContent('Daniel Herrera')
+    expect(filas[0]).toHaveTextContent('Dream Team: Producción Técnica')
+    expect(filas[0]).toHaveTextContent('Aún no has tenido 1 a 1 con Daniel')
+    expect(filas[1]).toHaveTextContent('Aún no has tenido 1 a 1 con Yohana')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows a couple who leads together once', () => {
+    const ANA: PersonaUnoAUno = { id: 'l-6', nombre: 'Ana', apellido: 'Torres' }
+    const BETO: PersonaUnoAUno = { id: 'l-7', nombre: 'Beto', apellido: 'Torres' }
+    render(
+      <PantallaMiembro
+        yoId="yo"
+        lista={[]}
+        acuerdos={[]}
+        misLideres={[
+          { ...ANA, contextos: ['GDV: Matrimonios'], conyugeId: 'l-7' },
+          { ...BETO, contextos: ['GDV: Matrimonios'], conyugeId: 'l-6' },
+        ]}
+      />,
+    )
+    const filas = within(screen.getByRole('list', { name: 'Quienes te lideran' })).getAllByRole('listitem')
+    expect(filas).toHaveLength(1)
+    expect(filas[0]).toHaveTextContent('Ana Torres y Beto Torres')
+    expect(filas[0]).toHaveTextContent('Aún no has tenido 1 a 1 con Ana y Beto')
   })
 
   it('first use: says who schedules it and where the acuerdos will show (14b)', () => {

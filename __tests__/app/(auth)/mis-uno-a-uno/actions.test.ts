@@ -217,6 +217,41 @@ describe('happy path', () => {
     expect(revalidatePathMock).toHaveBeenCalledWith('/mis-uno-a-uno')
   })
 
+  // T13d-5 (design 19): the optional place of reprogramar.
+  it('reprogramarUnoAUno sends a new place trimmed, an empty one to clear it, and none to keep it', async () => {
+    const { rpc } = setup({ rpcResult: { data: null, error: null } })
+    await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00', lugar: '  Oficina de DPS ' })
+    expect(rpc).toHaveBeenLastCalledWith('uno_a_uno_reprogramar', {
+      p_id: UNO,
+      p_fecha_hora: '2026-10-21T10:00:00-04:00',
+      p_lugar: 'Oficina de DPS',
+    })
+    await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00', lugar: '   ' })
+    expect(rpc.mock.calls[1][1]).toEqual({ p_id: UNO, p_fecha_hora: '2026-10-21T10:00:00-04:00', p_lugar: '' })
+    await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00', lugar: null })
+    await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00' })
+    for (const [, args] of rpc.mock.calls.slice(2)) {
+      expect(JSON.stringify(args)).not.toContain('p_lugar')
+    }
+  })
+
+  it('reprogramarUnoAUno takes a place of 200 characters and rejects 201 without calling the database', async () => {
+    const { rpc } = setup({ rpcResult: { data: null, error: null } })
+    expect(await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00', lugar: 'a'.repeat(200) })).toEqual({ ok: true })
+    rpc.mockClear()
+    expect(await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00', lugar: 'a'.repeat(201) })).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message: 'El lugar admite hasta 200 caracteres.',
+    })
+    expect(await reprogramarUnoAUno({ id: UNO, fecha: '2026-10-21', hora: '10:00', lugar: 5 as unknown as string })).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message: 'El lugar no es válido.',
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it('cancelarUnoAUno sends the motivo, or null when blank', async () => {
     const { rpc } = setup({ rpcResult: { data: null, error: null } })
     expect(await cancelarUnoAUno({ id: UNO, motivo: ' Viaje ' })).toEqual({ ok: true })

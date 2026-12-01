@@ -66,7 +66,8 @@ const migratedToDesignSystem = [
   'app/talleres/reservar/**',
   'app/(auth)/talleres/**',
   'components/talleres/**',
-  // Uno a uno › Mis 1 a 1 (T13d-2 of odd/tasks/uno-a-uno.md); the Supervisión components migrate in T13d-3.
+  // Uno a uno › Mis 1 a 1 (T13d-2 of odd/tasks/uno-a-uno.md), Supervisión (T13d-3) and the admin
+  // configuration (T13d-4).
   'app/(auth)/mis-uno-a-uno/**',
   'components/uno-a-uno/mis/**',
   'components/uno-a-uno/agendar-uno-a-uno.tsx',
@@ -77,6 +78,14 @@ const migratedToDesignSystem = [
   'components/uno-a-uno/campos-cita.tsx',
   'components/uno-a-uno/detalles-uno-a-uno.tsx',
   'components/uno-a-uno/pestanas-uno-a-uno.tsx',
+  'components/uno-a-uno/supervision-uno-a-uno.tsx',
+  'components/uno-a-uno/lideres-supervision.tsx',
+  'components/uno-a-uno/tabla-lideres.tsx',
+  'components/uno-a-uno/filtros-lideres.tsx',
+  'components/uno-a-uno/recientes-supervision.tsx',
+  'components/uno-a-uno/supervision/**',
+  'app/(auth)/admin/uno-a-uno/**',
+  'components/uno-a-uno/configuracion/**',
 ]
 
 const legacyUiImports = {

@@ -218,6 +218,31 @@ describe('PantallaLider — acuerdos (S13.2, S13.4)', () => {
     expect(region).toHaveTextContent('Enviar la estructura de Experiencia')
     expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
   })
+
+  // T13d-5 (S13.5, S13.23): every current leader from mis_lideres, also with no 1:1 yet.
+  it('lists under «Quienes te lideran» a current leader with no 1:1 yet', () => {
+    render(
+      <ProveedorAcciones yoId="yo" lista={LISTA} acuerdos={ACUERDOS} opciones={opcionesPersonas(LINEA)}>
+        <PantallaLider
+          yoId="yo"
+          lista={LISTA}
+          acuerdos={ACUERDOS}
+          linea={LINEA}
+          diasEsperados={30}
+          inicial={ESTADO_URL_VACIO}
+          misLideres={[
+            { ...ISAAC, contextos: ['Dream Team: Experiencia'], conyugeId: null },
+            { id: 'l-8', nombre: 'Carlos', apellido: 'Torcate', contextos: ['Pastor'], conyugeId: null },
+          ]}
+        />
+      </ProveedorAcciones>,
+    )
+    const region = screen.getByRole('region', { name: 'Quienes te lideran' })
+    expect(region).toHaveTextContent('Carlos Torcate')
+    expect(region).toHaveTextContent('Aún no has tenido 1 a 1 con Carlos')
+    expect(region).toHaveTextContent('Llevas 13 días sin 1 a 1 con Isaac')
+    expect(region).toHaveTextContent('Dream Team: Experiencia')
+  })
 })
 
 describe('PantallaLider — empty states (14a, 14c)', () => {

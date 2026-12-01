@@ -10,12 +10,21 @@ import type { MetricaAtencion } from '@/components/ui/metricas-atencion'
 import type { Acuerdo } from '@/lib/uno-a-uno/acuerdos'
 import { hoyEnCaracas, partesEnCaracas } from '@/lib/uno-a-uno/fecha'
 import { estadoPropioLider, tiempoSinUnoAUno } from '@/lib/uno-a-uno/seguimiento'
-import { nombresDe, type DirigidoFila, type PersonaUnoAUno, type UnoAUno } from '@/lib/uno-a-uno/vista'
+import {
+  nombresDe,
+  personas as personasDe,
+  type DirigidoFila,
+  type LiderActual,
+  type PersonaUnoAUno,
+  type UnoAUno,
+} from '@/lib/uno-a-uno/vista'
 
 /** Someone of the user's first line (mis_dirigidos). */
 export interface PersonaLinea extends PersonaUnoAUno {
   readonly contextos: readonly string[]
   readonly conyugeId: string | null
+  /** The user's own spouse when that spouse also leads this person: they join the leader side by default (S13.18). */
+  readonly conyugeLider: PersonaUnoAUno | null
 }
 
 /** One choice of «Con quién»: a person, or a couple the user leads (shown once). */
@@ -40,6 +49,7 @@ export function personasPrimeraLinea(filas: readonly DirigidoFila[]): PersonaLin
       apellido: fila.apellido ?? null,
       contextos: [...(fila.contextos ?? [])],
       conyugeId: fila.conyuge_id ?? null,
+      conyugeLider: personasDe([fila.conyuge_lider])[0] ?? null,
     })
   }
   return result
@@ -337,7 +347,9 @@ export interface LiderDelUsuario {
   /** The ids of the leader side (a couple leads together). */
   readonly clave: string
   readonly personas: readonly PersonaUnoAUno[]
-  /** Days since the last realizado 1:1 with them; null = never. */
+  /** What they lead the user by today (mis_lideres); none for a leader who no longer does. */
+  readonly contextos: readonly string[]
+  /** Days since the last realizado 1:1 with any of them; null = never. */
   readonly dias: number | null
   /** The acuerdos of those 1:1s, read-only for the user (S13.3, S13.5). */
   readonly acuerdos: readonly Acuerdo[]
@@ -351,32 +363,63 @@ function claveDe(personas: readonly PersonaUnoAUno[]): string {
 }
 
 /**
- * Who leads the user, from the 1:1s where the user is on the dirigido side
- * and their acuerdos: one entry per leader side (S13.5), sorted by name.
+ * Who leads the user (S13.5): everyone who leads them today (`actuales`,
+ * mis_lideres; a couple who both lead the user is one entry), plus every
+ * leader side of the 1:1s where the user is on the dirigido side, with their
+ * acuerdos. A 1:1 held by part of today's couple joins that couple's entry;
+ * a leader who no longer leads the user keeps their own (S13.15). Sorted by
+ * name.
  */
 export function lideresDelUsuario(
   lista: readonly UnoAUno[],
   acuerdos: readonly Acuerdo[],
+  actuales: readonly LiderActual[] = [],
   ahora: Date = new Date(),
 ): LiderDelUsuario[] {
-  const grupos = new Map<string, { personas: readonly PersonaUnoAUno[]; acuerdos: Acuerdo[] }>()
+  type Grupo = { personas: readonly PersonaUnoAUno[]; contextos: readonly string[]; acuerdos: Acuerdo[] }
+  const grupos = new Map<string, Grupo>()
+  const porId = new Map(actuales.map((l) => [l.id, l]))
+  // The entry of each of today's leaders.
+  const unidadDe = new Map<string, string>()
+  for (const lider of actuales) {
+    if (unidadDe.has(lider.id)) continue
+    const conyuge = lider.conyugeId ? porId.get(lider.conyugeId) : undefined
+    const unidad = conyuge && !unidadDe.has(conyuge.id) ? [lider, conyuge] : [lider]
+    const clave = claveDe(unidad)
+    for (const p of unidad) unidadDe.set(p.id, clave)
+    grupos.set(clave, {
+      personas: unidad.map(({ id, nombre, apellido }) => ({ id, nombre, apellido })),
+      contextos: [...new Set(unidad.flatMap((p) => p.contextos))].sort((a, b) => a.localeCompare(b, 'es')),
+      acuerdos: [],
+    })
+  }
+  function grupoDe(lideres: readonly PersonaUnoAUno[]): Grupo {
+    const claves = new Set(lideres.map((p) => unidadDe.get(p.id) ?? null))
+    const [unica] = claves
+    const clave = claves.size === 1 && unica ? unica : claveDe(lideres)
+    const grupo = grupos.get(clave) ?? { personas: lideres, contextos: [], acuerdos: [] }
+    grupos.set(clave, grupo)
+    return grupo
+  }
   for (const u of lista) {
-    if (u.miLado !== 'dirigido' || u.lideres.length === 0) continue
-    const clave = claveDe(u.lideres)
-    if (!grupos.has(clave)) grupos.set(clave, { personas: u.lideres, acuerdos: [] })
+    if (u.miLado === 'dirigido' && u.lideres.length > 0) grupoDe(u.lideres)
   }
   for (const a of acuerdos) {
-    if (a.miLado !== 'dirigido' || a.lideres.length === 0) continue
-    const clave = claveDe(a.lideres)
-    const grupo = grupos.get(clave)
-    if (grupo) grupo.acuerdos.push(a)
-    else grupos.set(clave, { personas: a.lideres, acuerdos: [a] })
+    if (a.miLado === 'dirigido' && a.lideres.length > 0) grupoDe(a.lideres).acuerdos.push(a)
   }
   const dirigidoDe = lista.filter((u) => u.miLado === 'dirigido')
   return [...grupos.entries()]
     .map(([clave, grupo]) => {
-      const [tiempo] = tiempoSinUnoAUno([grupo.personas[0]], dirigidoDe, ahora)
-      return { clave, personas: grupo.personas, dias: tiempo?.dias ?? null, acuerdos: grupo.acuerdos }
+      const dias = tiempoSinUnoAUno(grupo.personas, dirigidoDe, ahora)
+        .map((t) => t.dias)
+        .filter((d): d is number => d !== null)
+      return {
+        clave,
+        personas: grupo.personas,
+        contextos: grupo.contextos,
+        dias: dias.length ? Math.min(...dias) : null,
+        acuerdos: grupo.acuerdos,
+      }
     })
     .sort((a, b) => nombresDe(a.personas).localeCompare(nombresDe(b.personas), 'es') || a.clave.localeCompare(b.clave))
 }
@@ -425,9 +468,18 @@ export interface ResumenMiembro {
   readonly pendientes: number
 }
 
-/** «Te lideran 3 personas · próximo 1 a 1 el jue 3 dic · 3 acuerdos pendientes». */
-export function resumenMiembro(lista: readonly UnoAUno[], acuerdos: readonly Acuerdo[]): ResumenMiembro {
-  const lideres = new Set(lista.filter((u) => u.miLado === 'dirigido').flatMap((u) => u.lideres.map((p) => p.id)))
+/**
+ * «Te lideran 3 personas · próximo 1 a 1 el jue 3 dic · 3 acuerdos pendientes».
+ * The leaders are today's (mis_lideres) when known, else those of the 1:1s.
+ */
+export function resumenMiembro(
+  lista: readonly UnoAUno[],
+  acuerdos: readonly Acuerdo[],
+  actuales: readonly LiderActual[] = [],
+): ResumenMiembro {
+  const lideres = actuales.length
+    ? new Set(actuales.map((l) => l.id))
+    : new Set(lista.filter((u) => u.miLado === 'dirigido').flatMap((u) => u.lideres.map((p) => p.id)))
   const proximo = lista
     .filter((u) => u.estado === 'agendado' && u.miLado === 'dirigido')
     .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())[0]
@@ -502,13 +554,22 @@ function quienEs(a: Pick<Acuerdo, 'lideres' | 'dirigidos'>, id: string | null, y
   return persona ? primerNombre(persona) : ''
 }
 
+/** «etiqueta · quién · cuándo» of an acuerdo mark; null when it has no date. */
+function marca(etiqueta: string, a: Acuerdo, instante: string | null, por: string | null, yoId: string | null): string | null {
+  if (!instante) return null
+  const quien = quienEs(a, por, yoId)
+  const { m, d } = partesFecha(fechaDe(instante))
+  return [etiqueta, quien === 'ti' ? 'tú' : quien, `${d} ${MESES_CORTOS[m - 1]}`].filter(Boolean).join(' · ')
+}
+
 /** «editado · María Laura · 30 nov» (S13.19), visible to both sides. */
 export function marcaEditado(a: Acuerdo, yoId: string | null): string | null {
-  if (!a.editadoEn) return null
-  const quien = quienEs(a, a.editadoPor, yoId)
-  const fecha = fechaDe(a.editadoEn)
-  const { m, d } = partesFecha(fecha)
-  return ['editado', quien === 'ti' ? 'tú' : quien, `${d} ${MESES_CORTOS[m - 1]}`].filter(Boolean).join(' · ')
+  return marca('editado', a, a.editadoEn, a.editadoPor, yoId)
+}
+
+/** «reabierto · María Laura · 1 dic» (S13.2), visible to both sides. */
+export function marcaReabierto(a: Acuerdo, yoId: string | null): string | null {
+  return marca('reabierto', a, a.reabiertoEn ?? null, a.reabiertoPor ?? null, yoId)
 }
 
 /** «Cumplido el 20 nov» / «Descartado el 28 nov». */

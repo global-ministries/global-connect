@@ -20,7 +20,8 @@ const rpc = jest.fn()
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: jest.fn(async () => ({
     rpc,
-    auth: { getUser: async () => ({ data: { user: { id: 'yo' } }, error: null }) },
+    // The auth uid is not usuarios.id (staging: only 20 of 1194 match): the page must never use it as the user.
+    auth: { getUser: async () => ({ data: { user: { id: 'auth-uid-1' } }, error: null }) },
   })),
 }))
 jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
@@ -76,6 +77,8 @@ function setup(respuestas: Partial<Record<string, Resultado>>): void {
     mis_uno_a_uno: ok([]),
     mis_acuerdos: ok([]),
     mis_dias_esperados: ok(30),
+    mis_lideres: ok([]),
+    get_my_internal_id: ok('u-yo'),
     uno_a_uno_supervision_lideres: ok([LIDER]),
     uno_a_uno_supervision: ok([]),
     ...respuestas,
@@ -197,6 +200,99 @@ describe('MisUnoAUnoPage — profiles (S13.7)', () => {
     expect(screen.queryByRole('button', { name: /registrar sin agenda/i })).not.toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Próximos 1 a 1' })).toHaveTextContent('Ana Pérez')
     expect(screen.getAllByText(/Te lidera /)[0]).toHaveTextContent('Te lidera 1 persona · próximo 1 a 1 el')
+  })
+
+  // T13d-5 (S13.5, S13.7, S13.23; design 14b): today's leaders from mis_lideres.
+  it('shows a member with leaders and no 1:1 yet who leads them, instead of only empty states', async () => {
+    setup({
+      mis_lideres: ok([
+        { usuario_id: 'l-1', nombre: 'Daniel', apellido: 'Herrera', contextos: ['Dream Team: Producción Técnica'], conyuge_id: null },
+        { usuario_id: 'l-2', nombre: 'Yohana', apellido: 'Pérez', contextos: ['GDV: Mujeres'], conyuge_id: null },
+      ]),
+    })
+    await renderPage()
+    expect(llamadas()).toContain('mis_lideres')
+    expect(screen.getAllByText(/Te lideran /)[0]).toHaveTextContent('Te lideran 2 personas · todavía no tienes 1 a 1')
+    const lideres = screen.getByRole('list', { name: 'Quienes te lideran' })
+    expect(lideres).toHaveTextContent('Aún no has tenido 1 a 1 con Daniel')
+    expect(lideres).toHaveTextContent('Aún no has tenido 1 a 1 con Yohana')
+  })
+
+  it('keeps the member view from the history when mis_lideres fails', async () => {
+    setup({ mis_uno_a_uno: ok([COMO_DIRIGIDO]), mis_lideres: fallo })
+    await renderPage()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Te lidera /)[0]).toHaveTextContent('Te lidera 1 persona · próximo 1 a 1 el')
+  })
+
+  it('gives a leader «Quienes te lideran» from mis_lideres', async () => {
+    setup({
+      uno_a_uno_acceso: lidera,
+      mis_dirigidos: ok([DIRIGIDO]),
+      mis_lideres: ok([{ usuario_id: 'l-1', nombre: 'Isaac', apellido: 'Paez', contextos: ['Pastor'], conyuge_id: null }]),
+    })
+    await renderPage()
+    expect(screen.getByRole('region', { name: 'Quienes te lideran' })).toHaveTextContent('Aún no has tenido 1 a 1 con Isaac')
+  })
+
+  // T13d-5: «Tú» is the caller's usuarios.id (get_my_internal_id, the id mis_acuerdos compares with), never the auth uid.
+  describe('the caller is their usuarios.id', () => {
+    const fila = (over: Record<string, unknown>) => ({
+      id: 'a-1',
+      uno_a_uno_id: 'u-1',
+      fecha_hora: '2026-11-20T22:00:00Z',
+      mi_lado: 'dirigido',
+      lideres: [{ id: 'l-1', nombre: 'Ana', apellido: 'Pérez' }],
+      dirigidos: [{ id: 'u-yo', nombre: 'Luis', apellido: 'Gómez' }],
+      orden: 1,
+      texto: 'Traer la lista de servidores',
+      responsables: [{ id: 'u-yo', nombre: 'Luis', apellido: 'Gómez' }],
+      fecha_limite: null,
+      estado: 'pendiente',
+      vencido: false,
+      editado_en: null,
+      cumplido_en: null,
+      descartado_en: null,
+      motivo_descarte: null,
+      editado_por: null,
+      ...over,
+    })
+
+    it('member view: the acuerdo whose responsable is the internal id reads «Tú»', async () => {
+      setup({ mis_uno_a_uno: ok([COMO_DIRIGIDO]), mis_acuerdos: ok([fila({})]) })
+      await renderPage()
+      expect(llamadas()).toContain('get_my_internal_id')
+      const lista = screen.getByRole('list', { name: 'Acuerdos con Ana Pérez' })
+      expect(within(lista).getByText('Tú')).toBeInTheDocument()
+      expect(lista).not.toHaveTextContent('Luis Gómez')
+    })
+
+    it('leader view: an acuerdo edited by the internal id reads «editado · tú»', async () => {
+      setup({
+        uno_a_uno_acceso: lidera,
+        mis_dirigidos: ok([DIRIGIDO]),
+        mis_acuerdos: ok([
+          fila({
+            mi_lado: 'lider',
+            lideres: [{ id: 'u-yo', nombre: 'Ana', apellido: 'Pérez' }],
+            dirigidos: [{ id: 'd-1', nombre: 'Luis', apellido: 'Gómez' }],
+            responsables: [],
+            editado_en: '2026-11-30T15:00:00Z',
+            editado_por: 'u-yo',
+          }),
+        ]),
+      })
+      await renderPage()
+      expect(screen.getAllByText('editado · tú · 30 nov').length).toBeGreaterThan(0)
+    })
+
+    it('shows nobody as «Tú» when the internal id cannot be read', async () => {
+      setup({ mis_uno_a_uno: ok([COMO_DIRIGIDO]), mis_acuerdos: ok([fila({})]), get_my_internal_id: fallo })
+      await renderPage()
+      const lista = screen.getByRole('list', { name: 'Acuerdos con Ana Pérez' })
+      expect(within(lista).queryByText('Tú')).not.toBeInTheDocument()
+      expect(lista).toHaveTextContent('Luis Gómez')
+    })
   })
 
   it.each(['mis_uno_a_uno', 'mis_dirigidos', 'mis_acuerdos'])('shows the load error when %s fails', async (nombre) => {

@@ -17,8 +17,9 @@
  * Under each field, who reads it. Two uses: a scheduled 1:1 (`unoAUno`,
  * registrarUnoAUno; the database keeps its time) and one that was never
  * scheduled (`opciones`, registrarSinAgenda, which also needs the person, the
- * past date and time, the place and «Quiénes participaron» for a couple, sent
- * only when it changes from «en pareja»). A failure shows the server's
+ * past date and time, the place and «Quiénes participaron» for a couple on
+ * either side, each sent only when it changes from «en pareja»; while the
+ * user's spouse joins, they can be a responsable). A failure shows the server's
  * message and keeps everything typed.
  */
 
@@ -44,7 +45,7 @@ import {
   unirConY,
   type OpcionPersona,
 } from './mis/modelo'
-import { argumentosPareja, CampoPareja, EN_PAREJA } from './mis/pareja'
+import { argumentosPareja, CampoPareja, conyugeLiderDe, EN_PAREJA, SOLO } from './mis/pareja'
 
 /** S13.6: the guide of the conversation, above the one resumen. */
 const PREGUNTAS_GUIA = [
@@ -116,6 +117,7 @@ export function RegistrarUnoAUno(props: Props): ReactElement {
     dirigidoId: props.opciones ? (opcionDePersona(props.opciones, props.personaId)?.valor ?? '') : '',
   }))
   const [pareja, setPareja] = useState(EN_PAREJA)
+  const [ladoLider, setLadoLider] = useState(EN_PAREJA)
   const [filas, setFilas] = useState<FilaAcuerdo[]>([{ clave: 0, ...FILA_VACIA }])
   const [siguienteClave, setSiguienteClave] = useState(1)
   // The acuerdos pending when the panel opened stay listed after a tick, so a tick can be undone.
@@ -130,9 +132,11 @@ export function RegistrarUnoAUno(props: Props): ReactElement {
     : opcion
       ? opcion.personas.filter((p) => pareja === EN_PAREJA || p.id === pareja)
       : []
+  // The user's spouse joins the leader side while «en pareja» (S13.18), so they can be a responsable.
+  const conyugeLider = opcion && ladoLider !== SOLO ? conyugeLiderDe(opcion, pareja) : null
   const personasDelUnoAUno: readonly PersonaUnoAUno[] = props.unoAUno
     ? [...props.unoAUno.lideres, ...props.unoAUno.dirigidos]
-    : [...(yoId ? [{ id: yoId, nombre: 'Tú', apellido: null }] : []), ...dirigidos]
+    : [...(yoId ? [{ id: yoId, nombre: 'Tú', apellido: null }] : []), ...(conyugeLider ? [conyugeLider] : []), ...dirigidos]
   const idsDirigidos = new Set((props.unoAUno ? props.unoAUno.dirigidos : (opcion?.personas ?? [])).map((p) => p.id))
   const pendientesConEllos = acuerdos.filter(
     (a) => pendientesAlAbrir.has(a.id) && a.dirigidos.some((p) => idsDirigidos.has(p.id)),
@@ -170,7 +174,7 @@ export function RegistrarUnoAUno(props: Props): ReactElement {
         ? await registrarUnoAUno({ id: props.unoAUno.id, resumen, notaPrivada, celebracion, acuerdos: nuevos })
         : opcion
           ? await registrarSinAgenda({
-              ...argumentosPareja(opcion, pareja),
+              ...argumentosPareja(opcion, pareja, ladoLider),
               fecha: cita.fecha,
               hora: cita.hora,
               lugar: cita.lugar,
@@ -233,10 +237,20 @@ export function RegistrarUnoAUno(props: Props): ReactElement {
               onCambio={(dirigidoId) => {
                 setCita({ ...cita, dirigidoId })
                 setPareja(EN_PAREJA)
+                setLadoLider(EN_PAREJA)
               }}
             />
             <CamposCuando valores={cita} onChange={setCita} fechaMax={hoy} />
-            {opcion ? <CampoPareja opcion={opcion} valor={pareja} onCambio={setPareja} pasado /> : null}
+            {opcion ? (
+              <CampoPareja
+                opcion={opcion}
+                valor={pareja}
+                onCambio={setPareja}
+                valorLider={ladoLider}
+                onCambioLider={setLadoLider}
+                pasado
+              />
+            ) : null}
           </section>
         ) : null}
 

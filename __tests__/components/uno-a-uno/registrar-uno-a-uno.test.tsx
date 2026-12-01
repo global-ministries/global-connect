@@ -269,3 +269,57 @@ describe('RegistrarUnoAUno — without a schedule', () => {
     expect(opcionesResp).toEqual(['Tú', 'Pedro Ruiz', 'Las dos personas', 'Sin responsable'])
   })
 })
+
+// T13d-5 (S13.18; design 17b): «De tu lado» in the past tense when the
+// user's spouse also leads that person; sent only when changed.
+describe('RegistrarUnoAUno — without a schedule, «De tu lado» (S13.18)', () => {
+  const BLANCA = { id: 'yo-c', nombre: 'Blanca Raquel', apellido: 'Rojas' }
+  const opciones = opcionesPersonas(
+    personasPrimeraLinea([
+      { usuario_id: 'd-3', nombre: 'Pedro', apellido: 'Ruiz', conyuge_id: null, contextos: ['GDV'], conyuge_lider: BLANCA },
+    ]),
+  )
+
+  function abrir() {
+    render(
+      <RegistrarUnoAUno abierto onAbiertoChange={onAbiertoChange} yoId="yo" acuerdos={[]} opciones={opciones} lista={[]} />,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: /^Pedro Ruiz/ }))
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-11-10' } })
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '09:00' } })
+    fireEvent.change(screen.getByLabelText('Resumen'), { target: { value: 'Bien' } })
+  }
+
+  it('asks «Quiénes participaron» with «De tu lado», «en pareja» by default, and sends no flag', async () => {
+    sinAgendaMock.mockResolvedValue({ ok: true })
+    abrir()
+    const grupo = screen.getByRole('group', { name: 'Quiénes participaron' })
+    expect(grupo).toHaveTextContent('Tú y Blanca Raquel sirven en pareja. Elige si este 1 a 1 fue en pareja o solo contigo.')
+    expect(within(grupo).getByRole('radio', { name: /En pareja · por defecto/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+    await waitFor(() => expect(sinAgendaMock).toHaveBeenCalled())
+    expect(sinAgendaMock.mock.calls[0][0]).not.toHaveProperty('conConyugeLider')
+  })
+
+  it('offers the spouse as a responsable while «en pareja», not for «Solo tú»', () => {
+    abrir()
+    const opcionesDe = () => within(screen.getByLabelText('Responsable')).getAllByRole('option').map((o) => o.textContent)
+    expect(opcionesDe()).toEqual(['Tú', 'Blanca Raquel Rojas', 'Pedro Ruiz', 'Las 3 personas', 'Sin responsable'])
+    fireEvent.click(screen.getByRole('radio', { name: /Solo tú/ }))
+    expect(opcionesDe()).toEqual(['Tú', 'Pedro Ruiz', 'Las dos personas', 'Sin responsable'])
+  })
+
+  it('sends conConyugeLider false for «Solo tú»', async () => {
+    sinAgendaMock.mockResolvedValue({ ok: true })
+    abrir()
+    fireEvent.click(screen.getByRole('radio', { name: /Solo tú/ }))
+    expect(screen.getByRole('group', { name: 'De tu lado' })).toHaveTextContent(
+      'Blanca Raquel verá que hubo 1 a 1 (fecha y estado), pero no el resumen, la nota ni los acuerdos.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+    await waitFor(() =>
+      expect(sinAgendaMock).toHaveBeenCalledWith(expect.objectContaining({ dirigidoId: 'd-3', conConyugeLider: false })),
+    )
+    expect(sinAgendaMock.mock.calls[0][0]).not.toHaveProperty('conConyugeDirigido')
+  })
+})

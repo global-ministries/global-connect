@@ -17,6 +17,7 @@
  * and edits an acuerdo (S13.2, S13.19); the admin saves the expected
  * frequency (S13.16) and adjusts a pastor's line (S13.20)
  * (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql).
+ * T13d-5: reprogramar takes an optional new place (20261201120000_uno_a_uno_cierres.sql).
  * The limits mirror the database's, so a bad input never reaches it.
  */
 
@@ -238,6 +239,17 @@ export interface ReprogramarUnoAUnoInput {
   readonly id: string
   readonly fecha: string
   readonly hora: string
+  /** T13d-5: omitted or null keeps the place; blank clears it; any other text replaces it. */
+  readonly lugar?: string | null
+}
+
+/** The new place of a reschedule: undefined (left out, kept), '' (cleared) or the trimmed text. */
+function lugarNuevo(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') return invalido('El lugar no es válido.')
+  const trimmed = value.trim()
+  if (trimmed.length > LIMITES_UNO_A_UNO.lugar) return invalido(`El lugar admite hasta ${LIMITES_UNO_A_UNO.lugar} caracteres.`)
+  return trimmed
 }
 
 export async function reprogramarUnoAUno(input: ReprogramarUnoAUnoInput): Promise<UnoAUnoActionResult> {
@@ -245,6 +257,7 @@ export async function reprogramarUnoAUno(input: ReprogramarUnoAUnoInput): Promis
     () => ({
       p_id: uuid(input.id, 'No encontramos este 1 a 1.'),
       p_fecha_hora: fechaHora(input.fecha, input.hora),
+      p_lugar: lugarNuevo(input.lugar),
     }),
     (client, args) => client.rpc('uno_a_uno_reprogramar', args),
     'No se pudo reprogramar el 1 a 1.',

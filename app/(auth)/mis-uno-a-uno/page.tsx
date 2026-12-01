@@ -11,6 +11,11 @@
  *   - whoever only takes part gets the member view: próximos, historial and
  *     their acuerdos per leader, read-only, never anything the leader wrote.
  *
+ * Both views list everyone who leads the user today (mis_lideres, T13d-5),
+ * also with no 1:1 yet; if that read fails they fall back to the leaders of
+ * the user's 1:1s. «Tú» is the user's usuarios.id (get_my_internal_id, the
+ * id mis_acuerdos and mis_uno_a_uno compare with), never the auth uid.
+ *
  * Whoever supervises (uno_a_uno_acceso().supervisa) also gets the
  * "Supervisión" tab, ?vista=supervision, read-only. The pressed indicator,
  * the day, the month and the open person come from the URL (?filtro=, ?dia=,
@@ -46,6 +51,7 @@ import {
   DIAS_SUPERVISION_LIDERES,
   DIAS_SUPERVISION_RECIENTES,
   parsearLideresSupervision,
+  parsearMisLideres,
   parsearSupervision,
   parsearUnoAUno,
   vistaUnoAUno,
@@ -110,12 +116,14 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
     )
   }
 
-  const [dirigidos, unoAUno, misAcuerdos, dias, sesion] = await Promise.all([
+  const [dirigidos, unoAUno, misAcuerdos, dias, lideresHoy, miId] = await Promise.all([
     supabase.rpc('mis_dirigidos'),
     supabase.rpc('mis_uno_a_uno'),
     supabase.rpc('mis_acuerdos'),
     supabase.rpc('mis_dias_esperados'),
-    supabase.auth.getUser(),
+    supabase.rpc('mis_lideres'),
+    // The caller's usuarios.id, the id every person of these rows carries (the auth uid is another one).
+    supabase.rpc('get_my_internal_id'),
   ])
 
   if (dirigidos.error || unoAUno.error || misAcuerdos.error) {
@@ -128,13 +136,14 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
     )
   }
 
-  const yoId = sesion.data?.user?.id ?? null
+  const yoId = !miId.error && typeof miId.data === 'string' && miId.data ? miId.data : null
   const linea = personasPrimeraLinea(dirigidos.data ?? [])
   const lista = parsearUnoAUno(unoAUno.data ?? [])
   const acuerdos = parsearAcuerdos(misAcuerdos.data ?? [])
+  const misLideres = parsearMisLideres(lideresHoy.error ? [] : lideresHoy.data)
 
   if (!acceso.lidera && linea.length === 0) {
-    const r = resumenMiembro(lista, acuerdos)
+    const r = resumenMiembro(lista, acuerdos, misLideres)
     const resumen =
       r.lideres === 0 ? (
         'Todavía no tienes 1 a 1.'
@@ -143,6 +152,7 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
           {r.lideres === 1 ? 'Te lidera ' : 'Te lideran '}
           <Num>{r.lideres}</Num>
           {r.lideres === 1 ? ' persona' : ' personas'}
+          {lista.length === 0 ? ' · todavía no tienes 1 a 1' : null}
           {r.proximo ? (
             <>
               {' · próximo 1 a 1 el '}
@@ -162,7 +172,7 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
       <PaginaSistema titulo={TITULO}>
         <Heroe resumen={resumen} />
         {pestanas}
-        <PantallaMiembro yoId={yoId} lista={lista} acuerdos={acuerdos} />
+        <PantallaMiembro yoId={yoId} lista={lista} acuerdos={acuerdos} misLideres={misLideres} />
       </PaginaSistema>
     )
   }
@@ -206,6 +216,7 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
           linea={linea}
           diasEsperados={parsearDiasEsperados(dias.error ? null : dias.data)}
           inicial={leerEstadoUrl(params)}
+          misLideres={misLideres}
         />
       </PaginaSistema>
     </ProveedorAcciones>

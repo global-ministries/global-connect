@@ -13,7 +13,9 @@
  *     agenda, the calendar behind a button) and the history;
  *   - the pending acuerdos grouped per person, ticked only here (the leader
  *     side), each person opening their panel;
- *   - «Quienes te lideran»: the user's own acuerdos with their leaders, read-only.
+ *   - «Quienes te lideran»: everyone who leads the user today (mis_lideres,
+ *     T13d-5), also with no 1:1 yet, and the user's own acuerdos with them,
+ *     read-only.
  *
  * The pressed indicator, the selected day, the calendar month and the open
  * person live in the URL (replaceState, so the page is not reloaded).
@@ -31,7 +33,7 @@ import { BotonSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
 import { acuerdosPorContraparte, type Acuerdo } from '@/lib/uno-a-uno/acuerdos'
 import { hoyEnCaracas } from '@/lib/uno-a-uno/fecha'
 import { agendaPorDia, diasConUnoAUnoDelMes } from '@/lib/uno-a-uno/seguimiento'
-import { nombresDe, type UnoAUno } from '@/lib/uno-a-uno/vista'
+import { nombresDe, type LiderActual, type UnoAUno } from '@/lib/uno-a-uno/vista'
 import { cn } from '@/lib/utils'
 
 import { ListaUnoAUno } from '../lista-uno-a-uno'
@@ -92,9 +94,21 @@ interface Props {
   readonly linea: readonly PersonaLinea[]
   readonly diasEsperados: number
   readonly inicial: EstadoUrlMis
+  /** Who leads the user today (mis_lideres). */
+  readonly misLideres?: readonly LiderActual[]
 }
 
-export function PantallaLider({ yoId, lista, acuerdos, linea, diasEsperados, inicial }: Props): ReactElement {
+const SIN_LIDERES: readonly LiderActual[] = []
+
+export function PantallaLider({
+  yoId,
+  lista,
+  acuerdos,
+  linea,
+  diasEsperados,
+  inicial,
+  misLideres = SIN_LIDERES,
+}: Props): ReactElement {
   const abrir = useAbrirAccion()
   const [estado, setEstado] = useState<EstadoUrlMis>(inicial)
   const [panelAbierto, setPanelAbierto] = useState(inicial.persona !== null)
@@ -123,7 +137,7 @@ export function PantallaLider({ yoId, lista, acuerdos, linea, diasEsperados, ini
 
   const metricas = useMemo(() => metricasLider(lista, acuerdos, diasEsperados, filtro), [lista, acuerdos, diasEsperados, filtro])
   const masTiempo = useMemo(() => masTiempoSinUnoAUno(linea, lista), [linea, lista])
-  const lideres = useMemo(() => lideresDelUsuario(lista, acuerdos), [lista, acuerdos])
+  const lideres = useMemo(() => lideresDelUsuario(lista, acuerdos, misLideres), [lista, acuerdos, misLideres])
   const marcas = useMemo(() => diasConUnoAUnoDelMes(lista.filter((u) => u.estado !== 'cancelado'), mes), [lista, mes])
 
   const semana = semanaDe(hoy)
