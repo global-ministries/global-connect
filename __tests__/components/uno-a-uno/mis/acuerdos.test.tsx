@@ -194,6 +194,17 @@ describe('ListaAcuerdos — who is «Tú»', () => {
   })
 })
 
+describe('ListaAcuerdos — the responsable stays in every state (T13e D7a)', () => {
+  it.each([
+    ['descartado', { estado: 'descartado', descartadoEn: '2026-11-30T15:00:00Z', motivoDescarte: 'Ya no aplica' }],
+    ['cumplido', { estado: 'cumplido', cumplidoEn: '2026-11-30T15:00:00Z' }],
+  ] as const)('shows the responsable chip of a %s acuerdo, as a pending one does', (_, over) => {
+    lider([acuerdo(over)])
+    const item = screen.getByText('Hacer la tríada con María Los Ángeles').closest('li') as HTMLElement
+    expect(within(item).getByText('Rosaura Afonso')).toBeInTheDocument()
+  })
+})
+
 describe('ListaAcuerdos — dirigido side (S13.3, read-only)', () => {
   it('shows the same marks without a single control', () => {
     render(
@@ -209,7 +220,8 @@ describe('ListaAcuerdos — dirigido side (S13.3, read-only)', () => {
         vacio="Sin pendientes."
       />,
     )
-    expect(screen.getByText('Tú')).toBeInTheDocument()
+    // The pending and the cumplido one both have Rosaura (the user) as responsable.
+    expect(screen.getAllByText('Tú')).toHaveLength(2)
     expect(screen.getByText('editado · María Laura · 30 nov')).toBeInTheDocument()
     expect(screen.getByText('reabierto · María Laura · 1 dic')).toBeInTheDocument()
     expect(screen.getByText('Cumplido el 20 nov')).toBeInTheDocument()

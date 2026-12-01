@@ -62,6 +62,11 @@ function Proximo({ u }: { readonly u: UnoAUno }): ReactElement {
 }
 
 const CLASE_TARJETA = 'grid content-start gap-2 p-4 md:p-5'
+/**
+ * A section of the Próximos | Historial row: heading, then the card filling the rest, so the two cards
+ * of the row share their top and bottom edges in every state (T13e; the row stretches both sections).
+ */
+const CLASE_SECCION_PAR = 'grid grid-rows-[auto_1fr] gap-3'
 
 export function PantallaMiembro({ yoId, lista, acuerdos, misLideres = [] }: Props): ReactElement {
   const { proximos, realizados, cancelados } = agruparUnoAUno(lista)
@@ -72,7 +77,7 @@ export function PantallaMiembro({ yoId, lista, acuerdos, misLideres = [] }: Prop
   return (
     <div className="grid gap-6">
       <div className={CLASE_PARES}>
-        <section aria-labelledby="mis-proximos" className="grid content-start gap-3">
+        <section aria-labelledby="mis-proximos" className={CLASE_SECCION_PAR}>
           <EncabezadoSeccion id="mis-proximos" titulo="Próximos" />
           <TarjetaSistema className={`${CLASE_TARJETA} h-full`}>
             {proximos.length ? (
@@ -93,14 +98,14 @@ export function PantallaMiembro({ yoId, lista, acuerdos, misLideres = [] }: Prop
         </section>
 
         {conHistorial ? (
-          <section aria-labelledby="mis-historial" className="grid content-start gap-3">
+          <section aria-labelledby="mis-historial" className={CLASE_SECCION_PAR}>
             <EncabezadoSeccion id="mis-historial" titulo="Historial" />
             <TarjetaSistema className={`${CLASE_TARJETA} h-full`}>
               <ListaUnoAUno lista={lista} etiqueta="Historial" soloLectura visibles={5} />
             </TarjetaSistema>
           </section>
         ) : !conAcuerdos ? (
-          <section aria-labelledby="mis-acuerdos-vacio" className="grid content-start gap-3">
+          <section aria-labelledby="mis-acuerdos-vacio" className={CLASE_SECCION_PAR}>
             <EncabezadoSeccion id="mis-acuerdos-vacio" titulo="Tus acuerdos" />
             <TarjetaSistema className={`${CLASE_TARJETA} h-full`}>
               <EstadoVacioSistema

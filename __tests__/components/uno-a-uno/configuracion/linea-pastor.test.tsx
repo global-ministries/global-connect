@@ -103,6 +103,13 @@ describe('LineaPastor — the line', () => {
     expect(miguel.getByRole('button', { name: 'Volver a incluir a Miguel Robles en la línea directa' })).toBeInTheDocument()
   })
 
+  it('lets a long «Por qué está» wrap to more lines instead of cutting it (T13e D6)', () => {
+    const largo = 'Director general: Hombre +36, Director general: Mujeres +36, Director: Dirección de Conexión'
+    pintar({ linea: [{ ...LINEA[0], contexto: largo }] })
+    const celda = within(linea().getByRole('listitem', { name: 'María Laura Navas' })).getByText(largo)
+    expect(celda.className).not.toMatch(/\b(truncate|line-clamp-\d+|text-ellipsis|whitespace-nowrap)\b/)
+  })
+
   it('has no «Quitados» block when nobody was removed', () => {
     pintar({ linea: LINEA.filter((p) => p.incluido) })
     expect(screen.queryByText(/Quitados de la regla/)).not.toBeInTheDocument()

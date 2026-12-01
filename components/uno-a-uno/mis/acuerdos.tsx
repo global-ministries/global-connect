@@ -307,9 +307,10 @@ export function ItemAcuerdo({ acuerdo, yoId, editable, compacto = false }: ItemA
           ) : null}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {acuerdo.estado === 'pendiente'
-            ? acuerdo.responsables.map((p) => <ChipPersona key={p.id} persona={p} yoId={yoId} />)
-            : null}
+          {/* In every state: a cumplido or descartado acuerdo still says whose it was. */}
+          {acuerdo.responsables.map((p) => (
+            <ChipPersona key={p.id} persona={p} yoId={yoId} />
+          ))}
           <LineaFecha acuerdo={acuerdo} hoy={hoy} />
           {cierre ? <span className="text-xs text-muted-foreground">{cierre}</span> : null}
           {editado ? <Marca icono={Pencil} texto={editado} /> : null}

@@ -16,6 +16,7 @@ import { Search } from 'lucide-react'
 import { AvatarIniciales } from '@/components/grupos-vida/planner/avatar-iniciales'
 import { InputSistema } from '@/components/ui/sistema-diseno'
 import { LIMITES_UNO_A_UNO } from '@/lib/uno-a-uno/errores'
+import { textoSinUnoAUnoCon } from '@/lib/uno-a-uno/seguimiento'
 import { nombresDe, type UnoAUno } from '@/lib/uno-a-uno/vista'
 import { cn } from '@/lib/utils'
 
@@ -24,7 +25,6 @@ import {
   fechaDe,
   masTiempoSinUnoAUno,
   nombreCompleto,
-  textoHaceCorto,
   type OpcionPersona,
 } from './mis/modelo'
 
@@ -71,11 +71,7 @@ export function CampoConQuien({ opciones, lista, valor, onCambio }: ConQuienProp
     return new Map(
       filas.map((f) => [
         f.persona.id,
-        f.proximo
-          ? `Próximo ${fechaCorta(fechaDe(f.proximo.fechaHora))}`
-          : f.dias === null
-            ? 'nunca han tenido 1 a 1'
-            : `${textoHaceCorto(f.dias)} sin 1 a 1`,
+        f.proximo ? `Próximo ${fechaCorta(fechaDe(f.proximo.fechaHora))}` : textoSinUnoAUnoCon(f.dias),
       ]),
     )
   }, [opciones, lista])

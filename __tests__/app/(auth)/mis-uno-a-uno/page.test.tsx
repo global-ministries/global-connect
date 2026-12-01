@@ -155,6 +155,41 @@ describe('MisUnoAUnoPage — Supervisión (S7.2, S7.4)', () => {
     expect(screen.queryByRole('group', { name: 'Indicadores de tu primera línea' })).not.toBeInTheDocument()
   })
 
+  it('says the chain in one summary line above the tabs, as «Mis 1 a 1» does (T13e D5, design 08)', async () => {
+    setup({
+      uno_a_uno_acceso: supervisa,
+      uno_a_uno_supervision_lideres: ok([
+        { ...LIDER, realizados: 0, dias_esperados: 30, atrasado: true, acuerdos_vencidos: 2 },
+        { ...LIDER, usuario_id: 'l-3', nombre: 'Ana', realizados: 2, dias_esperados: 30, atrasado: false, acuerdos_vencidos: 1 },
+        { ...LIDER, usuario_id: 'l-4', nombre: 'Luis', realizados: 1, dias_esperados: 30, atrasado: false, acuerdos_vencidos: 0 },
+      ]),
+    })
+    await renderPage({ vista: 'supervision' })
+    const resumen = screen.getAllByText(/^Tu cadena: /)[0]
+    expect(resumen).toHaveTextContent('Tu cadena: 3 líderes · 1 sin 1 a 1 en 30 días · 3 acuerdos vencidos')
+    // Above the tabs, like the summary of «Mis 1 a 1».
+    const pestanas = screen.getByRole('link', { name: 'Supervisión' })
+    expect(resumen.compareDocumentPosition(pestanas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says «atrasados» in the summary when the leaders expect different days, and the singulars', async () => {
+    setup({
+      uno_a_uno_acceso: supervisa,
+      uno_a_uno_supervision_lideres: ok([
+        { ...LIDER, dias_esperados: 15, atrasado: true, acuerdos_vencidos: 1 },
+        { ...LIDER, usuario_id: 'l-3', nombre: 'Ana', dias_esperados: 60, atrasado: false },
+      ]),
+    })
+    await renderPage({ vista: 'supervision' })
+    expect(screen.getAllByText(/^Tu cadena: /)[0]).toHaveTextContent('Tu cadena: 2 líderes · 1 atrasado · 1 acuerdo vencido')
+  })
+
+  it('has no summary line when the chain could not be loaded', async () => {
+    setup({ uno_a_uno_acceso: supervisa, uno_a_uno_supervision_lideres: fallo })
+    await renderPage({ vista: 'supervision' })
+    expect(screen.queryByText(/^Tu cadena: /)).not.toBeInTheDocument()
+  })
+
   it.each(['uno_a_uno_supervision', 'uno_a_uno_supervision_lideres'])('shows an error when %s fails', async (nombre) => {
     setup({ uno_a_uno_acceso: supervisa, [nombre]: fallo })
     await renderPage({ vista: 'supervision' })

@@ -8,8 +8,8 @@
  * Filters and sorting live in local state over the leaders the page loaded
  * (S8.6); the rules are in lib/uno-a-uno/supervision.ts. T13d-3: the
  * counters are the attention metrics, «atrasado» comes from the server with
- * the chain's days, «Con acuerdos vencidos» is a card and an estado, and a
- * row opens the leader's panel (supervision/panel-lider.tsx).
+ * the chain's days, «Con acuerdos vencidos» is a card («Con vencidos», T13e)
+ * and an estado, and a row opens the leader's panel (supervision/panel-lider.tsx).
  */
 
 import { useMemo, useState, type ReactElement } from 'react'
@@ -48,8 +48,18 @@ interface ContadoresProps {
 
 function ContadoresLideres({ lideres, atrasados, estado, onEstado }: ContadoresProps): ReactElement {
   const r = resumenSupervision(lideres)
+  const porcentajeAlDia = r.total > 0 ? Math.round((r.alDia / r.total) * 100) : 0
+  // Every card has the same parts (number, bar, hint) so the four lay out alike, as in Dream Team (T13e).
   const metricas: readonly MetricaAtencion[] = [
-    { id: TODOS, etiqueta: 'Líderes', valor: r.total, tono: 'info', activa: estado === null },
+    {
+      id: TODOS,
+      etiqueta: 'Líderes',
+      valor: r.total,
+      total: r.total,
+      pista: 'Toda tu cadena',
+      tono: 'info',
+      activa: estado === null,
+    },
     {
       id: 'sin_uno_a_uno',
       etiqueta: atrasados,
@@ -59,11 +69,22 @@ function ContadoresLideres({ lideres, atrasados, estado, onEstado }: ContadoresP
       tono: 'warning',
       activa: estado === 'sin_uno_a_uno',
     },
-    { id: 'al_dia', etiqueta: 'Al día', valor: r.alDia, total: r.total, tono: 'success', activa: estado === 'al_dia' },
+    {
+      id: 'al_dia',
+      etiqueta: 'Al día',
+      valor: r.alDia,
+      total: r.total,
+      pista: `${porcentajeAlDia}% de tu cadena`,
+      tono: 'success',
+      activa: estado === 'al_dia',
+    },
     {
       id: 'con_acuerdos_vencidos',
-      etiqueta: 'Con acuerdos vencidos',
+      // Leaders, like the other cards; short enough for a phone card («Con acuerdos vencidos» was cut at
+      // 390px). The hint says the acuerdos and the Estado option keeps the long name.
+      etiqueta: 'Con vencidos',
       valor: r.conAcuerdosVencidos,
+      total: r.total,
       pista: cantidadDe(r.acuerdosVencidos, 'acuerdo vencido', 'acuerdos vencidos'),
       tono: 'danger',
       activa: estado === 'con_acuerdos_vencidos',

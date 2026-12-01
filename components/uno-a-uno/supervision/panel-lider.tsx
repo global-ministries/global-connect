@@ -6,8 +6,9 @@
  * bottom sheet on phones. Built only from what the tab already has — the
  * leader's row and the recent 1:1s where someone of the row leads — so it
  * shows the four numbers, the overdue acuerdos (read-only, who is
- * responsible and with whom), the recent 1:1s with resumen and celebración,
- * and says that the private note is never shown. «A quién acompaña» per
+ * responsible and with whom), the recent 1:1s with resumen, celebración and
+ * their acuerdos read-only (T13e), and says that the private note is never
+ * shown. «A quién acompaña» per
  * person needs data no RPC of this view returns, so it is not here.
  */
 
@@ -27,7 +28,7 @@ import {
 } from '@/lib/uno-a-uno/vista'
 
 import { CelebracionUnoAUno } from '../detalles-uno-a-uno'
-import { EstadoUnoAUnoPunto, ListaAcuerdosSoloLectura, cantidadDe } from './acuerdos-solo-lectura'
+import { EstadoUnoAUnoPunto, ListaAcuerdosSoloLectura } from './acuerdos-solo-lectura'
 import { acuerdosVencidosDe, recientesDeLider } from './lideres-supervision'
 
 export const TITULO_BLOQUE = 'text-xs font-semibold uppercase tracking-[.08em] text-muted-foreground'
@@ -87,7 +88,7 @@ function Numeros({ lider, nombre }: { lider: LiderSupervisado; nombre: string })
 
 function UnoAUnoReciente({ u }: { u: UnoAUnoSupervisado }): ReactElement {
   const motivo = u.estado === 'cancelado' ? u.motivoCancelacion : null
-  const acuerdos = u.acuerdos?.length ?? 0
+  const acuerdos = u.acuerdos ?? []
   return (
     <li className="grid gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,8 +101,13 @@ function UnoAUnoReciente({ u }: { u: UnoAUnoSupervisado }): ReactElement {
       </p>
       {u.celebracion ? <CelebracionUnoAUno texto={u.celebracion} /> : null}
       {motivo ? <p className="text-[13px] text-muted-foreground">{`Motivo: ${motivo}`}</p> : null}
-      {acuerdos > 0 ? (
-        <p className="text-[13px] text-muted-foreground">{cantidadDe(acuerdos, 'acuerdo', 'acuerdos')}</p>
+      {acuerdos.length > 0 ? (
+        <div className="grid gap-2 rounded-md border border-border/60 px-3 py-2.5">
+          <p className="text-xs font-medium text-muted-foreground">
+            Acuerdos · <span className="font-mono tabular-nums">{acuerdos.length}</span>
+          </p>
+          <ListaAcuerdosSoloLectura acuerdos={acuerdos.map((acuerdo) => ({ acuerdo }))} />
+        </div>
       ) : null}
     </li>
   )

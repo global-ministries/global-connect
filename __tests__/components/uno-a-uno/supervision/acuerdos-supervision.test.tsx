@@ -101,6 +101,14 @@ const resumen = () => within(screen.getByRole('group', { name: 'Resumen de líde
 const opcionesDe = (selector: HTMLElement) => within(selector).getAllByRole('option').map((o) => o.textContent)
 const mostrando = () => screen.getByText(/^Mostrando \d+ de \d+$/)
 
+/** The 1:1 rows of a «1 a 1 recientes» block, without the acuerdos listed inside each one. */
+function unoAUnosDe(bloque: ReturnType<typeof within>): HTMLElement[] {
+  const lista = bloque.getAllByRole('list')[0]
+  return within(lista)
+    .getAllByRole('listitem')
+    .filter((item) => item.parentElement === lista)
+}
+
 function renderSupervision(lideres: readonly LiderSupervisado[], recientes: readonly UnoAUnoSupervisado[] = []): void {
   render(<SupervisionUnoAUno lideres={lideres} recientes={recientes} />)
 }
@@ -186,8 +194,8 @@ describe('Supervisión — Acuerdos pendientes column (S13.7)', () => {
 
   it('counts the leaders «Con acuerdos vencidos», filters by it from the card and from Estado, and clears it', async () => {
     renderSupervision(LIDERES)
-    const tarjeta = resumen().getByRole('button', { name: /^Con acuerdos vencidos/ })
-    expect(tarjeta).toHaveTextContent('Con acuerdos vencidos23 acuerdos vencidos')
+    const tarjeta = resumen().getByRole('button', { name: /^Con vencidos/ })
+    expect(tarjeta).toHaveTextContent('Con vencidos23 acuerdos vencidos')
 
     await userEvent.click(tarjeta)
     expect(tarjeta).toHaveAttribute('aria-pressed', 'true')
@@ -209,9 +217,40 @@ describe('Supervisión — Acuerdos pendientes column (S13.7)', () => {
 
   it('says «1 acuerdo vencido» in the card for a single one', () => {
     renderSupervision([ENGELS, MIGUEL])
-    expect(resumen().getByRole('button', { name: /^Con acuerdos vencidos/ })).toHaveTextContent(
-      'Con acuerdos vencidos11 acuerdo vencido',
+    expect(resumen().getByRole('button', { name: /^Con vencidos/ })).toHaveTextContent(
+      'Con vencidos11 acuerdo vencido',
     )
+  })
+})
+
+describe('Supervisión — the four cards lay out alike (T13e D5)', () => {
+  const LIDERES = [
+    lider({ usuarioId: 'l-ros', nombre: 'Rosaura', apellido: 'Afonso', acuerdosVencidos: 2 }),
+    lider({ usuarioId: 'l-eng', nombre: 'Engels', apellido: 'Galindez', atrasado: true }),
+    lider({ usuarioId: 'l-jen', nombre: 'Jennifer', apellido: 'De Leone' }),
+    lider({ usuarioId: 'l-mig', nombre: 'Miguel', apellido: 'Robles' }),
+  ]
+
+  it('gives every card the same parts — label, number, bar and hint — so the numbers share one line', () => {
+    renderSupervision(LIDERES)
+    const tarjetas = resumen().getAllByRole('button')
+    expect(tarjetas.map((t) => t.textContent)).toEqual([
+      'Líderes4Toda tu cadena',
+      'Sin 1 a 1 en 30 días13 de 4 al día',
+      'Al día375% de tu cadena',
+      'Con vencidos12 acuerdos vencidos',
+    ])
+    for (const tarjeta of tarjetas) {
+      expect(tarjeta.querySelector('[data-barra]')).not.toBeNull()
+      expect(tarjeta.querySelector('[data-pista]')).not.toBeNull()
+    }
+  })
+
+  it('names the overdue card «Con vencidos», short enough for a phone, and keeps the Estado option', () => {
+    renderSupervision(LIDERES)
+    expect(resumen().getByRole('button', { name: /^Con vencidos/ })).toBeInTheDocument()
+    expect(resumen().queryByText('Con acuerdos vencidos')).not.toBeInTheDocument()
+    expect(opcionesDe(screen.getByLabelText('Estado'))).toContain('Con acuerdos vencidos')
   })
 })
 
@@ -352,7 +391,7 @@ describe('Supervisión — the leader panel (S13.7, S13.3)', () => {
   it('shows the recent 1:1s where the leader leads, with resumen and celebración, and never the private note', async () => {
     const panel = await abrirPanel()
     const recientes = within(panel.getByRole('region', { name: '1 a 1 recientes' }))
-    const items = recientes.getAllByRole('listitem')
+    const items = unoAUnosDe(recientes)
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('27 nov 2026')
     expect(items[0]).toHaveTextContent('Con Kelly Suárez.')
@@ -365,6 +404,28 @@ describe('Supervisión — the leader panel (S13.7, S13.3)', () => {
     expect(panel.queryByText('Secreto pastoral')).not.toBeInTheDocument()
     expect(panel.getByText('La nota privada de Rosaura Afonso nunca se muestra en Supervisión.')).toBeInTheDocument()
     expect(panel.queryByText(/A quién acompaña/)).not.toBeInTheDocument()
+  })
+
+  it('shows the acuerdos of each recent 1:1 read-only under it: text, responsable, date and state (T13e D2)', async () => {
+    const panel = await abrirPanel()
+    const [kelly, yus] = unoAUnosDe(within(panel.getByRole('region', { name: '1 a 1 recientes' })))
+    const deKelly = within(kelly).getAllByRole('listitem')
+    expect(deKelly).toHaveLength(1)
+    expect(deKelly[0]).toHaveTextContent('Pasar la lista de cantantes de enero')
+    expect(deKelly[0]).toHaveTextContent('Vencido')
+    expect(deKelly[0]).toHaveTextContent('Responsable: Kelly Suárez')
+    expect(deKelly[0]).toHaveTextContent('Venció el 28 nov 2026')
+    const deYus = within(yus).getAllByRole('listitem')
+    expect(deYus.map((item) => item.querySelector('p')?.textContent)).toEqual([
+      'Nombrar el reemplazo de la coordinación de Bienvenida',
+      'Revisar la lista de servidores',
+      'Cumplido hace poco',
+    ])
+    expect(deYus[1]).toHaveTextContent('Pendiente')
+    expect(deYus[1]).toHaveTextContent('Vence el 20 dic 2026')
+    expect(deYus[2]).toHaveTextContent('Cumplido')
+    expect(kelly).not.toHaveTextContent('Secreto pastoral')
+    expect(panel.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
   it('says when the 1:1s of the window do not hold every overdue acuerdo, and the empty states', async () => {

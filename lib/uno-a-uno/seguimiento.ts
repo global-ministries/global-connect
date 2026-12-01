@@ -32,6 +32,17 @@ export function textoHace(dias: number | null): string {
   return dias === 1 ? 'hace 1 día' : `hace ${dias} días`
 }
 
+/**
+ * How long a person has gone without a 1:1 with the user, as a person row
+ * says it: «último 1 a 1 hoy», «hace N días sin 1 a 1» or «nunca han tenido
+ * 1 a 1» (T13e: never «hoy sin 1 a 1»).
+ */
+export function textoSinUnoAUnoCon(dias: number | null): string {
+  if (dias === null) return 'nunca han tenido 1 a 1'
+  if (dias === 0) return 'último 1 a 1 hoy'
+  return `${textoHace(dias)} sin 1 a 1`
+}
+
 function instante(u: UnoAUno): number {
   return new Date(u.fechaHora).getTime()
 }

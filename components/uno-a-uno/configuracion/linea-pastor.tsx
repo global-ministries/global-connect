@@ -57,7 +57,8 @@ function FilaLinea({ persona, etiqueta, accion }: FilaLineaProps): ReactElement 
       <span id={idNombre} className={`min-w-0 truncate text-[15px] font-semibold ${apagada ? 'text-muted-foreground' : 'text-foreground'}`}>
         {nombreDe(persona)}
       </span>
-      <span className={`${CELDA_FILA} min-w-0 truncate text-sm ${apagada ? 'text-muted-foreground' : 'text-foreground'}`}>
+      {/* «Por qué está» wraps: someone with several roles has a long one that must be read whole. */}
+      <span className={`${CELDA_FILA} min-w-0 text-sm [overflow-wrap:anywhere] ${apagada ? 'text-muted-foreground' : 'text-foreground'}`}>
         {persona.contexto ?? '—'}
       </span>
       <span className={CELDA_FILA}>

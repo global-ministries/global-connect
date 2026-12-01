@@ -13,6 +13,7 @@ import {
   diasDesde,
   estadoPropioLider,
   textoHace,
+  textoSinUnoAUnoCon,
   tiempoSinUnoAUno,
 } from '@/lib/uno-a-uno/seguimiento'
 import type { PersonaUnoAUno, UnoAUno } from '@/lib/uno-a-uno/vista'
@@ -68,6 +69,17 @@ describe('textoHace', () => {
     [43, 'hace 43 días'],
   ] as const)('%p → %s', (dias, texto) => {
     expect(textoHace(dias)).toBe(texto)
+  })
+})
+
+describe('textoSinUnoAUnoCon (T13e D4)', () => {
+  it.each([
+    [null, 'nunca han tenido 1 a 1'],
+    [0, 'último 1 a 1 hoy'],
+    [1, 'hace 1 día sin 1 a 1'],
+    [43, 'hace 43 días sin 1 a 1'],
+  ] as const)('%p → %s', (dias, texto) => {
+    expect(textoSinUnoAUnoCon(dias)).toBe(texto)
   })
 })
 

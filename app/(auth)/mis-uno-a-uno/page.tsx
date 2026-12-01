@@ -21,7 +21,8 @@
  * id mis_acuerdos and mis_uno_a_uno compare with), never the auth uid.
  *
  * Whoever supervises (uno_a_uno_acceso().supervisa) also gets the
- * "Supervisión" tab, ?vista=supervision, read-only. The pressed indicator,
+ * "Supervisión" tab, ?vista=supervision, read-only, with the chain's summary
+ * line above the tabs (T13e, design 08). The pressed indicator,
  * the day, the month and the open person come from the URL (?filtro=, ?dia=,
  * ?mes=, ?persona=). Every check lives in the database functions; this page
  * only reads through them.
@@ -45,6 +46,7 @@ import { PantallaMiembro } from '@/components/uno-a-uno/mis/pantalla-miembro'
 import { Num } from '@/components/uno-a-uno/mis/partes'
 import { leerEstadoUrl } from '@/components/uno-a-uno/mis/url'
 import { PestanasUnoAUno } from '@/components/uno-a-uno/pestanas-uno-a-uno'
+import { etiquetaAtrasados, resumenSupervision } from '@/components/uno-a-uno/supervision/lideres-supervision'
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { parsearAccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
@@ -59,6 +61,7 @@ import {
   parsearSupervision,
   parsearUnoAUno,
   vistaUnoAUno,
+  type LiderSupervisado,
 } from '@/lib/uno-a-uno/vista'
 
 export const metadata = { title: 'Mis 1 a 1' }
@@ -86,21 +89,44 @@ function Heroe({ resumen }: { resumen?: ReactNode }): ReactElement {
   )
 }
 
-async function cargarSupervision(supabase: Cliente): Promise<ReactElement> {
+/**
+ * «Tu cadena: 85 líderes · 23 sin 1 a 1 en 30 días · 14 acuerdos vencidos» (design 08), over the
+ * same rows and rules as the cards of «Líderes»; «atrasados» when the leaders expect different days.
+ */
+function resumenCadena(lideres: readonly LiderSupervisado[]): ReactNode {
+  if (lideres.length === 0) return undefined
+  const r = resumenSupervision(lideres)
+  const etiqueta = etiquetaAtrasados(lideres)
+  const atrasados = etiqueta === 'Atrasados' ? (r.sinUnoAUno === 1 ? ' atrasado' : ' atrasados') : ` ${etiqueta.toLowerCase()}`
+  return (
+    <>
+      {'Tu cadena: '}
+      <Num>{r.total}</Num>
+      {r.total === 1 ? ' líder · ' : ' líderes · '}
+      <Num>{r.sinUnoAUno}</Num>
+      {`${atrasados} · `}
+      <Num>{r.acuerdosVencidos}</Num>
+      {r.acuerdosVencidos === 1 ? ' acuerdo vencido' : ' acuerdos vencidos'}
+    </>
+  )
+}
+
+async function cargarSupervision(supabase: Cliente): Promise<{ resumen?: ReactNode; contenido: ReactElement }> {
   const [lideres, recientes] = await Promise.all([
     supabase.rpc('uno_a_uno_supervision_lideres', { p_dias: DIAS_SUPERVISION_LIDERES }),
     supabase.rpc('uno_a_uno_supervision', { p_desde: desdeHaceDias(DIAS_SUPERVISION_RECIENTES) }),
   ])
 
   if (lideres.error || recientes.error) {
-    return <ErrorDeCarga mensaje="No pudimos cargar la supervisión. Recarga la página para intentarlo de nuevo." />
+    return {
+      contenido: <ErrorDeCarga mensaje="No pudimos cargar la supervisión. Recarga la página para intentarlo de nuevo." />,
+    }
   }
-  return (
-    <SupervisionUnoAUno
-      lideres={parsearLideresSupervision(lideres.data ?? [])}
-      recientes={parsearSupervision(recientes.data ?? [])}
-    />
-  )
+  const filas = parsearLideresSupervision(lideres.data ?? [])
+  return {
+    resumen: resumenCadena(filas),
+    contenido: <SupervisionUnoAUno lideres={filas} recientes={parsearSupervision(recientes.data ?? [])} />,
+  }
 }
 
 export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPageProps) {
@@ -111,11 +137,12 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
   const pestanas = acceso.supervisa ? <PestanasUnoAUno vista={vista} /> : null
 
   if (vista === 'supervision') {
+    const { resumen, contenido } = await cargarSupervision(supabase)
     return (
       <PaginaSistema titulo={TITULO}>
-        <Heroe />
+        <Heroe resumen={resumen} />
         {pestanas}
-        {await cargarSupervision(supabase)}
+        {contenido}
       </PaginaSistema>
     )
   }

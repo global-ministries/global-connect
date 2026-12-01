@@ -262,6 +262,36 @@ describe('RegistrarUnoAUno — without a schedule', () => {
     )
   })
 
+  it('says how long each person has gone without a 1:1 in the words of the rest of the screen (T13e D4)', () => {
+    const PEDRO = { id: 'd-3', nombre: 'Pedro', apellido: 'Ruiz' }
+    const CARLOS = { id: 'c-1', nombre: 'Carlos', apellido: 'Torcate' }
+    const realizado = (id: string, dirigido: typeof PEDRO, haceDias: number): UnoAUno => ({
+      ...AGENDADO,
+      id,
+      estado: 'realizado',
+      fechaHora: new Date(Date.now() - haceDias * 86_400_000).toISOString(),
+      dirigidos: [dirigido],
+    })
+    render(
+      <RegistrarUnoAUno
+        abierto
+        onAbiertoChange={onAbiertoChange}
+        yoId="yo"
+        acuerdos={[]}
+        opciones={opciones}
+        lista={[realizado('u-p', PEDRO, 0), realizado('u-c', CARLOS, 5)]}
+      />,
+    )
+    expect(screen.getByRole('radio', { name: /^Pedro Ruiz/ })).toHaveAccessibleName(/último 1 a 1 hoy$/)
+    expect(screen.getByRole('radio', { name: /^Carlos Torcate/ })).toHaveAccessibleName(/hace 5 días sin 1 a 1$/)
+    expect(screen.queryByText(/hoy sin 1 a 1/)).not.toBeInTheDocument()
+  })
+
+  it('says «nunca han tenido 1 a 1» for someone with no 1:1 yet', () => {
+    abrir()
+    expect(screen.getByRole('radio', { name: /^Pedro Ruiz/ })).toHaveAccessibleName(/nunca han tenido 1 a 1$/)
+  })
+
   it('offers the user and the people of this 1:1 as responsables', () => {
     abrir()
     llenarCita(/^Pedro Ruiz/)

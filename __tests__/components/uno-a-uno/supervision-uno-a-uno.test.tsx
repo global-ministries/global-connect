@@ -129,12 +129,12 @@ describe('SupervisionUnoAUno — Líderes: counters (S8.1)', () => {
   it('shows Líderes N, Sin 1 a 1 en 30 días and Al día', () => {
     renderLideres()
     const grupo = within(resumen())
-    // Each card reads label, value and hint (MetricasAtencion, T13d-3).
-    expect(grupo.getByRole('button', { name: /^Líderes/ })).toHaveTextContent(/^Líderes4$/)
+    // Each card reads label, value and hint (MetricasAtencion, T13d-3; every card has a hint since T13e).
+    expect(grupo.getByRole('button', { name: /^Líderes/ })).toHaveTextContent(/^Líderes4Toda tu cadena$/)
     expect(grupo.getByRole('button', { name: /^Líderes/ })).toHaveAttribute('aria-pressed', 'true')
     expect(grupo.getByRole('button', { name: /^Sin 1 a 1 en 30 días/ })).toHaveTextContent(/^Sin 1 a 1 en 30 días2/)
     expect(grupo.getByRole('button', { name: /^Sin 1 a 1 en 30 días/ })).toHaveAttribute('aria-pressed', 'false')
-    expect(grupo.getByRole('button', { name: /^Al día/ })).toHaveTextContent(/^Al día2$/)
+    expect(grupo.getByRole('button', { name: /^Al día/ })).toHaveTextContent(/^Al día250% de tu cadena$/)
     expect(grupo.getByRole('button', { name: /^Al día/ })).toHaveAttribute('aria-pressed', 'false')
   })
 
