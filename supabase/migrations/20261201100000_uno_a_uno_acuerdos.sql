@@ -5,7 +5,8 @@
 --   uno_a_uno_acuerdos              new table: the numbered acuerdos of a 1:1
 --                                   (texto, responsables, fecha_limite, estado
 --                                   pendiente | cumplido | descartado, who and
---                                   when it was met, discarded or edited)
+--                                   when it was met, discarded, reopened or
+--                                   edited)
 --   uno_a_uno_acuerdos_crear(...)   internal: checks and stores the acuerdos
 --                                   of one 1:1 (service_role only)
 --   uno_a_uno_crear                 takes p_con_conyuge_lider and
@@ -85,6 +86,9 @@ create table public.uno_a_uno_acuerdos (
   editado_por uuid references public.usuarios(id) on delete set null,
   creado_por uuid references public.usuarios(id) on delete set null,
   creado_en timestamptz not null default now(),
+  -- The last time the leader side returned it to pendiente (S13.2).
+  reabierto_en timestamptz,
+  reabierto_por uuid references public.usuarios(id) on delete set null,
   constraint uno_a_uno_acuerdos_orden_key unique (uno_a_uno_id, orden),
   constraint uno_a_uno_acuerdos_cumplido_check check (estado <> 'cumplido' or cumplido_en is not null),
   constraint uno_a_uno_acuerdos_descartado_check check (estado <> 'descartado' or descartado_en is not null)
@@ -179,8 +183,9 @@ grant execute on function public.uno_a_uno_crear(uuid, uuid, text, timestamptz, 
 
 -- ─── Internal: the acuerdos of one 1:1 ──────────────────────────────
 -- p_acuerdos = [{"texto", "responsables": [uuid], "fecha_limite": "YYYY-MM-DD" | null}],
--- at most 20. Each texto 1 to 300 characters once trimmed; responsables must
--- take part in that 1:1 (either side); a past fecha_limite is allowed. Called
+-- at most 20. Each texto a JSON string, 1 to 300 characters once trimmed;
+-- responsables must take part in that 1:1 (either side); fecha_limite absent,
+-- null or a "YYYY-MM-DD" string of a real date (a past one is allowed). Called
 -- after the people of the 1:1 exist; any error undoes the whole call.
 
 create or replace function public.uno_a_uno_acuerdos_crear(p_uno_a_uno_id uuid, p_autor uuid, p_acuerdos jsonb)
@@ -211,6 +216,9 @@ begin
       raise exception 'Cada acuerdo necesita un texto.' using errcode = '22023';
     end if;
 
+    if jsonb_typeof(v_item -> 'texto') is distinct from 'string' then
+      raise exception 'Cada acuerdo necesita un texto.' using errcode = '22023';
+    end if;
     v_texto := btrim(v_item ->> 'texto');
     if nullif(v_texto, '') is null then
       raise exception 'Cada acuerdo necesita un texto.' using errcode = '22023';
@@ -241,11 +249,18 @@ begin
       raise exception 'El responsable de un acuerdo debe ser una persona de este 1 a 1.' using errcode = '22023';
     end if;
 
-    begin
-      v_fecha := nullif(btrim(v_item ->> 'fecha_limite'), '')::date;
-    exception when invalid_datetime_format or datetime_field_overflow then
+    if coalesce(jsonb_typeof(v_item -> 'fecha_limite'), 'null') = 'null' then
+      v_fecha := null;
+    elsif jsonb_typeof(v_item -> 'fecha_limite') <> 'string'
+          or (v_item ->> 'fecha_limite') !~ '^\d{4}-\d{2}-\d{2}$' then
       raise exception 'La fecha límite de un acuerdo no es válida.' using errcode = '22023';
-    end;
+    else
+      begin
+        v_fecha := (v_item ->> 'fecha_limite')::date;
+      exception when invalid_datetime_format or datetime_field_overflow then
+        raise exception 'La fecha límite de un acuerdo no es válida.' using errcode = '22023';
+      end;
+    end if;
 
     insert into public.uno_a_uno_acuerdos (uno_a_uno_id, orden, texto, responsables, fecha_limite, creado_por)
     values (p_uno_a_uno_id, v_orden, v_texto, v_responsables, v_fecha, p_autor);
@@ -408,8 +423,8 @@ grant execute on function public.uno_a_uno_registrar(uuid, text, text, timestamp
 -- ─── acuerdo: estado ────────────────────────────────────────────────
 -- Only the leader side of THAT 1:1 (whoever leads the person today does not
 -- matter, S13.15). pendiente ↔ cumplido, pendiente → descartado (optional
--- motivo, ≤ 300), descartado → pendiente. Reopening clears who met or
--- discarded it.
+-- motivo, ≤ 300, only when discarding), descartado → pendiente. Reopening
+-- clears who met or discarded it and records who reopened it and when.
 
 create or replace function public.uno_a_uno_acuerdo_estado(p_id uuid, p_estado text, p_motivo text default null)
 returns void
@@ -442,6 +457,9 @@ begin
           or (v_estado in ('cumplido', 'descartado') and p_estado = 'pendiente')) then
     raise exception 'Un acuerdo % no puede pasar a %.', v_estado, p_estado using errcode = '22023';
   end if;
+  if p_estado <> 'descartado' and nullif(btrim(p_motivo), '') is not null then
+    raise exception 'Solo un acuerdo descartado lleva motivo.' using errcode = '22023';
+  end if;
   if p_estado = 'descartado' and char_length(btrim(p_motivo)) > 300 then
     raise exception 'El motivo no puede superar 300 caracteres.' using errcode = '22023';
   end if;
@@ -452,7 +470,9 @@ begin
          cumplido_por = case when p_estado = 'cumplido' then v_caller end,
          descartado_en = case when p_estado = 'descartado' then now() end,
          descartado_por = case when p_estado = 'descartado' then v_caller end,
-         motivo_descarte = case when p_estado = 'descartado' then nullif(btrim(p_motivo), '') end
+         motivo_descarte = case when p_estado = 'descartado' then nullif(btrim(p_motivo), '') end,
+         reabierto_en = case when p_estado = 'pendiente' then now() else a.reabierto_en end,
+         reabierto_por = case when p_estado = 'pendiente' then v_caller else a.reabierto_por end
    where a.id = p_id;
 end;
 $$;

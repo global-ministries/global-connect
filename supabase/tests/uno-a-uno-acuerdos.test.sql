@@ -5,30 +5,43 @@
 --   S13.1  registrar / registrar_sin_agenda store a numbered list of acuerdos
 --          (texto 1..300 trimmed, responsables of that 1:1, optional
 --          fecha_limite, a past one allowed); 20 is the most; 301 characters,
---          a blank texto, 21 acuerdos, a responsable outside that 1:1, a bad
---          date, a bad uuid or a non-list are refused and store nothing.
+--          a blank texto, a texto that is not a JSON string, 21 acuerdos, an
+--          item that is not an object, a responsable outside that 1:1, a null
+--          responsable, responsables that are not a list, a fecha_limite that
+--          is not a real "YYYY-MM-DD" string (2026-02-30, infinity, '', a
+--          number), a bad uuid, a non-list and a JSON null list are refused
+--          and store nothing.
 --   S13.2  only the leader side of that 1:1 (spouse included when they took
---          part) marks, reopens or discards; who and when stay; every allowed
---          and forbidden transition; the dirigido side, a stranger, a
+--          part) marks, reopens or discards; who and when stay (cumplido_en,
+--          descartado_en, reabierto_en / reabierto_por, kept when it is marked
+--          cumplido again); every allowed and forbidden transition; a motivo
+--          only when discarding; the dirigido side, a stranger, a
 --          supervisor, a leader who did not take part and no session are
 --          refused and the acuerdo stays as it was.
 --   S13.3  the leader side, the dirigido side (mis_acuerdos, counts in
 --          mis_uno_a_uno) and the chain (uno_a_uno_supervision.acuerdos,
 --          uno_a_uno_supervision_lideres counts) read them; the dirigido still
---          reads no resumen; nota_privada never reaches supervision.
+--          reads no resumen; nota_privada never reaches supervision;
+--          mis_acuerdos gives mi_lado and lists the newest 1:1 first, each in
+--          acuerdo order.
 --   S13.4  the acuerdos of every 1:1 of a pair stay listed with vencido
 --          (pendiente and fecha_limite before today in Caracas; today is not).
 --   S13.5  a person with several leaders reads them apart per leader.
 --   S13.15 after the person leaves the group, the leader who held the 1:1
 --          still reads, marks and edits them, and the chain still reads them;
---          the person's current leader who did not take part reads none.
+--          the person's current leader who did not take part reads none, not
+--          even through their own chain (which holds MY and VZ, so it is not
+--          empty).
 --   S13.18 p_con_conyuge_lider / p_con_conyuge_dirigido leave a spouse out;
 --          the default keeps both couples.
 --   S13.19 editar changes texto, responsables and fecha_limite, marks editado
 --          (who and when, read by both sides) and keeps the estado; discard
---          with motivo (≤ 300), reopen; vencido only with a past date.
+--          with motivo (≤ 300), without one or with a blank one, reopen;
+--          cumplido_en / descartado_en / editado_en set only when they apply;
+--          vencido only with a past date.
 --   S13.21 a spouse who also leads the person but did not take part reads
---          neither that 1:1 nor its acuerdos, and cannot act on them.
+--          neither that 1:1 nor its acuerdos, not even through their own
+--          chain (which holds MY and VZ), and cannot act on them.
 --   Prev   the old calls (no new arguments) behave as before, and the
 --          previous columns of mis_uno_a_uno, uno_a_uno_supervision and
 --          uno_a_uno_supervision_lideres keep their names and order.
@@ -46,6 +59,9 @@
 --   6 DE        director de etapa of G1             → leads MA and MB
 --   7 EX        nobody's leader nor dirigido
 --   8 ADM       admin
+--   9 VZ        nobody until the chain section: then MY leads equipo E2 (a
+--               sub-equipo of E) where VZ is voluntario, so L2 → MY → VZ
+--               and MB → MY → VZ
 --
 -- 1:1s (key: leader side → dirigido side):
 --   k1 MA+MB → MX+MY realizado, acuerdos A1 A2 A3, nota NOTA-SECRETA-1
@@ -56,6 +72,7 @@
 --   k6 MB → MY (both spouses left out), 20 acuerdos
 --   k7 MA+MB → MY (dirigido spouse left out), agendado
 --   k8 MA → MX+MY (leader spouse left out), agendado
+--   k9 MY → VZ realizado with G1 (in the chains of MB and L2)
 
 BEGIN;
 
@@ -200,6 +217,20 @@ BEGIN
 END;
 $$;
 
+-- `cumplido_en|descartado_en|editado_en` set (true) or null (false) for one
+-- acuerdo as the session reads it from mis_acuerdos().
+CREATE OR REPLACE FUNCTION pg_temp.marcas_txt(p_id uuid) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  SELECT (x.cumplido_en IS NOT NULL)::text || '|' || (x.descartado_en IS NOT NULL)::text
+         || '|' || (x.editado_en IS NOT NULL)::text
+    INTO v
+    FROM public.mis_acuerdos() x
+   WHERE x.id = p_id;
+  RETURN v;
+END;
+$$;
+
 -- `key:count` of the fixture 1:1s whose acuerdos the session reads from mis_acuerdos().
 CREATE OR REPLACE FUNCTION pg_temp.mis_ac_txt() RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v text;
@@ -321,16 +352,16 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_temp TO PUBLIC;
 
 INSERT INTO t_u13_labels (id, label, auth_id)
 SELECT pg_temp.id('us', n::int), l, pg_temp.id('au', n::int)
-  FROM unnest(ARRAY['MA', 'MB', 'MX', 'MY', 'L2', 'DE', 'EX', 'ADM']) WITH ORDINALITY AS t(l, n);
+  FROM unnest(ARRAY['MA', 'MB', 'MX', 'MY', 'L2', 'DE', 'EX', 'ADM', 'VZ']) WITH ORDINALITY AS t(l, n);
 
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'u13-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 8) AS n;
+  FROM generate_series(1, 9) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, estado_civil, genero)
 SELECT l.id, pg_temp.id('au', n), 'ZZ U13', l.label, 'u13-' || n || '@example.test', 'Casado', 'Otro'
-  FROM generate_series(1, 8) AS n
+  FROM generate_series(1, 9) AS n
   JOIN t_u13_labels l ON l.id = pg_temp.id('us', n);
 
 INSERT INTO public.relaciones_usuarios (usuario1_id, usuario2_id, tipo_relacion) VALUES
@@ -496,6 +527,7 @@ SELECT pg_temp.capture('fixture A2', 'A2', $q$SELECT m.id FROM public.mis_acuerd
 SELECT pg_temp.capture('fixture A3', 'A3', $q$SELECT m.id FROM public.mis_acuerdos() m WHERE m.uno_a_uno_id = pg_temp.k('k1') AND m.orden = 3$q$);
 
 SELECT pg_temp.assert_eq('S13.1/S13.4: a 1-character acuerdo with a past fecha_limite is vencido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A1'))$q$, 'x|MX|-1|pendiente|true|-|-');
+SELECT pg_temp.assert_eq('S13.19: a new acuerdo has no cumplido_en, descartado_en nor editado_en', $q$SELECT pg_temp.marcas_txt(pg_temp.k('A1'))$q$, 'false|false|false');
 SELECT pg_temp.assert_eq('S13.1/S13.19: a 300-character acuerdo without fecha is not vencido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A2'))$q$, 'len300|MA+MY|-|pendiente|false|-|-');
 SELECT pg_temp.assert_eq('S13.1/S13.19: trimmed texto, no responsable, fecha today is not vencido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'Tercero||0|pendiente|false|-|-');
 
@@ -524,6 +556,35 @@ SELECT pg_temp.assert_raises('S13.1: a responsable that is not a uuid is refused
 SELECT pg_temp.assert_raises('S13.1: acuerdos that are not a list are refused', $q$
   SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
            p_resumen => 'R', p_acuerdos => '{"texto": "a"}'::jsonb)$q$, '22023');
+-- A JSON null is not read as "no acuerdos": it is not a list, so it is refused.
+SELECT pg_temp.assert_raises('S13.1: p_acuerdos JSON null is refused, not read as no acuerdos', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => 'null'::jsonb)$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: an acuerdo that is not an object is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array('a'::text))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: a texto that is a JSON number is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 5)))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: responsables that are not a list are refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'a', 'responsables', pg_temp.u('MX'))))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: a null among the responsables is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'a',
+             'responsables', jsonb_build_array(pg_temp.u('MX'), NULL::uuid))))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: an out-of-range fecha_limite (2026-02-30) is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'a', 'fecha_limite', '2026-02-30')))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: fecha_limite infinity is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'a', 'fecha_limite', 'infinity')))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: an empty fecha_limite string is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'a', 'fecha_limite', '')))$q$, '22023');
+SELECT pg_temp.assert_raises('S13.1: a fecha_limite that is a JSON number is refused', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R', p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'a', 'fecha_limite', 20261231)))$q$, '22023');
 SELECT pg_temp.assert_eq('S13.1: the refused registrar_sin_agenda calls stored no 1:1', $q$SELECT pg_temp.mis_uno_n()$q$, '1');
 SELECT pg_temp.assert_eq('S13.1: the refused registrar_sin_agenda calls stored no acuerdo', $q$SELECT pg_temp.mis_ac_txt()$q$, 'k1:3');
 
@@ -585,12 +646,17 @@ SELECT pg_temp.capture('S13.5: MX''s Dream Team leader records a 1:1 with an acu
 
 SELECT pg_temp.as_persona(pg_temp.a('MA'));
 SELECT pg_temp.assert_eq('S13.3/S13.21: MA reads the acuerdos of the 1:1s MA took part in, not MB''s alone', $q$SELECT pg_temp.mis_ac_txt()$q$, 'k1:3,k2:1');
+SELECT pg_temp.assert_eq('S13.3/S13.4: mis_acuerdos lists the newest 1:1 first, each in acuerdo order, mi_lado lider for the leader', $q$
+  SELECT string_agg(i.k || ':' || m.orden || ':' || m.mi_lado, ',' ORDER BY m.ordinality)
+    FROM public.mis_acuerdos() WITH ORDINALITY AS m JOIN t_u13_ids i ON i.id = m.uno_a_uno_id$q$,
+  'k2:1:lider,k1:1:lider,k1:2:lider,k1:3:lider');
 SELECT pg_temp.as_persona(pg_temp.a('MB'));
 SELECT pg_temp.assert_eq('S13.21: MB reads k1 and k6, never k2 where MB did not take part', $q$SELECT pg_temp.mis_ac_txt()$q$, 'k1:3,k6:20');
 SELECT pg_temp.assert_eq('S13.21: MB does not read the 1:1 k2 itself', $q$SELECT count(*)::text FROM public.mis_uno_a_uno() x WHERE x.id IN (pg_temp.k('k2'), pg_temp.k('k8'))$q$, '0');
-SELECT pg_temp.assert_eq('S13.21: MB finds no k2 in supervision', $q$SELECT pg_temp.sup_txt()$q$, '');
+-- MB's supervision (with a chain that is not empty) is checked in the chain section below.
 SELECT pg_temp.as_persona(pg_temp.a('MX'));
 SELECT pg_temp.assert_eq('S13.3: the dirigido reads the acuerdos of every 1:1 they took part in', $q$SELECT pg_temp.mis_ac_txt()$q$, 'k1:3,k2:1,k3:1');
+SELECT pg_temp.assert_eq('S13.3: mi_lado is dirigido for the dirigido', $q$SELECT string_agg(DISTINCT m.mi_lado, ',') FROM public.mis_acuerdos() m$q$, 'dirigido');
 SELECT pg_temp.assert_eq('S13.5: the dirigido reads them apart per leader', $q$SELECT pg_temp.por_lider_txt()$q$, 'L2:1, MA:1, MA+MB:3');
 SELECT pg_temp.assert_eq('S13.3/S13.4: the dirigido reads texto, responsables, fecha and vencido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A1'))$q$, 'x|MX|-1|pendiente|true|-|-');
 SELECT pg_temp.assert_eq('S13.3: the dirigido reads the acuerdo counts and still no resumen', $q$SELECT pg_temp.mis_uno_txt(pg_temp.k('k1'))$q$, 'realizado|dirigido|-|3|3');
@@ -601,7 +667,7 @@ SELECT pg_temp.assert_eq('S13.3/S13.5: the dirigido''s spouse reads the 1:1s the
 SELECT pg_temp.as_persona(pg_temp.a('L2'));
 SELECT pg_temp.assert_eq('S13.15: MX''s current leader who did not take part reads only their own 1:1''s acuerdos', $q$SELECT pg_temp.mis_ac_txt()$q$, 'k3:1');
 SELECT pg_temp.assert_eq('S13.15: … and only their own 1:1 in mis_uno_a_uno', $q$SELECT pg_temp.mis_uno_n()$q$, '1');
-SELECT pg_temp.assert_eq('S13.15: … and nothing in supervision', $q$SELECT pg_temp.sup_txt()$q$, '');
+-- L2's supervision (with a chain that is not empty) is checked in the chain section below.
 SELECT pg_temp.assert_eq('S13.15: … and no supervision_lideres row', $q$SELECT count(*)::text FROM public.uno_a_uno_supervision_lideres()$q$, '0');
 SELECT pg_temp.as_persona(pg_temp.a('EX'));
 SELECT pg_temp.assert_eq('S13.3: a stranger reads no acuerdo', $q$SELECT count(*)::text FROM public.mis_acuerdos()$q$, '0');
@@ -641,6 +707,7 @@ SELECT pg_temp.assert_raises('S13.19: a stranger cannot discard an acuerdo', $q$
 SELECT pg_temp.as_persona(pg_temp.a('DE'));
 SELECT pg_temp.assert_raises('S13.2: the chain reads but cannot mark', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'cumplido')$q$, '42501');
 SELECT pg_temp.assert_raises('S13.19: the chain reads but cannot edit', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A1'), 'otro', NULL, NULL)$q$, '42501');
+SELECT pg_temp.assert_raises('S13.19: the chain sending cumplido with a motivo is refused for not leading first', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'cumplido', 'Porque sí')$q$, '42501');
 SELECT pg_temp.as_persona(pg_temp.a('L2'));
 SELECT pg_temp.assert_raises('S13.15: MX''s current leader who did not take part cannot mark', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'cumplido')$q$, '42501');
 SELECT pg_temp.as_persona(pg_temp.a('MB'));
@@ -659,13 +726,19 @@ SELECT pg_temp.assert_raises('S13.19: editing an unknown acuerdo', $q$SELECT pub
 
 -- ── S13.2 / S13.19 transitions (as MA, leader side of k1) ───────────
 
+SELECT pg_temp.assert_raises('S13.19: a motivo when marking cumplido is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'cumplido', 'Porque sí')$q$, '22023');
+SELECT pg_temp.assert_eq('S13.19: the refused motivo left A1 pendiente without marks', $q$SELECT pg_temp.ac_txt(pg_temp.k('A1')) || '#' || pg_temp.marcas_txt(pg_temp.k('A1'))$q$,
+  'x|MX|-1|pendiente|true|-|-#false|false|false');
 SELECT pg_temp.assert_ok('S13.2: pendiente → cumplido', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'cumplido')$q$);
 SELECT pg_temp.assert_eq('S13.2/S13.19: cumplido is not vencido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A1'))$q$, 'x|MX|-1|cumplido|false|-|-');
+SELECT pg_temp.assert_eq('S13.2: cumplido sets cumplido_en only', $q$SELECT pg_temp.marcas_txt(pg_temp.k('A1'))$q$, 'true|false|false');
 SELECT pg_temp.assert_raises('S13.2: cumplido → cumplido is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'cumplido')$q$, '22023');
 SELECT pg_temp.assert_raises('S13.19: cumplido → descartado is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'descartado')$q$, '22023');
+SELECT pg_temp.assert_raises('S13.19: a motivo when reopening is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'pendiente', 'Otra vez')$q$, '22023');
 SELECT pg_temp.assert_eq('S13.2: the refused transitions left A1 cumplido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A1'))$q$, 'x|MX|-1|cumplido|false|-|-');
 SELECT pg_temp.assert_ok('S13.2/S13.19: cumplido → pendiente (reopen)', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'pendiente')$q$);
 SELECT pg_temp.assert_eq('S13.19: reopened past its fecha it is vencido again', $q$SELECT pg_temp.ac_txt(pg_temp.k('A1'))$q$, 'x|MX|-1|pendiente|true|-|-');
+SELECT pg_temp.assert_eq('S13.19: reopening clears cumplido_en', $q$SELECT pg_temp.marcas_txt(pg_temp.k('A1'))$q$, 'false|false|false');
 SELECT pg_temp.assert_raises('S13.2: pendiente → pendiente is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'pendiente')$q$, '22023');
 SELECT pg_temp.assert_raises('S13.2: an unknown estado is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), 'hecho')$q$, '22023');
 SELECT pg_temp.assert_raises('S13.2: a null estado is refused', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('A1'), NULL)$q$, '22023');
@@ -675,6 +748,7 @@ SELECT pg_temp.assert_ok('S13.19: pendiente → descartado with a motivo', $q$SE
 SELECT pg_temp.assert_eq('S13.19: descartado keeps the trimmed motivo and stops counting as pendiente', $q$
   SELECT pg_temp.ac_txt(pg_temp.k('A3')) || '#' || (SELECT x.acuerdos_pendientes FROM public.mis_uno_a_uno() x WHERE x.id = pg_temp.k('k1'))$q$,
   'Tercero||0|descartado|false|Ya no aplica|-#2');
+SELECT pg_temp.assert_eq('S13.19: descartado sets descartado_en only', $q$SELECT pg_temp.marcas_txt(pg_temp.k('A3'))$q$, 'false|true|false');
 SELECT pg_temp.as_persona(pg_temp.a('MX'));
 SELECT pg_temp.assert_eq('S13.19: the dirigido still reads the descartado acuerdo and its motivo', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'Tercero||0|descartado|false|Ya no aplica|-');
 SELECT pg_temp.as_persona(pg_temp.a('MA'));
@@ -699,6 +773,7 @@ SELECT pg_temp.assert_eq('S13.2: A2 cumplido', $q$SELECT pg_temp.ac_txt(pg_temp.
 SELECT pg_temp.as_persona(pg_temp.a('MA'));
 SELECT pg_temp.assert_ok('S13.19: editar to 300 characters, no responsable, no fecha', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), repeat('e', 300), NULL, NULL)$q$);
 SELECT pg_temp.assert_eq('S13.19: edited and marked editado by MA', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'len300||-|pendiente|false|-|MA');
+SELECT pg_temp.assert_eq('S13.19: editar sets editado_en; the reopened A3 has no descartado_en', $q$SELECT pg_temp.marcas_txt(pg_temp.k('A3'))$q$, 'false|false|true');
 SELECT pg_temp.assert_ok('S13.19: editar texto, responsables and fecha', $q$
   SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), '  Tercero editado  ', ARRAY[pg_temp.u('MY'), pg_temp.u('MX'), pg_temp.u('MY')], pg_temp.hoy() + 7)$q$);
 SELECT pg_temp.assert_eq('S13.19: the new texto, responsables and fecha', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'Tercero editado|MX+MY|7|pendiente|false|-|MA');
@@ -712,8 +787,40 @@ SELECT pg_temp.assert_eq('S13.19: the refused edits left A3 as it was', $q$SELEC
 SELECT pg_temp.assert_ok('S13.19: editar a cumplido acuerdo with a past fecha', $q$
   SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A2'), 'Segundo', ARRAY[pg_temp.u('MA')], pg_temp.hoy() - 3)$q$);
 SELECT pg_temp.assert_eq('S13.19: editar keeps the estado; a cumplido acuerdo is never vencido', $q$SELECT pg_temp.ac_txt(pg_temp.k('A2'))$q$, 'Segundo|MA|-3|cumplido|false|-|MA');
+SELECT pg_temp.assert_eq('S13.19: an edited cumplido acuerdo has cumplido_en and editado_en', $q$SELECT pg_temp.marcas_txt(pg_temp.k('A2'))$q$, 'true|false|true');
 SELECT pg_temp.as_persona(pg_temp.a('MX'));
 SELECT pg_temp.assert_eq('S13.19: the dirigido side reads the editado mark and who', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'Tercero editado|MX+MY|7|pendiente|false|-|MA');
+
+-- ── S13.15 / S13.21 the chain of a leader who did not take part ──────
+-- MY leads equipo E2, a sub-equipo of E, where VZ is voluntario: L2 (head of
+-- E) leads MY, MY leads VZ. So the chains of MB (MB leads MY in G1) and of L2
+-- hold MY and VZ, and uno_a_uno_supervision returns MY's 1:1 k9 to both. The
+-- 1:1s MA led with MX without MB (k2, k8) stay out of both: supervision lists
+-- 1:1s whose leader side is in the caller's chain, MA is MB's spouse (never in
+-- MB's chain, uno_a_uno_supervisados_de) and is not below L2.
+
+RESET ROLE;
+INSERT INTO public.dream_team_equipos (id, experiencia, parent_equipo_id, label, activo) VALUES
+  (pg_temp.id('eq', 2), 'dps', pg_temp.id('eq', 1), 'ZZ U13 E2', true);
+INSERT INTO public.dream_team_roles (id, equipo_id, label, nivel) VALUES
+  (pg_temp.id('ro', 3), pg_temp.id('eq', 2), 'ZZ U13 lider E2', 'lider'),
+  (pg_temp.id('ro', 4), pg_temp.id('eq', 2), 'ZZ U13 voluntario E2', 'voluntario');
+INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado) VALUES
+  (pg_temp.id('sv', 3), pg_temp.id('us', 4), pg_temp.id('eq', 2), pg_temp.id('ro', 3), 'activo'),
+  (pg_temp.id('sv', 4), pg_temp.id('us', 9), pg_temp.id('eq', 2), pg_temp.id('ro', 4), 'activo');
+SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.as_persona(pg_temp.a('MY'));
+SELECT pg_temp.capture('S13.3: MY records a 1:1 with VZ with an acuerdo', 'k9', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(
+           p_dirigido_id => pg_temp.u('VZ'), p_fecha_hora => now() - interval '30 minutes', p_resumen => 'R9',
+           p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'De MY')))$q$);
+SELECT pg_temp.assert_eq('S13.3: only MY and VZ take part in k9', $q$SELECT pg_temp.personas_txt(pg_temp.k('k9'))$q$, 'MY/VZ');
+SELECT pg_temp.as_persona(pg_temp.a('MB'));
+SELECT pg_temp.assert_eq('S13.21: MB''s supervision holds the 1:1 of MB''s chain (k9) and not k2 nor k8, led by MB''s spouse without MB', $q$SELECT pg_temp.sup_txt()$q$, 'k9');
+SELECT pg_temp.assert_eq('S13.3/S13.21: MB''s chain reads k9''s acuerdos', $q$SELECT pg_temp.sup_ac_txt(pg_temp.k('k9'))$q$, 'De MY||-|pendiente|false');
+SELECT pg_temp.as_persona(pg_temp.a('L2'));
+SELECT pg_temp.assert_eq('S13.15: MX''s current leader finds in supervision only the 1:1 of L2''s chain (k9), not k1 nor k2 with MX', $q$SELECT pg_temp.sup_txt()$q$, 'k9');
 
 -- ── S13.15 the structure changes: MX leaves G1 ──────────────────────
 
@@ -738,7 +845,27 @@ SELECT pg_temp.assert_eq('S13.15: the chain of whoever held the 1:1 still reads 
 SELECT pg_temp.assert_eq('S13.15: supervision_lideres counts pendientes and vencidos of the 1:1s the row held', $q$SELECT pg_temp.lider_txt('MA')$q$,
   'MA+MB:1/5/2:22/1');
 SELECT pg_temp.as_persona(pg_temp.a('L2'));
-SELECT pg_temp.assert_eq('S13.15: MX''s current leader still reads none of them', $q$SELECT pg_temp.mis_ac_txt() || '#' || pg_temp.sup_txt()$q$, 'k3:1#');
+SELECT pg_temp.assert_eq('S13.15: MX''s current leader still reads none of them', $q$SELECT pg_temp.mis_ac_txt() || '#' || pg_temp.sup_txt()$q$, 'k3:1#k9');
+
+-- ── S13.2 reopening records who and when; S13.19 discard without motivo ──
+
+SELECT pg_temp.as_persona(pg_temp.a('MA'));
+SELECT pg_temp.assert_ok('S13.2: cumplido → pendiente with a blank motivo (a blank motivo is none)', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('B1'), 'pendiente', '   ')$q$);
+SELECT pg_temp.assert_eq('S13.2: B1 reopened, without cumplido_en', $q$SELECT pg_temp.ac_txt(pg_temp.k('B1')) || '#' || pg_temp.marcas_txt(pg_temp.k('B1'))$q$,
+  'Solo con MA|MX|-|pendiente|false|-|-#false|false|false');
+SELECT pg_temp.assert_ok('S13.2: a reopened acuerdo is marked cumplido again', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('B1'), 'cumplido')$q$);
+SELECT pg_temp.assert_eq('S13.2: B1 cumplido again, with cumplido_en', $q$SELECT pg_temp.ac_txt(pg_temp.k('B1')) || '#' || pg_temp.marcas_txt(pg_temp.k('B1'))$q$,
+  'Solo con MA|MX|-|cumplido|false|-|-#true|false|false');
+
+SELECT pg_temp.as_persona(pg_temp.a('MB'));
+SELECT pg_temp.capture('fixture F2', 'F2', $q$SELECT m.id FROM public.mis_acuerdos() m WHERE m.uno_a_uno_id = pg_temp.k('k6') AND m.orden = 2$q$);
+SELECT pg_temp.capture('fixture F3', 'F3', $q$SELECT m.id FROM public.mis_acuerdos() m WHERE m.uno_a_uno_id = pg_temp.k('k6') AND m.orden = 3$q$);
+SELECT pg_temp.assert_ok('S13.19: discard without motivo', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('F2'), 'descartado')$q$);
+SELECT pg_temp.assert_ok('S13.19: discard with a blank motivo', $q$SELECT public.uno_a_uno_acuerdo_estado(pg_temp.k('F3'), 'descartado', '   ')$q$);
+SELECT pg_temp.assert_eq('S13.19: both descartado, with descartado_en and no motivo', $q$
+  SELECT pg_temp.ac_txt(pg_temp.k('F2')) || '#' || pg_temp.marcas_txt(pg_temp.k('F2')) || ';'
+         || pg_temp.ac_txt(pg_temp.k('F3')) || '#' || pg_temp.marcas_txt(pg_temp.k('F3'))$q$,
+  'T2||-|descartado|false|-|-#false|true|false;T3||-|descartado|false|-|-#false|true|false');
 
 SELECT pg_temp.as_persona(pg_temp.a('ADM'));
 SELECT pg_temp.assert_raises('P: authenticated cannot call uno_a_uno_acuerdos_crear', $q$
@@ -759,6 +886,11 @@ SELECT pg_temp.assert_eq('S13.19: reopened acuerdos keep no cumplido or descarta
                                    AND a.descartado_por IS NULL AND a.motivo_descarte IS NULL)::text, ',' ORDER BY i.k)
     FROM public.uno_a_uno_acuerdos a JOIN t_u13_ids i ON i.id = a.id WHERE i.k IN ('A1', 'A3')$q$,
   'A1:true,A3:true');
+SELECT pg_temp.assert_eq('S13.2: who reopened, and when; kept when marked cumplido again (A2, B1); empty when never reopened (F1, F2)', $q$
+  SELECT string_agg(i.k || ':' || coalesce(l.label, '-') || ':' || (a.reabierto_en IS NOT NULL)::text, ',' ORDER BY i.k)
+    FROM public.uno_a_uno_acuerdos a JOIN t_u13_ids i ON i.id = a.id LEFT JOIN t_u13_labels l ON l.id = a.reabierto_por
+   WHERE i.k IN ('A1', 'A2', 'A3', 'B1', 'F1', 'F2')$q$,
+  'A1:MA:true,A2:MA:true,A3:MA:true,B1:MA:true,F1:-:false,F2:-:false');
 SELECT pg_temp.assert_eq('S13.19: who edited, and when', $q$
   SELECT string_agg(i.k || ':' || coalesce(l.label, '-') || ':' || (a.editado_en IS NOT NULL)::text, ',' ORDER BY i.k)
     FROM public.uno_a_uno_acuerdos a JOIN t_u13_ids i ON i.id = a.id LEFT JOIN t_u13_labels l ON l.id = a.editado_por
@@ -772,11 +904,11 @@ SELECT pg_temp.assert_eq('S13.1: creado_por is whoever recorded the 1:1', $q$
   SELECT string_agg(i.k || ':' || l.label || ':' || x.n, ',' ORDER BY i.k)
     FROM (SELECT a.uno_a_uno_id, a.creado_por, count(*) AS n FROM public.uno_a_uno_acuerdos a GROUP BY 1, 2) x
     JOIN t_u13_ids i ON i.id = x.uno_a_uno_id JOIN t_u13_labels l ON l.id = x.creado_por$q$,
-  'k1:MA:3,k2:MA:1,k3:L2:1,k6:MB:20');
-SELECT pg_temp.assert_eq('S13.1: the refused calls stored nothing (8 fixture 1:1s, 25 acuerdos)', $q$
+  'k1:MA:3,k2:MA:1,k3:L2:1,k6:MB:20,k9:MY:1');
+SELECT pg_temp.assert_eq('S13.1: the refused calls stored nothing (9 fixture 1:1s, 26 acuerdos)', $q$
   SELECT (SELECT count(*) FROM public.uno_a_uno o WHERE o.creado_por IN (SELECT id FROM t_u13_labels)) || '/' ||
          (SELECT count(*) FROM public.uno_a_uno_acuerdos a JOIN public.uno_a_uno o ON o.id = a.uno_a_uno_id
-           WHERE o.creado_por IN (SELECT id FROM t_u13_labels))$q$, '8/25');
+           WHERE o.creado_por IN (SELECT id FROM t_u13_labels))$q$, '9/26');
 
 SELECT count(*) AS failing_cases, coalesce(string_agg(case_name, E'\n'), 'all cases ok') AS detail
   FROM t_u13_failures;
