@@ -31,8 +31,22 @@ describe('navigation registry', () => {
   it('lists the entries of the requested sections in registry order', () => {
     expect(entradasDeSecciones('pie', 'cuenta').map((e) => e.href)).toEqual(['/actualizaciones', '/ayuda', '/perfil'])
     expect(entradasDeSecciones('general', 'ministerios', 'dream-team', 'administracion').map((e) => e.href)).toEqual([
-      '/dashboard', '/users', '/admin/personas/fusionar', '/grupos-vida', '/configuracion', '/ayuda/admin',
+      '/dashboard', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/ayuda/admin',
     ])
+  })
+
+  it('shows «Configuración de 1 a 1» in Administración only to an admin (T13d-4)', () => {
+    const entrada = ENTRADAS_NAVEGACION.filter((e) => e.id === 'configuracion-uno-a-uno')
+    expect(entrada.map((e) => [e.label, e.href, e.seccion])).toEqual([
+      ['Configuración de 1 a 1', '/admin/uno-a-uno', 'administracion'],
+    ])
+    const ve = (roles: string[]) => filtrarVisibles(entrada, { roles, supportCapabilities: ['support.manage'] }).length === 1
+    expect(ve(['admin'])).toBe(true)
+    expect(ve(['pastor'])).toBe(false)
+    expect(ve(['director-general'])).toBe(false)
+    expect(ve(['director-etapa'])).toBe(false)
+    expect(ve(['lider'])).toBe(false)
+    expect(ve([])).toBe(false)
   })
 
   it('shows «Fusionar personas» in Administración only to an admin or a pastor', () => {
