@@ -21,7 +21,11 @@
 --          servicio) of each active root equipo of Dream Team and the
 --          directores generales of Grupos de Vida who share a campus with the
 --          pastor; never the pastor, the spouse, someone of another campus, the
---          director of a sub-equipo nor a coordinador. The admin lists the
+--          director of a sub-equipo, a coordinador, a director whose servicio
+--          is not activo nor the director of an inactive root. A pastor with no
+--          campus has no default line and keeps what he leads by his other
+--          roles. The admin adds someone of another campus (admin additions
+--          are not filtered by campus). The admin lists the
 --          pastors, reads one line with its origin, removes one person and adds
 --          another, an adjustment equal to the default rule is not kept, and
 --          null resets; only the admin may (42501), a non-pastor, the pastor,
@@ -39,7 +43,13 @@
 --          uno_a_uno_supervisados_de, uno_a_uno_supervision,
 --          uno_a_uno_supervision_lideres or uno_a_uno_acceso; LX still sees
 --          PAS's own 1:1s and what PAS leads as a director; PAS's own chain is
---          his D3 chain; mis_dirigidos, agendar and registrar_sin_agenda still
+--          his D3 chain. F1: a 1:1 with a 'Pastor' pair and no other leading
+--          pair between its sides (p1, p2, p5) is out of LX's supervision and
+--          out of every count of PAS's row for LX, while admin and a pastor
+--          still read it; once PAS also leads DG through D3, p2 comes back.
+--          A 1:1 whose sides no longer relate at all (p4, MEM removed from the
+--          line) stays as any 1:1 after a change of structure (S13.15).
+--          mis_dirigidos, agendar and registrar_sin_agenda still
 --          work for the pastor. The chain, supervision and leader-row cases of
 --          LX, LY and PAS and LY's supervisa fail if a 'Pastor' row were
 --          followed.
@@ -73,6 +83,9 @@
 --  14 LX   Líder of the GDV group G1 where PAS is Miembro (LX leads PAS)
 --  15 LY   Líder of the GDV group G2 where PA2 is Miembro (LY leads PA2)
 --  16 PA2  pastor, campus C2: his line is FX only; no other role
+--  17 DI1  director of D1 with a servicio en_pausa, campus C1
+--  18 DI2  director of D4 (inactive root), campus C1
+--  19 PA3  pastor with no campus, Líder of the GDV group G3 where LY is Miembro
 -- Equipos: D1, D2, D3 active roots; D1A child of D1; D4 inactive root.
 
 BEGIN;
@@ -345,6 +358,20 @@ BEGIN
 END;
 $$;
 
+-- `realizados/agendados/acuerdos_pendientes/acuerdos_vencidos/último (Y|-)/atrasado`
+-- of the supervision_lideres row holding p_label, as the session reads it.
+CREATE OR REPLACE FUNCTION pg_temp.fila_txt(p_label text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  SELECT x.realizados || '/' || x.agendados || '/' || x.acuerdos_pendientes || '/' || x.acuerdos_vencidos || '/'
+         || CASE WHEN x.ultimo_realizado IS NULL THEN '-' ELSE 'Y' END || '/' || x.atrasado
+    INTO v
+    FROM public.uno_a_uno_supervision_lideres() x
+   WHERE x.pareja @> jsonb_build_array(jsonb_build_object('id', pg_temp.u(p_label)));
+  RETURN v;
+END;
+$$;
+
 -- `lidera/supervisa/participa` of uno_a_uno_acceso() as t/f.
 CREATE OR REPLACE FUNCTION pg_temp.acceso_txt() RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v jsonb;
@@ -387,7 +414,7 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_temp TO PUBLIC;
 INSERT INTO t_u13b_labels (id, label, auth_id)
 SELECT pg_temp.id('us', n::int), l, pg_temp.id('au', n::int)
   FROM unnest(ARRAY['PAS', 'PSA', 'DR1', 'DR2', 'DG', 'DE', 'CO', 'FX', 'ADM', 'MEM', 'MX1', 'MX2', 'SUB',
-                    'LX', 'LY', 'PA2'])
+                    'LX', 'LY', 'PA2', 'DI1', 'DI2', 'PA3'])
        WITH ORDINALITY AS t(l, n);
 
 INSERT INTO t_u13b_eq (id, label)
@@ -397,11 +424,11 @@ SELECT pg_temp.id('eq', n::int), l
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'u13b-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 16) AS n;
+  FROM generate_series(1, 19) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, estado_civil, genero)
 SELECT l.id, pg_temp.id('au', n), 'ZZ T13b', l.label, 'u13b-' || n || '@example.test', 'Casado', 'Otro'
-  FROM generate_series(1, 16) AS n
+  FROM generate_series(1, 19) AS n
   JOIN t_u13b_labels l ON l.id = pg_temp.id('us', n);
 
 INSERT INTO public.relaciones_usuarios (usuario1_id, usuario2_id, tipo_relacion) VALUES
@@ -416,7 +443,9 @@ SELECT pg_temp.u(l), pg_temp.id('ca', 1), true
   FROM unnest(ARRAY['PAS', 'PSA', 'DR1', 'DR2', 'DG', 'DE', 'CO', 'MEM', 'SUB']) AS t(l);
 INSERT INTO public.usuario_campus (usuario_id, campus_id, es_campus_principal) VALUES
   (pg_temp.u('FX'), pg_temp.id('ca', 2), true),
-  (pg_temp.u('PA2'), pg_temp.id('ca', 2), true);
+  (pg_temp.u('PA2'), pg_temp.id('ca', 2), true),
+  (pg_temp.u('DI1'), pg_temp.id('ca', 1), true),
+  (pg_temp.u('DI2'), pg_temp.id('ca', 1), true);
 
 INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 1), 'ZZ T13b S1');
@@ -427,13 +456,16 @@ INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, esta
 
 INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado) VALUES
   (pg_temp.id('gr', 1), 'ZZ T13b G1', pg_temp.id('te', 1), pg_temp.id('sg', 1), true, 'aprobado', false),
-  (pg_temp.id('gr', 2), 'ZZ T13b G2', pg_temp.id('te', 1), pg_temp.id('sg', 1), true, 'aprobado', false);
+  (pg_temp.id('gr', 2), 'ZZ T13b G2', pg_temp.id('te', 1), pg_temp.id('sg', 1), true, 'aprobado', false),
+  (pg_temp.id('gr', 3), 'ZZ T13b G3', pg_temp.id('te', 1), pg_temp.id('sg', 1), true, 'aprobado', false);
 
 INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, fecha_salida, estado) VALUES
   (pg_temp.id('gr', 1), pg_temp.u('LX'),  'Líder',   NULL, 'activo'),
   (pg_temp.id('gr', 1), pg_temp.u('PAS'), 'Miembro', NULL, 'activo'),
   (pg_temp.id('gr', 2), pg_temp.u('LY'),  'Líder',   NULL, 'activo'),
-  (pg_temp.id('gr', 2), pg_temp.u('PA2'), 'Miembro', NULL, 'activo');
+  (pg_temp.id('gr', 2), pg_temp.u('PA2'), 'Miembro', NULL, 'activo'),
+  (pg_temp.id('gr', 3), pg_temp.u('PA3'), 'Líder',   NULL, 'activo'),
+  (pg_temp.id('gr', 3), pg_temp.u('LY'),  'Miembro', NULL, 'activo');
 
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.u('DE'), 'director_etapa');
@@ -456,7 +488,8 @@ INSERT INTO public.dream_team_roles (id, equipo_id, label, nivel) VALUES
   (pg_temp.id('ro', 5), pg_temp.id('eq', 1), 'ZZ T13b lider D1', 'lider'),
   (pg_temp.id('ro', 6), pg_temp.id('eq', 2), 'ZZ T13b lider D2', 'lider'),
   (pg_temp.id('ro', 7), pg_temp.id('eq', 3), 'ZZ T13b lider D3', 'lider'),
-  (pg_temp.id('ro', 8), pg_temp.id('eq', 3), 'ZZ T13b coordinador D3', 'coordinador');
+  (pg_temp.id('ro', 8), pg_temp.id('eq', 3), 'ZZ T13b coordinador D3', 'coordinador'),
+  (pg_temp.id('ro', 9), pg_temp.id('eq', 5), 'ZZ T13b director D4', 'director');
 
 INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado) VALUES
   (pg_temp.id('sv', 1),  pg_temp.u('PSA'), pg_temp.id('eq', 1), pg_temp.id('ro', 1), 'activo'),
@@ -469,13 +502,15 @@ INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, esta
   (pg_temp.id('sv', 8),  pg_temp.u('MX1'), pg_temp.id('eq', 2), pg_temp.id('ro', 6), 'activo'),
   (pg_temp.id('sv', 9),  pg_temp.u('MX2'), pg_temp.id('eq', 1), pg_temp.id('ro', 5), 'activo'),
   (pg_temp.id('sv', 10), pg_temp.u('MX2'), pg_temp.id('eq', 3), pg_temp.id('ro', 7), 'activo'),
-  (pg_temp.id('sv', 11), pg_temp.u('CO'),  pg_temp.id('eq', 3), pg_temp.id('ro', 8), 'activo');
+  (pg_temp.id('sv', 11), pg_temp.u('CO'),  pg_temp.id('eq', 3), pg_temp.id('ro', 8), 'activo'),
+  (pg_temp.id('sv', 12), pg_temp.u('DI1'), pg_temp.id('eq', 1), pg_temp.id('ro', 1), 'en_pausa'),
+  (pg_temp.id('sv', 13), pg_temp.u('DI2'), pg_temp.id('eq', 5), pg_temp.id('ro', 9), 'activo');
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.u('ADM'), id FROM public.roles_sistema WHERE nombre_interno = 'admin'
 ON CONFLICT DO NOTHING;
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
-SELECT pg_temp.u(t.l), rs.id FROM unnest(ARRAY['PAS', 'PA2']) AS t(l), public.roles_sistema rs WHERE rs.nombre_interno = 'pastor'
+SELECT pg_temp.u(t.l), rs.id FROM unnest(ARRAY['PAS', 'PA2', 'PA3']) AS t(l), public.roles_sistema rs WHERE rs.nombre_interno = 'pastor'
 ON CONFLICT DO NOTHING;
 
 -- Start from no configuration (undone by the ROLLBACK).
@@ -619,6 +654,11 @@ SELECT pg_temp.assert_eq('R: lineas_pastor(p) gives 3 rows for PAS, 1 for PA2, n
   SELECT (SELECT count(*) FROM public.uno_a_uno_lineas_pastor(pg_temp.u('PAS'))) || ','
       || (SELECT count(*) FROM public.uno_a_uno_lineas_pastor(pg_temp.u('PA2'))) || ','
       || (SELECT count(*) FROM public.uno_a_uno_lineas_pastor(pg_temp.u('DR1')))$q$, '3,1,0');
+SELECT pg_temp.assert_eq('S13.20: a director whose servicio is not activo and the director of an inactive root are not in any line', $q$
+  SELECT count(*)::text FROM public.uno_a_uno_lineas_pastor() l WHERE l.persona_id IN (pg_temp.u('DI1'), pg_temp.u('DI2'))$q$, '0');
+SELECT pg_temp.assert_eq('S13.20: a pastor with no campus has no default line and keeps what he leads as a GDV Líder', $q$
+  SELECT (SELECT count(*) FROM public.uno_a_uno_lineas_pastor(pg_temp.u('PA3'))) || '#' || pg_temp.dir_txt('PA3')$q$,
+  '0#LY[GDV: ZZ T13b G3]');
 
 -- ── S13.16 read and save the configuration ──────────────────────────
 
@@ -775,7 +815,7 @@ SELECT pg_temp.assert_eq('Prev: no session gets no row', $q$SELECT count(*)::tex
 
 SELECT pg_temp.as_persona(pg_temp.a('ADM'));
 SELECT pg_temp.assert_eq('S13.20: the admin lists the pastors', $q$
-  SELECT string_agg(l.label, ',' ORDER BY l.label COLLATE "C") FROM public.uno_a_uno_pastores() p JOIN t_u13b_labels l ON l.id = p.usuario_id$q$, 'PA2,PAS');
+  SELECT string_agg(l.label, ',' ORDER BY l.label COLLATE "C") FROM public.uno_a_uno_pastores() p JOIN t_u13b_labels l ON l.id = p.usuario_id$q$, 'PA2,PA3,PAS');
 SELECT pg_temp.assert_eq('S13.20: the admin reads the default line with what puts each one there', $q$SELECT pg_temp.linea_txt('PAS')$q$,
   'DG:defecto:true:Director general: ZZ T13b S1; DR1:defecto:true:Director: ZZ T13b D1; DR2:defecto:true:Director: ZZ T13b D2');
 
@@ -896,6 +936,25 @@ SELECT pg_temp.assert_eq('S13.20: after the reset nothing is stored and the past
   '#CO[Dream Team: ZZ T13b D3], DG[Pastor], DR1[Pastor], DR2[Pastor], MX2[Dream Team: ZZ T13b D3]');
 SELECT pg_temp.assert_eq('R: relaciones gives exactly dirigidos_de after the reset', $q$SELECT pg_temp.rel_distintos()$q$, '0');
 
+-- S13.20: an admin addition is not filtered by campus (FX is in C2, PAS in C1).
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
+SELECT pg_temp.assert_ok('S13.20: the admin adds FX, of another campus', format($q$
+  SELECT public.uno_a_uno_linea_pastor_ajustar(%L, %L, true)$q$, pg_temp.u('PAS'), pg_temp.u('FX')));
+SELECT pg_temp.assert_eq('S13.20: FX is in the line as agregado', $q$SELECT pg_temp.linea_txt('PAS')$q$,
+  'DG:defecto:true:Director general: ZZ T13b S1; DR1:defecto:true:Director: ZZ T13b D1; '
+  || 'DR2:defecto:true:Director: ZZ T13b D2; FX:agregado:true:-');
+RESET ROLE;
+SELECT pg_temp.assert_eq('S13.20: the pastor leads FX of another campus', $q$SELECT pg_temp.dir_txt('PAS')$q$,
+  'CO[Dream Team: ZZ T13b D3], DG[Pastor], DR1[Pastor], DR2[Pastor], FX[Pastor], MX2[Dream Team: ZZ T13b D3]');
+SELECT pg_temp.assert_eq('R: relaciones gives exactly dirigidos_de with someone of another campus added', $q$SELECT pg_temp.rel_distintos()$q$, '0');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
+SELECT pg_temp.assert_ok('S13.20: null removes FX again', format($q$
+  SELECT public.uno_a_uno_linea_pastor_ajustar(%L, %L, NULL)$q$, pg_temp.u('PAS'), pg_temp.u('FX')));
+RESET ROLE;
+SELECT pg_temp.assert_eq('S13.20: nothing stays adjusted', $q$SELECT pg_temp.ajustes_txt()$q$, '');
+
 -- ── B. the supervision chain never follows the pastor line ──────────
 -- PAS's line is the default one again: DG, DR1, DR2. 1:1s so far: k1, k2
 -- (DR2 → MX1), k3 (DR1 → MX2, one acuerdo), p1..p4 (PAS → DR1, DG, CO, MEM).
@@ -912,15 +971,17 @@ SELECT pg_temp.assert_eq('B/S13.17: mis_dirigidos still gives the pastor his lin
   'CO[Dream Team: ZZ T13b D3], DG[Pastor], DR1[Pastor], DR2[Pastor], MX2[Dream Team: ZZ T13b D3]');
 SELECT pg_temp.capture('B/S13.17: the pastor records a 1:1 without agenda with someone of his line', 'p5', $q$
   SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('DR2'), p_fecha_hora => now() - interval '1 hour',
-           p_resumen => 'RP5')$q$);
+           p_resumen => 'RP5', p_acuerdos => '[{"texto": "Acuerdo de PAS", "fecha_limite": "2020-01-01"}]'::jsonb)$q$);
 SELECT pg_temp.as_persona(pg_temp.a('FX'));
 SELECT pg_temp.capture('fixture: FX (PA2''s line) records a 1:1 with one acuerdo', 'f1', $q$
   SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('MX1'), p_fecha_hora => now() - interval '1 hour',
            p_resumen => 'RF1', p_acuerdos => '[{"texto": "Acuerdo de FX"}]'::jsonb)$q$);
 
 SELECT pg_temp.as_persona(pg_temp.a('LX'));
-SELECT pg_temp.assert_eq('B: LX supervises the pastor''s own 1:1s as before, never those of the directors of his line nor their acuerdos', $q$SELECT pg_temp.sup_txt()$q$,
-  'p1:0,p2:0,p3:0,p4:0,p5:0');
+SELECT pg_temp.assert_eq('B/F1: LX supervises the pastor''s 1:1s with the people he leads through D3 (p3) and p4, not p1, p2, p5 (line only) nor p5''s acuerdo, nor the directors'' own', $q$SELECT pg_temp.sup_txt()$q$,
+  'p3:0,p4:0');
+SELECT pg_temp.assert_eq('B/F1: PAS''s row for LX counts only those (realizados/agendados/pendientes/vencidos/último/atrasado)', $q$SELECT pg_temp.fila_txt('PAS')$q$,
+  '0/2/0/0/-/true');
 SELECT pg_temp.assert_eq('B: LX''s leader rows are PAS and CO with what they lead as directors, no Pastor context, no line', $q$SELECT pg_temp.lideres_txt()$q$,
   'CO:Dream Team: ZZ T13b D3:1:Coordinador; PAS:Dream Team: ZZ T13b D3:2:Director');
 SELECT pg_temp.assert_eq('B: LX leads and supervises (PAS leads CO as a director)', $q$SELECT pg_temp.acceso_txt()$q$, 't/t/f');
@@ -929,6 +990,27 @@ SELECT pg_temp.as_persona(pg_temp.a('LY'));
 SELECT pg_temp.assert_eq('B: LY reads no 1:1 of FX nor its acuerdo', $q$SELECT pg_temp.sup_txt()$q$, '');
 SELECT pg_temp.assert_eq('B: LY reads no leader row (PA2 leads only through his line)', $q$SELECT pg_temp.lideres_txt()$q$, '');
 SELECT pg_temp.assert_eq('B: LY leads PA2 but does not supervise', $q$SELECT pg_temp.acceso_txt()$q$, 't/f/f');
+
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
+SELECT pg_temp.assert_eq('F1: admin still reads every 1:1, p5 and its acuerdo included', $q$SELECT pg_temp.sup_txt()$q$,
+  'f1:1,k1:0,k2:0,k3:1,p1:0,p2:0,p3:0,p4:0,p5:1');
+SELECT pg_temp.assert_eq('F1: PAS''s row for admin counts every 1:1 of PAS', $q$SELECT pg_temp.fila_txt('PAS')$q$,
+  '1/4/1/1/Y/false');
+SELECT pg_temp.as_persona(pg_temp.a('PA2'));
+SELECT pg_temp.assert_eq('F1: another pastor still reads p5 and its acuerdo', $q$SELECT (position('p5:1' in pg_temp.sup_txt()) > 0)::text$q$, 'true');
+
+-- F1 follows today's structure: once PAS also leads DG through D3, p2 is back.
+RESET ROLE;
+SELECT pg_temp.assert_ok('fixture: DG serves as lider in D3', $q$
+  INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado)
+  VALUES (pg_temp.id('sv', 14), pg_temp.u('DG'), pg_temp.id('eq', 3), pg_temp.id('ro', 7), 'activo')$q$);
+SELECT pg_temp.assert_eq('F1: DG is now both in PAS''s line and under him in D3', $q$SELECT pg_temp.dir_txt('PAS')$q$,
+  'CO[Dream Team: ZZ T13b D3], DG[Dream Team: ZZ T13b D3|Pastor], DR1[Pastor], DR2[Pastor], MX2[Dream Team: ZZ T13b D3]');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('LX'));
+SELECT pg_temp.assert_eq('F1: a 1:1 of the pastor with someone in his line who is also under him by another role stays visible', $q$SELECT pg_temp.sup_txt()$q$,
+  'p2:0,p3:0,p4:0');
+SELECT pg_temp.assert_eq('F1: and PAS''s row for LX counts it', $q$SELECT pg_temp.fila_txt('PAS')$q$, '0/3/0/0/-/true');
 
 -- S12 / T13b: rango 0 and rol Pastor, before every other rango.
 SELECT pg_temp.as_persona(pg_temp.a('ADM'));
@@ -954,7 +1036,7 @@ SELECT pg_temp.assert_ok('fixture: PAS loses the pastor role', $q$
    USING public.roles_sistema rs
    WHERE rs.id = ur.rol_id AND rs.nombre_interno = 'pastor' AND ur.usuario_id = pg_temp.u('PAS')$q$);
 SELECT pg_temp.assert_eq('S13.20: without the pastor role there is no line, adjustments included', $q$SELECT pg_temp.dir_txt('PAS')$q$,
-  'CO[Dream Team: ZZ T13b D3], MX2[Dream Team: ZZ T13b D3]');
+  'CO[Dream Team: ZZ T13b D3], DG[Dream Team: ZZ T13b D3], MX2[Dream Team: ZZ T13b D3]');
 SELECT pg_temp.assert_eq('R: relaciones gives exactly dirigidos_de without the role', $q$SELECT pg_temp.rel_distintos()$q$, '0');
 
 SELECT pg_temp.assert_eq('S13.17: the 1:1s stored by this file (5 recorded, 4 scheduled)', $q$
