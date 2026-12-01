@@ -1,13 +1,16 @@
 /**
  * The two views of /mis-uno-a-uno for whoever supervises (odd/tasks/uno-a-uno.md,
- * T7): "Mis 1 a 1" and "Supervisión". Links to ?vista= instead of client
- * tabs, so the page stays a server component and each view loads only its
- * own data; styled like TabsSistema (components/ui/TabsSistema.tsx).
+ * T7; T13d-2): "Mis 1 a 1" and "Supervisión". Links to ?vista= instead of
+ * client tabs, so the page stays a server component and each view loads only
+ * its own data; the look is the system's route tabs (TabsSistema, through
+ * components/ninos/pestanas-sistema.ts), the current one with aria-current.
+ * Full width on phones.
  */
 
 import type { ReactElement } from 'react'
 import Link from 'next/link'
 
+import { clasePestana, LISTA_PESTANAS } from '@/components/ninos/pestanas-sistema'
 import { cn } from '@/lib/utils'
 import type { VistaUnoAUno } from '@/lib/uno-a-uno/vista'
 
@@ -20,10 +23,7 @@ const PESTANAS: readonly { vista: VistaUnoAUno; etiqueta: string; href: string }
 
 export function PestanasUnoAUno({ vista }: { vista: VistaUnoAUno }): ReactElement {
   return (
-    <nav
-      aria-label="Vistas de Mis 1 a 1"
-      className="inline-flex items-center gap-1 rounded-2xl border border-border/30 bg-card/60 p-1 shadow-sm backdrop-blur"
-    >
+    <nav aria-label="Vistas de Mis 1 a 1" className={cn(LISTA_PESTANAS, 'flex w-full md:inline-flex md:w-auto')}>
       {PESTANAS.map((pestana) => {
         const activa = pestana.vista === vista
         return (
@@ -31,10 +31,7 @@ export function PestanasUnoAUno({ vista }: { vista: VistaUnoAUno }): ReactElemen
             key={pestana.vista}
             href={pestana.href}
             aria-current={activa ? 'page' : undefined}
-            className={cn(
-              'rounded-xl px-3.5 py-2 text-sm font-medium transition-colors',
-              activa ? 'bg-orange-500 text-white' : 'text-muted-foreground hover:bg-muted',
-            )}
+            className={cn(clasePestana(activa), 'flex-1 justify-center md:flex-none')}
           >
             {pestana.etiqueta}
           </Link>

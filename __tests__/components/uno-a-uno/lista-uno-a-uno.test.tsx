@@ -1,20 +1,15 @@
 /**
  * @jest-environment jsdom
  *
- * T4 (odd/tasks/uno-a-uno.md) — the "Mis 1 a 1" sections: actions and the
- * private fields only on the leader side; the dirigido side is read-only.
- * T7 (S7.3): the celebración and the motivo de cancelación show only on the
- * leader side; the dirigido side gets the history, nothing the leader wrote.
+ * T4 (odd/tasks/uno-a-uno.md) — the history of "Mis 1 a 1": the private
+ * fields only on the leader side; the dirigido side is read-only. T7 (S7.3):
+ * the celebración and the motivo de cancelación show only on the leader side;
+ * the dirigido side gets the history, nothing the leader wrote. T13d-2: one
+ * list of realizados and cancelados, latest first, with the acuerdos count;
+ * the member view never shows what the leader wrote, even if a row carried it.
  */
 
 import { render, screen, within } from '@testing-library/react'
-
-jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
-  registrarUnoAUno: jest.fn(),
-  registrarSinAgenda: jest.fn(),
-  reprogramarUnoAUno: jest.fn(),
-  cancelarUnoAUno: jest.fn(),
-}))
 
 import { ListaUnoAUno } from '@/components/uno-a-uno/lista-uno-a-uno'
 import type { UnoAUno } from '@/lib/uno-a-uno/vista'
@@ -26,7 +21,7 @@ const maria = { id: 'd-2', nombre: 'María', apellido: 'Gómez' }
 function uno(over: Partial<UnoAUno>): UnoAUno {
   return {
     id: 'u-1',
-    estado: 'agendado',
+    estado: 'realizado',
     fechaHora: '2026-10-20T19:30:00Z',
     lugar: null,
     miLado: 'lider',
@@ -41,76 +36,85 @@ function uno(over: Partial<UnoAUno>): UnoAUno {
 }
 
 describe('ListaUnoAUno', () => {
-  it('shows the couple together with the actions on the leader side', () => {
-    render(<ListaUnoAUno lista={[uno({ lugar: 'Café Centro' })]} lideraAAlguien />)
-    const proximos = within(screen.getByRole('region', { name: 'Próximos' }))
-    expect(proximos.getByText('Luis Gómez y María Gómez')).toBeInTheDocument()
-    expect(proximos.getByText('martes 20 de octubre de 2026, 15:30')).toBeInTheDocument()
-    expect(proximos.getByText('Café Centro')).toBeInTheDocument()
-    expect(proximos.getByRole('button', { name: /^registrar$/i })).toBeInTheDocument()
-    expect(proximos.getByRole('button', { name: /^reprogramar$/i })).toBeInTheDocument()
-    expect(proximos.getByRole('button', { name: /cancelar 1 a 1/i })).toBeInTheDocument()
-  })
-
-  it('shows the leaders and no action on the dirigido side', () => {
-    render(<ListaUnoAUno lista={[uno({ miLado: 'dirigido' })]} lideraAAlguien={false} />)
-    expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
-    expect(screen.getByText('Te lidera')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  it('lists realizados and cancelados latest first, with the couple together and the acuerdos', () => {
+    render(
+      <ListaUnoAUno
+        etiqueta="Historial"
+        lista={[
+          uno({ id: 'a', fechaHora: '2026-10-01T19:30:00Z', acuerdosTotal: 3 }),
+          uno({ id: 'b', estado: 'cancelado', fechaHora: '2026-11-05T19:30:00Z' }),
+          uno({ id: 'c', estado: 'agendado', fechaHora: '2026-12-05T19:30:00Z' }),
+        ]}
+      />,
+    )
+    const filas = within(screen.getByRole('list', { name: 'Historial' })).getAllByRole('listitem')
+    expect(filas).toHaveLength(2)
+    expect(filas[0]).toHaveTextContent('5 nov 2026')
+    expect(filas[0]).toHaveTextContent('Cancelado')
+    expect(filas[1]).toHaveTextContent('Con Luis Gómez y María Gómez')
+    expect(filas[1]).toHaveTextContent('Tú lideras · 3 acuerdos')
+    expect(filas[1]).toHaveTextContent('Realizado')
   })
 
   it('shows the resumen and the private note of a realizado to the leader side', () => {
     render(
       <ListaUnoAUno
-        lista={[uno({ estado: 'realizado', resumen: 'Hablamos de su familia.', notaPrivada: 'Orar por su trabajo' })]}
-        lideraAAlguien
+        etiqueta="Historial"
+        lista={[uno({ resumen: 'Hablamos de su familia.', notaPrivada: 'Orar por su trabajo' })]}
       />,
     )
-    const realizados = within(screen.getByRole('region', { name: 'Realizados' }))
-    expect(realizados.getByText('Hablamos de su familia.')).toBeInTheDocument()
-    expect(realizados.getByText('Orar por su trabajo')).toBeInTheDocument()
-    expect(realizados.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByText('Ver lo registrado')).toBeInTheDocument()
+    expect(screen.getByText('Hablamos de su familia.')).toBeInTheDocument()
+    expect(screen.getByText('Orar por su trabajo')).toBeInTheDocument()
   })
 
   it('shows the celebración of a realizado on the leader side', () => {
-    render(<ListaUnoAUno lista={[uno({ estado: 'realizado', resumen: 'Bien', celebracion: 'Se bautizó' })]} lideraAAlguien />)
-    const realizados = within(screen.getByRole('region', { name: 'Realizados' }))
-    expect(realizados.getByText('Celebración')).toBeInTheDocument()
-    expect(realizados.getByText('Se bautizó')).toBeInTheDocument()
+    render(<ListaUnoAUno etiqueta="Historial" lista={[uno({ resumen: 'Bien', celebracion: 'Se bautizó' })]} />)
+    expect(screen.getByText('Celebración')).toBeInTheDocument()
+    expect(screen.getByText('Se bautizó')).toBeInTheDocument()
+  })
+
+  it('lists a cancelled 1:1 with its motivo on the leader side', () => {
+    render(<ListaUnoAUno etiqueta="Historial" lista={[uno({ estado: 'cancelado', motivoCancelacion: 'Viaje' })]} />)
+    expect(screen.getByText('Motivo: Viaje')).toBeInTheDocument()
   })
 
   it('never shows what the leader wrote on the dirigido side, even if it arrives', () => {
     render(
       <ListaUnoAUno
+        etiqueta="Historial"
         lista={[
-          uno({ id: 'r', estado: 'realizado', miLado: 'dirigido', resumen: null, celebracion: 'Se bautizó' }),
+          uno({ id: 'r', miLado: 'dirigido', resumen: 'Resumen filtrado', celebracion: 'Se bautizó' }),
           uno({ id: 'c', estado: 'cancelado', miLado: 'dirigido', motivoCancelacion: 'Viaje' }),
         ]}
-        lideraAAlguien={false}
       />,
     )
-    expect(screen.queryByText('Celebración')).not.toBeInTheDocument()
-    expect(screen.queryByText('Se bautizó')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Viaje/)).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: /Cancelados/ })).getByText(/Te lidera/)).toBeInTheDocument()
+    expect(screen.queryByText('Ver lo registrado')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Resumen filtrado|Se bautizó|Viaje/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Te lidera/)).toHaveLength(2)
   })
 
-  it('shows no celebración block when there is none', () => {
-    render(<ListaUnoAUno lista={[uno({ estado: 'realizado', resumen: 'Bien' })]} lideraAAlguien />)
-    expect(screen.queryByText('Celebración')).not.toBeInTheDocument()
+  it('never shows it in the member view either, whatever the row says', () => {
+    render(
+      <ListaUnoAUno etiqueta="Historial" soloLectura lista={[uno({ resumen: 'Resumen filtrado', notaPrivada: 'Nota' })]} />,
+    )
+    expect(screen.queryByText(/Resumen filtrado|Nota/)).not.toBeInTheDocument()
   })
 
-  it('shows empty states and hides Cancelados when there are none', () => {
-    render(<ListaUnoAUno lista={[]} lideraAAlguien />)
-    expect(screen.getByText(/No tienes 1 a 1 agendados\. Usa «Agendar 1 a 1»/)).toBeInTheDocument()
-    expect(screen.getByText('Todavía no hay 1 a 1 registrados.')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Cancelados' })).not.toBeInTheDocument()
+  it('shows no registered block when there is nothing written', () => {
+    render(<ListaUnoAUno etiqueta="Historial" lista={[uno({})]} />)
+    expect(screen.queryByText('Ver lo registrado')).not.toBeInTheDocument()
   })
 
-  it('lists a cancelled 1:1 with its motivo', () => {
-    render(<ListaUnoAUno lista={[uno({ estado: 'cancelado', motivoCancelacion: 'Viaje' })]} lideraAAlguien />)
-    const cancelados = within(screen.getByRole('region', { name: 'Cancelados' }))
-    expect(cancelados.getByText('Motivo: Viaje')).toBeInTheDocument()
-    expect(cancelados.queryByRole('button')).not.toBeInTheDocument()
+  it('folds the older rows under «Ver los N»', () => {
+    render(
+      <ListaUnoAUno
+        etiqueta="Historial"
+        visibles={1}
+        lista={[uno({ id: 'a', fechaHora: '2026-10-01T19:30:00Z' }), uno({ id: 'b', fechaHora: '2026-11-01T19:30:00Z' })]}
+      />,
+    )
+    expect(within(screen.getByRole('list', { name: 'Historial' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('Ver los 2')).toBeInTheDocument()
   })
 })
