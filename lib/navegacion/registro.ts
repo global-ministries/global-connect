@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import {
   BarChart3,
   Calendar,
+  CalendarClock,
   CalendarRange,
   ClipboardList,
   GitMerge,
@@ -89,6 +90,16 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/admin/personas/fusionar',
     seccion: 'administracion',
     roles: ROLES_ADMIN_PASTOR,
+  },
+  // How often a 1 a 1 is expected and the pastor's direct line (odd/tasks/uno-a-uno.md,
+  // T13d-4, S13.16, S13.20): admin only, the same rule as the page and its RPCs.
+  {
+    id: 'configuracion-uno-a-uno',
+    label: 'Configuración de 1 a 1',
+    icon: CalendarClock,
+    href: '/admin/uno-a-uno',
+    seccion: 'administracion',
+    roles: ['admin'],
   },
   {
     id: 'grupos-vida',

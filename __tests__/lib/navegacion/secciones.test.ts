@@ -84,6 +84,7 @@ describe('navigation sections', () => {
       dashboard: 'general',
       usuarios: 'administracion',
       'fusionar-personas': 'administracion',
+      'configuracion-uno-a-uno': 'administracion',
       'grupos-vida': 'ministerios',
       'configuracion-global': 'administracion',
       'soporte-admin': 'administracion',
