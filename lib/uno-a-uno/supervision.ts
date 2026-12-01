@@ -4,10 +4,12 @@
  * the Dirección → Área → Equipo o grupo filters over each leader's places,
  * with the cascade of Dream Team → Servidores. All of it runs in the browser
  * over the rows the page already loaded (S8.6); pure, so the components and
- * the tests share it.
+ * the tests share it. T13d-1: «sin 1 a 1» follows the row's own expected
+ * frequency (atrasado, S13.16 / S13.23) when the server sends it.
  */
 
 import {
+  DIAS_SUPERVISION_LIDERES,
   nombresDe,
   type EstadoUnoAUno,
   type LiderSupervisado,
@@ -128,9 +130,19 @@ export function parcheElegirEquipo(equipoId: string | null, opciones: readonly O
     : { equipo: equipoId, area: opcion.areaId, direccion: opcion.direccionId }
 }
 
+/** The row's expected days between 1:1s (S13.16); the supervision window without the column. */
+export function diasEsperadosDe(lider: LiderSupervisado): number {
+  return lider.diasEsperados ?? DIAS_SUPERVISION_LIDERES
+}
+
+// The server's atrasado when it sends it (S13.23); else no realizado in the window.
+function sinUnoAUno(lider: LiderSupervisado): boolean {
+  return lider.atrasado ?? lider.realizados === 0
+}
+
 const CUMPLE_ESTADO: Record<EstadoLider, (lider: LiderSupervisado) => boolean> = {
-  sin_uno_a_uno: (l) => l.realizados === 0,
-  al_dia: (l) => l.realizados > 0,
+  sin_uno_a_uno: sinUnoAUno,
+  al_dia: (l) => !sinUnoAUno(l),
   con_agendados: (l) => l.agendados > 0,
 }
 
@@ -164,7 +176,7 @@ export interface ContadoresLideres {
   readonly alDia: number
 }
 
-/** The summary over every loaded leader: all, none realizado in the window, some realizado. */
+/** The summary over every loaded leader: all, sin 1 a 1 (atrasado, or none realizado in the window), al día. */
 export function contadoresLideres(lideres: readonly LiderSupervisado[]): ContadoresLideres {
   const sinUnoAUno = lideres.filter(CUMPLE_ESTADO.sin_uno_a_uno).length
   return { total: lideres.length, sinUnoAUno, alDia: lideres.length - sinUnoAUno }

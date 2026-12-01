@@ -5,7 +5,9 @@
  * and T8 S8.5): the chain's 1:1s of the last 90 days, in the database order
  * (latest first), with a name search over leaders and dirigidos and an
  * estado filter; a table from `md` up and a list below it. Read-only, and
- * there is no private note to show: UnoAUnoSupervisado has none.
+ * there is no private note to show: UnoAUnoSupervisado has none. T13d-3
+ * (S13.3): a realizado says how many acuerdos it has, and each 1:1 opens its
+ * detail with the acuerdos read-only.
  */
 
 import { useMemo, useState, type ReactElement } from 'react'
@@ -14,14 +16,17 @@ import { CalendarDays, MapPin, Search } from 'lucide-react'
 import { BadgeSistema, InputSistema, SelectSistema, TarjetaSistema, TextoSistema } from '@/components/ui/sistema-diseno'
 import { formatearFechaHora } from '@/lib/uno-a-uno/fecha'
 import { FILTROS_RECIENTES_VACIOS, filtrarRecientes, type FiltrosRecientes } from '@/lib/uno-a-uno/supervision'
+import { cn } from '@/lib/utils'
 import {
   DIAS_SUPERVISION_RECIENTES,
-  nombresDe,
   type EstadoUnoAUno,
   type UnoAUnoSupervisado,
 } from '@/lib/uno-a-uno/vista'
 
 import { CelebracionUnoAUno, Detalle } from './detalles-uno-a-uno'
+import { cantidadDe } from './supervision/acuerdos-solo-lectura'
+import { DetalleReciente, tituloUnoAUno } from './supervision/detalle-reciente'
+import { ANILLO } from './tabla-lideres'
 
 const ESTADOS: Record<EstadoUnoAUno, { etiqueta: string; variante: 'info' | 'success' | 'default' }> = {
   agendado: { etiqueta: 'Agendado', variante: 'info' },
@@ -32,8 +37,20 @@ const ESTADOS: Record<EstadoUnoAUno, { etiqueta: string; variante: 'info' | 'suc
 const TODOS = ''
 const COLUMNAS = ['1 a 1', 'Fecha', 'Estado', 'Lugar', 'Detalle'] as const
 
-function titulo(u: UnoAUnoSupervisado): string {
-  return `${nombresDe(u.lideres)} → ${nombresDe(u.dirigidos)}`
+type AbrirUnoAUno = (u: UnoAUnoSupervisado) => void
+
+/** Who with whom; it opens the 1:1's detail (one drawer per item). */
+function TituloAbrible({ u, onAbrir }: { u: UnoAUnoSupervisado; onAbrir: AbrirUnoAUno }): ReactElement {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => onAbrir(u)}
+      className={cn('rounded-sm text-left text-[15px] font-medium text-foreground hover:underline md:text-sm', ANILLO)}
+    >
+      {tituloUnoAUno(u)}
+    </button>
+  )
 }
 
 function EstadoBadge({ estado }: { estado: EstadoUnoAUno }): ReactElement {
@@ -45,10 +62,11 @@ function EstadoBadge({ estado }: { estado: EstadoUnoAUno }): ReactElement {
   )
 }
 
-/** Resumen (only once realizado), celebración and the motivo of a cancelled 1:1. */
+/** Resumen (only once realizado), celebración, the motivo of a cancelled 1:1 and how many acuerdos it has. */
 function DetalleEscrito({ u }: { u: UnoAUnoSupervisado }): ReactElement | null {
   const motivo = u.estado === 'cancelado' ? u.motivoCancelacion : null
-  if (!u.resumen && !u.celebracion && !motivo) return null
+  const acuerdos = u.acuerdos?.length ?? 0
+  if (!u.resumen && !u.celebracion && !motivo && acuerdos === 0) return null
   return (
     <div className="space-y-2">
       {u.resumen ? (
@@ -58,11 +76,21 @@ function DetalleEscrito({ u }: { u: UnoAUnoSupervisado }): ReactElement | null {
       ) : null}
       {u.celebracion ? <CelebracionUnoAUno texto={u.celebracion} /> : null}
       {motivo ? <TextoSistema variante="sutil" tamaño="sm">{`Motivo: ${motivo}`}</TextoSistema> : null}
+      {acuerdos > 0 ? (
+        <TextoSistema variante="sutil" tamaño="sm">
+          {cantidadDe(acuerdos, 'acuerdo', 'acuerdos')}
+        </TextoSistema>
+      ) : null}
     </div>
   )
 }
 
-function TablaRecientes({ recientes }: { recientes: readonly UnoAUnoSupervisado[] }): ReactElement {
+interface ListadoProps {
+  readonly recientes: readonly UnoAUnoSupervisado[]
+  readonly onAbrir: AbrirUnoAUno
+}
+
+function TablaRecientes({ recientes, onAbrir }: ListadoProps): ReactElement {
   return (
     <TarjetaSistema className="hidden overflow-x-auto p-0 md:block">
       <table aria-label="1 a 1 recientes" className="w-full">
@@ -82,7 +110,9 @@ function TablaRecientes({ recientes }: { recientes: readonly UnoAUnoSupervisado[
         <tbody className="divide-y divide-border">
           {recientes.map((u) => (
             <tr key={u.id} className="align-top hover:bg-accent/50">
-              <td className="px-4 py-2 text-sm font-medium text-foreground">{titulo(u)}</td>
+              <td className="px-4 py-2">
+                <TituloAbrible u={u} onAbrir={onAbrir} />
+              </td>
               <td className="px-4 py-2 text-sm text-muted-foreground">{formatearFechaHora(u.fechaHora)}</td>
               <td className="px-4 py-2">
                 <EstadoBadge estado={u.estado} />
@@ -99,14 +129,14 @@ function TablaRecientes({ recientes }: { recientes: readonly UnoAUnoSupervisado[
   )
 }
 
-function ListaRecientes({ recientes }: { recientes: readonly UnoAUnoSupervisado[] }): ReactElement {
+function ListaRecientes({ recientes, onAbrir }: ListadoProps): ReactElement {
   return (
     <TarjetaSistema className="p-0 md:hidden">
       <ul aria-label="1 a 1 recientes en lista" className="divide-y divide-border">
         {recientes.map((u) => (
           <li key={u.id} className="space-y-2 px-4 py-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <span className="text-[15px] font-medium text-foreground">{titulo(u)}</span>
+              <TituloAbrible u={u} onAbrir={onAbrir} />
               <EstadoBadge estado={u.estado} />
             </div>
             <div className="space-y-1">
@@ -124,6 +154,13 @@ function ListaRecientes({ recientes }: { recientes: readonly UnoAUnoSupervisado[
 export function RecientesSupervision({ recientes }: { recientes: readonly UnoAUnoSupervisado[] }): ReactElement {
   const [filtros, setFiltros] = useState<FiltrosRecientes>(FILTROS_RECIENTES_VACIOS)
   const visibles = useMemo(() => filtrarRecientes(recientes, filtros), [recientes, filtros])
+  // The 1:1 stays mounted while its panel closes.
+  const [elegido, setElegido] = useState<UnoAUnoSupervisado | null>(null)
+  const [abierto, setAbierto] = useState(false)
+  const abrir: AbrirUnoAUno = (u) => {
+    setElegido(u)
+    setAbierto(true)
+  }
 
   if (recientes.length === 0) {
     return <TextoSistema variante="sutil">{`No hay 1 a 1 en los últimos ${DIAS_SUPERVISION_RECIENTES} días.`}</TextoSistema>
@@ -164,10 +201,12 @@ export function RecientesSupervision({ recientes }: { recientes: readonly UnoAUn
         <TextoSistema variante="sutil">Ningún 1 a 1 coincide con estos filtros.</TextoSistema>
       ) : (
         <>
-          <TablaRecientes recientes={visibles} />
-          <ListaRecientes recientes={visibles} />
+          <TablaRecientes recientes={visibles} onAbrir={abrir} />
+          <ListaRecientes recientes={visibles} onAbrir={abrir} />
         </>
       )}
+
+      {elegido ? <DetalleReciente unoAUno={elegido} abierto={abierto} onAbiertoChange={setAbierto} /> : null}
     </div>
   )
 }

@@ -237,6 +237,7 @@ built on `ui/sheet`.
 | --- | --- | --- |
 | `md` | 480px | Short forms, details |
 | `lg` | 640px | Forms with repeated rows (e.g. several children) |
+| `xl` | `max(640px, 50vw)`: at least half the screen, never under 640px | Long forms and details that hide content at 640px (e.g. registering a 1 a 1 with its acuerdos) |
 
 Full width on mobile. Fixed header (title, optional description), a
 scrolling body that is a `@container` — lay out fields with `@md:`/`@lg:` so

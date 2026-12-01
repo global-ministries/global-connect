@@ -12,6 +12,9 @@
  * The pressed card uses the single brand tint (decision 6, 2026-10-26),
  * outlined by the brand border from md and, on phone where cards have no
  * border, by a 1.5px inset ring (prototype `.metric[aria-pressed]`).
+ * A value may be a short text instead of a number («Hace 1 día», «Aún
+ * ninguno»): sans 17px semibold on the 30px line of the numbers from md,
+ * 16px on a 26px line below, one truncated line, and no bar.
  */
 import type { ReactElement } from 'react'
 
@@ -21,8 +24,9 @@ import { cn } from '@/lib/utils'
 export interface MetricaAtencion {
   readonly id: string
   readonly etiqueta: string
-  readonly valor: number
-  /** Denominator of the proportion bar; without it there is no bar. */
+  /** A number (mono), or a short text such as «Hace 1 día» (sans, no bar). */
+  readonly valor: number | string
+  /** Denominator of the proportion bar; without it, or with a text value, there is no bar. */
   readonly total?: number
   /** One short line under the bar, e.g. "75% del equipo". */
   readonly pista?: string
@@ -61,10 +65,16 @@ export function MetricasAtencion({ metricas, onAlternar, etiqueta, className }: 
           )}
         >
           <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiqueta} className="min-w-0" />
-          <span className="font-mono text-[26px] font-semibold leading-none tracking-[-0.02em] text-foreground tabular-nums md:text-3xl">
-            {metrica.valor}
-          </span>
-          {metrica.total !== undefined && (
+          {typeof metrica.valor === 'string' ? (
+            <span className="truncate font-sans text-base leading-[26px] font-semibold text-foreground md:text-[17px] md:leading-[30px]">
+              {metrica.valor}
+            </span>
+          ) : (
+            <span className="font-mono text-[26px] font-semibold leading-none tracking-[-0.02em] text-foreground tabular-nums md:text-3xl">
+              {metrica.valor}
+            </span>
+          )}
+          {typeof metrica.valor === 'number' && metrica.total !== undefined && (
             <span data-barra="" aria-hidden="true" className="hidden h-1 overflow-hidden rounded-full bg-muted md:block">
               <span
                 data-relleno=""

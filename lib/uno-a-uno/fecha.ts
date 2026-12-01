@@ -12,7 +12,8 @@ const FECHA_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 // The browser's time input may add seconds (step < 60).
 const HORA_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/
 
-function esFechaReal(fecha: string): boolean {
+/** Whether `fecha` is a real calendar day written YYYY-MM-DD. */
+export function esFechaReal(fecha: string): boolean {
   const m = FECHA_RE.exec(fecha)
   if (!m) return false
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]

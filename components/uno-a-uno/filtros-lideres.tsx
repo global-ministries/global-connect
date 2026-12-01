@@ -7,7 +7,8 @@
  * is chosen), Equipo o grupo, in cascade (T9 S9.1), and Estado. Below `md`
  * only the search stays, next to the "Filtros · N" button of a bottom sheet
  * that holds the selects, "Limpiar" (empties exactly those) and "Ver N"
- * (closes it). Every change applies live.
+ * (closes it). Every change applies live. T13d-3: Estado says the atrasado
+ * with the chain's days (S13.16, S13.23) and adds «Con acuerdos vencidos».
  */
 
 import { useState, type ReactElement } from 'react'
@@ -16,25 +17,28 @@ import { Filter, Search } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { BotonSistema, InputSistema, PieAccionesSistema, SelectSistema } from '@/components/ui/sistema-diseno'
 import { cn } from '@/lib/utils'
-import { DIAS_SUPERVISION_LIDERES } from '@/lib/uno-a-uno/vista'
 import {
   parcheElegirArea,
   parcheElegirDireccion,
   parcheElegirEquipo,
-  type EstadoLider,
-  type FiltrosLideres,
   type OpcionUbicacion,
   type OpcionesUbicacion,
 } from '@/lib/uno-a-uno/supervision'
 
-export const ESTADOS_LIDER: readonly { valor: EstadoLider; etiqueta: string }[] = [
-  { valor: 'sin_uno_a_uno', etiqueta: `Sin 1 a 1 en ${DIAS_SUPERVISION_LIDERES} días` },
-  { valor: 'al_dia', etiqueta: 'Al día' },
-  { valor: 'con_agendados', etiqueta: 'Con agendados' },
-]
+import type { EstadoSupervision, FiltrosSupervision } from './supervision/lideres-supervision'
+
+/** The Estado options; `atrasados` is the chain's wording (etiquetaAtrasados). */
+function estadosLider(atrasados: string): readonly { valor: EstadoSupervision; etiqueta: string }[] {
+  return [
+    { valor: 'sin_uno_a_uno', etiqueta: atrasados },
+    { valor: 'al_dia', etiqueta: 'Al día' },
+    { valor: 'con_agendados', etiqueta: 'Con agendados' },
+    { valor: 'con_acuerdos_vencidos', etiqueta: 'Con acuerdos vencidos' },
+  ]
+}
 
 const TODOS = ''
-const LIMPIAR_HOJA: Partial<FiltrosLideres> = { direccion: null, area: null, equipo: null, estado: null }
+const LIMPIAR_HOJA: Partial<FiltrosSupervision> = { direccion: null, area: null, equipo: null, estado: null }
 
 // Literal class names so Tailwind keeps them: search plus 3 or 4 selects.
 const COLUMNAS: Readonly<Record<number, string>> = {
@@ -43,10 +47,12 @@ const COLUMNAS: Readonly<Record<number, string>> = {
 }
 
 interface FiltrosLideresProps {
-  readonly filtros: FiltrosLideres
+  readonly filtros: FiltrosSupervision
   readonly opciones: OpcionesUbicacion
   readonly visibles: number
-  readonly onCambio: (parche: Partial<FiltrosLideres>) => void
+  /** The name of the atrasado estado: «Sin 1 a 1 en N días» or «Atrasados». */
+  readonly atrasados: string
+  readonly onCambio: (parche: Partial<FiltrosSupervision>) => void
 }
 
 function conTodas(todas: string, opciones: readonly OpcionUbicacion[]): { valor: string; etiqueta: string }[] {
@@ -55,7 +61,7 @@ function conTodas(todas: string, opciones: readonly OpcionUbicacion[]): { valor:
 
 const elegido = (valor: string): string | null => (valor === TODOS ? null : valor)
 
-function SelectoresLideres({ filtros, opciones, onCambio }: Omit<FiltrosLideresProps, 'visibles'>): ReactElement {
+function SelectoresLideres({ filtros, opciones, atrasados, onCambio }: Omit<FiltrosLideresProps, 'visibles'>): ReactElement {
   return (
     <>
       <SelectSistema
@@ -80,15 +86,15 @@ function SelectoresLideres({ filtros, opciones, onCambio }: Omit<FiltrosLideresP
       />
       <SelectSistema
         label="Estado"
-        opciones={[{ valor: TODOS, etiqueta: 'Todos' }, ...ESTADOS_LIDER]}
+        opciones={[{ valor: TODOS, etiqueta: 'Todos' }, ...estadosLider(atrasados)]}
         value={filtros.estado ?? TODOS}
-        onValueChange={(valor) => onCambio({ estado: valor === TODOS ? null : (valor as EstadoLider) })}
+        onValueChange={(valor) => onCambio({ estado: valor === TODOS ? null : (valor as EstadoSupervision) })}
       />
     </>
   )
 }
 
-function HojaFiltrosLideres({ filtros, opciones, visibles, onCambio }: FiltrosLideresProps): ReactElement {
+function HojaFiltrosLideres({ filtros, opciones, visibles, atrasados, onCambio }: FiltrosLideresProps): ReactElement {
   const [abierta, setAbierta] = useState(false)
   const enHoja = [filtros.direccion, filtros.area, filtros.equipo, filtros.estado].filter((f) => f !== null).length
 
@@ -104,7 +110,7 @@ function HojaFiltrosLideres({ filtros, opciones, visibles, onCambio }: FiltrosLi
           <SheetTitle className="text-lg font-semibold text-foreground">Filtros</SheetTitle>
         </SheetHeader>
         <div className="grid gap-4 p-4">
-          <SelectoresLideres filtros={filtros} opciones={opciones} onCambio={onCambio} />
+          <SelectoresLideres filtros={filtros} opciones={opciones} atrasados={atrasados} onCambio={onCambio} />
         </div>
         <PieAccionesSistema className="grid grid-cols-2 gap-3 bg-background px-4">
           <BotonSistema type="button" variante="outline" onClick={() => onCambio(LIMPIAR_HOJA)}>
@@ -120,7 +126,7 @@ function HojaFiltrosLideres({ filtros, opciones, visibles, onCambio }: FiltrosLi
 }
 
 export function FiltrosLideresSupervision(props: FiltrosLideresProps): ReactElement {
-  const { filtros, opciones, onCambio } = props
+  const { filtros, opciones, atrasados, onCambio } = props
   return (
     <section aria-label="Filtros de líderes" className={cn('grid gap-3', COLUMNAS[opciones.areas.length > 0 ? 4 : 3])}>
       <div className="flex items-end gap-2">
@@ -137,7 +143,7 @@ export function FiltrosLideresSupervision(props: FiltrosLideresProps): ReactElem
         <HojaFiltrosLideres {...props} />
       </div>
       <div className="hidden md:contents">
-        <SelectoresLideres filtros={filtros} opciones={opciones} onCambio={onCambio} />
+        <SelectoresLideres filtros={filtros} opciones={opciones} atrasados={atrasados} onCambio={onCambio} />
       </div>
     </section>
   )

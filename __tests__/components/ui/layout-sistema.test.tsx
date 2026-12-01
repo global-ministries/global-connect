@@ -82,6 +82,19 @@ describe('PanelLateralSistema', () => {
     expect(screen.getByRole('dialog', { name: 'Agregar niño' })).toHaveClass('w-full', clase)
   })
 
+  // T13d-1 (odd/tasks/uno-a-uno.md): "que ocupe mínimo la mitad de pantalla".
+  it('the xl size takes at least half the screen and never less than 640px, full width on phone', () => {
+    render(
+      <PanelLateralSistema abierto onAbiertoChange={() => {}} titulo="Registrar 1 a 1" tamaño="xl">
+        cuerpo
+      </PanelLateralSistema>
+    )
+    const panel = screen.getByRole('dialog', { name: 'Registrar 1 a 1' })
+    expect(panel).toHaveClass('w-full', 'sm:max-w-[max(640px,50vw)]')
+    // The sheet's own narrow default is replaced, not stacked.
+    expect(panel).not.toHaveClass('sm:max-w-sm')
+  })
+
   it('scrolls a @container body and renders the footer outside it', () => {
     render(
       <PanelLateralSistema

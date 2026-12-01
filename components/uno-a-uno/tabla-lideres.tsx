@@ -9,7 +9,10 @@
  *     Último 1 a 1 (S8.3);
  *   - below `md`, one compact row per leader with the same data (S8.4).
  *
- * Both keep the "Sin 1 a 1 en 30 días" mark and say "Nunca" without a last 1:1.
+ * Both keep the "Sin 1 a 1 en N días" mark and say "Nunca" without a last 1:1.
+ * T13d-3: the mark follows the server's atrasado with the row's own days
+ * (S13.16, S13.23), «Acuerdos pendientes» with a «n vencidos» tag (S13.7),
+ * and every row opens the leader's panel.
  */
 
 import type { ReactElement } from 'react'
@@ -18,13 +21,24 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { BadgeSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
 import { cn } from '@/lib/utils'
 import { formatearFecha } from '@/lib/uno-a-uno/fecha'
-import { nombreDeLider, type ColumnaLider, type OrdenLideres } from '@/lib/uno-a-uno/supervision'
+import { nombreDeLider } from '@/lib/uno-a-uno/supervision'
 import { DIAS_SUPERVISION_LIDERES, type LiderSupervisado } from '@/lib/uno-a-uno/vista'
+
+import { cantidadDe } from './supervision/acuerdos-solo-lectura'
+import {
+  estaAtrasado,
+  textoSinUnoAUno,
+  type ColumnaSupervision,
+  type OrdenSupervision,
+} from './supervision/lideres-supervision'
 
 export const ANILLO =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
-const COLUMNAS: readonly { columna: ColumnaLider; etiqueta: string }[] = [
+// A real button stretched over its row (ListaResponsiva's pattern), so the whole row opens the panel.
+const ESTIRADO = "after:absolute after:inset-0 after:content-['']"
+
+const COLUMNAS: readonly { columna: ColumnaSupervision; etiqueta: string }[] = [
   { columna: 'lider', etiqueta: 'Líder' },
   { columna: 'rol', etiqueta: 'Rol' },
   { columna: 'contextos', etiqueta: 'Qué lidera' },
@@ -32,6 +46,7 @@ const COLUMNAS: readonly { columna: ColumnaLider; etiqueta: string }[] = [
   { columna: 'realizados', etiqueta: `Realizados (${DIAS_SUPERVISION_LIDERES} días)` },
   { columna: 'agendados', etiqueta: 'Agendados' },
   { columna: 'ultimo', etiqueta: 'Último 1 a 1' },
+  { columna: 'acuerdos', etiqueta: 'Acuerdos pendientes' },
 ]
 
 function ultimoDe(lider: LiderSupervisado): string {
@@ -39,18 +54,59 @@ function ultimoDe(lider: LiderSupervisado): string {
 }
 
 function MarcaSinUnoAUno({ lider }: { lider: LiderSupervisado }): ReactElement | null {
-  if (lider.realizados > 0) return null
+  if (!estaAtrasado(lider)) return null
   return (
     <BadgeSistema variante="warning" tamaño="sm" className="whitespace-nowrap">
-      {`Sin 1 a 1 en ${DIAS_SUPERVISION_LIDERES} días`}
+      {textoSinUnoAUno(lider)}
     </BadgeSistema>
+  )
+}
+
+function MarcaVencidos({ lider }: { lider: LiderSupervisado }): ReactElement | null {
+  const vencidos = lider.acuerdosVencidos ?? 0
+  if (vencidos === 0) return null
+  return (
+    <BadgeSistema variante="error" tamaño="sm" className="whitespace-nowrap">
+      {cantidadDe(vencidos, 'vencido', 'vencidos')}
+    </BadgeSistema>
+  )
+}
+
+/** The count of pendientes with the vencidos tag; «Ninguno» without any, «—» when the row does not carry them. */
+function AcuerdosPendientes({ lider }: { lider: LiderSupervisado }): ReactElement {
+  if (lider.acuerdosPendientes === undefined) return <span className="text-sm text-muted-foreground">—</span>
+  if (lider.acuerdosPendientes === 0 && !lider.acuerdosVencidos) {
+    return <span className="text-sm text-muted-foreground">Ninguno</span>
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-mono text-sm tabular-nums text-foreground">{lider.acuerdosPendientes}</span>
+      <MarcaVencidos lider={lider} />
+    </div>
+  )
+}
+
+type AbrirLider = (lider: LiderSupervisado) => void
+
+function BotonAbrir({ lider, onAbrir, nombre }: { lider: LiderSupervisado; onAbrir: AbrirLider; nombre: string }): ReactElement {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`Abrir supervisión de ${nombre}`}
+      onClick={() => onAbrir(lider)}
+      className={cn('rounded-sm text-left', ESTIRADO, ANILLO)}
+    >
+      <span className="text-[15px] font-medium text-foreground">{nombre}</span>
+    </button>
   )
 }
 
 interface TablaLideresProps {
   readonly lideres: readonly LiderSupervisado[]
-  readonly orden: OrdenLideres
-  readonly onOrdenar: (columna: ColumnaLider) => void
+  readonly orden: OrdenSupervision
+  readonly onOrdenar: (columna: ColumnaSupervision) => void
+  readonly onAbrir: AbrirLider
 }
 
 function Encabezado({
@@ -58,7 +114,7 @@ function Encabezado({
   etiqueta,
   orden,
   onOrdenar,
-}: (typeof COLUMNAS)[number] & Omit<TablaLideresProps, 'lideres'>): ReactElement {
+}: (typeof COLUMNAS)[number] & Omit<TablaLideresProps, 'lideres' | 'onAbrir'>): ReactElement {
   const sentido = orden?.columna === columna ? orden.sentido : null
   return (
     <th
@@ -84,7 +140,7 @@ function Encabezado({
   )
 }
 
-export function TablaLideres({ lideres, orden, onOrdenar }: TablaLideresProps): ReactElement {
+export function TablaLideres({ lideres, orden, onOrdenar, onAbrir }: TablaLideresProps): ReactElement {
   return (
     <TarjetaSistema className="hidden overflow-x-auto p-0 md:block">
       <table aria-label="Líderes" className="w-full">
@@ -97,10 +153,10 @@ export function TablaLideres({ lideres, orden, onOrdenar }: TablaLideresProps): 
         </thead>
         <tbody className="divide-y divide-border">
           {lideres.map((lider) => (
-            <tr key={lider.usuarioId} className="hover:bg-accent/50">
+            <tr key={lider.usuarioId} className="relative cursor-pointer hover:bg-accent/50">
               <td className="px-4 py-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-medium text-foreground">{nombreDeLider(lider)}</span>
+                  <BotonAbrir lider={lider} onAbrir={onAbrir} nombre={nombreDeLider(lider)} />
                   <MarcaSinUnoAUno lider={lider} />
                 </div>
               </td>
@@ -110,6 +166,9 @@ export function TablaLideres({ lideres, orden, onOrdenar }: TablaLideresProps): 
               <td className="px-4 py-2 text-sm tabular-nums text-foreground">{lider.realizados}</td>
               <td className="px-4 py-2 text-sm tabular-nums text-foreground">{lider.agendados}</td>
               <td className="whitespace-nowrap px-4 py-2 text-sm text-muted-foreground">{ultimoDe(lider)}</td>
+              <td className="px-4 py-2">
+                <AcuerdosPendientes lider={lider} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -118,17 +177,18 @@ export function TablaLideres({ lideres, orden, onOrdenar }: TablaLideresProps): 
   )
 }
 
-export function ListaLideres({ lideres }: { lideres: readonly LiderSupervisado[] }): ReactElement {
+export function ListaLideres({ lideres, onAbrir }: { lideres: readonly LiderSupervisado[]; onAbrir: AbrirLider }): ReactElement {
   return (
     <TarjetaSistema className="p-0 md:hidden">
       <ul aria-label="Líderes en lista" className="divide-y divide-border">
         {lideres.map((lider) => {
           const nombre = nombreDeLider(lider)
           return (
-            <li key={lider.usuarioId} aria-label={nombre} className="space-y-0.5 px-4 py-3">
+            <li key={lider.usuarioId} aria-label={nombre} className="relative space-y-0.5 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-medium text-foreground">{nombre}</span>
+                <BotonAbrir lider={lider} onAbrir={onAbrir} nombre={nombre} />
                 <MarcaSinUnoAUno lider={lider} />
+                <MarcaVencidos lider={lider} />
               </div>
               <p className="text-sm text-foreground">{lider.rol}</p>
               {lider.contextos.length > 0 ? (
@@ -137,6 +197,9 @@ export function ListaLideres({ lideres }: { lideres: readonly LiderSupervisado[]
               <p className="text-xs tabular-nums text-muted-foreground">
                 {`Dirigidos ${lider.dirigidos} · Realizados ${lider.realizados} · Agendados ${lider.agendados} · Último: ${ultimoDe(lider)}`}
               </p>
+              {lider.acuerdosPendientes !== undefined ? (
+                <p className="text-xs tabular-nums text-muted-foreground">{`Acuerdos pendientes ${lider.acuerdosPendientes}`}</p>
+              ) : null}
             </li>
           )
         })}

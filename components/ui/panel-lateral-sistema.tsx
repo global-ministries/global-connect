@@ -8,13 +8,16 @@ import { PieAccionesSistema } from "@/components/ui/sistema-diseno"
 
 /**
  * Side panel widths (docs/design-system/layout.md): md 480px for short forms and
- * details, lg 640px for forms with repeated rows, estructura 560px for the
- * Estructura node panel (identity, quick actions and four tabs; prototype
+ * details, lg 640px for forms with repeated rows, xl at least half the screen
+ * and never under 640px for long forms and details that hid content at 640px
+ * (1 a 1 registrar and acuerdos), estructura 560px for the Estructura node
+ * panel (identity, quick actions and four tabs; prototype
  * prototipos/estructura/07-b-escritorio.html). Full width on mobile.
  */
 export const ANCHOS_PANEL = {
   md: "sm:max-w-[480px]",
   lg: "sm:max-w-[640px]",
+  xl: "sm:max-w-[max(640px,50vw)]",
   estructura: "sm:max-w-[560px]",
 } as const
 
