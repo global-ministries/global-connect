@@ -777,6 +777,10 @@ SELECT pg_temp.assert_eq('S13.19: editar sets editado_en; the reopened A3 has no
 SELECT pg_temp.assert_ok('S13.19: editar texto, responsables and fecha', $q$
   SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), '  Tercero editado  ', ARRAY[pg_temp.u('MY'), pg_temp.u('MX'), pg_temp.u('MY')], pg_temp.hoy() + 7)$q$);
 SELECT pg_temp.assert_eq('S13.19: the new texto, responsables and fecha', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'Tercero editado|MX+MY|7|pendiente|false|-|MA');
+SELECT pg_temp.assert_raises('S13.19: editar refuses an infinite fecha_limite', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), 'otro', NULL, 'infinity'::date)$q$, '22023');
+SELECT pg_temp.assert_raises('S13.19: editar refuses a minus-infinite fecha_limite', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), 'otro', NULL, '-infinity'::date)$q$, '22023');
+SELECT pg_temp.assert_raises('S13.19: editar refuses a fecha_limite before year 1', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), 'otro', NULL, '0044-03-15 BC'::date)$q$, '22023');
+SELECT pg_temp.assert_eq('S13.19: the refused dates left A3 as edited', $q$SELECT pg_temp.ac_txt(pg_temp.k('A3'))$q$, 'Tercero editado|MX+MY|7|pendiente|false|-|MA');
 SELECT pg_temp.assert_raises('S13.19: editar refuses 301 characters', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), repeat('e', 301), NULL, NULL)$q$, '22023');
 SELECT pg_temp.assert_raises('S13.19: editar refuses a blank texto', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), '   ', NULL, NULL)$q$, '22023');
 SELECT pg_temp.assert_raises('S13.19: editar refuses a null texto', $q$SELECT public.uno_a_uno_acuerdo_editar(pg_temp.k('A3'), NULL, NULL, NULL)$q$, '22023');

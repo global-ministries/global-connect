@@ -520,6 +520,11 @@ begin
   if char_length(btrim(p_texto)) > 300 then
     raise exception 'Un acuerdo no puede superar 300 caracteres.' using errcode = '22023';
   end if;
+  -- The same dates creation accepts: a real calendar day with a four-digit year.
+  if p_fecha_limite is not null
+     and (not isfinite(p_fecha_limite) or extract(year from p_fecha_limite) not between 1 and 9999) then
+    raise exception 'La fecha límite de un acuerdo no es válida.' using errcode = '22023';
+  end if;
 
   -- Each person once, in the order given.
   select coalesce(array_agg(x.id order by x.n), '{}') into v_responsables
