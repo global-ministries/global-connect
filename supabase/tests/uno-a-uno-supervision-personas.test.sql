@@ -32,6 +32,15 @@
 --      through that line counts nowhere; admin reads both.
 --   N  nothing written in a 1:1 (resumen, nota privada, celebración, acuerdo
 --      text) is in any result.
+--   A1 the first line is exactly the people the row counts (uno_a_uno_relaciones):
+--      TM, whom LID leads only through The Living Room (uno_a_uno_dirigidos_de
+--      has him, uno_a_uno_relaciones does not), is in no result.
+--   V  (verifier) admin reads no row for his own spouse (PEER; a pastor does);
+--      «lo lidera» never names a leader joined only by a 'Pastor' edge (PAS
+--      and PA2 lead DX only through their line: GLP reads PM, admin reads the
+--      three); a leader who leads only through the pastor line (PA2, in GLP's
+--      chain) gives no row to GLP and one to admin; a couple in the chain with
+--      no shared context (K1 in D, K2 in E) stays two units.
 --   Cat signature, privileges, security definer with search_path, no PUBLIC
 --      execute.
 --
@@ -40,24 +49,34 @@
 -- ok). Before the migration every case fails (RED) instead of aborting.
 --
 -- Identities (usuario n = auth n, apellido = label). Equipos: T root; R child
--- of T; A and B children of R; X root. Campus CZ is new.
+-- of T; A, B, D and E children of R; X root; Experiencia root > The Living
+-- Room > «Grupos de Chicas» (GC). Campus CZ is new.
 --   1 TOP   director of T (leads DIR)
 --   2 DIR   director of R (leads LID, LSP and PEER)
---   3 LID   coordinador of A, married to LSP; Miembro of GDV G1 (GL leads him)
+--   3 LID   coordinador of A, married to LSP; Miembro of GDV G1 (GL leads him);
+--           lider of GC and of its The Living Room group T1 (leads TM there)
 --   4 LSP   coordinador of A, married to LID
 --   5 M1    voluntario of A
 --   6 M2    voluntario of A
 --   7 C1    voluntario of A, married to C2
 --   8 C2    voluntario of A
---   9 PEER  coordinador of B
+--   9 PEER  coordinador of B, married to ADM
 --  10 M3    voluntario of B
 --  11 GL    Líder of G1
---  12 ADM   admin
+--  12 ADM   admin, married to PEER
 --  13 PAS   pastor, campus CZ; Líder of G2 (PM), Miembro of G3 (GLP leads him)
---  14 PM    Miembro of G2
---  15 DX    director of X, campus CZ (PAS's line by default)
+--  14 PM    Miembro of G2, Líder of G4
+--  15 DX    director of X, campus CZ (PAS's and PA2's line by default);
+--           Miembro of G4 (PM leads him)
 --  16 GLP   Líder of G3
 --  17 STR   no role
+--  18 TM    miembro of The Living Room group T1 (LID leads him only there)
+--  19 DXM   voluntario of X
+--  20 PA2   pastor, campus CZ (his line is DX); Miembro of G3 (GLP leads him)
+--  21 K1    coordinador of D, married to K2
+--  22 K2    coordinador of E, married to K1
+--  23 KM1   voluntario of D
+--  24 KM2   voluntario of E
 
 BEGIN;
 
@@ -150,7 +169,7 @@ CREATE OR REPLACE FUNCTION pg_temp.id(p_kind text, p_n int) RETURNS uuid LANGUAG
            CASE p_kind WHEN 'au' THEN '8001' WHEN 'us' THEN '8002' WHEN 'sg' THEN '8003'
                        WHEN 'gr' THEN '8005' WHEN 'te' THEN '8006' WHEN 'eq' THEN '8007'
                        WHEN 'ro' THEN '8008' WHEN 'sv' THEN '8009' WHEN 'xx' THEN '800a'
-                       WHEN 'ca' THEN '800b' END,
+                       WHEN 'ca' THEN '800b' WHEN 'eg' THEN '800c' END,
            lpad(to_hex(p_n), 12, '0'))::uuid;
 $$;
 
@@ -260,30 +279,32 @@ SELECT pg_temp.assert_ok('fixture: labels', $q$
   INSERT INTO t_u13j_labels (id, label, auth_id)
   SELECT pg_temp.id('us', n::int), l, pg_temp.id('au', n::int)
     FROM unnest(ARRAY['TOP', 'DIR', 'LID', 'LSP', 'M1', 'M2', 'C1', 'C2', 'PEER', 'M3', 'GL', 'ADM', 'PAS', 'PM',
-                      'DX', 'GLP', 'STR']) WITH ORDINALITY AS t(l, n)$q$);
+                      'DX', 'GLP', 'STR', 'TM', 'DXM', 'PA2', 'K1', 'K2', 'KM1', 'KM2']) WITH ORDINALITY AS t(l, n)$q$);
 
 SELECT pg_temp.assert_ok('fixture: auth users', $q$
   INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'u13j-' || n || '@example.test', now(),
          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-    FROM generate_series(1, 17) AS n$q$);
+    FROM generate_series(1, 24) AS n$q$);
 
 SELECT pg_temp.assert_ok('fixture: usuarios', $q$
   INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, estado_civil, genero)
   SELECT l.id, l.auth_id, 'ZZ T13j', l.label, 'u13j-' || n || '@example.test', 'Casado', 'Otro'
-    FROM generate_series(1, 17) AS n
+    FROM generate_series(1, 24) AS n
     JOIN t_u13j_labels l ON l.id = pg_temp.id('us', n)$q$);
 
-SELECT pg_temp.assert_ok('fixture: two couples', $q$
+SELECT pg_temp.assert_ok('fixture: four couples', $q$
   INSERT INTO public.relaciones_usuarios (usuario1_id, usuario2_id, tipo_relacion) VALUES
     (pg_temp.u('LID'), pg_temp.u('LSP'), 'conyuge'),
-    (pg_temp.u('C1'), pg_temp.u('C2'), 'conyuge')$q$);
+    (pg_temp.u('C1'), pg_temp.u('C2'), 'conyuge'),
+    (pg_temp.u('ADM'), pg_temp.u('PEER'), 'conyuge'),
+    (pg_temp.u('K1'), pg_temp.u('K2'), 'conyuge')$q$);
 
 SELECT pg_temp.assert_ok('fixture: campus CZ', $q$
   INSERT INTO public.campus (id, nombre, codigo) VALUES (pg_temp.id('ca', 1), 'ZZ T13j CZ', 'ZZT13J1')$q$);
-SELECT pg_temp.assert_ok('fixture: PAS and DX in campus CZ', $q$
+SELECT pg_temp.assert_ok('fixture: PAS, PA2 and DX in campus CZ', $q$
   INSERT INTO public.usuario_campus (usuario_id, campus_id, es_campus_principal)
-  SELECT pg_temp.u(t.l), pg_temp.id('ca', 1), true FROM unnest(ARRAY['PAS', 'DX']) AS t(l)$q$);
+  SELECT pg_temp.u(t.l), pg_temp.id('ca', 1), true FROM unnest(ARRAY['PAS', 'PA2', 'DX']) AS t(l)$q$);
 
 SELECT pg_temp.assert_ok('fixture: Dream Team equipos', $q$
   INSERT INTO public.dream_team_equipos (id, experiencia, parent_equipo_id, label, activo) VALUES
@@ -291,7 +312,17 @@ SELECT pg_temp.assert_ok('fixture: Dream Team equipos', $q$
     (pg_temp.id('eq', 2), 'dps', pg_temp.id('eq', 1), 'ZZ T13j R', true),
     (pg_temp.id('eq', 3), 'dps', pg_temp.id('eq', 2), 'ZZ T13j A', true),
     (pg_temp.id('eq', 4), 'dps', pg_temp.id('eq', 2), 'ZZ T13j B', true),
-    (pg_temp.id('eq', 5), 'dps', NULL,                'ZZ T13j X', true)$q$);
+    (pg_temp.id('eq', 5), 'dps', NULL,                'ZZ T13j X', true),
+    (pg_temp.id('eq', 6), 'dps', pg_temp.id('eq', 2), 'ZZ T13j D', true),
+    (pg_temp.id('eq', 7), 'dps', pg_temp.id('eq', 2), 'ZZ T13j E', true)$q$);
+-- Experiencia > The Living Room > «Grupos de Chicas», as uno-a-uno-cierres.test.sql builds it:
+-- estudiantes_grupos_validar needs that sub-área label under a the_living_room ámbito, and
+-- estudiantes_grupo_lideres_validar a rol labelled «lider».
+SELECT pg_temp.assert_ok('fixture: The Living Room equipos', $q$
+  INSERT INTO public.dream_team_equipos (id, experiencia, parent_equipo_id, label, activo) VALUES
+    (pg_temp.id('eq', 8),  'experiencia',     NULL,                'ZZ T13j Experiencia', true),
+    (pg_temp.id('eq', 9),  'the_living_room', pg_temp.id('eq', 8), 'ZZ T13j The Living Room', true),
+    (pg_temp.id('eq', 10), 'the_living_room', pg_temp.id('eq', 9), 'Grupos de Chicas', true)$q$);
 
 SELECT pg_temp.assert_ok('fixture: Dream Team roles', $q$
   INSERT INTO public.dream_team_roles (id, equipo_id, label, nivel) VALUES
@@ -301,7 +332,13 @@ SELECT pg_temp.assert_ok('fixture: Dream Team roles', $q$
     (pg_temp.id('ro', 4), pg_temp.id('eq', 3), 'ZZ T13j voluntario A', 'voluntario'),
     (pg_temp.id('ro', 5), pg_temp.id('eq', 4), 'ZZ T13j coordinador B', 'coordinador'),
     (pg_temp.id('ro', 6), pg_temp.id('eq', 4), 'ZZ T13j voluntario B', 'voluntario'),
-    (pg_temp.id('ro', 7), pg_temp.id('eq', 5), 'ZZ T13j director X', 'director')$q$);
+    (pg_temp.id('ro', 7), pg_temp.id('eq', 5), 'ZZ T13j director X', 'director'),
+    (pg_temp.id('ro', 8), pg_temp.id('eq', 6), 'ZZ T13j coordinador D', 'coordinador'),
+    (pg_temp.id('ro', 9), pg_temp.id('eq', 6), 'ZZ T13j voluntario D', 'voluntario'),
+    (pg_temp.id('ro', 10), pg_temp.id('eq', 7), 'ZZ T13j coordinador E', 'coordinador'),
+    (pg_temp.id('ro', 11), pg_temp.id('eq', 7), 'ZZ T13j voluntario E', 'voluntario'),
+    (pg_temp.id('ro', 12), pg_temp.id('eq', 5), 'ZZ T13j voluntario X', 'voluntario'),
+    (pg_temp.id('ro', 13), pg_temp.id('eq', 10), 'lider', 'lider')$q$);
 
 SELECT pg_temp.assert_ok('fixture: Dream Team servicios', $q$
   INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado) VALUES
@@ -315,42 +352,75 @@ SELECT pg_temp.assert_ok('fixture: Dream Team servicios', $q$
     (pg_temp.id('sv', 8),  pg_temp.u('C2'),   pg_temp.id('eq', 3), pg_temp.id('ro', 4), 'activo'),
     (pg_temp.id('sv', 9),  pg_temp.u('PEER'), pg_temp.id('eq', 4), pg_temp.id('ro', 5), 'activo'),
     (pg_temp.id('sv', 10), pg_temp.u('M3'),   pg_temp.id('eq', 4), pg_temp.id('ro', 6), 'activo'),
-    (pg_temp.id('sv', 11), pg_temp.u('DX'),   pg_temp.id('eq', 5), pg_temp.id('ro', 7), 'activo')$q$);
+    (pg_temp.id('sv', 11), pg_temp.u('DX'),   pg_temp.id('eq', 5), pg_temp.id('ro', 7), 'activo'),
+    (pg_temp.id('sv', 12), pg_temp.u('K1'),   pg_temp.id('eq', 6), pg_temp.id('ro', 8), 'activo'),
+    (pg_temp.id('sv', 13), pg_temp.u('KM1'),  pg_temp.id('eq', 6), pg_temp.id('ro', 9), 'activo'),
+    (pg_temp.id('sv', 14), pg_temp.u('K2'),   pg_temp.id('eq', 7), pg_temp.id('ro', 10), 'activo'),
+    (pg_temp.id('sv', 15), pg_temp.u('KM2'),  pg_temp.id('eq', 7), pg_temp.id('ro', 11), 'activo'),
+    (pg_temp.id('sv', 16), pg_temp.u('DXM'),  pg_temp.id('eq', 5), pg_temp.id('ro', 12), 'activo'),
+    (pg_temp.id('sv', 17), pg_temp.u('LID'),  pg_temp.id('eq', 10), pg_temp.id('ro', 13), 'activo')$q$);
+
+SELECT pg_temp.assert_ok('fixture: The Living Room group T1', $q$
+  INSERT INTO public.estudiantes_grupos (id, campus_id, subarea_id, nombre, anio, activo) VALUES
+    (pg_temp.id('eg', 1), pg_temp.id('ca', 1), pg_temp.id('eq', 10), 'ZZ T13j T1', NULL, true)$q$);
+SELECT pg_temp.assert_ok('fixture: LID leads T1', $q$
+  INSERT INTO public.estudiantes_grupo_lideres (grupo_id, servicio_id, desde, hasta) VALUES
+    (pg_temp.id('eg', 1), pg_temp.id('sv', 17), timestamptz '2026-01-01 12:00+00', NULL)$q$);
+SELECT pg_temp.assert_ok('fixture: TM is a miembro of T1', $q$
+  INSERT INTO public.estudiantes_grupo_miembros (grupo_id, persona_id, estado, activo) VALUES
+    (pg_temp.id('eg', 1), pg_temp.u('TM'), 'miembro', true)$q$);
 
 SELECT pg_temp.assert_ok('fixture: an active temporada', $q$
   INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado)
   VALUES (pg_temp.id('te', 1), 'ZZ T13j activa', '2026-01-01', '2027-12-31', true, 'activa')$q$);
 SELECT pg_temp.assert_ok('fixture: a segmento', $q$
   INSERT INTO public.segmentos (id, nombre) VALUES (pg_temp.id('sg', 1), 'ZZ T13j S1')$q$);
-SELECT pg_temp.assert_ok('fixture: GDV groups G1, G2, G3', $q$
+SELECT pg_temp.assert_ok('fixture: GDV groups G1, G2, G3, G4', $q$
   INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
   SELECT pg_temp.id('gr', n), 'ZZ T13j G' || n, pg_temp.id('te', 1), pg_temp.id('sg', 1), true, 'aprobado', false
-    FROM generate_series(1, 3) AS n$q$);
-SELECT pg_temp.assert_ok('fixture: G1 (GL leads LID), G2 (PAS leads PM), G3 (GLP leads PAS)', $q$
+    FROM generate_series(1, 4) AS n$q$);
+SELECT pg_temp.assert_ok('fixture: G1 (GL leads LID), G2 (PAS leads PM), G3 (GLP leads PAS and PA2), G4 (PM leads DX)', $q$
   INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, fecha_salida, estado)
   SELECT pg_temp.id('gr', x.g), pg_temp.u(x.l), x.rol::public.enum_rol_grupo, NULL, 'activo'
     FROM (VALUES (1, 'GL', 'Líder'), (1, 'LID', 'Miembro'),
                  (2, 'PAS', 'Líder'), (2, 'PM', 'Miembro'),
-                 (3, 'GLP', 'Líder'), (3, 'PAS', 'Miembro')) AS x(g, l, rol)$q$);
+                 (3, 'GLP', 'Líder'), (3, 'PAS', 'Miembro'), (3, 'PA2', 'Miembro'),
+                 (4, 'PM', 'Líder'), (4, 'DX', 'Miembro')) AS x(g, l, rol)$q$);
 
-SELECT pg_temp.assert_ok('fixture: ADM admin, PAS pastor', $q$
+SELECT pg_temp.assert_ok('fixture: ADM admin, PAS and PA2 pastors', $q$
   INSERT INTO public.usuario_roles (usuario_id, rol_id)
   SELECT pg_temp.u(x.l), rs.id
-    FROM (VALUES ('ADM', 'admin'), ('PAS', 'pastor')) AS x(l, rol)
+    FROM (VALUES ('ADM', 'admin'), ('PAS', 'pastor'), ('PA2', 'pastor')) AS x(l, rol)
     JOIN public.roles_sistema rs ON rs.nombre_interno = x.rol
   ON CONFLICT DO NOTHING$q$);
 
 -- The structure the cases rely on (as postgres).
-SELECT pg_temp.assert_eq('fixture: LID and LSP lead M1, M2, C1 and C2; DIR leads LID, LSP and PEER; PAS leads DX through his line and PM', $q$
+SELECT pg_temp.assert_eq('fixture: LID and LSP lead M1, M2, C1 and C2; DIR leads K1, K2, LID, LSP and PEER; PAS leads DX through his line and PM', $q$
   SELECT string_agg(l.label || '>' || d.label || ':' || r.contexto, ', ' ORDER BY l.label COLLATE "C", d.label COLLATE "C")
     FROM public.uno_a_uno_relaciones() r
     JOIN t_u13j_labels l ON l.id = r.lider_id
     JOIN t_u13j_labels d ON d.id = r.dirigido_id
    WHERE l.label IN ('DIR', 'LID', 'LSP', 'PAS')$q$,
-  'DIR>LID:Dream Team: ZZ T13j A, DIR>LSP:Dream Team: ZZ T13j A, DIR>PEER:Dream Team: ZZ T13j B, '
+  'DIR>K1:Dream Team: ZZ T13j D, DIR>K2:Dream Team: ZZ T13j E, '
+  || 'DIR>LID:Dream Team: ZZ T13j A, DIR>LSP:Dream Team: ZZ T13j A, DIR>PEER:Dream Team: ZZ T13j B, '
   || 'LID>C1:Dream Team: ZZ T13j A, LID>C2:Dream Team: ZZ T13j A, LID>M1:Dream Team: ZZ T13j A, LID>M2:Dream Team: ZZ T13j A, '
   || 'LSP>C1:Dream Team: ZZ T13j A, LSP>C2:Dream Team: ZZ T13j A, LSP>M1:Dream Team: ZZ T13j A, LSP>M2:Dream Team: ZZ T13j A, '
   || 'PAS>DX:Pastor, PAS>PM:GDV: ZZ T13j G2');
+SELECT pg_temp.assert_eq('fixture: DX leads DXM and is led by PM, and through the pastor line by PA2 (and PAS); K1 and K2 lead through different equipos', $q$
+  SELECT string_agg(l.label || '>' || d.label || ':' || r.contexto, ', ' ORDER BY l.label COLLATE "C", d.label COLLATE "C")
+    FROM public.uno_a_uno_relaciones() r
+    JOIN t_u13j_labels l ON l.id = r.lider_id
+    JOIN t_u13j_labels d ON d.id = r.dirigido_id
+   WHERE l.label IN ('DX', 'K1', 'K2', 'PA2', 'PM')$q$,
+  'DX>DXM:Dream Team: ZZ T13j X, K1>KM1:Dream Team: ZZ T13j D, K2>KM2:Dream Team: ZZ T13j E, '
+  || 'PA2>DX:Pastor, PM>DX:GDV: ZZ T13j G4');
+SELECT pg_temp.assert_eq('fixture/A1: LID leads TM through The Living Room in dirigidos_de, never in relaciones', $q$
+  SELECT (SELECT array_to_string(d.contextos, '|') FROM public.uno_a_uno_dirigidos_de(pg_temp.u('LID')) d
+           WHERE d.usuario_id = pg_temp.u('TM')) || '/'
+      || (SELECT count(*) FROM public.uno_a_uno_relaciones() r
+           WHERE r.lider_id = pg_temp.u('LID') AND r.dirigido_id = pg_temp.u('TM'))$q$, 'Estudiantes: ZZ T13j T1/0');
+SELECT pg_temp.assert_eq('fixture/V: PA2 is in the chain of GLP', $q$
+  SELECT count(*)::text FROM public.uno_a_uno_supervisados_de(pg_temp.u('GLP')) s WHERE s.usuario_id = pg_temp.u('PA2')$q$, '1');
 
 -- ── Cat. catalog (as postgres) ──────────────────────────────────────
 
@@ -472,7 +542,7 @@ SELECT pg_temp.assert_eq('W: the GDV leader of LID reads one row for LID', $q$SE
 SELECT pg_temp.assert_eq('W: the GDV leader of LID reads no row for LSP (not in his chain)', $q$SELECT pg_temp.filas(pg_temp.u('LSP'))$q$, '0');
 SELECT pg_temp.as_persona(pg_temp.a('ADM'));
 SELECT pg_temp.assert_eq('W: admin reads one row for LID', $q$SELECT pg_temp.filas(pg_temp.u('LID'))$q$, '1');
-SELECT pg_temp.assert_eq('W: admin reads no row for someone who leads nobody (DX)', $q$SELECT pg_temp.filas(pg_temp.u('DX'))$q$, '0');
+SELECT pg_temp.assert_eq('W: admin reads no row for someone who leads nobody (M1)', $q$SELECT pg_temp.filas(pg_temp.u('M1'))$q$, '0');
 SELECT pg_temp.as_persona(pg_temp.a('PAS'));
 SELECT pg_temp.assert_eq('W: a pastor reads one row for LID', $q$SELECT pg_temp.filas(pg_temp.u('LID'))$q$, '1');
 SELECT pg_temp.assert_eq('W: a pastor reads no row for himself', $q$SELECT pg_temp.filas(pg_temp.u('PAS'))$q$, '0');
@@ -554,6 +624,35 @@ SELECT pg_temp.assert_eq('N: no resumen, nota privada, celebración, motivo nor 
 SELECT pg_temp.as_persona(pg_temp.a('DIR'));
 SELECT pg_temp.assert_eq('N: nor for the director above', $q$
   SELECT (pg_temp.crudo('LID') NOT LIKE '%SECRETO%' AND pg_temp.crudo('LID') <> 'NONE')::text$q$, 'true');
+
+-- ── A1. only the people the row counts ─────────────────────────────
+
+SELECT pg_temp.as_persona(pg_temp.a('DIR'));
+SELECT pg_temp.assert_eq('A1: TM (The Living Room only) is not in LID''s panel for the director above', $q$
+  SELECT (position(pg_temp.u('TM')::text IN pg_temp.crudo('LID')) = 0 AND pg_temp.crudo('LID') <> 'NONE')::text$q$, 'true');
+SELECT pg_temp.as_persona(pg_temp.a('GL'));
+SELECT pg_temp.assert_eq('A1: nor for the GDV leader, and the list still adds up to the row', $q$
+  SELECT (position(pg_temp.u('TM')::text IN pg_temp.crudo('LID')) = 0)::text || '#' || pg_temp.cuadre_txt('LID')$q$,
+  'true#4/4/2 = 4/4/2');
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
+SELECT pg_temp.assert_eq('A1: nor for admin', $q$
+  SELECT (position(pg_temp.u('TM')::text IN pg_temp.crudo('LID')) = 0 AND pg_temp.crudo('LID') <> 'NONE')::text$q$, 'true');
+
+-- ── V. the verifier's rules ─────────────────────────────────────────
+
+SELECT pg_temp.assert_eq('V: admin reads no row for his own spouse (PEER)', $q$SELECT pg_temp.filas(pg_temp.u('PEER'))$q$, '0');
+SELECT pg_temp.assert_eq('V: admin reads every leader of DX, through the pastor line too', $q$SELECT pg_temp.lideres_txt('DX')$q$, 'PA2,PAS,PM');
+SELECT pg_temp.assert_eq('V: admin reads a row for PA2, who leads only through the pastor line', $q$SELECT pg_temp.filas(pg_temp.u('PA2'))$q$, '1');
+SELECT pg_temp.as_persona(pg_temp.a('PAS'));
+SELECT pg_temp.assert_eq('V: a pastor reads the row of PEER, whose spouse is the admin', $q$SELECT pg_temp.filas(pg_temp.u('PEER'))$q$, '1');
+SELECT pg_temp.as_persona(pg_temp.a('GLP'));
+SELECT pg_temp.assert_eq('V: «lo lidera» of DX names PM, never PAS nor PA2 (only a Pastor edge)', $q$SELECT pg_temp.lideres_txt('DX')$q$, 'PM');
+SELECT pg_temp.assert_eq('V: PA2, in his chain but leading only through the pastor line, gives no row', $q$SELECT pg_temp.filas(pg_temp.u('PA2'))$q$, '0');
+SELECT pg_temp.as_persona(pg_temp.a('DIR'));
+SELECT pg_temp.assert_eq('V: K1 and K2, a couple with no shared context, stay two units', $q$
+  SELECT pg_temp.personas_txt('K1') || ' # ' || pg_temp.personas_txt('K2')$q$,
+  'KM1[Dream Team: ZZ T13j D]:-:0:0 # KM2[Dream Team: ZZ T13j E]:-:0:0');
+SELECT pg_temp.assert_eq('V: K1''s panel adds up to his own row, not a couple row', $q$SELECT pg_temp.cuadre_txt('K1')$q$, '1/0/0 = 1/0/0');
 
 RESET ROLE;
 

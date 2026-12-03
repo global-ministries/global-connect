@@ -8,11 +8,13 @@
  * and their acuerdos pendientes · vencidos; «lo lidera X» in the header; and
  * the acuerdos cumplidos of the 30 days against those that were due. A
  * loading state, an error state with a retry, an empty first line, and
- * nothing of it for a leader the server returned nothing for. Without
- * matchMedia the panel renders as the desktop side panel.
+ * nothing of it for a leader the server returned nothing for. Every open
+ * reads again from the loading state, and a late answer never shows under
+ * another leader (R3-001, R3-002). Without matchMedia the panel renders as
+ * the desktop side panel.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
@@ -223,5 +225,115 @@ describe('PanelLider — failed or empty reads (S13.26)', () => {
     expect(dialogo().queryByRole('alert')).not.toBeInTheDocument()
     expect(dialogo().getByText('Director · Dream Team: DPS')).toBeInTheDocument()
     expect(dialogo().getByRole('list', { name: 'Números de Rosaura Afonso' })).toBeInTheDocument()
+  })
+})
+
+// R3-001 / R3-002: the panel reads each time it opens; an answer belongs to the open that asked for it.
+describe('PanelLider — every open reads again, late answers dropped', () => {
+  const ANA: LiderSupervisado = { ...ROSAURA, usuarioId: 'l-ana', nombre: 'Ana', apellido: 'Uno' }
+  const BETO: LiderSupervisado = { ...ROSAURA, usuarioId: 'l-bet', nombre: 'Beto', apellido: 'Dos' }
+
+  function datosDe(quien: string): PanelLiderDatos {
+    return {
+      lideres: [{ id: `x-${quien}`, nombre: 'Jefe', apellido: quien }],
+      acompana: [
+        {
+          personas: [{ id: `p-${quien}`, nombre: 'Persona', apellido: quien }],
+          contextos: [],
+          ultimoRealizado: null,
+          acuerdosPendientes: 0,
+          acuerdosVencidos: 0,
+        },
+      ],
+      acuerdosCumplidos: 0,
+      acuerdosVencian: 0,
+    }
+  }
+
+  /** A read that answers when the test says so. */
+  function diferida(): { promesa: Promise<PanelLiderResult>; responder: (r: PanelLiderResult) => Promise<void> } {
+    let resolver: (r: PanelLiderResult) => void = () => {}
+    const promesa = new Promise<PanelLiderResult>((resolve) => (resolver = resolve))
+    return { promesa, responder: (r) => act(async () => resolver(r)) }
+  }
+
+  function vista(lider: LiderSupervisado, abierto: boolean) {
+    return <PanelLider lider={lider} recientes={[]} abierto={abierto} onAbiertoChange={jest.fn()} />
+  }
+
+  const cargando = (nombre: string) => dialogo(nombre).getByRole('region', { name: 'A quién acompaña' })
+
+  it('reopening the same leader shows the loading state again, then the fresh data', async () => {
+    const primera = diferida()
+    const segunda = diferida()
+    leerPanelLider.mockReturnValueOnce(primera.promesa).mockReturnValueOnce(segunda.promesa)
+    const { rerender } = render(vista(ANA, true))
+    await primera.responder({ ok: true, panel: datosDe('Viejo') })
+    expect(dialogo('Ana Uno').getByText('Persona Viejo')).toBeInTheDocument()
+
+    rerender(vista(ANA, false))
+    rerender(vista(ANA, true))
+    expect(cargando('Ana Uno')).toHaveAttribute('aria-busy', 'true')
+    expect(dialogo('Ana Uno').queryByText('Persona Viejo')).not.toBeInTheDocument()
+    expect(dialogo('Ana Uno').queryByText(/lo lidera Jefe Viejo/)).not.toBeInTheDocument()
+
+    await segunda.responder({ ok: true, panel: datosDe('Nuevo') })
+    expect(dialogo('Ana Uno').getByText('Persona Nuevo')).toBeInTheDocument()
+    expect(leerPanelLider.mock.calls).toEqual([['l-ana'], ['l-ana']])
+  })
+
+  it('reopening after an error shows the loading state, not the old error', async () => {
+    const segunda = diferida()
+    leerPanelLider
+      .mockReturnValueOnce(Promise.resolve({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' }))
+      .mockReturnValueOnce(segunda.promesa)
+    const { rerender } = render(vista(ANA, true))
+    expect(await dialogo('Ana Uno').findByRole('alert')).toBeInTheDocument()
+
+    rerender(vista(ANA, false))
+    rerender(vista(ANA, true))
+    expect(dialogo('Ana Uno').queryByRole('alert')).not.toBeInTheDocument()
+    expect(cargando('Ana Uno')).toHaveAttribute('aria-busy', 'true')
+    await segunda.responder({ ok: true, panel: datosDe('Nuevo') })
+    expect(dialogo('Ana Uno').getByText('Persona Nuevo')).toBeInTheDocument()
+  })
+
+  it('changing leader while a read is pending: the late answer never shows under the other leader', async () => {
+    const deAna = diferida()
+    const deBeto = diferida()
+    leerPanelLider.mockImplementation((id) => (id === 'l-ana' ? deAna.promesa : deBeto.promesa))
+    const { rerender } = render(vista(ANA, true))
+    rerender(vista(BETO, true))
+    await deAna.responder({ ok: true, panel: datosDe('A') })
+    expect(dialogo('Beto Dos').queryByText(/Persona A|Jefe A/)).not.toBeInTheDocument()
+    expect(cargando('Beto Dos')).toHaveAttribute('aria-busy', 'true')
+    await deBeto.responder({ ok: true, panel: datosDe('B') })
+    expect(dialogo('Beto Dos').getByText('Persona B')).toBeInTheDocument()
+    expect(dialogo('Beto Dos').getByText(/lo lidera Jefe B/)).toBeInTheDocument()
+  })
+
+  it('closing mid-read and opening another leader: the answer that arrives last is dropped', async () => {
+    const deAna = diferida()
+    const deBeto = diferida()
+    leerPanelLider.mockImplementation((id) => (id === 'l-ana' ? deAna.promesa : deBeto.promesa))
+    const { rerender } = render(vista(ANA, true))
+    rerender(vista(ANA, false))
+    rerender(vista(BETO, true))
+    await deBeto.responder({ ok: true, panel: datosDe('B') })
+    await deAna.responder({ ok: true, panel: datosDe('A') })
+    expect(dialogo('Beto Dos').getByText('Persona B')).toBeInTheDocument()
+    expect(dialogo('Beto Dos').queryByText(/Persona A/)).not.toBeInTheDocument()
+  })
+
+  it('a late error for one leader never shows under another', async () => {
+    const deAna = diferida()
+    const deBeto = diferida()
+    leerPanelLider.mockImplementation((id) => (id === 'l-ana' ? deAna.promesa : deBeto.promesa))
+    const { rerender } = render(vista(ANA, true))
+    rerender(vista(BETO, true))
+    await deBeto.responder({ ok: true, panel: datosDe('B') })
+    await deAna.responder({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' })
+    expect(dialogo('Beto Dos').queryByRole('alert')).not.toBeInTheDocument()
+    expect(dialogo('Beto Dos').getByText('Persona B')).toBeInTheDocument()
   })
 })

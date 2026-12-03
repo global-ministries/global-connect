@@ -136,14 +136,21 @@ type Carga =
 const CARGANDO: Carga = { estado: 'cargando' }
 
 /**
- * The server's part of the panel, read each time it opens and on «Reintentar».
- * The answer is kept with the leader and attempt it belongs to, so a late one
- * for another leader never shows.
+ * The server's part of the panel, read on every open and on «Reintentar»: each
+ * read has its own number, so every open starts from the loading state and an
+ * answer is shown only while its own read is the current one (a late answer
+ * for another leader or another open never shows).
  */
 function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reintentar: () => void } {
-  const [intento, setIntento] = useState(0)
+  const [lectura, setLectura] = useState(0)
+  const [abiertoAntes, setAbiertoAntes] = useState(abierto)
   const [respuesta, setRespuesta] = useState<{ clave: string; carga: Carga } | null>(null)
-  const clave = `${liderId}#${intento}`
+  // A new open is a new read (state adjusted while rendering, not in an effect).
+  if (abierto !== abiertoAntes) {
+    setAbiertoAntes(abierto)
+    if (abierto) setLectura((n) => n + 1)
+  }
+  const clave = `${liderId}#${lectura}`
 
   useEffect(() => {
     if (!abierto) return
@@ -162,7 +169,7 @@ function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reint
 
   return {
     carga: respuesta?.clave === clave ? respuesta.carga : CARGANDO,
-    reintentar: () => setIntento((n) => n + 1),
+    reintentar: () => setLectura((n) => n + 1),
   }
 }
 

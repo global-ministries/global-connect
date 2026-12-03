@@ -35,12 +35,18 @@
 --               who lead it, never through a 'Pastor' row. A leader outside
 --               the caller's chain (a GDV leader of another branch) is not
 --               named.
---   personas    the unit's first line (uno_a_uno_dirigidos_de of each of its
---               people), a couple who are both in it as one entry
---               ({personas, contextos, ultimo_realizado, acuerdos_pendientes,
---               acuerdos_vencidos}); for a caller who is not admin nor pastor
+--   personas    the unit's first line exactly as its row counts it in
+--               uno_a_uno_supervision_lideres (dirigidos): the people
+--               uno_a_uno_relaciones gives for the unit's people, with the
+--               same 'Pastor' rule (for a caller who is not admin nor pastor
 --               the 'Pastor' contexts are dropped and a person reached only
---               through them is left out. ultimo_realizado is the last
+--               through them is left out). So the list and «Su primera línea»
+--               agree and the panel names nobody Supervisión never showed:
+--               the miembros of The Living Room, which uno_a_uno_dirigidos_de
+--               has and uno_a_uno_relaciones does not (R3-005), are not
+--               listed. A couple who are both in it is one entry
+--               ({personas, contextos, ultimo_realizado, acuerdos_pendientes,
+--               acuerdos_vencidos}). ultimo_realizado is the last
 --               realizado 1:1 with the unit on the leader side and someone of
 --               the entry on the dirigido side; the acuerdos are those of the
 --               same 1:1s (pendientes include the vencidos; vencido =
@@ -130,13 +136,12 @@ begin
                    where pe.uno_a_uno_id = o.id and pe.lado = 'lider' and pe.usuario_id in (select u.id from unidad u))
       and (v_todo or not o.por_linea_pastor)
   ),
+  -- The people the row counts as «Su primera línea» (rel already applies the 'Pastor' rule).
   linea as (
-    select d.usuario_id, array_agg(distinct c.contexto order by c.contexto) as contextos
-    from unidad u
-    cross join lateral public.uno_a_uno_dirigidos_de(u.id) d
-    cross join lateral unnest(d.contextos) as c(contexto)
-    where v_todo or c.contexto <> 'Pastor'
-    group by d.usuario_id
+    select r.dirigido_id as usuario_id, array_agg(distinct r.contexto order by r.contexto) as contextos
+    from rel r
+    where r.lider_id in (select u.id from unidad u)
+    group by r.dirigido_id
   ),
   -- A couple who are both in the first line is one entry.
   grupos as materialized (

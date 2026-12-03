@@ -188,6 +188,9 @@ describe('MetricasAtencion', () => {
       const boton = screen.getByRole('button', { name: /^Con acuerdos vencidos/ })
       const corta = within(boton).getByText('Con vencidos').closest('[aria-hidden="true"]')
       expect(corta).toHaveClass('md:hidden')
+      // A3: aria-hidden sits on an ordinary span, never on one with display: contents.
+      expect(corta?.tagName).toBe('SPAN')
+      expect(corta).not.toHaveClass('contents')
       const completa = within(boton).getByText('Con acuerdos vencidos').closest('.max-md\\:sr-only')
       expect(completa).not.toBeNull()
       expect(completa).not.toContainElement(corta as HTMLElement)

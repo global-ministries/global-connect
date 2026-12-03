@@ -71,7 +71,7 @@ export function MetricasAtencion({ metricas, onAlternar, etiqueta, className }: 
         >
           {metrica.etiquetaCorta ? (
             <>
-              <span aria-hidden="true" className="contents md:hidden">
+              <span aria-hidden="true" className="min-w-0 md:hidden">
                 <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiquetaCorta} className="min-w-0" />
               </span>
               <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiqueta} className="min-w-0 max-md:sr-only" />
