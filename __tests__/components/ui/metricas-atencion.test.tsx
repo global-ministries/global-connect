@@ -152,4 +152,60 @@ describe('MetricasAtencion', () => {
       )
     })
   })
+
+  // T13i (S13.25): a label too long for a phone card carries a short one for below md.
+  describe('a short label', () => {
+    function renderCorta() {
+      render(
+        <MetricasAtencion
+          etiqueta="Resumen de líderes"
+          onAlternar={() => {}}
+          metricas={[
+            {
+              id: 'vencidos',
+              etiqueta: 'Con acuerdos vencidos',
+              etiquetaCorta: 'Con vencidos',
+              valor: 9,
+              total: 85,
+              pista: '14 acuerdos vencidos',
+              tono: 'danger',
+              activa: false,
+            },
+            { id: 'lideres', etiqueta: 'Líderes', valor: 85, total: 85, pista: 'Toda tu cadena', tono: 'info', activa: false },
+          ]}
+        />,
+      )
+    }
+
+    it('keeps the full label as the accessible name at every width', () => {
+      renderCorta()
+      expect(screen.getByRole('button', { name: 'Con acuerdos vencidos 9 14 acuerdos vencidos' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Con vencidos/ })).not.toBeInTheDocument()
+    })
+
+    it('shows the short label below md and the full one from md, the dot once at each width', () => {
+      renderCorta()
+      const boton = screen.getByRole('button', { name: /^Con acuerdos vencidos/ })
+      const corta = within(boton).getByText('Con vencidos').closest('[aria-hidden="true"]')
+      expect(corta).toHaveClass('md:hidden')
+      const completa = within(boton).getByText('Con acuerdos vencidos').closest('.max-md\\:sr-only')
+      expect(completa).not.toBeNull()
+      expect(completa).not.toContainElement(corta as HTMLElement)
+      expect(corta?.querySelectorAll('[data-punto]')).toHaveLength(1)
+      expect(completa?.querySelectorAll('[data-punto]')).toHaveLength(1)
+    })
+
+    it('leaves a card without it exactly as before: one status dot and one label', () => {
+      renderCorta()
+      const boton = screen.getByRole('button', { name: 'Líderes 85 Toda tu cadena' })
+      expect(boton.querySelectorAll('[data-punto]')).toHaveLength(1)
+      const estado = boton.firstElementChild as HTMLElement
+      expect(estado.tagName).toBe('SPAN')
+      expect(estado).toHaveClass('inline-flex', 'min-w-0', 'text-[13px]', 'text-muted-foreground')
+      expect(estado).not.toHaveClass('max-md:sr-only')
+      expect(estado).not.toHaveAttribute('aria-hidden')
+      expect(within(estado).getByText('Líderes').className).toBe('min-w-0 truncate')
+      expect(boton.querySelector('.md\\:hidden')).toBeNull()
+    })
+  })
 })

@@ -15,6 +15,9 @@
  * A value may be a short text instead of a number («Hace 1 día», «Aún
  * ninguno»): sans 17px semibold on the 30px line of the numbers from md,
  * 16px on a 26px line below, one truncated line, and no bar.
+ * A label too long for a phone card may carry a short one (S13.25): the short
+ * one shows below md and is hidden from assistive tech; the full one shows
+ * from md and stays the accessible name at every width (sr-only below md).
  */
 import type { ReactElement } from 'react'
 
@@ -24,6 +27,8 @@ import { cn } from '@/lib/utils'
 export interface MetricaAtencion {
   readonly id: string
   readonly etiqueta: string
+  /** Shown instead of `etiqueta` below md; `etiqueta` stays the accessible name. */
+  readonly etiquetaCorta?: string
   /** A number (mono), or a short text such as «Hace 1 día» (sans, no bar). */
   readonly valor: number | string
   /** Denominator of the proportion bar; without it, or with a text value, there is no bar. */
@@ -64,7 +69,16 @@ export function MetricasAtencion({ metricas, onAlternar, etiqueta, className }: 
               : 'border-transparent bg-card hover:bg-accent md:border-border',
           )}
         >
-          <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiqueta} className="min-w-0" />
+          {metrica.etiquetaCorta ? (
+            <>
+              <span aria-hidden="true" className="contents md:hidden">
+                <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiquetaCorta} className="min-w-0" />
+              </span>
+              <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiqueta} className="min-w-0 max-md:sr-only" />
+            </>
+          ) : (
+            <PuntoEstado tono={metrica.tono} etiqueta={metrica.etiqueta} className="min-w-0" />
+          )}
           {typeof metrica.valor === 'string' ? (
             <span className="truncate font-sans text-base leading-[26px] font-semibold text-foreground md:text-[17px] md:leading-[30px]">
               {metrica.valor}

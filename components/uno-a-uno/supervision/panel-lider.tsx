@@ -8,16 +8,26 @@
  * shows the four numbers, the overdue acuerdos (read-only, who is
  * responsible and with whom), the recent 1:1s with resumen, celebración and
  * their acuerdos read-only (T13e), and says that the private note is never
- * shown. «A quién acompaña» per
- * person needs data no RPC of this view returns, so it is not here.
+ * shown. T13j (S13.26): when it opens it reads the rest from the server
+ * (leerPanelLider → uno_a_uno_supervision_lider): «lo lidera X» in the
+ * header, the acuerdos cumplidos of the 30 days and «A quién acompaña · n»
+ * with each person of the first line (a couple together), their last 1:1
+ * and their acuerdos. Loading and error states; nothing of it for a leader
+ * the server returned nothing for. «Acuerdos cumplidos» stays here and not
+ * in the summary cards: the tab's data (30-day rows, 90-day 1:1s) cannot
+ * give it.
  */
 
-import { useId, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
 import { Lock } from 'lucide-react'
 
+import { leerPanelLider } from '@/app/(auth)/mis-uno-a-uno/actions'
+import { AvisoFormulario } from '@/components/forms/aviso-formulario'
 import { DetalleResponsivo } from '@/components/ui/detalle-responsivo'
+import { BotonSistema, SkeletonSistema } from '@/components/ui/sistema-diseno'
 import { cn } from '@/lib/utils'
 import { formatearFecha } from '@/lib/uno-a-uno/fecha'
+import type { PanelLiderDatos, PersonaAcompanada } from '@/lib/uno-a-uno/panel-lider'
 import { nombreDeLider } from '@/lib/uno-a-uno/supervision'
 import {
   DIAS_SUPERVISION_LIDERES,
@@ -36,15 +46,18 @@ export const TITULO_BLOQUE = 'text-xs font-semibold uppercase tracking-[.08em] t
 export function BloquePanel({
   titulo,
   extra,
+  ocupado,
   children,
 }: {
   titulo: string
   extra?: ReactNode
+  /** While its content loads (aria-busy). */
+  ocupado?: boolean
   children: ReactNode
 }): ReactElement {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="space-y-3">
+    <section aria-labelledby={id} aria-busy={ocupado || undefined} className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id={id} className={TITULO_BLOQUE}>
           {titulo}
@@ -113,6 +126,164 @@ function UnoAUnoReciente({ u }: { u: UnoAUnoSupervisado }): ReactElement {
   )
 }
 
+const MENSAJE_ERROR = 'No pudimos cargar los datos de este líder.'
+
+type Carga =
+  | { readonly estado: 'cargando' }
+  | { readonly estado: 'error'; readonly mensaje: string }
+  | { readonly estado: 'listo'; readonly panel: PanelLiderDatos | null }
+
+const CARGANDO: Carga = { estado: 'cargando' }
+
+/**
+ * The server's part of the panel, read each time it opens and on «Reintentar».
+ * The answer is kept with the leader and attempt it belongs to, so a late one
+ * for another leader never shows.
+ */
+function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reintentar: () => void } {
+  const [intento, setIntento] = useState(0)
+  const [respuesta, setRespuesta] = useState<{ clave: string; carga: Carga } | null>(null)
+  const clave = `${liderId}#${intento}`
+
+  useEffect(() => {
+    if (!abierto) return
+    let vigente = true
+    const guardar = (carga: Carga): void => {
+      if (vigente) setRespuesta({ clave, carga })
+    }
+    leerPanelLider(liderId).then(
+      (r) => guardar(r.ok ? { estado: 'listo', panel: r.panel } : { estado: 'error', mensaje: r.message }),
+      () => guardar({ estado: 'error', mensaje: MENSAJE_ERROR }),
+    )
+    return () => {
+      vigente = false
+    }
+  }, [abierto, clave, liderId])
+
+  return {
+    carga: respuesta?.clave === clave ? respuesta.carga : CARGANDO,
+    reintentar: () => setIntento((n) => n + 1),
+  }
+}
+
+/** «lo lidera X» / «lo lideran X y Y»; «los …» for a couple row; nothing without leaders. */
+function textoLoLidera(lider: LiderSupervisado, lideres: PanelLiderDatos['lideres']): string | null {
+  if (lideres.length === 0) return null
+  const pronombre = lider.pareja.length > 1 ? 'los' : 'lo'
+  return `${pronombre} ${lideres.length === 1 ? 'lidera' : 'lideran'} ${nombresDe(lideres)}`
+}
+
+function Cifra({ valor, peligro }: { valor: number; peligro?: boolean }): ReactElement {
+  return (
+    <span className={cn('font-mono font-semibold tabular-nums', peligro ? 'text-danger-text' : 'text-foreground')}>
+      {valor}
+    </span>
+  )
+}
+
+/** The acuerdos cumplidos of the 30 days against those that were due (today and descartados out). */
+function Cumplidos({ panel }: { panel: PanelLiderDatos }): ReactElement {
+  return (
+    <section aria-label="Acuerdos cumplidos" className="grid content-start gap-1 rounded-md border border-border bg-card p-3">
+      <span className="text-xs text-muted-foreground">{`Acuerdos cumplidos (${DIAS_SUPERVISION_LIDERES} días)`}</span>
+      <span className="font-mono text-2xl font-semibold leading-none text-foreground tabular-nums">
+        {panel.acuerdosCumplidos}
+      </span>
+      <span className="text-xs text-muted-foreground">
+        {panel.acuerdosVencian > 0 ? (
+          <>
+            {'de '}
+            <span className="font-mono tabular-nums">{panel.acuerdosVencian}</span>
+            {' que vencían'}
+          </>
+        ) : (
+          'Ningún acuerdo vencía en estos días'
+        )}
+      </span>
+    </section>
+  )
+}
+
+function FilaAcompanada({ p }: { p: PersonaAcompanada }): ReactElement {
+  const ultimo = formatearFecha(p.ultimoRealizado)
+  return (
+    <li className="grid gap-1 py-2.5 first:pt-0 last:pb-0 @lg:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(0,11rem)] @lg:items-center @lg:gap-4">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium text-foreground">{nombresDe(p.personas)}</p>
+        {p.contextos.length > 0 ? (
+          <p className="truncate text-[13px] text-muted-foreground">{p.contextos.join(' · ')}</p>
+        ) : null}
+      </div>
+      <p className="flex items-baseline gap-1.5 text-[13px]">
+        <span className="text-muted-foreground">Último 1 a 1</span>
+        {ultimo ? (
+          <span className="font-mono tabular-nums text-foreground">{ultimo}</span>
+        ) : (
+          <span className="text-foreground">Nunca</span>
+        )}
+      </p>
+      <p className="text-[13px] text-muted-foreground">
+        {p.acuerdosPendientes === 0 ? (
+          'Sin acuerdos pendientes'
+        ) : (
+          <>
+            <Cifra valor={p.acuerdosPendientes} />
+            {p.acuerdosPendientes === 1 ? ' pendiente' : ' pendientes'}
+            {p.acuerdosVencidos > 0 ? (
+              <>
+                {' · '}
+                <Cifra valor={p.acuerdosVencidos} peligro />
+                {p.acuerdosVencidos === 1 ? ' vencido' : ' vencidos'}
+              </>
+            ) : null}
+          </>
+        )}
+      </p>
+    </li>
+  )
+}
+
+function AQuienAcompana({ carga, onReintentar }: { carga: Carga; onReintentar: () => void }): ReactElement | null {
+  if (carga.estado === 'cargando') {
+    return (
+      <BloquePanel titulo="A quién acompaña" ocupado>
+        <p className="sr-only">Cargando…</p>
+        <div aria-hidden="true" className="grid gap-3">
+          <SkeletonSistema alto="2.25rem" />
+          <SkeletonSistema alto="2.25rem" />
+          <SkeletonSistema alto="2.25rem" />
+        </div>
+      </BloquePanel>
+    )
+  }
+  if (carga.estado === 'error') {
+    return (
+      <BloquePanel titulo="A quién acompaña">
+        <AvisoFormulario tono="error">{carga.mensaje}</AvisoFormulario>
+        <BotonSistema type="button" variante="outline" tamaño="sm" onClick={onReintentar}>
+          Reintentar
+        </BotonSistema>
+      </BloquePanel>
+    )
+  }
+  if (!carga.panel) return null
+  const { acompana } = carga.panel
+  const personas = acompana.reduce((suma, p) => suma + p.personas.length, 0)
+  return (
+    <BloquePanel titulo={`A quién acompaña · ${personas}`}>
+      {acompana.length > 0 ? (
+        <ul aria-label="A quién acompaña" className="divide-y divide-border/60">
+          {acompana.map((p) => (
+            <FilaAcompanada key={p.personas.map((persona) => persona.id).join('+')} p={p} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Sin personas en su primera línea.</p>
+      )}
+    </BloquePanel>
+  )
+}
+
 interface PanelLiderProps {
   readonly lider: LiderSupervisado
   readonly recientes: readonly UnoAUnoSupervisado[]
@@ -125,17 +296,23 @@ export function PanelLider({ lider, recientes, abierto, onAbiertoChange }: Panel
   const suyos = recientesDeLider(lider, recientes)
   const vencidos = acuerdosVencidosDe(suyos)
   const faltanVencidos = (lider.acuerdosVencidos ?? 0) > vencidos.length
+  const { carga, reintentar } = useDatosPanel(lider.usuarioId, abierto)
+  const panel = carga.estado === 'listo' ? carga.panel : null
+  const loLidera = panel ? textoLoLidera(lider, panel.lideres) : null
 
   return (
     <DetalleResponsivo
       abierto={abierto}
       onCambioAbierto={onAbiertoChange}
       titulo={nombre}
-      descripcion={[lider.rol, ...lider.contextos].join(' · ')}
+      descripcion={[lider.rol, ...lider.contextos, ...(loLidera ? [loLidera] : [])].join(' · ')}
       ancho="xl"
     >
       <div className="space-y-6">
         <Numeros lider={lider} nombre={nombre} />
+        {panel ? <Cumplidos panel={panel} /> : null}
+
+        <AQuienAcompana carga={carga} onReintentar={reintentar} />
 
         <BloquePanel
           titulo={`Acuerdos vencidos · ${vencidos.length}`}
