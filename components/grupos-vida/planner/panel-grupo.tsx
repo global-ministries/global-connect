@@ -608,7 +608,6 @@ export function PanelGrupo(props: PanelGrupoProps): ReactElement {
     <DetalleResponsivo
       abierto={grupo !== null}
       onCambioAbierto={(abierto) => !abierto && onCerrar()}
-      ancho="lg"
       titulo={grupo ? grupo.nombre.trim() || etiquetaGrupo(grupo) : 'Grupo'}
       descripcion={grupo ? etiquetaGrupo(grupo) : undefined}
       pie={

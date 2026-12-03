@@ -14,8 +14,9 @@
  * back where it was. Its header carries a small context line, the title,
  * a description and «Cerrar»; the footer holds the actions.
  *
- * Below 1280px it is `DetalleResponsivo` as before (overlay side panel from
- * md, bottom sheet on phones), with the context line over the description.
+ * Below 1280px it is `DetalleResponsivo` (overlay side panel from md at its
+ * default half-screen width, bottom sheet on phones), with the context line
+ * over the description; `ancho` only sizes the docked panel.
  */
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 import { X } from 'lucide-react'
@@ -116,7 +117,7 @@ export function PanelAcoplado({ abierto, onCambioAbierto, titulo, contexto, desc
       (contexto ?? descripcion)
     )
   return (
-    <DetalleResponsivo abierto={abierto} onCambioAbierto={onCambioAbierto} titulo={titulo} descripcion={linea} pie={pie} ancho={ancho}>
+    <DetalleResponsivo abierto={abierto} onCambioAbierto={onCambioAbierto} titulo={titulo} descripcion={linea} pie={pie}>
       {children}
     </DetalleResponsivo>
   )

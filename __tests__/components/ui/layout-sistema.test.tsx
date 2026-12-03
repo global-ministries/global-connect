@@ -82,6 +82,18 @@ describe('PanelLateralSistema', () => {
     expect(screen.getByRole('dialog', { name: 'Agregar niño' })).toHaveClass('w-full', clase)
   })
 
+  // odd/tasks/panel-lateral-media-pantalla.md, S1, S2: every side panel takes half the screen.
+  it('without a size the panel takes at least half the screen', () => {
+    render(
+      <PanelLateralSistema abierto onAbiertoChange={() => {}} titulo="Editar ficha">
+        cuerpo
+      </PanelLateralSistema>
+    )
+    const panel = screen.getByRole('dialog', { name: 'Editar ficha' })
+    expect(panel).toHaveClass('w-full', 'sm:max-w-[max(640px,50vw)]')
+    expect(panel).not.toHaveClass('sm:max-w-[480px]')
+  })
+
   // T13d-1 (odd/tasks/uno-a-uno.md): "que ocupe mínimo la mitad de pantalla".
   it('the xl size takes at least half the screen and never less than 640px, full width on phone', () => {
     render(

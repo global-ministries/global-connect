@@ -181,7 +181,7 @@ describe('opening a box', () => {
     await userEvent.click(caja('Dirección de Conexión'))
     expect(replace).toHaveBeenCalledWith(`/admin/dream-team/estructura?equipo=${ID_CONEXION}`, { scroll: false })
     const panel = screen.getByRole('dialog', { name: 'Dirección de Conexión' })
-    expect(panel).toHaveClass('sm:max-w-[560px]')
+    expect(panel).toHaveClass('sm:max-w-[max(640px,50vw)]')
   })
 
   it('opens the panel of the node in the URL, its folded ancestors open and the box marked', () => {

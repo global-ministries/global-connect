@@ -1,6 +1,8 @@
 'use client'
 
+import { ANCHOS_PANEL } from '@/components/ui/panel-lateral-sistema'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { cn } from '@/lib/utils'
 
 type Props = {
   abierto: boolean
@@ -14,7 +16,7 @@ type Props = {
 export function PanelLateralNinos({ abierto, titulo, descripcion, onCerrar, children }: Props) {
   return (
     <Sheet open={abierto} onOpenChange={(a) => !a && onCerrar()}>
-      <SheetContent side="right" className="h-dvh w-full max-w-none gap-0 p-0 sm:w-[560px] sm:max-w-[560px]">
+      <SheetContent side="right" className={cn('h-dvh w-full max-w-none gap-0 p-0', ANCHOS_PANEL.xl)}>
         <SheetHeader className="border-b border-border pr-12">
           <SheetTitle>{titulo}</SheetTitle>
           <SheetDescription>{descripcion}</SheetDescription>

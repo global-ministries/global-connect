@@ -95,8 +95,9 @@ D3, gap B4): the view leaves it room, the open row stays in sight with
 `aria-selected` and the brand tint, and another row opens in the same panel
 without closing it. It is not modal (no scrim, no focus trap); it takes the
 focus on its title, `Escape` inside closes it and the focus goes back.
-Below 1280px it is the usual overlay (`DetalleResponsivo`). Local in
-`components/estudiantes/alcance/panel-acoplado.tsx`.
+Below 1280px it is the usual overlay (`DetalleResponsivo`, half the screen).
+The docked panel keeps 480 / 640px because it sits beside the list instead
+of over it. Local in `components/estudiantes/alcance/panel-acoplado.tsx`.
 
 ### Horizontal scroll and sticky regions
 
@@ -233,11 +234,26 @@ Put the secondary action first and the primary action last.
 [`components/ui/panel-lateral-sistema.tsx`](../../components/ui/panel-lateral-sistema.tsx),
 built on `ui/sheet`.
 
+**Rule:** every side panel that opens over the screen — detail, form or
+filters — takes at least half the screen from `md` (`xl`, the default);
+below `md` it is the bottom sheet (`DetalleResponsivo`). Decided 2026-12-03
+(`odd/tasks/panel-lateral-media-pantalla.md`, S1, S2: the 480 / 640px
+panels hid information). Side panels built on raw `ui/sheet` use the same
+class (`ANCHOS_PANEL.xl`).
+
 | Size | Width | Use |
 | --- | --- | --- |
-| `md` | 480px | Short forms, details |
-| `lg` | 640px | Forms with repeated rows (e.g. several children) |
-| `xl` | `max(640px, 50vw)`: at least half the screen, never under 640px | Long forms and details that hide content at 640px (e.g. registering a 1 a 1 with its acuerdos) |
+| `xl` (default) | `max(640px, 50vw)`: at least half the screen, never under 640px | Every side panel: details, forms, filters |
+| `md` | 480px | Only a caller that needs a narrow panel (none today) |
+| `lg` | 640px | Same (none today) |
+
+Not side panels, so not resized: phone bottom sheets, centered dialogs,
+menus and popovers, the navigation «Más» sheet, and the docked Estudiantes
+panel from 1280px ([docked detail panel](#docked-detail-panel)).
+
+Inside the wider panel, fields follow the panel through its `@container`
+body: `CamposSistema` tracks (≥ 16rem) give two columns at 720px, and
+`@md:` / `@lg:` classes switch with the panel width.
 
 Full width on mobile. Fixed header (title, optional description), a
 scrolling body that is a `@container` — lay out fields with `@md:`/`@lg:` so
@@ -250,8 +266,9 @@ the `pie` actions. Padding is 16px mobile, 24px from `sm`.
 - Extra header content (e.g. a step indicator) goes at the top of the body;
   `descripcion` renders inside a `<p>`, so it takes text only.
 - The prototype's detail drawer is 440px wide on desktop and a bottom sheet
-  on phone: `DetalleResponsivo` renders this panel from `md` and
-  `HojaInferior` below (see [patterns.md](patterns.md#detail-drawer)).
+  on phone; the system now opens it at half the screen: `DetalleResponsivo`
+  renders this panel from `md` and `HojaInferior` below (see
+  [patterns.md](patterns.md#detail-drawer)).
 
 ## Dialogs
 

@@ -2,7 +2,7 @@
 
 /**
  * The panel of one notice's text (R4b of odd/tasks/talleres-rediseno.md,
- * S10 S11; design/talleres-avisos 02–04). `DetalleResponsivo`: a 640px side
+ * S10 S11; design/talleres-avisos 02–04). `DetalleResponsivo`: a half-screen side
  * panel from md, a bottom sheet below with «Texto» / «Vista previa».
  *
  * - Editors (the same people who switch notices on and off): subject,
@@ -441,7 +441,6 @@ export function PanelTextoAviso({
       }}
       titulo={aviso.nombre}
       descripcion={`${aviso.cuando} · Correo y en la app`}
-      ancho="lg"
       pie={pie}
     >
       {porClase ? (

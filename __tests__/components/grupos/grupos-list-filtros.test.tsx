@@ -40,7 +40,7 @@ describe('GruposListClient — filters panel', () => {
 
     const panel = await screen.findByRole('dialog', { name: 'Filtros de grupos' })
     expect(panel).toContainElement(screen.getByRole('form', { name: 'Filtros de búsqueda' }))
-    expect(panel.className).toContain('sm:max-w-[480px]')
+    expect(panel.className).toContain('sm:max-w-[max(640px,50vw)]')
   })
 
   it('counts the active filters in the button name', () => {

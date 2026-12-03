@@ -242,7 +242,6 @@ export function PanelAlertas({ abierto, onAbiertoChange, temporada, bloqueos, av
     <DetalleResponsivo
       abierto={abierto}
       onCambioAbierto={onAbiertoChange}
-      ancho="lg"
       titulo={`Alertas de ${temporada}`}
       descripcion={`${totalBloqueos} ${totalBloqueos === 1 ? 'bloquea' : 'bloquean'} la publicación · ${contar(totalAvisos, 'aviso', 'avisos')} que no ${totalAvisos === 1 ? 'bloquea' : 'bloquean'}`}
     >

@@ -299,7 +299,6 @@ export function PanelHistorial(props: PanelHistorialProps): ReactElement {
     <DetalleResponsivo
       abierto={abierto}
       onCambioAbierto={onAbiertoChange}
-      ancho="lg"
       titulo={`Historial de ${temporada.nombre}`}
       descripcion={
         veTodo

@@ -38,7 +38,7 @@ interface DetalleResponsivoProps {
   descripcion?: React.ReactNode
   /** Footer actions (secondary first, primary last). */
   pie?: React.ReactNode
-  /** Side panel width at md and up; the bottom sheet is always full width. */
+  /** Side panel width at md and up (default `xl`, half the screen); the bottom sheet is always full width. */
   ancho?: keyof typeof ANCHOS_PANEL
   children: React.ReactNode
 }
@@ -55,7 +55,7 @@ export function DetalleResponsivo({
   titulo,
   descripcion,
   pie,
-  ancho = "md",
+  ancho = "xl",
   children,
 }: DetalleResponsivoProps) {
   const escritorio = useEsEscritorio()

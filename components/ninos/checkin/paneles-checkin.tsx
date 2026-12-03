@@ -60,24 +60,23 @@ export interface PanelesCheckinProps {
   readonly estacion?: { readonly id: string; readonly nombre: string } | null
 }
 
-function encabezado(p: PanelCheckin, estacion: string | null): { titulo: string; descripcion?: string; ancho: 'md' | 'lg' } {
+function encabezado(p: PanelCheckin, estacion: string | null): { titulo: string; descripcion?: string } {
   switch (p.tipo) {
     case 'reimprimir':
       return {
         titulo: 'Reimprimir',
         descripcion: estacion ? `Código ${p.codigo} · sale por «${estacion}».` : `Código ${p.codigo}.`,
-        ancho: 'md',
       }
     case 'nueva':
-      return { titulo: 'Nueva familia', descripcion: 'Al guardar, la familia se abre lista para el ingreso.', ancho: 'lg' }
+      return { titulo: 'Nueva familia', descripcion: 'Al guardar, la familia se abre lista para el ingreso.' }
     case 'salon':
-      return { titulo: 'Cambiar salón', ancho: 'md' }
+      return { titulo: 'Cambiar salón' }
     case 'ficha':
-      return { titulo: 'Completar ficha', descripcion: `Datos de ${p.hijo.nombre} ${p.hijo.apellido}.`, ancho: 'lg' }
+      return { titulo: 'Completar ficha', descripcion: `Datos de ${p.hijo.nombre} ${p.hijo.apellido}.` }
     case 'agregar':
-      return { titulo: 'Agregar niño', ancho: 'lg' }
+      return { titulo: 'Agregar niño' }
     case 'vincular':
-      return { titulo: 'Vincular hijo existente', descripcion: `Representante: ${p.nombre}.`, ancho: 'md' }
+      return { titulo: 'Vincular hijo existente', descripcion: `Representante: ${p.nombre}.` }
   }
 }
 
@@ -87,7 +86,7 @@ export function PanelesCheckin(props: PanelesCheckinProps): ReactElement {
   const [visto, setVisto] = useState<PanelCheckin | null>(panel)
   if (panel && panel !== visto) setVisto(panel)
   const actual = panel ?? visto
-  const cabecera = actual ? encabezado(actual, props.estacion?.nombre ?? null) : { titulo: '', ancho: 'md' as const }
+  const cabecera = actual ? encabezado(actual, props.estacion?.nombre ?? null) : { titulo: '' }
 
   const abrirFamilia = (padreId: string, consulta?: string) => {
     onCerrar()
@@ -105,7 +104,6 @@ export function PanelesCheckin(props: PanelesCheckinProps): ReactElement {
       onCambioAbierto={(v) => !v && onCerrar()}
       titulo={cabecera.titulo}
       descripcion={cabecera.descripcion}
-      ancho={cabecera.ancho}
     >
       {panel?.tipo === 'nueva' && (
         <RegistroMesa
