@@ -3,10 +3,12 @@
  * T2b; artboard design/ninos-checkin-pco/06-salon-celular.html, `.grp` rows):
  * one row per child with its second line and a chevron; the row opens the
  * child sheet. A child with an active custody restriction is marked
- * «Custodia» (T2e, S9.2); the sheet says who not to hand over to.
+ * «Custodia» (T2e, S9.2); the sheet says who not to hand over to. T5a: the
+ * initials as in the «Aquí» rows, so the three lists line up.
  */
 import { Ban, ChevronRight } from 'lucide-react'
 
+import { AvatarIniciales } from '@/components/grupos-vida/planner/avatar-iniciales'
 import { BadgeSistema } from '@/components/ui/sistema-diseno'
 
 export type FilaEstadoVista = {
@@ -36,6 +38,7 @@ export function ListaEstado({ etiqueta, filas, vacio, onAbrir }: Props) {
             onClick={() => onAbrir(f.id)}
             className="focus-ring flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-accent/50 active:bg-accent"
           >
+            <AvatarIniciales nombres={[f.nombre]} className="size-10 text-sm" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-base font-semibold text-foreground">{f.nombre}</span>
               <span className="block truncate text-[13px] text-muted-foreground">{f.detalle}</span>

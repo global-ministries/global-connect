@@ -11,10 +11,11 @@
  * odd/tasks/ninos-checkin-pco.md).
  * The services are the Sunday turnos plus the Niños events planned that day
  * (cargarTurnosDelServicio).
+ * T5a (S11): SalonClient renders its own planning frame (`PaginaSistema`), as
+ * Eventos, Salones and Etiquetas.
  */
 import { notFound } from 'next/navigation'
 
-import { ContenedorDashboard } from '@/components/ui/sistema-diseno'
 import { SalonClient } from '@/components/ninos/salon-client'
 import { resolverServicio } from '@/lib/platform/ninos/checkin'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
@@ -50,14 +51,12 @@ export default async function NinosSalonPage({ searchParams }: Props) {
   const salonId = lista.find((s) => s.id === query.salon)?.id ?? lista[0]?.id ?? null
 
   return (
-    <ContenedorDashboard titulo="Salones">
-      <SalonClient
-        salones={lista.map((s) => ({ id: s.id, nombre: s.nombre }))}
-        turnos={listaTurnos}
-        servicio={servicio}
-        salonId={salonId}
-        puedeOperar={Boolean(puedeOperar)}
-      />
-    </ContenedorDashboard>
+    <SalonClient
+      salones={lista.map((s) => ({ id: s.id, nombre: s.nombre }))}
+      turnos={listaTurnos}
+      servicio={servicio}
+      salonId={salonId}
+      puedeOperar={Boolean(puedeOperar)}
+    />
   )
 }
