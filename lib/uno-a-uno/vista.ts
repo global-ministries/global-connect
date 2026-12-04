@@ -9,8 +9,9 @@
  * (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql);
  * each one is absent when the row does not carry it, so a row from before
  * those migrations parses as it did. T13d-5: who leads the user today
- * (mis_lideres, 20261201120000_uno_a_uno_cierres.sql). Pure, so the page and
- * the tests share them.
+ * (mis_lideres, 20261201120000_uno_a_uno_cierres.sql). T13l: the fila of a
+ * leader row (20261204100000_uno_a_uno_supervision_cargos.sql). Pure, so the
+ * page and the tests share them.
  */
 
 export type EstadoUnoAUno = 'agendado' | 'realizado' | 'cancelado'
@@ -116,6 +117,12 @@ export interface LiderSupervisado {
   readonly diasEsperados?: number | null
   /** No realizado in the last diasEsperados days; never = atrasado (S13.23). */
   readonly atrasado?: boolean
+  /**
+   * The row's cargo (T13l, S13.29): one person, or a couple in what they lead
+   * together, so one person can be in several rows; stable, it keys the row and
+   * opens its panel.
+   */
+  readonly filaId?: string
 }
 
 /** The two views of /mis-uno-a-uno, picked with ?vista=. */
@@ -315,6 +322,7 @@ export function parsearLideresSupervision(
         Number.isInteger(row.dias_esperados) ? (row.dias_esperados as number) : null,
       ),
       ...siViene(row, 'atrasado', 'atrasado', () => row.atrasado === true),
+      ...(typeof row.fila_id === 'string' && row.fila_id ? { filaId: row.fila_id } : {}),
     })
   }
   return result

@@ -28,7 +28,7 @@ import type { LiderSupervisado } from '@/lib/uno-a-uno/vista'
 
 const leerPanelLider = jest.requireMock('@/app/(auth)/mis-uno-a-uno/actions').leerPanelLider as jest.Mock<
   Promise<PanelLiderResult>,
-  [string]
+  [string, string?]
 >
 
 const ROSAURA: LiderSupervisado = {
@@ -335,5 +335,67 @@ describe('PanelLider — every open reads again, late answers dropped', () => {
     await deAna.responder({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' })
     expect(dialogo('Beto Dos').queryByRole('alert')).not.toBeInTheDocument()
     expect(dialogo('Beto Dos').getByText('Persona B')).toBeInTheDocument()
+  })
+})
+
+// T13l (S13.29): a row is one fila; the panel reads that fila, and another fila of the same person is another read.
+describe('PanelLider — the panel of one fila (T13l)', () => {
+  const JOSE = { id: 'u-jose', nombre: 'José', apellido: 'Giménez' }
+  const MARIA = { id: 'u-mar', nombre: 'Maria Laura', apellido: 'Navas' }
+  const PASTORES: LiderSupervisado = {
+    ...ROSAURA,
+    usuarioId: 'u-jose',
+    nombre: 'José',
+    apellido: 'Giménez',
+    pareja: [JOSE, MARIA],
+    rol: 'Pastor',
+    contextos: ['Pastor'],
+    filaId: 'u-jose+u-mar',
+  }
+  const DIRECTOR_GENERAL: LiderSupervisado = {
+    ...ROSAURA,
+    usuarioId: 'u-jose',
+    nombre: 'José',
+    apellido: 'Giménez',
+    pareja: [JOSE],
+    rol: 'Director general',
+    contextos: ['Director general: Matrimonios'],
+    filaId: 'u-jose',
+  }
+
+  function persona(apellido: string): PanelLiderDatos {
+    return {
+      ...DATOS,
+      acompana: [{ personas: [{ id: `p-${apellido}`, nombre: 'Persona', apellido }], contextos: [], ultimoRealizado: null, acuerdosPendientes: 0, acuerdosVencidos: 0 }],
+    }
+  }
+
+  function diferida(): { promesa: Promise<PanelLiderResult>; responder: (r: PanelLiderResult) => Promise<void> } {
+    let resolver: (r: PanelLiderResult) => void = () => {}
+    const promesa = new Promise<PanelLiderResult>((resolve) => (resolver = resolve))
+    return { promesa, responder: (r) => act(async () => resolver(r)) }
+  }
+
+  it('reads the panel of the fila it opens', async () => {
+    leerPanelLider.mockReturnValue(listo(DATOS))
+    panel(PASTORES)
+    expect(await dialogo('José Giménez y Maria Laura Navas').findByRole('list', { name: 'A quién acompaña' })).toBeInTheDocument()
+    expect(leerPanelLider.mock.calls).toEqual([['u-jose', 'u-jose+u-mar']])
+  })
+
+  it('another fila of the same person is another read, and the late answer of the first never shows', async () => {
+    const dePastores = diferida()
+    const delDirector = diferida()
+    leerPanelLider.mockImplementation((_id, filaId) => (filaId === 'u-jose+u-mar' ? dePastores.promesa : delDirector.promesa))
+    const { rerender } = render(<PanelLider lider={PASTORES} recientes={[]} abierto onAbiertoChange={jest.fn()} />)
+    rerender(<PanelLider lider={DIRECTOR_GENERAL} recientes={[]} abierto onAbiertoChange={jest.fn()} />)
+    expect(leerPanelLider.mock.calls).toEqual([
+      ['u-jose', 'u-jose+u-mar'],
+      ['u-jose', 'u-jose'],
+    ])
+    await dePastores.responder({ ok: true, panel: persona('Pastoral') })
+    expect(dialogo('José Giménez').queryByText('Persona Pastoral')).not.toBeInTheDocument()
+    await delDirector.responder({ ok: true, panel: persona('Etapa') })
+    expect(dialogo('José Giménez').getByText('Persona Etapa')).toBeInTheDocument()
   })
 })

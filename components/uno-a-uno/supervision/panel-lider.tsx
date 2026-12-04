@@ -15,7 +15,8 @@
  * and their acuerdos. Loading and error states; nothing of it for a leader
  * the server returned nothing for. «Acuerdos cumplidos» stays here and not
  * in the summary cards: the tab's data (30-day rows, 90-day 1:1s) cannot
- * give it.
+ * give it. T13l (S13.29): it reads the panel of the row's fila, and another
+ * fila of the same person is another read.
  */
 
 import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
@@ -141,7 +142,11 @@ const CARGANDO: Carga = { estado: 'cargando' }
  * answer is shown only while its own read is the current one (a late answer
  * for another leader or another open never shows).
  */
-function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reintentar: () => void } {
+function useDatosPanel(
+  liderId: string,
+  filaId: string | undefined,
+  abierto: boolean,
+): { carga: Carga; reintentar: () => void } {
   const [lectura, setLectura] = useState(0)
   const [abiertoAntes, setAbiertoAntes] = useState(abierto)
   const [respuesta, setRespuesta] = useState<{ clave: string; carga: Carga } | null>(null)
@@ -150,7 +155,7 @@ function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reint
     setAbiertoAntes(abierto)
     if (abierto) setLectura((n) => n + 1)
   }
-  const clave = `${liderId}#${lectura}`
+  const clave = `${liderId}#${filaId ?? ''}#${lectura}`
 
   useEffect(() => {
     if (!abierto) return
@@ -158,14 +163,14 @@ function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reint
     const guardar = (carga: Carga): void => {
       if (vigente) setRespuesta({ clave, carga })
     }
-    leerPanelLider(liderId).then(
+    leerPanelLider(liderId, filaId).then(
       (r) => guardar(r.ok ? { estado: 'listo', panel: r.panel } : { estado: 'error', mensaje: r.message }),
       () => guardar({ estado: 'error', mensaje: MENSAJE_ERROR }),
     )
     return () => {
       vigente = false
     }
-  }, [abierto, clave, liderId])
+  }, [abierto, clave, liderId, filaId])
 
   return {
     carga: respuesta?.clave === clave ? respuesta.carga : CARGANDO,
@@ -303,7 +308,7 @@ export function PanelLider({ lider, recientes, abierto, onAbiertoChange }: Panel
   const suyos = recientesDeLider(lider, recientes)
   const vencidos = acuerdosVencidosDe(suyos)
   const faltanVencidos = (lider.acuerdosVencidos ?? 0) > vencidos.length
-  const { carga, reintentar } = useDatosPanel(lider.usuarioId, abierto)
+  const { carga, reintentar } = useDatosPanel(lider.usuarioId, lider.filaId, abierto)
   const panel = carga.estado === 'listo' ? carga.panel : null
   const loLidera = panel ? textoLoLidera(lider, panel.lideres) : null
 

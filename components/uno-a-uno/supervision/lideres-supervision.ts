@@ -95,6 +95,28 @@ export function resumenSupervision(lideres: readonly LiderSupervisado[]): Resume
   }
 }
 
+/** The «Tu cadena: …» line (design 08) over the rows; T13l: it counts people, not filas. */
+export interface ResumenCadena {
+  /** The distinct people of the rows: someone in several filas (S13.29) counts once. */
+  readonly lideres: number
+  /** The people every row of whom is atrasado: the leader did no 1:1 in any of their cargos (S13.23). */
+  readonly sinUnoAUno: number
+  /** The overdue acuerdos of every row; each 1:1 counts in one row only. */
+  readonly acuerdosVencidos: number
+}
+
+export function resumenDeCadena(lideres: readonly LiderSupervisado[]): ResumenCadena {
+  const atrasados = new Map<string, boolean>()
+  for (const lider of lideres) {
+    for (const id of idsDeFila(lider)) atrasados.set(id, (atrasados.get(id) ?? true) && estaAtrasado(lider))
+  }
+  return {
+    lideres: atrasados.size,
+    sinUnoAUno: [...atrasados.values()].filter(Boolean).length,
+    acuerdosVencidos: resumenSupervision(lideres).acuerdosVencidos,
+  }
+}
+
 export type ColumnaSupervision = ColumnaLider | 'acuerdos'
 export type OrdenSupervision = { readonly columna: ColumnaSupervision; readonly sentido: SentidoOrden } | null
 

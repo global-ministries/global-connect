@@ -12625,8 +12625,20 @@ export type Database = {
           resumen: string
         }[]
       }
+      uno_a_uno_supervision_cargos: {
+        Args: { p_caller: string; p_todo: boolean }
+        Returns: {
+          contexto: string
+          dirigido_id: string
+          en_cadena: boolean
+          fila_id: string
+          fila_ids: string[]
+          fila_rango: number
+          lider_id: string
+        }[]
+      }
       uno_a_uno_supervision_lider: {
-        Args: { p_dias?: number; p_lider: string }
+        Args: { p_dias?: number; p_fila?: string; p_lider: string }
         Returns: {
           acuerdos_cumplidos: number
           acuerdos_vencian: number
@@ -12645,6 +12657,7 @@ export type Database = {
           contextos: string[]
           dias_esperados: number
           dirigidos: number
+          fila_id: string
           nombre: string
           pareja: Json
           rango: number

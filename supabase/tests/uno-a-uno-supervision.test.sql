@@ -578,7 +578,7 @@ SELECT pg_temp.assert_eq('S12.1/S12.2: rows come by hierarchy, then by the oldes
   SELECT string_agg(l.label || ':' || x.rol || ':' || x.rango, ', ' ORDER BY x.n)
     FROM public.uno_a_uno_supervision_lideres() WITH ORDINALITY AS x(usuario_id, nombre, apellido, contextos, dirigidos,
            realizados, agendados, ultimo_realizado, ubicaciones, pareja, rango, rol, acuerdos_pendientes,
-           acuerdos_vencidos, dias_esperados, atrasado, n)
+           acuerdos_vencidos, dias_esperados, atrasado, fila_id, n)
     JOIN t_u7_labels l ON l.id = x.usuario_id$q$,
   'DGD:Director general:1, DGS:Director general:1, DE1:Director:2, CC:Coordinador:3, PC:Coordinador:3, CL:Líder:4, LA:Líder:4');
 

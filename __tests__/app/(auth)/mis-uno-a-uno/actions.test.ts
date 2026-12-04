@@ -850,4 +850,27 @@ describe('leerPanelLider (S13.26)', () => {
       message: 'No pudimos cargar los datos de este líder.',
     })
   })
+
+  // T13l (S13.29): a row is one fila; the panel is that fila's.
+  const CONYUGE = '44444444-4444-4444-8444-444444444444'
+
+  it.each([[LIDER], [`${LIDER}+${CONYUGE}`]])('reads the panel of the fila %s', async (fila) => {
+    const { rpc } = setup({ rpcResult: { data: [FILA], error: null } })
+    const result = await leerPanelLider(LIDER, fila)
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_supervision_lider', { p_lider: LIDER, p_dias: 30, p_fila: fila })
+    expect(result).toMatchObject({ ok: true, panel: { acuerdosCumplidos: 41 } })
+  })
+
+  it.each([['abc'], [''], [`${LIDER}+`], [`${LIDER}+${CONYUGE}+${CONYUGE}`], [5], [null]])(
+    'rejects the fila %p before calling the RPC',
+    async (fila) => {
+      const { rpc } = setup()
+      expect(await leerPanelLider(LIDER, fila as string)).toEqual({
+        ok: false,
+        error: 'invalid-input',
+        message: 'No encontramos a este líder.',
+      })
+      expect(rpc).not.toHaveBeenCalled()
+    },
+  )
 })
