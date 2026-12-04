@@ -13,6 +13,7 @@ import {
   cancelarUnoAUno,
   editarAcuerdo,
   guardarConfiguracion,
+  leerPanelLider,
   marcarAcuerdo,
   registrarSinAgenda,
   registrarUnoAUno,
@@ -774,6 +775,79 @@ describe('ajustarLineaPastor (S13.20)', () => {
       ok: false,
       error: 'unknown',
       message: 'No se pudo ajustar la línea del pastor.',
+    })
+  })
+})
+
+// T13j (S13.26): the data of one leader panel of «Supervisión», read when the panel opens.
+describe('leerPanelLider (S13.26)', () => {
+  const LIDER = '33333333-3333-4333-8333-333333333333'
+  const FILA = {
+    lideres: [{ id: 'l-mar', nombre: 'María Laura', apellido: 'Navas' }],
+    personas: [
+      {
+        personas: [{ id: 'p-mig', nombre: 'Miguel', apellido: 'Robles' }],
+        contextos: ['Dream Team: Global Music'],
+        ultimo_realizado: null,
+        acuerdos_pendientes: 2,
+        acuerdos_vencidos: 1,
+      },
+    ],
+    acuerdos_cumplidos: 41,
+    acuerdos_vencian: 63,
+  }
+
+  it('returns unauthorized without a session and never calls the RPC', async () => {
+    const { rpc } = setup({ user: null })
+    expect(await leerPanelLider(LIDER)).toEqual({ ok: false, error: 'unauthorized', message: 'Necesitas iniciar sesión.' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it.each([['abc'], [''], [null], [5]])('rejects the id %p before calling the RPC', async (id) => {
+    const { rpc } = setup()
+    expect(await leerPanelLider(id as string)).toEqual({
+      ok: false,
+      error: 'invalid-input',
+      message: 'No encontramos a este líder.',
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('reads uno_a_uno_supervision_lider for that leader over the 30 days of the table, and changes nothing', async () => {
+    const { rpc } = setup({ rpcResult: { data: [FILA], error: null } })
+    const result = await leerPanelLider(LIDER)
+    expect(rpc).toHaveBeenCalledWith('uno_a_uno_supervision_lider', { p_lider: LIDER, p_dias: 30 })
+    expect(result).toEqual({
+      ok: true,
+      panel: {
+        lideres: [{ id: 'l-mar', nombre: 'María Laura', apellido: 'Navas' }],
+        acompana: [
+          {
+            personas: [{ id: 'p-mig', nombre: 'Miguel', apellido: 'Robles' }],
+            contextos: ['Dream Team: Global Music'],
+            ultimoRealizado: null,
+            acuerdosPendientes: 2,
+            acuerdosVencidos: 1,
+          },
+        ],
+        acuerdosCumplidos: 41,
+        acuerdosVencian: 63,
+      },
+    })
+    expect(revalidatePathMock).not.toHaveBeenCalled()
+  })
+
+  it('gives no panel when the database returns no row (a leader outside the chain)', async () => {
+    setup({ rpcResult: { data: [], error: null } })
+    expect(await leerPanelLider(LIDER)).toEqual({ ok: true, panel: null })
+  })
+
+  it('returns a generic message when the read fails, never the raw one', async () => {
+    setup({ rpcResult: { data: null, error: { code: '08006', message: 'connection failure' } } })
+    expect(await leerPanelLider(LIDER)).toEqual({
+      ok: false,
+      error: 'unknown',
+      message: 'No pudimos cargar los datos de este líder.',
     })
   })
 })

@@ -8,8 +8,8 @@
  * Filters and sorting live in local state over the leaders the page loaded
  * (S8.6); the rules are in lib/uno-a-uno/supervision.ts. T13d-3: the
  * counters are the attention metrics, «atrasado» comes from the server with
- * the chain's days, «Con acuerdos vencidos» is a card («Con vencidos», T13e)
- * and an estado, and a row opens the leader's panel (supervision/panel-lider.tsx).
+ * the chain's days, «Con acuerdos vencidos» is a card («Con vencidos» on
+ * phones, S13.25) and an estado, and a row opens the leader's panel (supervision/panel-lider.tsx).
  */
 
 import { useMemo, useState, type ReactElement } from 'react'
@@ -80,9 +80,10 @@ function ContadoresLideres({ lideres, atrasados, estado, onEstado }: ContadoresP
     },
     {
       id: 'con_acuerdos_vencidos',
-      // Leaders, like the other cards; short enough for a phone card («Con acuerdos vencidos» was cut at
-      // 390px). The hint says the acuerdos and the Estado option keeps the long name.
-      etiqueta: 'Con vencidos',
+      // Leaders, like the other cards; the full name from md, the short one on a phone card (it was cut
+      // at 390px, S13.25). The hint says the acuerdos.
+      etiqueta: 'Con acuerdos vencidos',
+      etiquetaCorta: 'Con vencidos',
       valor: r.conAcuerdosVencidos,
       total: r.total,
       pista: cantidadDe(r.acuerdosVencidos, 'acuerdo vencido', 'acuerdos vencidos'),

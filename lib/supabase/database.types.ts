@@ -12625,6 +12625,15 @@ export type Database = {
           resumen: string
         }[]
       }
+      uno_a_uno_supervision_lider: {
+        Args: { p_dias?: number; p_lider: string }
+        Returns: {
+          acuerdos_cumplidos: number
+          acuerdos_vencian: number
+          lideres: Json
+          personas: Json
+        }[]
+      }
       uno_a_uno_supervision_lideres: {
         Args: { p_dias?: number }
         Returns: {

@@ -17,6 +17,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+// T13j: the leader panel reads its server part when it opens; here the server returns nothing for it
+// (its own suite is supervision/panel-lider.test.tsx).
+jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
+  leerPanelLider: jest.fn(() => Promise.resolve({ ok: true, panel: null })),
+}))
+
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
 import type {
   AcuerdoSupervisado,
@@ -194,8 +200,8 @@ describe('Supervisión — Acuerdos pendientes column (S13.7)', () => {
 
   it('counts the leaders «Con acuerdos vencidos», filters by it from the card and from Estado, and clears it', async () => {
     renderSupervision(LIDERES)
-    const tarjeta = resumen().getByRole('button', { name: /^Con vencidos/ })
-    expect(tarjeta).toHaveTextContent('Con vencidos23 acuerdos vencidos')
+    const tarjeta = resumen().getByRole('button', { name: /^Con acuerdos vencidos/ })
+    expect(tarjeta).toHaveTextContent('Con vencidosCon acuerdos vencidos23 acuerdos vencidos')
 
     await userEvent.click(tarjeta)
     expect(tarjeta).toHaveAttribute('aria-pressed', 'true')
@@ -217,8 +223,8 @@ describe('Supervisión — Acuerdos pendientes column (S13.7)', () => {
 
   it('says «1 acuerdo vencido» in the card for a single one', () => {
     renderSupervision([ENGELS, MIGUEL])
-    expect(resumen().getByRole('button', { name: /^Con vencidos/ })).toHaveTextContent(
-      'Con vencidos11 acuerdo vencido',
+    expect(resumen().getByRole('button', { name: /^Con acuerdos vencidos/ })).toHaveTextContent(
+      'Con vencidosCon acuerdos vencidos11 acuerdo vencido',
     )
   })
 })
@@ -238,7 +244,7 @@ describe('Supervisión — the four cards lay out alike (T13e D5)', () => {
       'Líderes4Toda tu cadena',
       'Sin 1 a 1 en 30 días13 de 4 al día',
       'Al día375% de tu cadena',
-      'Con vencidos12 acuerdos vencidos',
+      'Con vencidosCon acuerdos vencidos12 acuerdos vencidos',
     ])
     for (const tarjeta of tarjetas) {
       expect(tarjeta.querySelector('[data-barra]')).not.toBeNull()
@@ -246,10 +252,12 @@ describe('Supervisión — the four cards lay out alike (T13e D5)', () => {
     }
   })
 
-  it('names the overdue card «Con vencidos», short enough for a phone, and keeps the Estado option', () => {
+  // T13i (S13.25): «Con acuerdos vencidos» from md and as the name, «Con vencidos» on phones.
+  it('names the overdue card «Con acuerdos vencidos», shows «Con vencidos» on phones, and keeps the Estado option', () => {
     renderSupervision(LIDERES)
-    expect(resumen().getByRole('button', { name: /^Con vencidos/ })).toBeInTheDocument()
-    expect(resumen().queryByText('Con acuerdos vencidos')).not.toBeInTheDocument()
+    const tarjeta = resumen().getByRole('button', { name: 'Con acuerdos vencidos 1 2 acuerdos vencidos' })
+    expect(within(tarjeta).getByText('Con vencidos').closest('[aria-hidden="true"]')).toHaveClass('md:hidden')
+    expect(within(tarjeta).getByText('Con acuerdos vencidos').closest('.max-md\\:sr-only')).not.toBeNull()
     expect(opcionesDe(screen.getByLabelText('Estado'))).toContain('Con acuerdos vencidos')
   })
 })

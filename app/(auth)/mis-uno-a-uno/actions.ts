@@ -18,6 +18,8 @@
  * frequency (S13.16) and adjusts a pastor's line (S13.20)
  * (20261201100000_uno_a_uno_acuerdos.sql, 20261201110000_uno_a_uno_configuracion.sql).
  * T13d-5: reprogramar takes an optional new place (20261201120000_uno_a_uno_cierres.sql).
+ * T13j: the data of one leader panel of «Supervisión», read when it opens
+ * (S13.26, 20261202100000_uno_a_uno_supervision_personas.sql).
  * The limits mirror the database's, so a bad input never reaches it.
  */
 
@@ -28,7 +30,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { diasValidos } from '@/lib/uno-a-uno/configuracion'
 import { LIMITES_UNO_A_UNO, MENSAJE_SIN_SESION, traducirErrorUnoAUno } from '@/lib/uno-a-uno/errores'
 import { esFechaReal, fechaHoraCaracasAIso } from '@/lib/uno-a-uno/fecha'
-import { ESTADOS_ACUERDO, type EstadoAcuerdo } from '@/lib/uno-a-uno/vista'
+import { parsearPanelLider, type PanelLiderDatos } from '@/lib/uno-a-uno/panel-lider'
+import { DIAS_SUPERVISION_LIDERES, ESTADOS_ACUERDO, type EstadoAcuerdo } from '@/lib/uno-a-uno/vista'
 
 export type UnoAUnoActionResult =
   | { readonly ok: true }
@@ -362,6 +365,33 @@ export interface AjustarLineaPastorInput {
   readonly personaId: string
   /** true adds the person, false removes them, null returns them to the default rule (S13.20). */
   readonly incluido: boolean | null
+}
+
+export type PanelLiderResult =
+  | { readonly ok: true; readonly panel: PanelLiderDatos | null }
+  | { readonly ok: false; readonly error: string; readonly message: string }
+
+/**
+ * The data of one leader panel of «Supervisión» over the 30 days of the table
+ * (S13.26). Read-only: uno_a_uno_supervision_lider decides who may read it
+ * and returns no row otherwise, so `panel: null` is a leader not to show.
+ */
+export async function leerPanelLider(liderId: string): Promise<PanelLiderResult> {
+  const supabase = await createSupabaseServerClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { ok: false, error: 'unauthorized', message: MENSAJE_SIN_SESION }
+  if (typeof liderId !== 'string' || !UUID_RE.test(liderId)) {
+    return { ok: false, error: 'invalid-input', message: 'No encontramos a este líder.' }
+  }
+
+  const { data, error } = await supabase.rpc('uno_a_uno_supervision_lider', {
+    p_lider: liderId,
+    p_dias: DIAS_SUPERVISION_LIDERES,
+  })
+  if (error) return { ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' }
+  return { ok: true, panel: parsearPanelLider(data) }
 }
 
 export async function ajustarLineaPastor(input: AjustarLineaPastorInput): Promise<UnoAUnoActionResult> {
