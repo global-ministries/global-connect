@@ -450,6 +450,26 @@ describe('PanelLider — the 1:1s of the fila only (T13l B2)', () => {
     expect(dialogoPareja.queryByText(/Solo de ella|Plan del área/)).not.toBeInTheDocument()
   })
 
+  it('shows no empty block when the read fails: one error with «Reintentar», nothing listed', async () => {
+    leerPanelLider.mockReturnValue(Promise.resolve({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' }))
+    render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)
+    const dialogoPareja = dialogo('José Giménez y Maria Laura Navas')
+    expect(await dialogoPareja.findByRole('alert')).toHaveTextContent('No pudimos cargar los datos de este líder.')
+    expect(dialogoPareja.getAllByRole('button', { name: 'Reintentar' })).toHaveLength(1)
+    expect(dialogoPareja.queryByRole('region', { name: /^Acuerdos vencidos/ })).not.toBeInTheDocument()
+    expect(dialogoPareja.queryByRole('region', { name: '1 a 1 recientes' })).not.toBeInTheDocument()
+    expect(dialogoPareja.queryByText(/Héctor Paz|Roberto Lima/)).not.toBeInTheDocument()
+  })
+
+  it('lists nothing when the server answered with no row for the fila', async () => {
+    leerPanelLider.mockReturnValue(listo(null))
+    render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)
+    const dialogoPareja = dialogo('José Giménez y Maria Laura Navas')
+    expect(await dialogoPareja.findByRole('region', { name: 'Acuerdos vencidos · 0' })).toHaveTextContent('Ningún acuerdo vencido.')
+    expect(dialogoPareja.getByRole('region', { name: '1 a 1 recientes' })).toHaveTextContent('Sin 1 a 1 en los últimos 90 días.')
+    expect(dialogoPareja.queryByText(/Héctor Paz|Roberto Lima|Plan del área/)).not.toBeInTheDocument()
+  })
+
   it("lists none of them while the fila's 1:1s are loading", () => {
     leerPanelLider.mockReturnValue(new Promise(() => {}))
     render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)

@@ -19,6 +19,7 @@ jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
 }))
 
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
+import { resumenDeCadena } from '@/components/uno-a-uno/supervision/lideres-supervision'
 import { filaDeLider } from '@/lib/uno-a-uno/supervision'
 import { parsearLideresSupervision } from '@/lib/uno-a-uno/vista'
 
@@ -183,5 +184,45 @@ describe('Supervisión — one row per fila (S13.29)', () => {
     await userEvent.selectOptions(screen.getByLabelText('Dirección'), 'Dirección de Experiencia')
     expect(nombresEnTabla()).toEqual(['Maria Laura Navas'])
     expect(mostrando()).toHaveTextContent('Mostrando 1 de 3')
+  })
+})
+
+// «Tu cadena»: the rows that share a person are one líder, as the «Líderes» card counted before T13l
+// (a couple row with the own rows of its two people); a person with only own rows is one; a líder is
+// sin 1 a 1 when every row of it is.
+describe('resumenDeCadena — leadership units (S13.29)', () => {
+  const P1 = { id: 'u-p1', nombre: 'Pablo', apellido: 'Uno' }
+  const P2 = { id: 'u-p2', nombre: 'Paula', apellido: 'Uno' }
+  const K1 = { id: 'u-k1', nombre: 'Kevin', apellido: 'Dos' }
+  const K2 = { id: 'u-k2', nombre: 'Karla', apellido: 'Dos' }
+  const resumen = (filas: Record<string, unknown>[]) => resumenDeCadena(parsearLideresSupervision(filas))
+
+  it('a single person is one líder', () => {
+    expect(resumen([fila({ atrasado: true, acuerdos_vencidos: 2, fila_id: 'u-jose' })])).toEqual({
+      lideres: 1,
+      sinUnoAUno: 1,
+      acuerdosVencidos: 2,
+    })
+  })
+
+  it('a couple who lead only the same things (one row) is one líder and one atrasado', () => {
+    expect(
+      resumen([fila({ usuario_id: 'u-p1', pareja: [P1, P2], atrasado: true, acuerdos_vencidos: 1, fila_id: 'u-p1+u-p2' })]),
+    ).toEqual({ lideres: 1, sinUnoAUno: 1, acuerdosVencidos: 1 })
+  })
+
+  it('José and Maria Laura (a couple row and their own rows) are one líder, atrasado only when all three rows are', () => {
+    expect(resumenDeCadena(FILAS)).toEqual({ lideres: 1, sinUnoAUno: 0, acuerdosVencidos: 1 })
+    const todasAtrasadas = FILAS.map((l) => ({ ...l, atrasado: true }))
+    expect(resumenDeCadena(todasAtrasadas)).toEqual({ lideres: 1, sinUnoAUno: 1, acuerdosVencidos: 1 })
+  })
+
+  it('spouses with nothing in common (two own rows, no couple row) are two líderes', () => {
+    expect(
+      resumen([
+        fila({ usuario_id: 'u-k1', pareja: [K1], atrasado: true, fila_id: 'u-k1' }),
+        fila({ usuario_id: 'u-k2', pareja: [K2], atrasado: false, fila_id: 'u-k2' }),
+      ]),
+    ).toEqual({ lideres: 2, sinUnoAUno: 1, acuerdosVencidos: 0 })
   })
 })

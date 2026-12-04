@@ -95,24 +95,39 @@ export function resumenSupervision(lideres: readonly LiderSupervisado[]): Resume
   }
 }
 
-/** The «Tu cadena: …» line (design 08) over the rows; T13l: it counts people, not filas. */
+/**
+ * The «Tu cadena: …» line (design 08). T13l rule: the rows that share a person are one líder (a couple
+ * row with the own rows of its two people; a person with only own rows is one), as the «Líderes» card
+ * counted before the filas (S13.29), and a líder is sin 1 a 1 when every row of it is atrasado.
+ */
 export interface ResumenCadena {
-  /** The distinct people of the rows: someone in several filas (S13.29) counts once. */
+  /** The leadership units of the rows. */
   readonly lideres: number
-  /** The people every row of whom is atrasado: the leader did no 1:1 in any of their cargos (S13.23). */
+  /** The units every row of which is atrasado (S13.23). */
   readonly sinUnoAUno: number
-  /** The overdue acuerdos of every row; each 1:1 counts in one row only. */
+  /**
+   * The overdue acuerdos summed over the rows. The server counts a 1:1 once per unit, so a 1:1 two units
+   * held together (spouses with nothing in common) counts in each, as before T13l.
+   */
   readonly acuerdosVencidos: number
 }
 
 export function resumenDeCadena(lideres: readonly LiderSupervisado[]): ResumenCadena {
-  const atrasados = new Map<string, boolean>()
+  // Each person in a couple row belongs to that couple's unit; anyone else is their own unit.
+  const unidadDe = new Map<string, string>()
   for (const lider of lideres) {
-    for (const id of idsDeFila(lider)) atrasados.set(id, (atrasados.get(id) ?? true) && estaAtrasado(lider))
+    const ids = [...idsDeFila(lider)].sort()
+    if (ids.length > 1) for (const id of ids) unidadDe.set(id, ids.join('+'))
+  }
+  const atrasadas = new Map<string, boolean>()
+  for (const lider of lideres) {
+    const [id] = [...idsDeFila(lider)].sort()
+    const unidad = unidadDe.get(id) ?? id
+    atrasadas.set(unidad, (atrasadas.get(unidad) ?? true) && estaAtrasado(lider))
   }
   return {
-    lideres: atrasados.size,
-    sinUnoAUno: [...atrasados.values()].filter(Boolean).length,
+    lideres: atrasadas.size,
+    sinUnoAUno: [...atrasadas.values()].filter(Boolean).length,
     acuerdosVencidos: resumenSupervision(lideres).acuerdosVencidos,
   }
 }

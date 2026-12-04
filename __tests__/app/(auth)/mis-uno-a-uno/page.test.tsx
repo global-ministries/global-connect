@@ -192,8 +192,9 @@ describe('MisUnoAUnoPage — Supervisión (S7.2, S7.4)', () => {
     expect(screen.getAllByText(/^Tu cadena: /)[0]).toHaveTextContent('Tu cadena: 2 líderes · 1 atrasado · 1 acuerdo vencido')
   })
 
-  // T13l (S13.29): one person can be in several rows (filas); the line counts people.
-  it('counts distinct people in the summary line; one is sin 1 a 1 only when every row of theirs is', async () => {
+  // T13l (S13.29): one person can be in several rows (filas); the line counts leadership units as the card did
+  // before T13l: the rows that share a person are one líder, sin 1 a 1 only when every row of it is.
+  it('counts the rows that share a person as one líder in the summary line', async () => {
     const jose = { id: 'u-jose', nombre: 'José', apellido: 'Giménez' }
     const maria = { id: 'u-mar', nombre: 'Maria Laura', apellido: 'Navas' }
     const fila = { ...LIDER, usuario_id: 'u-jose', nombre: 'José', apellido: 'Giménez', dias_esperados: 30, acuerdos_vencidos: 0 }
@@ -202,11 +203,11 @@ describe('MisUnoAUnoPage — Supervisión (S7.2, S7.4)', () => {
       uno_a_uno_supervision_lideres: ok([
         { ...fila, pareja: [jose, maria], atrasado: true, fila_id: 'u-jose+u-mar' },
         { ...fila, pareja: [jose], atrasado: true, fila_id: 'u-jose' },
-        { ...fila, usuario_id: 'u-mar', nombre: 'Maria Laura', apellido: 'Navas', pareja: [maria], atrasado: false, acuerdos_vencidos: 1, fila_id: 'u-mar' },
+        { ...fila, usuario_id: 'u-mar', nombre: 'Maria Laura', apellido: 'Navas', pareja: [maria], atrasado: true, acuerdos_vencidos: 1, fila_id: 'u-mar' },
       ]),
     })
     await renderPage({ vista: 'supervision' })
-    expect(screen.getAllByText(/^Tu cadena: /)[0]).toHaveTextContent('Tu cadena: 2 líderes · 1 sin 1 a 1 en 30 días · 1 acuerdo vencido')
+    expect(screen.getAllByText(/^Tu cadena: /)[0]).toHaveTextContent('Tu cadena: 1 líder · 1 sin 1 a 1 en 30 días · 1 acuerdo vencido')
     // The rows still go to the tab, one per fila.
     expect(screen.getByText('Supervisión: 3 líderes, 0 recientes')).toBeInTheDocument()
   })
