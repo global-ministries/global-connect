@@ -86,8 +86,9 @@ Rules:
 
 One drawer per item replaces per-row menus.
 
-- Desktop and tablet: side panel from the right (prototype 440px; use
-  `PanelLateralSistema` `md`), scrim behind, focus moves into it, `Escape`
+- Desktop and tablet: side panel from the right at half the screen
+  (prototype 440px; the system uses `PanelLateralSistema` `xl`, the
+  default, since 2026-12-03), scrim behind, focus moves into it, `Escape`
   closes.
 - Phone: bottom sheet up to 90% of the height, 26px top radius, grab handle,
   safe-area bottom padding.

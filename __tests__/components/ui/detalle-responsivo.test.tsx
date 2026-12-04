@@ -72,21 +72,16 @@ describe('DetalleResponsivo', () => {
     expect(dialogos).toHaveLength(1)
     expect(dialogos[0]).toHaveAccessibleName('Ana Pérez')
     expect(dialogos[0]).toHaveAttribute('data-slot', 'sheet-content')
-    expect(dialogos[0]).toHaveClass('sm:max-w-[480px]')
+    // Half the screen by default (odd/tasks/panel-lateral-media-pantalla.md, S1, S2).
+    expect(dialogos[0]).toHaveClass('sm:max-w-[max(640px,50vw)]')
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
     expect(document.querySelector('[data-slot="drawer-content"]')).toBeNull()
   })
 
-  it('passes the width to the side panel', () => {
+  it('passes an explicit narrow width to the side panel', () => {
     simularViewport(true)
     render(<Detalle ancho="lg" />)
     expect(screen.getByRole('dialog')).toHaveClass('sm:max-w-[640px]')
-  })
-
-  it('offers the 560px width of the Estructura node panel', () => {
-    simularViewport(true)
-    render(<Detalle ancho="estructura" />)
-    expect(screen.getByRole('dialog')).toHaveClass('sm:max-w-[560px]')
   })
 
   it('renders the bottom sheet below md, and only that overlay', () => {

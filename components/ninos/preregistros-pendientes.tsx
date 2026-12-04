@@ -219,7 +219,6 @@ export function PreregistrosPendientes({ onConfirmado, salones, abrirId = null, 
       onCambioAbierto={(v) => !v && setAbierto(null)}
       titulo="Revisar pre-registro"
       descripcion="Confirma los datos con la familia antes de registrarla."
-      ancho="lg"
     >
       <div className="space-y-4">
         {abierto && (

@@ -115,7 +115,6 @@ export function FormularioNuevoTaller({ abierto, onCambioAbierto, opciones }: Pr
       }}
       titulo="Nuevo taller"
       descripcion="Elige dónde vive en el organigrama de Dream Team; es obligatorio y no se cambia después desde aquí."
-      ancho="lg"
       pie={
         <>
           <BotonSistema type="button" variante="outline" onClick={() => onCambioAbierto(false)}>

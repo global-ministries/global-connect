@@ -359,7 +359,7 @@ export function UsuariosClient({ filtrosIniciales }: { readonly filtrosIniciales
       />
 
       {permisos.agregar && (
-        <DetalleResponsivo abierto={agregarAbierto} onCambioAbierto={setAgregarAbierto} titulo="Agregar persona" ancho="lg">
+        <DetalleResponsivo abierto={agregarAbierto} onCambioAbierto={setAgregarAbierto} titulo="Agregar persona">
           <UserCreateForm />
         </DetalleResponsivo>
       )}

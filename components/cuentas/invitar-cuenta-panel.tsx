@@ -14,10 +14,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react'
 import { MailPlus } from 'lucide-react'
 
+import { ANCHOS_PANEL } from '@/components/ui/panel-lateral-sistema'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { BotonSistema, InputSistema, TextoSistema } from '@/components/ui/sistema-diseno'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
 import type { EstadoInvitacion } from '@/lib/platform/cuentas/invitacion-cuenta'
+import { cn } from '@/lib/utils'
 
 const urlInvitacion = (personaId: string) => `/api/users/${encodeURIComponent(personaId)}/invitacion-cuenta`
 
@@ -137,7 +139,7 @@ export function InvitarCuentaPanel({
 
   return (
     <Sheet open={abierto} onOpenChange={onAbiertoChange}>
-      <SheetContent side="right" className="h-dvh w-full max-w-none gap-0 p-0 sm:w-[480px] sm:max-w-[480px]">
+      <SheetContent side="right" className={cn('h-dvh w-full max-w-none gap-0 p-0', ANCHOS_PANEL.xl)}>
         <SheetHeader className="border-b border-border pr-12">
           <SheetTitle>Invitar a la plataforma</SheetTitle>
           <SheetDescription>

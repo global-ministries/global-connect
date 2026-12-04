@@ -129,7 +129,6 @@ export function SuspenderEdicionPanel({
       onAbiertoChange={onAbiertoChange}
       titulo="Suspender y mover a nueva fecha"
       descripcion={`${tallerNombre} · ${aprobados} ${aprobados === 1 ? 'inscrito' : 'inscritos'}, ${pendientes} por aprobar`}
-      tamaño="lg"
       pie={
         <>
           <BotonSistema type="button" variante="outline" onClick={() => onAbiertoChange(false)} disabled={pending}>
