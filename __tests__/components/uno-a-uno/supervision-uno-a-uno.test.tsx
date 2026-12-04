@@ -15,6 +15,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+// T13j: the leader panel reads its server part when it opens; here the server returns nothing for it
+// (its own suite is supervision/panel-lider.test.tsx).
+jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
+  leerPanelLider: jest.fn(() => Promise.resolve({ ok: true, panel: null })),
+}))
+
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
 import type { LiderSupervisado, UbicacionLider, UnoAUnoSupervisado } from '@/lib/uno-a-uno/vista'
 

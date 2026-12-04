@@ -169,7 +169,7 @@ export function siViene<K extends string, V>(row: Record<string, unknown>, colum
   return row[columna] === undefined ? {} : ({ [campo]: valor() } as { [P in K]: V })
 }
 
-function textos(value: unknown): string[] {
+export function textos(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
