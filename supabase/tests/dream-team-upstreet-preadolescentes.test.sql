@@ -243,7 +243,12 @@ $$;
 -- ── a–d. The real tree after the migration ─────────────────────────────
 
 SELECT pg_temp.assert_eq('a: the node path resolves to exactly one team',
-  $q$SELECT count(*) FROM (SELECT pg_temp.nodo_id() AS id) w WHERE w.id IS NOT NULL$q$,
+  $q$SELECT count(*)
+       FROM public.dream_team_equipos d
+       JOIN public.dream_team_equipos n ON n.parent_equipo_id = d.id AND n.label = 'Dirección de Niños'
+       JOIN public.dream_team_equipos w ON w.parent_equipo_id = n.id AND w.label = 'Upstreet - Preadolescentes'
+      WHERE d.parent_equipo_id IS NULL
+        AND d.label = 'Dirección de Experiencia'$q$,
   '1');
 
 SELECT pg_temp.assert_seeded('', pg_temp.nodo_id());
