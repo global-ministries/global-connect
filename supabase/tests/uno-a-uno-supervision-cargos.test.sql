@@ -647,6 +647,41 @@ SELECT pg_temp.assert_eq('C: with 1 day only c5 counts, in JG+ML', $q$
   SELECT pg_temp.cuentas_txt('JG+ML', 1) || ' # ' || pg_temp.cuentas_txt('JG', 1) || ' # ' || pg_temp.cuentas_txt('ML', 1)$q$,
   '1/1/0/0/1/false/30 # 0/0/1/0/10/false/30 # 0/0/1/1/3/false/14');
 SELECT pg_temp.assert_eq('C: with 4 days c4 is in ML''s fila', $q$SELECT pg_temp.cuentas_txt('ML', 4)$q$, '1/0/1/1/3/false/14');
+-- S13.30: a 1:1 the spouses held together with someone each leads by their own cargo counts in
+-- both own filas, not in the couple fila. The fixture is removed afterwards.
+RESET ROLE;
+SELECT pg_temp.assert_ok('fixture: DE1 (JG leads as director general) also serves in AR2 (ML leads); cj JG and ML with DE1, six hours ago', $q$
+  INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado)
+  VALUES (pg_temp.id('sv', 16), pg_temp.u('DE1'), pg_temp.id('eq', 3), pg_temp.id('ro', 3), 'activo');
+  INSERT INTO public.uno_a_uno (id, estado, fecha_hora, resumen, creado_por, realizado_en)
+  VALUES (pg_temp.id('uo', 30), 'realizado', now() - interval '6 hours', 'R-SECRETO-J', pg_temp.u('JG'), now() - interval '6 hours');
+  INSERT INTO public.uno_a_uno_personas (uno_a_uno_id, usuario_id, lado) VALUES
+    (pg_temp.id('uo', 30), pg_temp.u('JG'), 'lider'),
+    (pg_temp.id('uo', 30), pg_temp.u('ML'), 'lider'),
+    (pg_temp.id('uo', 30), pg_temp.u('DE1'), 'dirigido');
+  INSERT INTO t_u13l_ids (k, id) VALUES ('cj', pg_temp.id('uo', 30))$q$);
+SELECT pg_temp.assert_eq('fixture: JG and ML each lead DE1 by their own cargo, not through Pastor', $q$
+  SELECT string_agg(l.label || ':' || (r.contexto <> 'Pastor')::text, ', ' ORDER BY l.label COLLATE "C")
+    FROM public.uno_a_uno_relaciones() r
+    JOIN t_u13l_labels l ON l.id = r.lider_id
+   WHERE r.dirigido_id = pg_temp.u('DE1') AND l.label IN ('JG', 'ML')$q$, 'JG:true, ML:true');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
+SELECT pg_temp.assert_eq('S13.30: a 1:1 held together with someone each leads by own cargo counts in both own filas, not in the couple', $q$
+  SELECT pg_temp.cuentas_txt('JG+ML') || ' # ' || pg_temp.cuentas_txt('JG') || ' # ' || pg_temp.cuentas_txt('ML')$q$,
+  '2/1/0/0/1/false/30 # 3/0/1/0/0/false/30 # 3/0/1/1/0/false/14');
+SELECT pg_temp.assert_eq('S13.30: its id is in both own panels, not in the couple panel, once in the unit', $q$
+  SELECT pg_temp.ids_txt('JG', pg_temp.fila('JG+ML')) || ' # ' || pg_temp.ids_txt('JG', pg_temp.u('JG')::text)
+      || ' # ' || pg_temp.ids_txt('ML', pg_temp.u('ML')::text) || ' # ' || pg_temp.ids_txt('JG', NULL)$q$,
+  'c1,c5,c7 # c3,c6,cj # c2,c4,cj # c1,c2,c3,c4,c5,c6,c7,cj');
+RESET ROLE;
+SELECT pg_temp.assert_ok('fixture: remove cj and DE1 from AR2', $q$
+  DELETE FROM public.uno_a_uno_personas WHERE uno_a_uno_id = pg_temp.id('uo', 30);
+  DELETE FROM public.uno_a_uno WHERE id = pg_temp.id('uo', 30);
+  DELETE FROM t_u13l_ids WHERE k = 'cj';
+  DELETE FROM public.dream_team_servicios WHERE id = pg_temp.id('sv', 16)$q$);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
 SELECT pg_temp.assert_eq('C: counted once: the realizados of JG''s and ML''s filas add up to their six 1:1s', $q$
   SELECT sum(x.realizados)::text FROM public.uno_a_uno_supervision_lideres(366) x
    WHERE x.pareja @> jsonb_build_array(jsonb_build_object('id', pg_temp.u('JG')))

@@ -450,6 +450,23 @@ describe('PanelLider — the 1:1s of the fila only (T13l B2)', () => {
     expect(dialogoPareja.queryByText(/Solo de ella|Plan del área/)).not.toBeInTheDocument()
   })
 
+  it('says a 1:1 was held together with the other leader in a one-person fila, and nothing for one held alone or in the couple fila (S13.30)', async () => {
+    const SOLO_JOSE: LiderSupervisado = { ...ROSAURA, usuarioId: 'u-jose', nombre: 'José', apellido: 'Giménez', filaId: 'u-jose' }
+    const SOLO: UnoAUnoSupervisado = { ...BASE, id: 'u-c3', lideres: [JOSE], dirigidos: [{ id: 'p-ana', nombre: 'Ana', apellido: 'Ríos' }] }
+    leerPanelLider.mockReturnValue(listo({ ...DATOS, unoAUnoIds: ['u-c1', 'u-c3'] }))
+    const { unmount } = render(<PanelLider lider={SOLO_JOSE} recientes={[BASE, SOLO]} abierto onAbiertoChange={jest.fn()} />)
+    const recientes = await dialogo('José Giménez').findByRole('region', { name: '1 a 1 recientes' })
+    expect(await within(recientes).findByText('Con Roberto Lima.')).toBeInTheDocument()
+    expect(within(recientes).getAllByText('Junto con Maria Laura Navas.')).toHaveLength(1)
+    unmount()
+
+    leerPanelLider.mockReturnValue(listo({ ...DATOS, unoAUnoIds: ['u-c1'] }))
+    render(<PanelLider lider={PASTORES} recientes={[BASE]} abierto onAbiertoChange={jest.fn()} />)
+    const dePareja = await dialogo('José Giménez y Maria Laura Navas').findByRole('region', { name: '1 a 1 recientes' })
+    expect(await within(dePareja).findByText('Con Roberto Lima.')).toBeInTheDocument()
+    expect(within(dePareja).queryByText(/Junto con/)).not.toBeInTheDocument()
+  })
+
   it('shows no empty block when the read fails: one error with «Reintentar», nothing listed', async () => {
     leerPanelLider.mockReturnValue(Promise.resolve({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' }))
     render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)

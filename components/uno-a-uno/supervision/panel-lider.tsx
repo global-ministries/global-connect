@@ -30,7 +30,7 @@ import { BotonSistema, SkeletonSistema } from '@/components/ui/sistema-diseno'
 import { cn } from '@/lib/utils'
 import { formatearFecha } from '@/lib/uno-a-uno/fecha'
 import type { PanelLiderDatos, PersonaAcompanada } from '@/lib/uno-a-uno/panel-lider'
-import { nombreDeLider } from '@/lib/uno-a-uno/supervision'
+import { filaDeLider, nombreDeLider } from '@/lib/uno-a-uno/supervision'
 import {
   DIAS_SUPERVISION_LIDERES,
   DIAS_SUPERVISION_RECIENTES,
@@ -101,8 +101,10 @@ function Numeros({ lider, nombre }: { lider: LiderSupervisado; nombre: string })
   )
 }
 
-function UnoAUnoReciente({ u }: { u: UnoAUnoSupervisado }): ReactElement {
+/** `fila`: the ids of the row's people; the other leaders of a 1:1 held together are named (S13.30). */
+function UnoAUnoReciente({ u, fila }: { u: UnoAUnoSupervisado; fila: readonly string[] }): ReactElement {
   const motivo = u.estado === 'cancelado' ? u.motivoCancelacion : null
+  const otros = u.lideres.filter((l) => !fila.includes(l.id))
   const acuerdos = u.acuerdos ?? []
   return (
     <li className="grid gap-2 py-3 first:pt-0 last:pb-0">
@@ -114,6 +116,7 @@ function UnoAUnoReciente({ u }: { u: UnoAUnoSupervisado }): ReactElement {
         <strong className="font-semibold">{`Con ${nombresDe(u.dirigidos)}.`}</strong>
         {u.resumen ? <span className="whitespace-pre-line">{` ${u.resumen}`}</span> : null}
       </p>
+      {otros.length > 0 ? <p className="text-[13px] text-muted-foreground">{`Junto con ${nombresDe(otros)}.`}</p> : null}
       {u.celebracion ? <CelebracionUnoAUno texto={u.celebracion} /> : null}
       {motivo ? <p className="text-[13px] text-muted-foreground">{`Motivo: ${motivo}`}</p> : null}
       {acuerdos.length > 0 ? (
@@ -378,7 +381,7 @@ export function PanelLider({ lider, recientes, abierto, onAbiertoChange }: Panel
               {suyos && suyos.length > 0 ? (
                 <ol className="divide-y divide-border/60">
                   {suyos.map((u) => (
-                    <UnoAUnoReciente key={u.id} u={u} />
+                    <UnoAUnoReciente key={u.id} u={u} fila={[...filaDeLider(lider).split('+'), ...lider.pareja.map((p) => p.id)]} />
                   ))}
                 </ol>
               ) : null}
