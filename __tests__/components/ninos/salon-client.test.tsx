@@ -2,7 +2,8 @@
  * Niños › Salón, voluntarios de hoy (odd/tasks/ninos-checkin-pco.md, T2c, S7,
  * S5): the salón header shows the children and volunteers, who arrived and
  * whether there are enough, read-only; without that data the screen is as
- * before.
+ * before. Since T5a (artboard 06) the summary and the verdict live in the page
+ * header and the «Voluntarios de hoy» block keeps the list.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
@@ -13,6 +14,7 @@ const rpc = jest.fn()
 
 jest.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: jest.fn() }) }))
+jest.mock('@/components/ui/desktop-header', () => ({ DesktopHeader: () => <header /> }))
 
 const turnos: TurnoFila[] = [{ id: 't9', nombre: 'Domingo 9:00', hora: '09:00:00', orden: 1 }]
 const salones = [{ id: 's1', nombre: 'Preescolar II' }]
@@ -61,9 +63,10 @@ describe('SalonClient · voluntarios de hoy', () => {
     responder([1, 2, 3, 4, 5, 6, 7].map(nino), voluntarios())
     renderSalon()
     const bloque = await screen.findByRole('region', { name: 'Voluntarios de hoy' })
-    expect(within(bloque).getByText('7/18 niños · 1 voluntario')).toBeInTheDocument()
-    expect(within(bloque).getByText('Faltan voluntarios · falta 1')).toBeInTheDocument()
-    expect(within(bloque).getByText('máximo 6 niños por voluntario, mínimo 2 voluntarios')).toBeInTheDocument()
+    const encabezado = screen.getByTestId('encabezado-salon')
+    expect(encabezado).toHaveTextContent('7/18 niños · 1 voluntario')
+    expect(within(encabezado).getByText('Faltan voluntarios · falta 1')).toBeInTheDocument()
+    expect(within(encabezado).getByText('máximo 6 niños por voluntario, mínimo 2 voluntarios')).toBeInTheDocument()
     const filas = within(bloque).getAllByRole('listitem')
     expect(filas).toHaveLength(2)
     expect(within(filas[0]).getByText('Yelitza Prueba')).toBeInTheDocument()
@@ -76,10 +79,11 @@ describe('SalonClient · voluntarios de hoy', () => {
   it('«Hay voluntarios suficientes» when the ones who arrived cover the rule', async () => {
     responder([1, 2, 3].map(nino), voluntarios({ min_voluntarios: 0 }))
     renderSalon()
-    const bloque = await screen.findByRole('region', { name: 'Voluntarios de hoy' })
-    expect(within(bloque).getByText('3/18 niños · 1 voluntario')).toBeInTheDocument()
-    expect(within(bloque).getByText('Hay voluntarios suficientes')).toBeInTheDocument()
-    expect(within(bloque).queryByText(/Faltan voluntarios/)).not.toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Voluntarios de hoy' })
+    const encabezado = screen.getByTestId('encabezado-salon')
+    expect(encabezado).toHaveTextContent('3/18 niños · 1 voluntario')
+    expect(within(encabezado).getByText('Hay voluntarios suficientes')).toBeInTheDocument()
+    expect(screen.queryByText(/Faltan voluntarios/)).not.toBeInTheDocument()
   })
 
   it('a non-expected volunteer who arrived says so; no rule means no verdict', async () => {
@@ -87,8 +91,8 @@ describe('SalonClient · voluntarios de hoy', () => {
     renderSalon()
     const bloque = await screen.findByRole('region', { name: 'Voluntarios de hoy' })
     expect(within(bloque).getByText('Vino sin estar convocado')).toBeInTheDocument()
-    expect(within(bloque).queryByText('Hay voluntarios suficientes')).not.toBeInTheDocument()
-    expect(within(bloque).queryByText(/Faltan voluntarios/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Hay voluntarios suficientes')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Faltan voluntarios/)).not.toBeInTheDocument()
   })
 
   it('a salón nobody is assigned to says where to assign them, without a verdict', async () => {
@@ -96,8 +100,8 @@ describe('SalonClient · voluntarios de hoy', () => {
     renderSalon()
     const bloque = await screen.findByRole('region', { name: 'Voluntarios de hoy' })
     expect(within(bloque).getByText('Todavía no hay voluntarios asignados a este salón. Se asignan en la planilla de Voluntarios.')).toBeInTheDocument()
-    expect(within(bloque).queryByText(/Faltan voluntarios/)).not.toBeInTheDocument()
-    expect(within(bloque).queryByText('Hay voluntarios suficientes')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Faltan voluntarios/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Hay voluntarios suficientes')).not.toBeInTheDocument()
   })
 
   it('assigned volunteers none of whom serves this horario: the verdict still shows', async () => {
@@ -105,7 +109,7 @@ describe('SalonClient · voluntarios de hoy', () => {
     renderSalon()
     const bloque = await screen.findByRole('region', { name: 'Voluntarios de hoy' })
     expect(within(bloque).getByText('A ninguno de sus voluntarios le toca este horario.')).toBeInTheDocument()
-    expect(within(bloque).getByText('Faltan voluntarios · faltan 2')).toBeInTheDocument()
+    expect(within(screen.getByTestId('encabezado-salon')).getByText('Faltan voluntarios · faltan 2')).toBeInTheDocument()
   })
 
   it('is read-only: no control to mark volunteers, and never says «proporción»', async () => {
@@ -121,7 +125,7 @@ describe('SalonClient · voluntarios de hoy', () => {
     responder([nino(1)], null, true)
     renderSalon()
     expect(await screen.findByTestId('fila-n1')).toBeInTheDocument()
-    expect(screen.getByText('1 niño presente')).toBeInTheDocument()
+    expect(screen.getByTestId('encabezado-salon')).toHaveTextContent('1 niño presente')
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('ninos_salon_voluntarios', expect.anything()))
     expect(screen.queryByRole('region', { name: 'Voluntarios de hoy' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -135,6 +139,6 @@ describe('SalonClient · voluntarios de hoy', () => {
     responder([nino(1)], voluntarios({ voluntarios: [vol('v1', 'Yelitza', 'presente', '2026-11-08T12:35:00Z'), vol('v2', 'Nelson', 'presente', '2026-11-08T12:55:00Z')] }))
     fireEvent(window, new Event('focus'))
     await waitFor(() => expect(rpc.mock.calls.filter(([n]) => n === 'ninos_salon_voluntarios').length).toBeGreaterThan(antes))
-    expect(await screen.findByText('1/18 niños · 2 voluntarios')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('encabezado-salon')).toHaveTextContent('1/18 niños · 2 voluntarios'))
   })
 })
