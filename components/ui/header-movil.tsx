@@ -51,6 +51,7 @@ const RUTAS_INTERNAS: [RegExp | string, string][] = [
   // Before /ninos/salon, whose pattern also matches /ninos/salones.
   [/^\/ninos\/salones/, 'Salones de check-in'],
   [/^\/ninos\/etiquetas/, 'Etiquetas'],
+  [/^\/ninos\/en-vivo/, 'En vivo'],
   [/^\/ninos\/salon/, 'Salones'],
   [/^\/ninos\/voluntarios/, 'Voluntarios'],
   [/^\/ninos\/cartel/, 'Cartel QR'],

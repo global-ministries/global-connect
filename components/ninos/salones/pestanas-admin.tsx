@@ -2,7 +2,7 @@
  * Niños › check-in administration — the tabs of the artboards
  * (design/ninos-checkin-pco/01–03, `.seg` nav): Eventos · Salones · Etiquetas,
  * links with `aria-current`, the look of the shared tabs. The campus travels
- * along. En vivo joins when its screen exists (T5).
+ * along. En vivo (artboard 04) joined with its screen (T5c).
  */
 import Link from 'next/link'
 import type { ReactElement } from 'react'
@@ -13,6 +13,7 @@ const PESTANAS = [
   { id: 'eventos', etiqueta: 'Eventos', href: '/ninos/eventos' },
   { id: 'salones', etiqueta: 'Salones', href: '/ninos/salones' },
   { id: 'etiquetas', etiqueta: 'Etiquetas', href: '/ninos/etiquetas' },
+  { id: 'en-vivo', etiqueta: 'En vivo', href: '/ninos/en-vivo' },
 ] as const
 
 export type PestanaAdmin = (typeof PESTANAS)[number]['id']

@@ -26,6 +26,7 @@ describe('getNinosNavItems eventos entry', () => {
       'ninos-eventos',
       'ninos-salones',
       'ninos-etiquetas',
+      'ninos-en-vivo',
       'ninos-salon',
       'ninos-cartel',
       'ninos-reportes',
@@ -43,7 +44,7 @@ describe('getNinosNavItems salones entry (T1d)', () => {
   it('shows Salones de check-in to configurers, right after Eventos, apart from the roster', () => {
     const items = getNinosNavItems({ ...base, puedeConfigurar: true })
     expect(items.find((item) => item.id === 'ninos-salones')).toMatchObject({ label: 'Salones de check-in', href: '/ninos/salones' })
-    expect(ids({ ...base, puedeConfigurar: true })).toEqual(['ninos-eventos', 'ninos-salones', 'ninos-etiquetas', 'ninos-reportes'])
+    expect(ids({ ...base, puedeConfigurar: true })).toEqual(['ninos-eventos', 'ninos-salones', 'ninos-etiquetas', 'ninos-en-vivo', 'ninos-reportes'])
   })
 
   it('hides Salones de check-in from operators, room viewers and volunteer markers', () => {
@@ -59,5 +60,16 @@ describe('getNinosNavItems etiquetas entry (T3b)', () => {
 
   it('hides Etiquetas from operators, room viewers and volunteer markers', () => {
     expect(ids({ ...base, puedeOperar: true, puedeVerSalon: true, puedeMarcarVoluntarios: true })).not.toContain('ninos-etiquetas')
+  })
+})
+
+describe('getNinosNavItems en vivo entry (T5c)', () => {
+  it('shows En vivo to configurers, right after Etiquetas', () => {
+    const items = getNinosNavItems({ ...base, puedeConfigurar: true })
+    expect(items.find((item) => item.id === 'ninos-en-vivo')).toMatchObject({ label: 'En vivo', href: '/ninos/en-vivo' })
+  })
+
+  it('hides En vivo from operators (anfitriones), room viewers and volunteer markers', () => {
+    expect(ids({ ...base, puedeOperar: true, puedeVerSalon: true, puedeMarcarVoluntarios: true })).not.toContain('ninos-en-vivo')
   })
 })
