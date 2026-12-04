@@ -1,8 +1,9 @@
 /**
  * Niños › Voluntarios, the salón of each volunteer (odd/tasks/ninos-checkin-pco.md,
- * T2c, L27): a «Salón» select per volunteer (the campus salones + «Anfitriones /
- * mesa») sets the habitual salón; «Solo hoy» writes the salón of this service
- * instead. Without that data the planilla is as before.
+ * T2c, L27; T5b moved it into the volunteer's detail panel): a «Salón» select
+ * (the campus salones + «Anfitriones / mesa») sets the habitual salón; «Solo
+ * hoy» writes the salón of this service instead. Without that data the panel
+ * has no select and everyone is «Anfitriones / mesa».
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
@@ -15,6 +16,14 @@ const toastError = jest.fn()
 jest.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: jest.fn() }) }))
 jest.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: jest.fn(), info: jest.fn() } }))
+jest.mock('@/components/ui/desktop-header', () => ({
+  DesktopHeader: ({ breadcrumbs, accionPrincipal }: { breadcrumbs?: React.ReactNode; accionPrincipal?: React.ReactNode }) => (
+    <header>
+      {breadcrumbs}
+      {accionPrincipal}
+    </header>
+  ),
+}))
 
 const turnos: TurnoVoluntarios[] = [
   { id: 't9', nombre: 'Domingo 9:00', hora: '09:00:00', orden: 1, dia_semana: 0, campus_id: 'c1', campus: 'Campus Uno' },
@@ -65,42 +74,58 @@ beforeEach(() => {
 })
 
 function renderVoluntarios() {
-  return render(<VoluntariosClient turnos={turnos} servicio={{ turnoId: 't9', fecha: '2026-11-08' }} areaId="aw" hoy="2026-11-08" />)
+  return render(<VoluntariosClient turnos={turnos} servicio={{ turnoId: 't9', fecha: '2026-11-08' }} hoy="2026-11-08" />)
 }
 
-const bloque = (id: string) => screen.getByTestId(`salon-${id}`)
-const select = (id: string) => within(bloque(id)).getByLabelText('Salón') as HTMLSelectElement
-const soloHoy = (id: string) => within(bloque(id)).getByRole('checkbox', { name: 'Solo hoy' }) as HTMLInputElement
+const NOMBRES: Record<string, string> = { v1: 'Ana Prueba', v2: 'Luis Prueba', v3: 'María Prueba' }
+
+/** Opens the detail panel of the volunteer (tap on the name). */
+async function abrir(id: string) {
+  const fila = await screen.findByTestId(`voluntario-${id}`)
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('ninos_voluntarios_salones', expect.anything()))
+  fireEvent.click(within(fila).getByRole('button', { name: (nombre) => nombre.startsWith(NOMBRES[id]) }))
+  return screen.findByRole('dialog', { name: NOMBRES[id] })
+}
+const panel = () => screen.getByRole('dialog')
+const select = () => within(panel()).getByLabelText('Salón') as HTMLSelectElement
+const soloHoy = () => within(panel()).getByRole('checkbox', { name: 'Solo hoy' }) as HTMLInputElement
 
 describe('VoluntariosClient · salón de cada voluntario', () => {
-  it('shows a «Salón» select per volunteer with the campus salones and «Anfitriones / mesa»', async () => {
+  it('the panel of a volunteer has a «Salón» select with the campus salones and «Anfitriones / mesa»', async () => {
     renderVoluntarios()
-    await screen.findByTestId('salon-v1')
+    await abrir('v1')
     expect(rpc).toHaveBeenCalledWith('ninos_voluntarios_salones', { p_turno_id: 't9', p_fecha: '2026-11-08' })
-    expect([...select('v1').options].map((o) => o.textContent)).toEqual(['Anfitriones / mesa', 'Maternal', 'Preescolar I'])
-    expect(select('v1').value).toBe('s1')
-    expect(soloHoy('v1').checked).toBe(false)
-    expect(select('v2').value).toBe('s2')
-    expect(soloHoy('v2').checked).toBe(true)
-    expect(select('v3').value).toBe('')
-    // The row and its attendance buttons are still there.
-    expect(within(screen.getByTestId('voluntario-v1')).getByRole('button', { name: 'Presente' })).toBeInTheDocument()
+    expect([...select().options].map((o) => o.textContent)).toEqual(['Anfitriones / mesa', 'Maternal', 'Preescolar I'])
+    expect(select().value).toBe('s1')
+    expect(soloHoy().checked).toBe(false)
   })
 
-  it('changing the salón sets the habitual one', async () => {
+  it('shows the salón set only for this service with «Solo hoy» ticked, and a volunteer without salón on mesa', async () => {
     renderVoluntarios()
-    await screen.findByTestId('salon-v3')
-    fireEvent.change(select('v3'), { target: { value: 's2' } })
+    await abrir('v2')
+    expect(select().value).toBe('s2')
+    expect(soloHoy().checked).toBe(true)
+    fireEvent.keyDown(panel(), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await abrir('v3')
+    expect(select().value).toBe('')
+  })
+
+  it('changing the salón sets the habitual one and moves the row to that salón', async () => {
+    renderVoluntarios()
+    await abrir('v3')
+    fireEvent.change(select(), { target: { value: 's2' } })
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('ninos_voluntario_salon_asignar', { p_servicio_id: 'v3', p_salon_id: 's2', p_turno_id: null, p_fecha: null }),
     )
-    expect(select('v3').value).toBe('s2')
+    expect(select().value).toBe('s2')
+    expect(within(screen.getByRole('region', { name: 'Preescolar I', hidden: true })).getByTestId('voluntario-v3')).toBeInTheDocument()
   })
 
   it('«Anfitriones / mesa» clears the habitual salón', async () => {
     renderVoluntarios()
-    await screen.findByTestId('salon-v1')
-    fireEvent.change(select('v1'), { target: { value: '' } })
+    await abrir('v1')
+    fireEvent.change(select(), { target: { value: '' } })
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('ninos_voluntario_salon_asignar', { p_servicio_id: 'v1', p_salon_id: null, p_turno_id: null, p_fecha: null }),
     )
@@ -108,10 +133,10 @@ describe('VoluntariosClient · salón de cada voluntario', () => {
 
   it('with «Solo hoy» the change is only for this service', async () => {
     renderVoluntarios()
-    await screen.findByTestId('salon-v1')
-    fireEvent.click(soloHoy('v1'))
+    await abrir('v1')
+    fireEvent.click(soloHoy())
     expect(rpc).not.toHaveBeenCalledWith('ninos_voluntario_salon_asignar', expect.anything())
-    fireEvent.change(select('v1'), { target: { value: 's2' } })
+    fireEvent.change(select(), { target: { value: 's2' } })
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('ninos_voluntario_salon_asignar', { p_servicio_id: 'v1', p_salon_id: 's2', p_turno_id: 't9', p_fecha: '2026-11-08' }),
     )
@@ -119,30 +144,29 @@ describe('VoluntariosClient · salón de cada voluntario', () => {
 
   it('unchecking «Solo hoy» goes back to the habitual salón for this service', async () => {
     renderVoluntarios()
-    await screen.findByTestId('salon-v2')
-    fireEvent.click(soloHoy('v2'))
+    await abrir('v2')
+    fireEvent.click(soloHoy())
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('ninos_voluntario_salon_asignar', { p_servicio_id: 'v2', p_salon_id: 's1', p_turno_id: 't9', p_fecha: '2026-11-08' }),
     )
-    await waitFor(() => expect(select('v2').value).toBe('s1'))
+    await waitFor(() => expect(select().value).toBe('s1'))
   })
 
   it('an error shows the HINT and puts the salón back', async () => {
     respuestaAsignar = { data: null, error: { message: 'sin_autoridad', hint: 'No tienes permiso para asignar el salón de este voluntario.' } }
     renderVoluntarios()
-    await screen.findByTestId('salon-v1')
-    fireEvent.change(select('v1'), { target: { value: 's2' } })
+    await abrir('v1')
+    fireEvent.change(select(), { target: { value: 's2' } })
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Error', { description: 'No tienes permiso para asignar el salón de este voluntario.' }))
-    expect(select('v1').value).toBe('s1')
+    expect(select().value).toBe('s1')
   })
 
-  it('without salón data the planilla renders as today', async () => {
+  it('without salón data everyone is «Anfitriones / mesa» and the panel has no select', async () => {
     responder(null, true)
     renderVoluntarios()
-    expect(await screen.findByTestId('voluntario-v1')).toBeInTheDocument()
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('ninos_voluntarios_salones', expect.anything()))
-    expect(screen.queryByTestId('salon-v1')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Salón')).not.toBeInTheDocument()
+    await abrir('v1')
+    expect(screen.getByRole('region', { name: 'Anfitriones / mesa', hidden: true })).toBeInTheDocument()
+    expect(within(panel()).queryByLabelText('Salón')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

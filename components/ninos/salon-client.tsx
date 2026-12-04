@@ -1,14 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Baby } from 'lucide-react'
 
+import { EncabezadoEventos, MigasEventos, TarjetaDatos } from '@/components/ninos/eventos/partes'
 import { ControlSegmentado } from '@/components/ui/control-segmentado'
-import { SelectSistema, SkeletonSistema, TarjetaSistema, TituloSistema } from '@/components/ui/sistema-diseno'
+import { SkeletonLista } from '@/components/ui/estado-vacio-sistema'
+import { PaginaSistema, SelectSistema } from '@/components/ui/sistema-diseno'
 import type { Servicio, TurnoFila } from '@/lib/platform/ninos/checkin'
-import { horaEnCaracas } from '@/lib/platform/ninos/fecha'
-import { alertasDeLista, edadOGrado, type FilaLista } from '@/lib/platform/ninos/salon'
+import { fechaCorta } from '@/lib/platform/ninos/eventos'
+import type { FilaLista } from '@/lib/platform/ninos/salon'
 import {
   cargarEstadoSalon,
   opcionesPestanas,
@@ -20,28 +21,14 @@ import {
 import { cargarSalonVoluntarios, type SalonVoluntarios } from '@/lib/platform/ninos/salon-voluntarios'
 import { createClient } from '@/lib/supabase/client'
 
-import { ChipCustodia } from './custodia/chip-custodia'
 import { useCustodia } from './custodia/use-custodia'
-import { EncabezadoNinos } from './encabezado-ninos'
-import { EstadoVacio } from './estado-vacio'
 import { RetiroPanel } from './retiro-panel'
-import { AlertaBadge } from './salon/alerta-badge'
 import { HojaNino, type SeleccionSalon } from './salon/hoja-nino'
+import { ListaAqui } from './salon/lista-aqui'
 import { ListaEstado } from './salon/lista-estado'
-import { VoluntariosSalon } from './salon/voluntarios-salon'
+import { resumenSalon, VeredictoVoluntarios, VoluntariosSalon } from './salon/voluntarios-salon'
 import { SelectorServicio } from './selector-servicio'
 import { useRefrescoVisible } from './use-refresco'
-
-/** The child's name; a button that opens their sheet when the salón data is there. */
-function NombreNino({ fila, onAbrir, className }: { fila: FilaLista; onAbrir: (() => void) | null; className: string }) {
-  const nombre = `${fila.nombre} ${fila.apellido}`
-  if (!onAbrir) return <span className={className}>{nombre}</span>
-  return (
-    <button type="button" aria-label={`Abrir ${nombre}`} onClick={onAbrir} className={`focus-ring rounded-md text-left hover:underline ${className}`}>
-      {nombre}
-    </button>
-  )
-}
 
 export type SalonOpcion = { id: string; nombre: string }
 
@@ -65,6 +52,14 @@ function urlSalon(s: Servicio, salonId: string | null): string {
  * check-out for operators. Without ninos_salon_estado it is the Aquí list as
  * before. A child with an active custody restriction carries the «Custodia»
  * icon and its sheet says who not to hand over to (T2e, S9.2).
+ *
+ * T5a (S11): the planning frame of Eventos / Salones / Etiquetas —
+ * `PaginaSistema` with «Niños / Salón», the date and horario above the salón
+ * name (24px `h1`, `TituloGrande` on phones), the summary «14/18 niños · 3
+ * voluntarios» with the volunteers verdict and the capacity bar, then the
+ * service pickers. Phones and tablets stack volunteers, the lists and the
+ * pickup; from lg the lists take the main column and the volunteers and the
+ * pickup the side column. No primary action, so no `BotonFlotante`.
  */
 export function SalonClient({ salones, turnos, servicio: servicioInicial, salonId: salonInicial, puedeOperar }: Props) {
   const router = useRouter()
@@ -143,14 +138,28 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
     [filas, estado],
   )
   const custodia = useCustodia(idsCustodia)
-  const abrirAqui = estado ? (f: FilaLista) => () => setSeleccion({ tipo: 'aqui', fila: f }) : null
 
-  const titulo = filas ? `${filas.length} ${filas.length === 1 ? 'niño presente' : 'niños presentes'}` : 'Cargando…'
   const nombreSalon = salones.find((s) => s.id === salonId)?.nombre
+  const turno = turnos.find((t) => t.id === servicio.turnoId)
+  const fechaTexto = fechaCorta(servicio.fecha)
+  const meta = [fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1), turno?.nombre].filter(Boolean).join(' · ')
+  let resumen: ReactNode = 'Cargando…'
+  if (filas && voluntarios) resumen = resumenSalon(voluntarios, filas.length)
+  else if (filas) resumen = `${filas.length} ${filas.length === 1 ? 'niño presente' : 'niños presentes'}`
+  const conLateral = Boolean(puedeOperar || (filas && voluntarios))
+  const verAqui = pestana === 'aqui' || !estado
 
   return (
-    <>
-      <EncabezadoNinos titulo="Salones" subtitulo="Lista en vivo de los niños presentes y sus alertas." />
+    <PaginaSistema breadcrumbs={<MigasEventos actual="Salón" />}>
+      <div data-testid="encabezado-salon" className="min-w-0 space-y-2.5">
+        <p className="text-[13px] text-muted-foreground max-md:px-1">{meta}</p>
+        <EncabezadoEventos titulo={nombreSalon ?? 'Salón'} testId="resumen-salon" resumen={resumen} />
+        {filas && voluntarios && (
+          <div className="max-md:px-1">
+            <VeredictoVoluntarios datos={voluntarios} ninos={filas.length} />
+          </div>
+        )}
+      </div>
 
       <div className="space-y-4 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-end md:gap-4 md:space-y-0">
         <SelectorServicio idPrefijo="salon" turnos={turnos} servicio={servicio} onCambiar={(s) => cambiar(s, salonId)} />
@@ -163,13 +172,20 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
         />
       </div>
 
-      <div className={puedeOperar ? 'space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0' : 'space-y-6'}>
-        <section className="min-w-0 space-y-3" aria-label="Niños en el salón">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <TituloSistema nivel={3}>{titulo}</TituloSistema>
-            {nombreSalon && <span className="text-sm text-muted-foreground">{nombreSalon}</span>}
+      <div
+        className={
+          conLateral
+            ? 'space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-6 lg:space-y-0'
+            : 'space-y-6'
+        }
+      >
+        {filas && voluntarios && (
+          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+            <VoluntariosSalon datos={voluntarios} />
           </div>
-          {filas && voluntarios && <VoluntariosSalon datos={voluntarios} ninos={filas.length} />}
+        )}
+
+        <section className="min-w-0 space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label="Niños en el salón">
           {filas && estado && (
             <ControlSegmentado
               etiqueta="Mostrar"
@@ -216,103 +232,32 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
               {error}
             </p>
           )}
-          {(pestana === 'aqui' || !estado) && filas === null && !error && (
-            <TarjetaSistema className="space-y-3 p-4">
-              {[0, 1, 2].map((i) => (
-                <SkeletonSistema key={i} alto="40px" />
-              ))}
-            </TarjetaSistema>
+          {verAqui && filas === null && !error && (
+            <div className="overflow-hidden rounded-md border border-border bg-card">
+              <SkeletonLista filas={3} />
+            </div>
           )}
-          {(pestana === 'aqui' || !estado) && filas && filas.length === 0 && <EstadoVacio icono={Baby} titulo="Aún no hay niños en este salón." />}
-
-          {(pestana === 'aqui' || !estado) && filas && filas.length > 0 && (
-            <>
-              {/* Phones and tablets: one card per child. */}
-              <ul className="space-y-3 lg:hidden">
-                {filas.map((f) => {
-                  const alertas = alertasDeLista(f)
-                  return (
-                    <li key={f.nino_id} data-testid={`fila-${f.nino_id}`}>
-                      <TarjetaSistema className="space-y-3 p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="break-words text-base font-semibold text-foreground">
-                              <NombreNino fila={f} onAbrir={abrirAqui ? abrirAqui(f) : null} className="break-words" />
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              {[edadOGrado(f, servicio.fecha), `ingresó ${horaEnCaracas(f.entrada_at)}`].filter(Boolean).join(' · ')}
-                            </p>
-                          </div>
-                          <span className="font-mono text-2xl font-bold tracking-widest text-[var(--brand-primary)]" aria-label={`Código ${f.codigo}`}>
-                            {f.codigo}
-                          </span>
-                        </div>
-                        {(alertas.length > 0 || f.habitos || (custodia[f.nino_id]?.length ?? 0) > 0) && (
-                          <div className="flex flex-wrap gap-1.5">
-                            <ChipCustodia restricciones={custodia[f.nino_id] ?? []} />
-                            {alertas.map((a) => (
-                              <AlertaBadge key={a.texto} alerta={a} />
-                            ))}
-                            {f.habitos && <p className="w-full text-sm text-muted-foreground">Hábitos: {f.habitos}</p>}
-                          </div>
-                        )}
-                      </TarjetaSistema>
-                    </li>
-                  )
-                })}
-              </ul>
-
-              {/* Desktop: the app's table pattern (Dream Team servidores). */}
-              <TarjetaSistema className="hidden overflow-hidden p-0 lg:block">
-                <table aria-label="Niños presentes" className="w-full">
-                  <thead>
-                    <tr className="border-b border-border text-left">
-                      {['Niño', 'Edad · ingreso', 'Código', 'Alertas'].map((c) => (
-                        <th key={c} scope="col" className="px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                          {c}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filas.map((f) => {
-                      const alertas = alertasDeLista(f)
-                      return (
-                        <tr key={f.nino_id} data-testid={`fila-tabla-${f.nino_id}`} className="align-top hover:bg-accent/50">
-                          <td className="px-4 py-3 text-base font-medium text-foreground">
-                            <NombreNino fila={f} onAbrir={abrirAqui ? abrirAqui(f) : null} className="" />
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-sm text-muted-foreground">
-                            {[edadOGrado(f, servicio.fecha), `ingresó ${horaEnCaracas(f.entrada_at)}`].filter(Boolean).join(' · ')}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xl font-bold tracking-widest text-[var(--brand-primary)]">{f.codigo}</td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap gap-1.5">
-                              <ChipCustodia restricciones={custodia[f.nino_id] ?? []} />
-                              {alertas.map((a) => (
-                                <AlertaBadge key={a.texto} alerta={a} />
-                              ))}
-                              {f.habitos && <p className="w-full text-xs text-muted-foreground">Hábitos: {f.habitos}</p>}
-                              {alertas.length === 0 && !f.habitos && !custodia[f.nino_id]?.length && (
-                                <span className="text-sm text-muted-foreground">—</span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </TarjetaSistema>
-            </>
+          {verAqui && filas && filas.length === 0 && (
+            <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">Aún no hay niños en este salón.</p>
+          )}
+          {verAqui && filas && filas.length > 0 && (
+            <ListaAqui
+              filas={filas}
+              fecha={servicio.fecha}
+              custodia={custodia}
+              onAbrir={estado ? (f: FilaLista) => setSeleccion({ tipo: 'aqui', fila: f }) : null}
+            />
           )}
         </section>
 
         {puedeOperar && (
-          <TarjetaSistema className="min-w-0 space-y-3 p-4 md:p-6 lg:sticky lg:top-20">
-            <TituloSistema nivel={3}>Retiro</TituloSistema>
-            <RetiroPanel servicio={servicio} onRetirado={() => void cargar()} />
-          </TarjetaSistema>
+          <div className="min-w-0 lg:sticky lg:top-20 lg:col-start-2">
+            <TarjetaDatos id="salon-retiro-titulo" titulo="Retiro">
+              <div className="p-3 md:p-4">
+                <RetiroPanel servicio={servicio} onRetirado={() => void cargar()} />
+              </div>
+            </TarjetaDatos>
+          </div>
         )}
       </div>
 
@@ -329,6 +274,6 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
           custodia={seleccion && seleccion.tipo !== 'retirado' ? (custodia[seleccion.fila.nino_id] ?? []) : []}
         />
       )}
-    </>
+    </PaginaSistema>
   )
 }

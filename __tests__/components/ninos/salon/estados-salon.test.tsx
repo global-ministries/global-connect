@@ -14,6 +14,7 @@ const rpc = jest.fn()
 
 jest.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: jest.fn() }) }))
+jest.mock('@/components/ui/desktop-header', () => ({ DesktopHeader: () => <header /> }))
 
 const turnos: TurnoFila[] = [{ id: 't9', nombre: 'Domingo 9:00', hora: '09:00:00', orden: 1 }]
 const salones = [

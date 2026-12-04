@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
 
 import NinosVoluntariosPage from '@/app/(auth)/ninos/voluntarios/page'
@@ -15,18 +14,14 @@ jest.mock('@/lib/platform/ninos/fecha', () => ({
   ...jest.requireActual('@/lib/platform/ninos/fecha'),
   hoyEnCaracas: () => '2026-10-10',
 }))
-jest.mock('@/components/ui/sistema-diseno', () => ({
-  ContenedorDashboard: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}))
 jest.mock('@/components/ninos/voluntarios-client', () => ({
   VoluntariosClient: (props: {
     turnos: { nombre: string }[]
     servicio: { turnoId: string | null; fecha: string }
-    areaId: string | null
     hoy: string
   }) => (
     <p data-testid="cliente">
-      {JSON.stringify({ turnos: props.turnos.map((t) => t.nombre), servicio: props.servicio, areaId: props.areaId, hoy: props.hoy })}
+      {JSON.stringify({ turnos: props.turnos.map((t) => t.nombre), servicio: props.servicio, hoy: props.hoy })}
     </p>
   ),
 }))
@@ -61,11 +56,10 @@ describe('/ninos/voluntarios page', () => {
 
   it('hands the services and the last service date to the screen', async () => {
     conFlag(true)
-    render(await NinosVoluntariosPage({ searchParams: Promise.resolve({ area: 'aw' }) }))
+    render(await NinosVoluntariosPage({ searchParams: Promise.resolve({}) }))
     expect(JSON.parse(screen.getByTestId('cliente').textContent ?? '')).toEqual({
       turnos: ['Domingo 11:00', 'Domingo 9:00'],
       servicio: { turnoId: 't9', fecha: '2026-10-04' },
-      areaId: 'aw',
       hoy: '2026-10-10',
     })
   })

@@ -42,6 +42,13 @@ type Cliente = Awaited<ReturnType<typeof createSupabaseServerClient>>
 const RUTA = '/mis-uno-a-uno'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+// A fila of «Supervisión» (T13l): the id of one person, or of a couple joined by '+'.
+function esFila(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const ids = value.split('+')
+  return ids.length <= 2 && ids.every((id) => UUID_RE.test(id))
+}
+
 class EntradaInvalida extends Error {}
 
 function invalido(message: string): never {
@@ -375,20 +382,22 @@ export type PanelLiderResult =
  * The data of one leader panel of «Supervisión» over the 30 days of the table
  * (S13.26). Read-only: uno_a_uno_supervision_lider decides who may read it
  * and returns no row otherwise, so `panel: null` is a leader not to show.
+ * T13l: with filaId, the panel of that fila (row) of the leader.
  */
-export async function leerPanelLider(liderId: string): Promise<PanelLiderResult> {
+export async function leerPanelLider(liderId: string, filaId?: string): Promise<PanelLiderResult> {
   const supabase = await createSupabaseServerClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'unauthorized', message: MENSAJE_SIN_SESION }
-  if (typeof liderId !== 'string' || !UUID_RE.test(liderId)) {
+  if (typeof liderId !== 'string' || !UUID_RE.test(liderId) || (filaId !== undefined && !esFila(filaId))) {
     return { ok: false, error: 'invalid-input', message: 'No encontramos a este líder.' }
   }
 
   const { data, error } = await supabase.rpc('uno_a_uno_supervision_lider', {
     p_lider: liderId,
     p_dias: DIAS_SUPERVISION_LIDERES,
+    ...(filaId === undefined ? {} : { p_fila: filaId }),
   })
   if (error) return { ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' }
   return { ok: true, panel: parsearPanelLider(data) }

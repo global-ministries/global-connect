@@ -28,6 +28,11 @@ export function coincideTexto(texto: string, consulta: string): boolean {
   return normalizar(texto).includes(normalizar(consulta))
 }
 
+/** The row's fila (T13l, S13.29); a row from before the filas is its leader. */
+export function filaDeLider(lider: LiderSupervisado): string {
+  return lider.filaId ?? lider.usuarioId
+}
+
 export function nombreDeLider(lider: LiderSupervisado): string {
   // A couple who lead the same thing is one row: "Alfredo Gomez y Blanca Rojas" (T11).
   if (lider.pareja.length > 0) return nombresDe(lider.pareja)
