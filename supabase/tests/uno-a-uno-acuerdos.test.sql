@@ -452,12 +452,13 @@ $q$, 'TABLE(id uuid, estado text, fecha_hora timestamp with time zone, lugar tex
   || 'resumen text, celebracion text, motivo_cancelacion text, realizado_en timestamp with time zone, '
   || 'cancelado_en timestamp with time zone, acuerdos jsonb)');
 
--- T13b (20261201110000) appends dias_esperados and atrasado after the acuerdo counts.
+-- T13b (20261201110000) appends dias_esperados and atrasado after the acuerdo counts;
+-- T13l (20261204100000) appends fila_id.
 SELECT pg_temp.assert_eq('Prev: supervision_lideres keeps its columns and adds the acuerdo counts at the end', $q$
   SELECT pg_get_function_result('public.uno_a_uno_supervision_lideres(integer)'::regprocedure)
 $q$, 'TABLE(usuario_id uuid, nombre text, apellido text, contextos text[], dirigidos integer, realizados integer, '
   || 'agendados integer, ultimo_realizado timestamp with time zone, ubicaciones jsonb, pareja jsonb, rango integer, '
-  || 'rol text, acuerdos_pendientes integer, acuerdos_vencidos integer, dias_esperados integer, atrasado boolean)');
+  || 'rol text, acuerdos_pendientes integer, acuerdos_vencidos integer, dias_esperados integer, atrasado boolean, fila_id text)');
 
 -- T13d-5 (20261201120000) appends reabierto_en and reabierto_por after editado_por.
 SELECT pg_temp.assert_eq('P: mis_acuerdos returns the contract columns', $q$

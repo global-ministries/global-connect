@@ -30,6 +30,11 @@ export interface PanelLiderDatos {
   /** Of the acuerdos due in the period (today out, descartados out), how many are cumplido. */
   readonly acuerdosCumplidos: number
   readonly acuerdosVencian: number
+  /**
+   * T13l (S13.29): the ids of the 1:1s the row's fila counts, so the panel lists
+   * exactly those; absent when the server does not send them.
+   */
+  readonly unoAUnoIds?: readonly string[]
 }
 
 function acompanadas(value: unknown): PersonaAcompanada[] {
@@ -60,5 +65,6 @@ export function parsearPanelLider(rows: readonly Record<string, unknown>[] | nul
     acompana: acompanadas(fila.personas),
     acuerdosCumplidos: entero(fila.acuerdos_cumplidos),
     acuerdosVencian: entero(fila.acuerdos_vencian),
+    ...(Array.isArray(fila.uno_a_uno_ids) ? { unoAUnoIds: textos(fila.uno_a_uno_ids) } : {}),
   }
 }

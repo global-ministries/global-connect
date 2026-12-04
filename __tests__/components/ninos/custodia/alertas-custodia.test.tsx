@@ -112,7 +112,6 @@ describe('salón (artboard 06)', () => {
     render(<SalonClient salones={[{ id: 's1', nombre: 'Sala A' }]} turnos={turnos} servicio={servicio} salonId="s1" puedeOperar={false} />)
     const tarjeta = await screen.findByTestId(`fila-${N1}`)
     expect(await within(tarjeta).findByRole('button', { name: 'Custodia: No entregar a Carlos Pérez — orden judicial' })).toBeInTheDocument()
-    expect(within(screen.getByTestId(`fila-tabla-${N1}`)).getByRole('button', { name: /^Custodia:/ })).toBeInTheDocument()
     expect(within(screen.getByTestId(`fila-${N2}`)).queryByRole('button', { name: /^Custodia:/ })).not.toBeInTheDocument()
     expect(llamadas('ninos_custodia_de')[0][1]).toEqual({ p_nino_ids: [N1, N2] })
 

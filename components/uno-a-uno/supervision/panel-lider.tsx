@@ -15,7 +15,9 @@
  * and their acuerdos. Loading and error states; nothing of it for a leader
  * the server returned nothing for. «Acuerdos cumplidos» stays here and not
  * in the summary cards: the tab's data (30-day rows, 90-day 1:1s) cannot
- * give it.
+ * give it. T13l (S13.29): it reads the panel of the row's fila, and another
+ * fila of the same person is another read; «Acuerdos vencidos» and «1 a 1
+ * recientes» list exactly the 1:1s the server counts in that fila.
  */
 
 import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
@@ -39,7 +41,7 @@ import {
 
 import { CelebracionUnoAUno } from '../detalles-uno-a-uno'
 import { EstadoUnoAUnoPunto, ListaAcuerdosSoloLectura } from './acuerdos-solo-lectura'
-import { acuerdosVencidosDe, recientesDeLider } from './lideres-supervision'
+import { acuerdosVencidosDe, recientesConIds, recientesDeLider } from './lideres-supervision'
 
 export const TITULO_BLOQUE = 'text-xs font-semibold uppercase tracking-[.08em] text-muted-foreground'
 
@@ -141,7 +143,11 @@ const CARGANDO: Carga = { estado: 'cargando' }
  * answer is shown only while its own read is the current one (a late answer
  * for another leader or another open never shows).
  */
-function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reintentar: () => void } {
+function useDatosPanel(
+  liderId: string,
+  filaId: string | undefined,
+  abierto: boolean,
+): { carga: Carga; reintentar: () => void } {
   const [lectura, setLectura] = useState(0)
   const [abiertoAntes, setAbiertoAntes] = useState(abierto)
   const [respuesta, setRespuesta] = useState<{ clave: string; carga: Carga } | null>(null)
@@ -150,7 +156,7 @@ function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reint
     setAbiertoAntes(abierto)
     if (abierto) setLectura((n) => n + 1)
   }
-  const clave = `${liderId}#${lectura}`
+  const clave = `${liderId}#${filaId ?? ''}#${lectura}`
 
   useEffect(() => {
     if (!abierto) return
@@ -158,14 +164,14 @@ function useDatosPanel(liderId: string, abierto: boolean): { carga: Carga; reint
     const guardar = (carga: Carga): void => {
       if (vigente) setRespuesta({ clave, carga })
     }
-    leerPanelLider(liderId).then(
+    leerPanelLider(liderId, filaId).then(
       (r) => guardar(r.ok ? { estado: 'listo', panel: r.panel } : { estado: 'error', mensaje: r.message }),
       () => guardar({ estado: 'error', mensaje: MENSAJE_ERROR }),
     )
     return () => {
       vigente = false
     }
-  }, [abierto, clave, liderId])
+  }, [abierto, clave, liderId, filaId])
 
   return {
     carga: respuesta?.clave === clave ? respuesta.carga : CARGANDO,
@@ -291,6 +297,30 @@ function AQuienAcompana({ carga, onReintentar }: { carga: Carga; onReintentar: (
   )
 }
 
+/**
+ * The recent 1:1s the panel lists (T13l B2): for a row with a fila, those whose
+ * ids the server counts in it; null while they load or when the read failed
+ * (the blocks then show the loading state or are hidden under the one error
+ * of «A quién acompaña»); none when the server answered with no row; a row
+ * without fila, or a server without the ids, as before: the 1:1s where
+ * someone of the row leads.
+ */
+function unoAUnoDelPanel(
+  lider: LiderSupervisado,
+  recientes: readonly UnoAUnoSupervisado[],
+  carga: Carga,
+): readonly UnoAUnoSupervisado[] | null {
+  if (lider.filaId === undefined) return recientesDeLider(lider, recientes)
+  if (carga.estado !== 'listo') return null
+  if (!carga.panel) return []
+  return carga.panel.unoAUnoIds ? recientesConIds(recientes, carga.panel.unoAUnoIds) : recientesDeLider(lider, recientes)
+}
+
+/** While the fila's 1:1s load. */
+function Cargando(): ReactElement {
+  return <p className="sr-only">Cargando…</p>
+}
+
 interface PanelLiderProps {
   readonly lider: LiderSupervisado
   readonly recientes: readonly UnoAUnoSupervisado[]
@@ -300,10 +330,13 @@ interface PanelLiderProps {
 
 export function PanelLider({ lider, recientes, abierto, onAbiertoChange }: PanelLiderProps): ReactElement {
   const nombre = nombreDeLider(lider)
-  const suyos = recientesDeLider(lider, recientes)
-  const vencidos = acuerdosVencidosDe(suyos)
-  const faltanVencidos = (lider.acuerdosVencidos ?? 0) > vencidos.length
-  const { carga, reintentar } = useDatosPanel(lider.usuarioId, abierto)
+  const { carga, reintentar } = useDatosPanel(lider.usuarioId, lider.filaId, abierto)
+  const suyos = unoAUnoDelPanel(lider, recientes, carga)
+  const vencidos = suyos ? acuerdosVencidosDe(suyos) : null
+  const faltanVencidos = vencidos !== null && (lider.acuerdosVencidos ?? 0) > vencidos.length
+  const cargando = suyos === null && carga.estado === 'cargando'
+  // A failed read shows one error with «Reintentar» (in «A quién acompaña»), never empty blocks.
+  const sinListas = suyos === null && carga.estado === 'error'
   const panel = carga.estado === 'listo' ? carga.panel : null
   const loLidera = panel ? textoLoLidera(lider, panel.lideres) : null
 
@@ -321,36 +354,44 @@ export function PanelLider({ lider, recientes, abierto, onAbiertoChange }: Panel
 
         <AQuienAcompana carga={carga} onReintentar={reintentar} />
 
-        <BloquePanel
-          titulo={`Acuerdos vencidos · ${vencidos.length}`}
-          extra={<span className="text-xs text-muted-foreground">Solo lectura</span>}
-        >
-          {vencidos.length > 0 ? <ListaAcuerdosSoloLectura acuerdos={vencidos} /> : null}
-          {vencidos.length === 0 && !faltanVencidos ? (
-            <p className="text-sm text-muted-foreground">Ningún acuerdo vencido.</p>
-          ) : null}
-          {faltanVencidos ? (
-            <p className="text-[13px] text-muted-foreground">
-              {`Solo se listan los de sus 1 a 1 de los últimos ${DIAS_SUPERVISION_RECIENTES} días.`}
-            </p>
-          ) : null}
-        </BloquePanel>
+        {sinListas ? null : (
+          <>
+            <BloquePanel
+              titulo={vencidos ? `Acuerdos vencidos · ${vencidos.length}` : 'Acuerdos vencidos'}
+              extra={<span className="text-xs text-muted-foreground">Solo lectura</span>}
+              ocupado={cargando}
+            >
+              {cargando ? <Cargando /> : null}
+              {vencidos && vencidos.length > 0 ? <ListaAcuerdosSoloLectura acuerdos={vencidos} /> : null}
+              {vencidos && vencidos.length === 0 && !faltanVencidos ? (
+                <p className="text-sm text-muted-foreground">Ningún acuerdo vencido.</p>
+              ) : null}
+              {faltanVencidos ? (
+                <p className="text-[13px] text-muted-foreground">
+                  {`Solo se listan los de sus 1 a 1 de los últimos ${DIAS_SUPERVISION_RECIENTES} días.`}
+                </p>
+              ) : null}
+            </BloquePanel>
 
-        <BloquePanel titulo="1 a 1 recientes">
-          {suyos.length > 0 ? (
-            <ol className="divide-y divide-border/60">
-              {suyos.map((u) => (
-                <UnoAUnoReciente key={u.id} u={u} />
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted-foreground">{`Sin 1 a 1 en los últimos ${DIAS_SUPERVISION_RECIENTES} días.`}</p>
-          )}
-          <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-            {`La nota privada de ${nombre} nunca se muestra en Supervisión.`}
-          </p>
-        </BloquePanel>
+            <BloquePanel titulo="1 a 1 recientes" ocupado={cargando}>
+              {cargando ? <Cargando /> : null}
+              {suyos && suyos.length > 0 ? (
+                <ol className="divide-y divide-border/60">
+                  {suyos.map((u) => (
+                    <UnoAUnoReciente key={u.id} u={u} />
+                  ))}
+                </ol>
+              ) : null}
+              {suyos && suyos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{`Sin 1 a 1 en los últimos ${DIAS_SUPERVISION_RECIENTES} días.`}</p>
+              ) : null}
+              <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+                {`La nota privada de ${nombre} nunca se muestra en Supervisión.`}
+              </p>
+            </BloquePanel>
+          </>
+        )}
       </div>
     </DetalleResponsivo>
   )

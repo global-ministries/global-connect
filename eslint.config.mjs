@@ -66,6 +66,10 @@ const migratedToDesignSystem = [
   'components/ninos/voluntarios-client.tsx',
   'components/ninos/voluntarios-fila.tsx',
   'components/ninos/voluntarios/**',
+  // Niños › Salón, the classroom roster (T5a), moved to the same frame.
+  'app/(auth)/ninos/salon/**',
+  'components/ninos/salon-client.tsx',
+  'components/ninos/salon/**',
   // Talleres: the public reservation (T5b of odd/tasks/talleres-reserva-publica.md) and,
   // since T9, every internal screen and component (Reserva and Compartir were v2 from the start).
   'app/talleres/reservar/**',

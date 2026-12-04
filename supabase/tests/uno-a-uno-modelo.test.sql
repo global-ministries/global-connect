@@ -397,8 +397,9 @@ INSERT INTO t_u1_funciones (firma, esperado) VALUES
   ('public.uno_a_uno_pastores()', 'false/true/true'),
   ('public.uno_a_uno_linea_pastor_leer(uuid)', 'false/true/true'),
   ('public.uno_a_uno_linea_pastor_ajustar(uuid,uuid,boolean)', 'false/true/true'),
-  -- T13j (20261202100000): the leader panel of Supervisión.
-  ('public.uno_a_uno_supervision_lider(uuid,integer)', 'false/true/true');
+  -- T13j (20261202100000): the leader panel of Supervisión; T13l (20261204100000) adds p_fila.
+  ('public.uno_a_uno_supervision_lider(uuid,integer,text)', 'false/true/true'),
+  ('public.uno_a_uno_supervision_cargos(uuid,boolean)', 'false/false/true');
 
 SELECT pg_temp.assert_eq('j: execute privileges of ' || f.firma, format($q$
   SELECT has_function_privilege('anon', %1$L, 'EXECUTE')::text || '/'

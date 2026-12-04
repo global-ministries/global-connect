@@ -46,7 +46,7 @@ import { PantallaMiembro } from '@/components/uno-a-uno/mis/pantalla-miembro'
 import { Num } from '@/components/uno-a-uno/mis/partes'
 import { leerEstadoUrl } from '@/components/uno-a-uno/mis/url'
 import { PestanasUnoAUno } from '@/components/uno-a-uno/pestanas-uno-a-uno'
-import { etiquetaAtrasados, resumenSupervision } from '@/components/uno-a-uno/supervision/lideres-supervision'
+import { etiquetaAtrasados, resumenDeCadena } from '@/components/uno-a-uno/supervision/lideres-supervision'
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { parsearAccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
@@ -92,17 +92,19 @@ function Heroe({ resumen }: { resumen?: ReactNode }): ReactElement {
 /**
  * «Tu cadena: 85 líderes · 23 sin 1 a 1 en 30 días · 14 acuerdos vencidos» (design 08), over the
  * same rows and rules as the cards of «Líderes»; «atrasados» when the leaders expect different days.
+ * T13l: «líderes» and «sin 1 a 1» count leadership units, not rows (resumenDeCadena): the rows that
+ * share a person are one líder; the acuerdos vencidos are summed over the rows.
  */
 function resumenCadena(lideres: readonly LiderSupervisado[]): ReactNode {
   if (lideres.length === 0) return undefined
-  const r = resumenSupervision(lideres)
+  const r = resumenDeCadena(lideres)
   const etiqueta = etiquetaAtrasados(lideres)
   const atrasados = etiqueta === 'Atrasados' ? (r.sinUnoAUno === 1 ? ' atrasado' : ' atrasados') : ` ${etiqueta.toLowerCase()}`
   return (
     <>
       {'Tu cadena: '}
-      <Num>{r.total}</Num>
-      {r.total === 1 ? ' líder · ' : ' líderes · '}
+      <Num>{r.lideres}</Num>
+      {r.lideres === 1 ? ' líder · ' : ' líderes · '}
       <Num>{r.sinUnoAUno}</Num>
       {`${atrasados} · `}
       <Num>{r.acuerdosVencidos}</Num>
