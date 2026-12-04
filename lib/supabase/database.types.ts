@@ -12644,6 +12644,7 @@ export type Database = {
           acuerdos_vencian: number
           lideres: Json
           personas: Json
+          uno_a_uno_ids: string[]
         }[]
       }
       uno_a_uno_supervision_lideres: {

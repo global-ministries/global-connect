@@ -107,3 +107,16 @@ describe('parsearPanelLider (S13.26)', () => {
     })
   })
 })
+
+// T13l B2: the ids of the 1:1s the fila counts, so the panel lists exactly those.
+describe('parsearPanelLider — uno_a_uno_ids (T13l)', () => {
+  it('reads the ids of the 1:1s of the fila, dropping anything that is not a string', () => {
+    expect(parsearPanelLider([{ ...FILA, uno_a_uno_ids: ['u-1', 7, null, 'u-2'] }])?.unoAUnoIds).toEqual(['u-1', 'u-2'])
+    expect(parsearPanelLider([{ ...FILA, uno_a_uno_ids: [] }])?.unoAUnoIds).toEqual([])
+  })
+
+  it('leaves a row without the column (or with a bad one) without ids, as before', () => {
+    expect(parsearPanelLider([FILA])).not.toHaveProperty('unoAUnoIds')
+    expect(parsearPanelLider([{ ...FILA, uno_a_uno_ids: 'u-1' }])).not.toHaveProperty('unoAUnoIds')
+  })
+})

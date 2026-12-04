@@ -146,6 +146,15 @@ export function recientesDeLider(
   return recientes.filter((u) => u.lideres.some((p) => ids.has(p.id)))
 }
 
+/** T13l (S13.29): the recent 1:1s whose id is one of `ids` (the 1:1s the server counts in a fila), in the order received. */
+export function recientesConIds(
+  recientes: readonly UnoAUnoSupervisado[],
+  ids: readonly string[],
+): UnoAUnoSupervisado[] {
+  const suyos = new Set(ids)
+  return recientes.filter((u) => suyos.has(u.id))
+}
+
 export interface AcuerdoDeUnoAUno {
   readonly acuerdo: AcuerdoSupervisado
   readonly unoAUno: UnoAUnoSupervisado

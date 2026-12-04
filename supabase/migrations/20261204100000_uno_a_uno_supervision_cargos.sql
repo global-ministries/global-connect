@@ -9,7 +9,9 @@
 --   uno_a_uno_supervision_lideres    one row per fila instead of one per
 --                                    person or couple; adds fila_id at the end
 --   uno_a_uno_supervision_lider      takes p_fila (default null) and gives the
---                                    panel of that fila; without it, as before
+--                                    panel of that fila; without it, as before;
+--                                    adds uno_a_uno_ids (the 1:1s it counts) at
+--                                    the end
 --
 -- Why: odd/tasks/uno-a-uno.md, T13l (S13.29, with S13.24, S13.26 and S13.7).
 -- José Giménez (director general, also pastor) and Maria Laura Navas (director
@@ -47,10 +49,13 @@
 -- dias_esperados: the rule of uno_a_uno_dias_esperados_en over the fila's
 -- direcciones, set-based instead of one call per row.
 --
--- Each 1:1 the caller may count is counted ONCE, in one fila that has
--- someone of its leader side: first a fila that leads someone of its dirigido
--- side; then a fila whose people all took part; then the highest rango; then
--- fila_id. So a 1:1 José and Maria Laura held together with someone only she
+-- Each 1:1 the caller may count is counted ONCE per group of filas that
+-- share a person of its leader side (a person's own fila, or a couple fila
+-- with the own filas of its two people): in that group, first a fila that
+-- leads someone of its dirigido side; then a fila whose people all took
+-- part; then the highest rango; then fila_id. Filas of different people who
+-- both led it (spouses with nothing in common, two filas) each count it, as
+-- before T13l. So a 1:1 José and Maria Laura held together with someone only she
 -- leads counts in her own fila; a 1:1 with someone two filas of the same
 -- leader lead counts in the fila of higher rango; a 1:1 with someone no fila
 -- leads any more (the structure changed, S13.15, or The Living Room, R3-005)
@@ -78,7 +83,8 @@
 -- Data safety: functions only, read-only (stable); no table, column or row
 -- changes. uno_a_uno_supervision_lideres keeps its argument and every column
 -- in order and adds fila_id last; uno_a_uno_supervision_lider keeps its two
--- arguments and its columns and adds p_fila last. Both are dropped and
+-- arguments and its columns and adds p_fila and the column uno_a_uno_ids
+-- last. Both are dropped and
 -- created again in this transaction; no overload is left.
 --
 -- Rollback (then re-run uno_a_uno_supervision_lideres from
@@ -353,8 +359,11 @@ begin
     left join public.uno_a_uno_config_direccion cd on cd.direccion_id::text = d.direccion_id
     group by d.fila
   ),
+  -- grupo: the filas that share a person, a couple fila with the own filas
+  -- of its two people; a 1:1 counts once per grupo.
   fila_persona as (
-    select f.fila, f.nivel, p.id, cardinality(f.ids) as n
+    select f.fila, f.nivel, p.id, cardinality(f.ids) as n,
+           coalesce(max(f.fila) filter (where cardinality(f.ids) = 2) over (partition by p.id), p.id::text) as grupo
     from filas f
     cross join lateral unnest(f.ids) as p(id)
   ),
@@ -363,16 +372,17 @@ begin
   ),
   -- Every fila that has someone of the leader side of a 1:1 the caller may count.
   candidatas as (
-    select distinct o.id, o.estado, o.fecha_hora, fp.fila, fp.nivel, fp.n
+    select distinct o.id, o.estado, o.fecha_hora, fp.fila, fp.nivel, fp.n, fp.grupo
     from public.uno_a_uno o
     join public.uno_a_uno_personas pl on pl.uno_a_uno_id = o.id and pl.lado = 'lider'
     join fila_persona fp on fp.id = pl.usuario_id
     where v_todo or not o.por_linea_pastor
   ),
-  -- Each 1:1 once, in one fila: one that leads someone of its dirigido side,
-  -- then one whose people all took part, then the highest rango, then fila_id.
+  -- Each 1:1 once per grupo, in one fila of it: one that leads someone of its
+  -- dirigido side, then one whose people all took part, then the highest
+  -- rango, then fila_id.
   atribuidos as (
-    select distinct on (ca.id) ca.id, ca.estado, ca.fecha_hora, ca.fila
+    select distinct on (ca.id, ca.grupo) ca.id, ca.estado, ca.fecha_hora, ca.fila
     from candidatas ca
     cross join lateral (
       select exists (select 1
@@ -384,7 +394,7 @@ begin
                 join fila_persona fp on fp.id = pl.usuario_id
                where pl.uno_a_uno_id = ca.id and pl.lado = 'lider' and fp.fila = ca.fila) = ca.n as completa
     ) k
-    order by ca.id, k.lleva desc, (k.lleva or k.completa) desc, ca.nivel, ca.fila
+    order by ca.id, ca.grupo, k.lleva desc, (k.lleva or k.completa) desc, ca.nivel, ca.fila
   ),
   cuentas as (
     select a.fila,
@@ -446,7 +456,8 @@ grant execute on function public.uno_a_uno_supervision_lideres(integer) to authe
 -- cumplidos of that fila (the ones uno_a_uno_supervision_lideres counts in
 -- it). p_lider must be one of its people. Without p_fila, as before: p_lider
 -- with their spouse when the two lead something together (T11), everything
--- the two lead and every 1:1 they led.
+-- the two lead and every 1:1 they led. uno_a_uno_ids, last: the ids of those
+-- 1:1s (no text), so the screen lists exactly the 1:1s of the fila.
 
 drop function if exists public.uno_a_uno_supervision_lider(uuid, integer);
 
@@ -459,7 +470,8 @@ returns table (
   lideres jsonb,
   personas jsonb,
   acuerdos_cumplidos integer,
-  acuerdos_vencian integer
+  acuerdos_vencian integer,
+  uno_a_uno_ids uuid[]
 )
 language plpgsql
 stable security definer
@@ -507,8 +519,11 @@ begin
       and case when p_fila is null then c.lider_id in (select u.id from unidad u)
                else c.fila = p_fila end
   ),
+  -- grupo: the filas that share a person, a couple fila with the own filas
+  -- of its two people; a 1:1 counts once per grupo.
   fila_persona as (
-    select f.fila, f.nivel, p.id, cardinality(f.ids) as n
+    select f.fila, f.nivel, p.id, cardinality(f.ids) as n,
+           coalesce(max(f.fila) filter (where cardinality(f.ids) = 2) over (partition by p.id), p.id::text) as grupo
     from filas f
     cross join lateral unnest(f.ids) as p(id)
   ),
@@ -517,7 +532,7 @@ begin
   ),
   -- The fila each 1:1 counts in, as in uno_a_uno_supervision_lideres.
   candidatas as (
-    select distinct o.id, o.estado, o.fecha_hora, fp.fila, fp.nivel, fp.n
+    select distinct o.id, o.estado, o.fecha_hora, fp.fila, fp.nivel, fp.n, fp.grupo
     from public.uno_a_uno o
     join public.uno_a_uno_personas pl on pl.uno_a_uno_id = o.id and pl.lado = 'lider'
     join fila_persona fp on fp.id = pl.usuario_id
@@ -525,7 +540,7 @@ begin
       and (v_todo or not o.por_linea_pastor)
   ),
   atribuidos as (
-    select distinct on (ca.id) ca.id, ca.estado, ca.fecha_hora, ca.fila
+    select distinct on (ca.id, ca.grupo) ca.id, ca.estado, ca.fecha_hora, ca.fila
     from candidatas ca
     cross join lateral (
       select exists (select 1
@@ -537,7 +552,7 @@ begin
                 join fila_persona fp on fp.id = pl.usuario_id
                where pl.uno_a_uno_id = ca.id and pl.lado = 'lider' and fp.fila = ca.fila) = ca.n as completa
     ) k
-    order by ca.id, k.lleva desc, (k.lleva or k.completa) desc, ca.nivel, ca.fila
+    order by ca.id, ca.grupo, k.lleva desc, (k.lleva or k.completa) desc, ca.nivel, ca.fila
   ),
   -- The 1:1s of the panel the caller may count.
   suyos as materialized (
@@ -633,14 +648,15 @@ begin
                                     order by pe.ultimo asc nulls first, pe.orden_nombre, pe.grupo), '[]'::jsonb)
             from por_entrada pe),
          pr.cumplidos::integer,
-         pr.vencian::integer
+         pr.vencian::integer,
+         (select coalesce(array_agg(x.id order by x.id), '{}'::uuid[]) from suyos x)
   from periodo pr
   where exists (select 1 from unidad);
 end;
 $$;
 
 comment on function public.uno_a_uno_supervision_lider(uuid, integer, text) is
-  'The panel of one fila of the caller''s supervision (p_fila, a fila_id of uno_a_uno_supervision_lideres that has p_lider; without it, every fila of p_lider together; nothing otherwise): who leads it among those the caller may know, its first line with each one''s last realizado 1:1 and acuerdos pendientes and vencidos, and the acuerdos cumplidos of the last p_dias days against those due in them. No text written in a 1:1.';
+  'The panel of one fila of the caller''s supervision (p_fila, a fila_id of uno_a_uno_supervision_lideres that has p_lider; without it, every fila of p_lider together; nothing otherwise): who leads it among those the caller may know, its first line with each one''s last realizado 1:1 and acuerdos pendientes and vencidos, the acuerdos cumplidos of the last p_dias days against those due in them, and the ids of the 1:1s it counts. No text written in a 1:1.';
 
 revoke all on function public.uno_a_uno_supervision_lider(uuid, integer, text) from public, anon;
 grant execute on function public.uno_a_uno_supervision_lider(uuid, integer, text) to authenticated, service_role;

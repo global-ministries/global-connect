@@ -37,6 +37,15 @@
 --      admin and a pastor read every fila; a spouse never reads their own
 --      nor their spouse's filas.
 --   N  nothing written in a 1:1 is in any panel.
+--   B1 (verifier) a 1:1 counts once per group of filas that share a person of
+--      its leader side: K1 and K2, spouses with nothing in common (two filas),
+--      both count the 1:1 K1 held with KM1 when K2 joined it (KM1 is also
+--      K2's voluntario): realizados 1, not atrasado, and the 1:1 in both
+--      panels.
+--   B2 (verifier) uno_a_uno_ids of the panel: the ids of exactly the 1:1s its
+--      fila counts (every 1:1 of the unit without p_fila), never one with
+--      por_linea_pastor for a caller who is not admin nor pastor, and no row
+--      for a fila the caller cannot see.
 --   Cat signatures, privileges, security definer with search_path, one
 --      definition each, no PUBLIC execute, the internal function closed.
 --
@@ -298,6 +307,19 @@ BEGIN
 END;
 $$;
 
+-- `key,…` of uno_a_uno_ids of the panel ('?' for a 1:1 of no fixture); 'NONE' without a row.
+CREATE OR REPLACE FUNCTION pg_temp.ids_txt(p_lider text, p_fila text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  SELECT coalesce((SELECT string_agg(coalesce(i.k, '?'), ',' ORDER BY coalesce(i.k, '?') COLLATE "C")
+                     FROM unnest(x.uno_a_uno_ids) AS t(id)
+                     LEFT JOIN t_u13l_ids i ON i.id = t.id), '')
+    INTO v
+    FROM public.uno_a_uno_supervision_lider(pg_temp.u(p_lider), 30, p_fila) x;
+  RETURN coalesce(v, 'NONE');
+END;
+$$;
+
 -- `cumplidos/vencian` of the panel; 'NONE' without a row.
 CREATE OR REPLACE FUNCTION pg_temp.totales_txt(p_lider text, p_fila text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v text;
@@ -495,7 +517,7 @@ SELECT pg_temp.assert_eq('Cat: arguments, result, privileges (anon/authenticated
   'uno_a_uno_supervision_cargos(p_caller uuid, p_todo boolean) -> TABLE(lider_id uuid, dirigido_id uuid, contexto text, '
   || 'en_cadena boolean, fila_id text, fila_ids uuid[], fila_rango integer) : false/false/true/true/search_path=public # '
   || 'uno_a_uno_supervision_lider(p_lider uuid, p_dias integer DEFAULT 30, p_fila text DEFAULT NULL::text) -> '
-  || 'TABLE(lideres jsonb, personas jsonb, acuerdos_cumplidos integer, acuerdos_vencian integer) : '
+  || 'TABLE(lideres jsonb, personas jsonb, acuerdos_cumplidos integer, acuerdos_vencian integer, uno_a_uno_ids uuid[]) : '
   || 'false/true/true/true/search_path=public # '
   || 'uno_a_uno_supervision_lideres(p_dias integer DEFAULT 30) -> TABLE(usuario_id uuid, nombre text, apellido text, '
   || 'contextos text[], dirigidos integer, realizados integer, agendados integer, ultimo_realizado timestamp with time zone, '
@@ -683,6 +705,11 @@ SELECT pg_temp.assert_eq('P: «lo lidera» of each fila: who leads its people', 
 SELECT pg_temp.assert_eq('P: acuerdos cumplidos per fila (c2''s acuerdo was due yesterday, pendiente)', $q$
   SELECT pg_temp.totales_txt('ML', pg_temp.u('ML')::text) || ' # ' || pg_temp.totales_txt('JG', pg_temp.u('JG')::text)
       || ' # ' || pg_temp.totales_txt('JG', pg_temp.fila('JG+ML'))$q$, '0/1 # 0/0 # 0/0');
+SELECT pg_temp.assert_eq('B2: each panel gives the ids of exactly the 1:1s its fila counts; without a fila, every 1:1 of the unit', $q$
+  SELECT pg_temp.ids_txt('JG', pg_temp.fila('JG+ML')) || ' # ' || pg_temp.ids_txt('ML', pg_temp.fila('JG+ML'))
+      || ' # ' || pg_temp.ids_txt('JG', pg_temp.u('JG')::text) || ' # ' || pg_temp.ids_txt('ML', pg_temp.u('ML')::text)
+      || ' # ' || pg_temp.ids_txt('JG', NULL)$q$,
+  'c1,c5,c7 # c1,c5,c7 # c3,c6 # c2,c4 # c1,c2,c3,c4,c5,c6,c7');
 SELECT pg_temp.assert_eq('P: no row when p_lider is not in the fila, for an unknown fila or an empty one', $q$
   SELECT pg_temp.panel_n(pg_temp.u('JG'), pg_temp.u('ML')::text) || ',' || pg_temp.panel_n(pg_temp.u('ML'), pg_temp.u('JG')::text) || ','
       || pg_temp.panel_n(pg_temp.u('P1'), pg_temp.fila('JG+ML')) || ',' || pg_temp.panel_n(pg_temp.u('JG'), 'x') || ','
@@ -738,6 +765,10 @@ SELECT pg_temp.assert_eq('W/S13.24: it counts every 1:1 JG led except c7 (born t
 SELECT pg_temp.assert_eq('W: the couple fila and ML''s fila give no panel', $q$
   SELECT pg_temp.panel_n(pg_temp.u('JG'), pg_temp.fila('JG+ML')) || ',' || pg_temp.panel_n(pg_temp.u('ML'), pg_temp.u('ML')::text)
       || ',' || pg_temp.panel_n(pg_temp.u('ML'), NULL)$q$, '0,0,0');
+SELECT pg_temp.assert_eq('B2/S13.24: the ids of JG''s fila for him never hold c7 (born through the pastor line), with or without the fila', $q$
+  SELECT pg_temp.ids_txt('JG', pg_temp.u('JG')::text) || ' # ' || pg_temp.ids_txt('JG', NULL)$q$, 'c1,c3,c4,c6 # c1,c3,c4,c6');
+SELECT pg_temp.assert_eq('B2: no ids for a fila he cannot see (the couple''s, ML''s)', $q$
+  SELECT pg_temp.ids_txt('JG', pg_temp.fila('JG+ML')) || ',' || pg_temp.ids_txt('ML', pg_temp.u('ML')::text)$q$, 'NONE,NONE');
 SELECT pg_temp.assert_eq('W: JG''s fila gives his directores de etapa and «lo lidera» LP', $q$
   SELECT pg_temp.personas_txt('JG', pg_temp.u('JG')::text) || ' # ' || pg_temp.lo_lidera_txt('JG', pg_temp.u('JG')::text)$q$,
   'DE2[Director general: ZZ T13l S1]:-:0:0; DE1[Director general: ZZ T13l S1]:10:1:0 # LP');
@@ -755,12 +786,15 @@ SELECT pg_temp.assert_eq('W: with their own counts and panels', $q$
       || pg_temp.personas_txt('Q2', pg_temp.fila('Q1+Q2')) || ' # ' || pg_temp.personas_txt('Q2', pg_temp.u('Q2')::text)
       || ' # ' || pg_temp.lo_lidera_txt('Q2', pg_temp.u('Q2')::text)$q$,
   '1/0/0/0/6/false/30 # 1/0/0/0/4/false/30 # QM1[Dream Team: ZZ T13l D]:6:0:0 # QM2[Dream Team: ZZ T13l E]:4:0:0 # TD');
+SELECT pg_temp.assert_eq('B2: a supervisor who is not a pastor gets the ids of each fila of the couple', $q$
+  SELECT pg_temp.ids_txt('Q2', pg_temp.fila('Q1+Q2')) || ' # ' || pg_temp.ids_txt('Q2', pg_temp.u('Q2')::text)$q$, 'c10 # c9');
 SELECT pg_temp.assert_eq('W: Q1 is not in Q2''s own fila', $q$SELECT pg_temp.panel_n(pg_temp.u('Q1'), pg_temp.u('Q2')::text)$q$, '0');
 
 SELECT pg_temp.as_persona(pg_temp.a('DG2'));
 SELECT pg_temp.assert_eq('W: a peer of JG reads no fila and no panel', $q$
   SELECT pg_temp.filas_txt() || '#' || pg_temp.panel_n(pg_temp.u('JG'), pg_temp.u('JG')::text)
       || ',' || pg_temp.panel_n(pg_temp.u('JG'), NULL)$q$, '#0,0');
+SELECT pg_temp.assert_eq('B2: nor any id', $q$SELECT pg_temp.ids_txt('JG', pg_temp.u('JG')::text)$q$, 'NONE');
 SELECT pg_temp.as_persona(pg_temp.a('DE1'));
 SELECT pg_temp.assert_eq('W: a member of JG''s line reads no fila and no panel', $q$
   SELECT pg_temp.filas_txt() || '#' || pg_temp.panel_n(pg_temp.u('JG'), pg_temp.u('JG')::text)$q$, '#0');
@@ -793,6 +827,46 @@ SELECT pg_temp.assert_eq('I: ML''s fila gains the context and keeps its id, rang
             FROM public.uno_a_uno_supervision_lideres() x WHERE x.fila_id = pg_temp.u('ML')::text)$q$,
   pg_temp.u('ML')::text || '|' || pg_temp.fila('JG+ML') || '|' || pg_temp.u('JG')::text || '|'
   || 'Dream Team: ZZ T13l AR1|Dream Team: ZZ T13l AR2|GDV: ZZ T13l G2:3:Director');
+
+-- ── B1. spouses with nothing in common who led the same 1:1 ─────────
+
+RESET ROLE;
+SELECT pg_temp.assert_ok('fixture: K2 coordinadora of KR, a new root, where KM1 is voluntario', $q$
+  INSERT INTO public.dream_team_equipos (id, experiencia, parent_equipo_id, label, activo)
+  VALUES (pg_temp.id('eq', 10), 'dps', NULL, 'ZZ T13l KR', true);
+  INSERT INTO public.dream_team_roles (id, equipo_id, label, nivel) VALUES
+    (pg_temp.id('ro', 13), pg_temp.id('eq', 10), 'ZZ T13l coordinador KR', 'coordinador'),
+    (pg_temp.id('ro', 14), pg_temp.id('eq', 10), 'ZZ T13l voluntario KR', 'voluntario');
+  INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado) VALUES
+    (pg_temp.id('sv', 14), pg_temp.u('K2'), pg_temp.id('eq', 10), pg_temp.id('ro', 13), 'activo'),
+    (pg_temp.id('sv', 15), pg_temp.u('KM1'), pg_temp.id('eq', 10), pg_temp.id('ro', 14), 'activo')$q$);
+SELECT pg_temp.assert_eq('fixture: K1 leads KM1 through G3, K2 through KR; nothing in common', $q$
+  SELECT string_agg(l.label || '>' || d.label || ':' || r.contexto, ', '
+                    ORDER BY l.label COLLATE "C", d.label COLLATE "C", r.contexto COLLATE "C")
+    FROM public.uno_a_uno_relaciones() r
+    JOIN t_u13l_labels l ON l.id = r.lider_id
+    JOIN t_u13l_labels d ON d.id = r.dirigido_id
+   WHERE l.label IN ('K1', 'K2')$q$,
+  'K1>KM1:GDV: ZZ T13l G3, K2>KM1:Dream Team: ZZ T13l KR, K2>KM2:GDV: ZZ T13l G4');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('K1'));
+SELECT pg_temp.capture('fixture: k1 K1 with KM1 an hour ago (K2 joins: she leads KM1 too)', 'k1', $q$
+  SELECT public.uno_a_uno_registrar_sin_agenda(p_dirigido_id => pg_temp.u('KM1'), p_fecha_hora => now() - interval '1 hour',
+           p_resumen => 'R-SECRETO-K1')$q$);
+RESET ROLE;
+SELECT pg_temp.assert_eq('fixture: K1 and K2 on the leader side of k1', $q$
+  SELECT string_agg(l.label || '=' || p.lado, ', ' ORDER BY l.label COLLATE "C")
+    FROM public.uno_a_uno_personas p JOIN t_u13l_labels l ON l.id = p.usuario_id
+   WHERE p.uno_a_uno_id = pg_temp.k('k1')$q$, 'K1=lider, K2=lider, KM1=dirigido');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(pg_temp.a('ADM'));
+SELECT pg_temp.assert_eq('B1: K1 and K2 stay two filas and each counts the 1:1 they led together', $q$
+  SELECT pg_temp.fila_de('K1') || ',' || pg_temp.fila_de('K2') || ' # ' || pg_temp.cuentas_txt('K1') || ' # ' || pg_temp.cuentas_txt('K2')$q$,
+  pg_temp.u('K1')::text || ',' || pg_temp.u('K2')::text || ' # 1/0/0/0/0/false/30 # 1/0/0/0/0/false/30');
+SELECT pg_temp.assert_eq('B1: both panels show it: KM1''s last 1:1 and the id', $q$
+  SELECT pg_temp.personas_txt('K1', pg_temp.u('K1')::text) || ' # ' || pg_temp.ids_txt('K1', pg_temp.u('K1')::text)
+      || ' # ' || pg_temp.ids_txt('K2', pg_temp.u('K2')::text)$q$,
+  'KM1[GDV: ZZ T13l G3]:0:0:0 # k1 # k1');
 
 RESET ROLE;
 
