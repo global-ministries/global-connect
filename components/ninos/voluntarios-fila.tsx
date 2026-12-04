@@ -7,7 +7,8 @@
  * volunteer's panel), rol, the estado, and the marks «Avisó» · «Faltó» next to
  * the big «Llegó» circle, the same marks as Estudiantes and DPS. A second tap
  * on the active mark clears it (the caller decides that). Read-only: no marks,
- * only the estado.
+ * only the estado. The estado carries the hour of the mark (T5b2): «Llegó
+ * 09:05», «Avisó · 07:50», «Faltó · marcado 09:05».
  */
 import type { ReactElement } from 'react'
 
@@ -17,10 +18,11 @@ import { CLASE_AVATAR_FILA, CLASE_FILA, CLASE_LINEA } from '@/components/estudia
 import { AvatarIniciales } from '@/components/grupos-vida/planner/avatar-iniciales'
 import { PuntoEstado, type TonoEstado } from '@/components/ui/punto-estado'
 import { nombreCompleto, type EstadoAsistencia, type FilaVoluntario } from '@/lib/platform/ninos/voluntarios'
+import { textoMarca } from '@/lib/platform/ninos/voluntarios-salones'
 import { cn } from '@/lib/utils'
 
 /** Voluntario · Estado · Marcar. */
-export const COLUMNAS_FILA = 'md:grid-cols-[minmax(0,1fr)_140px_auto]'
+export const COLUMNAS_FILA = 'md:grid-cols-[minmax(0,1fr)_170px_auto]'
 
 const ESTADO: Readonly<Record<EstadoAsistencia, { readonly texto: string; readonly tono: TonoEstado; readonly clase: string }>> = {
   presente: { texto: 'Llegó', tono: 'success', clase: 'text-success-text' },
@@ -38,6 +40,7 @@ type Props = {
 export function FilaVoluntarioItem({ fila, editable, onMarcar, onAbrir }: Props): ReactElement {
   const nombre = nombreCompleto(fila)
   const estado = fila.estado ? ESTADO[fila.estado] : { texto: 'Sin marcar', tono: 'muted' as const, clase: 'text-muted-foreground' }
+  const marca = textoMarca(fila)
   const rol = fila.esperado ? fila.rol : `${fila.rol} · Vino sin convocatoria`
   return (
     <li data-testid={`voluntario-${fila.servicio_id}`} className={cn(CLASE_LINEA, CLASE_FILA, COLUMNAS_FILA)}>
@@ -56,13 +59,13 @@ export function FilaVoluntarioItem({ fila, editable, onMarcar, onAbrir }: Props)
             {rol}
             <span className="md:hidden">
               {' · '}
-              <span className={cn('font-medium', estado.clase)}>{estado.texto}</span>
+              <span className={cn('font-medium tabular-nums', estado.clase)}>{marca}</span>
             </span>
           </span>
         </span>
       </button>
       <span className="hidden md:block">
-        <PuntoEstado tono={estado.tono} etiqueta={estado.texto} />
+        <PuntoEstado tono={estado.tono} etiqueta={marca} className="tabular-nums" />
       </span>
       {editable ? (
         <div role="group" aria-label={`Asistencia de ${nombre}`} className="relative z-10 flex shrink-0 items-center justify-end gap-0.5">

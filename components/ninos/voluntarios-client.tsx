@@ -18,6 +18,12 @@
  * Data: ninos_voluntarios_planilla / ninos_voluntarios_marcar and
  * ninos_voluntarios_salones / ninos_voluntario_salon_asignar; the server
  * decides who may mark whom and the marking window.
+ *
+ * T5b2: each mark shows its hour («Llegó 09:05»), a salón band says
+ * «Faltan voluntarios · falta N» with the salón screen's rule, the metric
+ * cards (Sin marcar · Llegaron · Avisaron · Faltaron) and the salón pills
+ * filter the rows, and the rows pending at load come first in each band (a
+ * mark never reorders them until the next load).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -29,15 +35,15 @@ import { BandaSeccion, CLASE_ACCION_TEXTO, PieRegion, TablaPlanificacion } from 
 import { BotonFlotante } from '@/components/ui/BotonFlotante'
 import { DetalleResponsivo } from '@/components/ui/detalle-responsivo'
 import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
+import { MetricasAtencion, type MetricaAtencion } from '@/components/ui/metricas-atencion'
+import { GrupoPastillas, PastillaFiltro } from '@/components/ui/PastillasFiltro'
+import { PuntoEstado } from '@/components/ui/punto-estado'
 import { BotonSistema, InputSistema, PaginaSistema, SkeletonSistema } from '@/components/ui/sistema-diseno'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
 import type { Servicio } from '@/lib/platform/ninos/checkin'
 import {
   ajustarFecha,
-  aplicarCambios,
   contarPlanilla,
-  filtrarPorNombre,
-  leerPlanilla,
   mensajeErrorMarcar,
   mensajeErrorPlanilla,
   nombreCompleto,
@@ -45,16 +51,26 @@ import {
   urlVoluntarios,
   type EstadoAsistencia,
   type FilaVoluntario,
-  type Planilla,
   type TurnoVoluntarios,
 } from '@/lib/platform/ninos/voluntarios'
 import {
   asignarSalonVoluntario,
   cargarSalonesPlanilla,
+  textoFaltan,
   type AsignacionSalon,
   type SalonesPlanilla,
 } from '@/lib/platform/ninos/salon-voluntarios'
-import { agruparPorSalon, candidatosSinConvocar, type GrupoSalon } from '@/lib/platform/ninos/voluntarios-salones'
+import {
+  agruparPorSalon,
+  candidatosSinConvocar,
+  faltanVoluntarios,
+  filtrarGrupos,
+  leerPlanillaNinos,
+  llegaronPorSalon,
+  type GrupoSalon,
+  type MetricaPlanilla,
+  type PlanillaNinos,
+} from '@/lib/platform/ninos/voluntarios-salones'
 import { createClient } from '@/lib/supabase/client'
 
 import { SelectorServicio } from './selector-servicio'
@@ -72,13 +88,38 @@ type Props = {
 
 const palabra = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios)
 
+type Marca = Pick<FilaVoluntario, 'estado' | 'marcado_at'>
+
+/** The rows with the marks (estado and hour) of `marcas` applied. */
+const conMarcas = (filas: readonly FilaVoluntario[], marcas: ReadonlyMap<string, Marca>): FilaVoluntario[] =>
+  filas.map((f) => {
+    const m = marcas.get(f.servicio_id)
+    return m ? { ...f, ...m } : f
+  })
+
+/** What the last load said: rows pending then (they go first) and Llegó per salón (to correct the server count). */
+interface AlCargar {
+  readonly sinMarcar: ReadonlySet<string>
+  readonly llegaron: ReadonlyMap<string, number>
+}
+
+const METRICAS: readonly { readonly id: MetricaPlanilla; readonly etiqueta: string; readonly tono: MetricaAtencion['tono']; readonly pista: string }[] = [
+  { id: 'sin-marcar', etiqueta: 'Sin marcar', tono: 'muted', pista: 'convocados que aún no tienen marca' },
+  { id: 'llegaron', etiqueta: 'Llegaron', tono: 'success', pista: 'con la hora de llegada' },
+  { id: 'avisaron', etiqueta: 'Avisaron', tono: 'warning', pista: 'dijeron que no venían' },
+  { id: 'faltaron', etiqueta: 'Faltaron', tono: 'danger', pista: 'no vinieron ni avisaron' },
+]
+
 export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Props) {
   const router = useRouter()
   const toast = useNotificaciones()
   const [servicio, setServicio] = useState<Servicio>(servicioInicial)
-  const [planilla, setPlanilla] = useState<Planilla | null>(null)
+  const [planilla, setPlanilla] = useState<PlanillaNinos | null>(null)
+  const [alCargar, setAlCargar] = useState<AlCargar | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
+  const [metrica, setMetrica] = useState<MetricaPlanilla | null>(null)
+  const [salonFiltro, setSalonFiltro] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState<string | null>(null)
   // The volunteer whose panel is open, and the «Vino sin estar convocado» sheet.
   const [abiertoId, setAbiertoId] = useState<string | null>(null)
@@ -121,7 +162,12 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
         return
       }
       setError(null)
-      setPlanilla(leerPlanilla(data))
+      const leida = leerPlanillaNinos(data)
+      setPlanilla(leida)
+      setAlCargar({
+        sinMarcar: new Set(leida.voluntarios.filter((f) => f.estado === null).map((f) => f.servicio_id)),
+        llegaron: llegaronPorSalon(leida.voluntarios, datosSalones),
+      })
     },
     [servicio],
   )
@@ -135,7 +181,27 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
 
   const filas = useMemo(() => planilla?.voluntarios ?? [], [planilla])
   const contadores = useMemo(() => contarPlanilla(filas), [filas])
-  const grupos = useMemo(() => agruparPorSalon(filtrarPorNombre(filas, busqueda), salones), [filas, busqueda, salones])
+  const grupos = useMemo(() => agruparPorSalon(filas, salones, alCargar?.sinMarcar), [filas, salones, alCargar])
+  // A salón filter left over from a group that is gone shows everything.
+  const salonId = grupos.some((g) => g.id === salonFiltro) ? salonFiltro : null
+  const visibles = useMemo(() => filtrarGrupos(grupos, { metrica, salonId, busqueda }), [grupos, metrica, salonId, busqueda])
+  // The metric cards count the rows of the salón filter, ignoring the metric and the search.
+  const enAlcance = useMemo(() => {
+    const filasAlcance = grupos.filter((g) => salonId === null || g.id === salonId).flatMap((g) => g.filas)
+    const c = contarPlanilla(filasAlcance)
+    const valores: Record<MetricaPlanilla, number> = { 'sin-marcar': c.sinMarcar, llegaron: c.presentes, avisaron: c.avisos, faltaron: c.faltas }
+    return { valores, total: filasAlcance.length }
+  }, [grupos, salonId])
+  // Volunteers each salón lacks: the server count, corrected by the marks and salón changes made since the load.
+  const faltan = useMemo(() => {
+    const ahora = llegaronPorSalon(filas, salones)
+    return new Map(
+      (planilla?.salones ?? []).map((s) => [
+        s.id,
+        faltanVoluntarios(s, s.voluntariosLlegaron - (alCargar?.llegaron.get(s.id) ?? 0) + (ahora.get(s.id) ?? 0)),
+      ]),
+    )
+  }, [planilla, filas, salones, alCargar])
   const candidatos = useMemo(() => candidatosSinConvocar(filas), [filas])
   const editable = planilla?.editable === true
   const abierto = filas.find((f) => f.servicio_id === abiertoId) ?? null
@@ -144,9 +210,11 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
     const ajustado = ajustarFecha(s, turnos, hoy)
     setServicio(ajustado)
     setPlanilla(null)
+    setAlCargar(null)
     setError(null)
     setConfirmando(null)
     setSalones(null)
+    setSalonFiltro(null)
     setSoloHoyMarcado(new Set())
     router.replace(urlVoluntarios(ajustado, null))
   }
@@ -155,9 +223,10 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
     if (!servicio.turnoId || lista.length === 0) return
     const version = ++versionRef.current
     const ids = lista.map((f) => f.servicio_id)
-    const previos = new Map(lista.map((f) => [f.servicio_id, f.estado] as const))
+    const previos = new Map(lista.map((f) => [f.servicio_id, { estado: f.estado, marcado_at: f.marcado_at ?? null }] as const))
     for (const id of ids) duenoRef.current.set(id, version)
-    setPlanilla((p) => p && { ...p, voluntarios: aplicarCambios(p.voluntarios, new Map(ids.map((id) => [id, estado] as const))) })
+    const nueva: Marca = { estado, marcado_at: estado ? new Date().toISOString() : null }
+    setPlanilla((p) => p && { ...p, voluntarios: conMarcas(p.voluntarios, new Map(ids.map((id) => [id, nueva] as const))) })
 
     enVueloRef.current += 1
     const { error: err } = await createClient().rpc('ninos_voluntarios_marcar', {
@@ -172,7 +241,7 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
 
     if (err) {
       const deshacer = new Map([...previos].filter(([id]) => duenoRef.current.get(id) === version))
-      setPlanilla((p) => p && { ...p, voluntarios: aplicarCambios(p.voluntarios, deshacer) })
+      setPlanilla((p) => p && { ...p, voluntarios: conMarcas(p.voluntarios, deshacer) })
       toast.error(mensajeErrorMarcar(err))
       return
     }
@@ -251,8 +320,28 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
     'Marca quién sirvió en cada servicio.'
   )
 
+  function limpiarFiltros() {
+    setMetrica(null)
+    setSalonFiltro(null)
+    setBusqueda('')
+  }
+
   function lista() {
-    if (grupos.length === 0) {
+    if (visibles.length === 0) {
+      if (grupos.length > 0 && !busqueda.trim()) {
+        return (
+          <EstadoVacioSistema
+            icono={UsersRound}
+            titulo="Nadie con este filtro"
+            subtitulo="Quita el filtro para ver toda la planilla."
+            accion={
+              <BotonSistema type="button" variante="outline" tamaño="sm" onClick={limpiarFiltros}>
+                Limpiar todo
+              </BotonSistema>
+            }
+          />
+        )
+      }
       return busqueda.trim() ? (
         <EstadoVacioSistema
           icono={UsersRound}
@@ -271,16 +360,28 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
         />
       )
     }
-    return grupos.map((g) => {
+    return visibles.map((g) => {
       const id = `voluntarios-salon-${g.id || 'mesa'}`
       const pendientes = g.pendientes.length
+      const falta = faltan.get(g.id) ?? 0
       return (
         <section key={g.id} aria-labelledby={id}>
           <BandaSeccion
             id={id}
             titulo={g.nombre}
             cuenta={`${g.marcados}/${g.filas.length}`}
-            pista={<span className="sr-only">marcados</span>}
+            pista={
+              <>
+                <span className="sr-only">marcados</span>
+                {falta > 0 && (
+                  <PuntoEstado
+                    tono="warning"
+                    etiqueta={`Faltan voluntarios · ${textoFaltan(falta)}`}
+                    className="font-semibold text-warning-text"
+                  />
+                )}
+              </>
+            }
             accion={
               editable && pendientes > 0 && confirmando !== g.id ? (
                 <button type="button" onClick={() => setConfirmando(g.id)} className={CLASE_ACCION_TEXTO}>
@@ -303,7 +404,7 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
             </div>
           )}
           <ul aria-label={`Voluntarios de ${g.nombre}`}>
-            {g.filas.map((f) => (
+            {g.visibles.map((f) => (
               <FilaVoluntarioItem key={f.servicio_id} fila={f} editable={editable} onMarcar={onMarcar} onAbrir={(x) => setAbiertoId(x.servicio_id)} />
             ))}
           </ul>
@@ -348,6 +449,27 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
       {planilla && (
         <div className="min-w-0 space-y-3">
           {!editable && <AvisoFormulario>Esta planilla es de solo lectura. Solo se puede marcar hoy o hasta 14 días atrás.</AvisoFormulario>}
+          {grupos.length > 0 && (
+            <MetricasAtencion
+              etiqueta="Qué necesita atención"
+              onAlternar={(id) => setMetrica((m) => (m === id ? null : (id as MetricaPlanilla)))}
+              metricas={METRICAS.map((m) => ({ ...m, valor: enAlcance.valores[m.id], total: enAlcance.total, activa: metrica === m.id }))}
+            />
+          )}
+          {grupos.length > 1 && (
+            <GrupoPastillas etiqueta="Salón">
+              <PastillaFiltro etiqueta="Todos" activa={salonId === null} onClick={() => setSalonFiltro(null)} />
+              {grupos.map((g) => (
+                <PastillaFiltro
+                  key={g.id}
+                  etiqueta={g.nombre}
+                  tono={(faltan.get(g.id) ?? 0) > 0 ? 'warning' : undefined}
+                  activa={salonId === g.id}
+                  onClick={() => setSalonFiltro(g.id)}
+                />
+              ))}
+            </GrupoPastillas>
+          )}
           <div className="md:w-72">
             <InputSistema
               id="voluntarios-buscar"
@@ -360,7 +482,7 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Pr
             />
           </div>
           <TablaPlanificacion className="-mx-4 sm:-mx-6 md:mx-0">{lista()}</TablaPlanificacion>
-          {editable && grupos.length > 0 && (
+          {editable && visibles.length > 0 && (
             <PieRegion>
               <span>Se guarda al tocar. El círculo es Llegó; toca otra vez la marca activa para quitarla.</span>
             </PieRegion>

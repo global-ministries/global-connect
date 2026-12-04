@@ -265,6 +265,93 @@ describe('VoluntariosClient', () => {
     expect(replace).toHaveBeenLastCalledWith('/ninos/voluntarios?turno=t9&fecha=2026-09-27')
   })
 
+  it('shows the hour of each mark and sets it when marking', async () => {
+    responder(
+      planilla({
+        voluntarios: voluntarios.map((v) =>
+          v.servicio_id === 'v2' ? { ...v, marcado_at: '2026-10-04T12:35:00+00:00' } : v.servicio_id === 'v6' ? { ...v, marcado_at: '2026-10-04T11:50:00+00:00' } : v,
+        ),
+      }),
+    )
+    renderVoluntarios()
+    await cargado()
+    expect(filaDe('v2')).toHaveTextContent('Llegó 08:35')
+    expect(filaDe('v6')).toHaveTextContent('Avisó · 07:50')
+    fireEvent.click(marca('v1', 'Llegó: Ana Prueba'))
+    expect(filaDe('v1')).toHaveTextContent(/Llegó \d\d:\d\d/)
+  })
+
+  it('says «Faltan voluntarios · falta N» per salón with the salón rule, and updates it when someone arrives', async () => {
+    responder(
+      planilla({
+        salones: [
+          // 14 children, at most 6 per volunteer, minimum 2 → 3 needed; 2 arrived (one of another equipo).
+          { id: 's1', nombre: 'Maternal', ninos_adentro: 14, ninos_por_voluntario: 6, min_voluntarios: 2, voluntarios_llegaron: 2 },
+          { id: 's2', nombre: 'Preescolar I', ninos_adentro: 9, ninos_por_voluntario: null, min_voluntarios: 0, voluntarios_llegaron: 0 },
+        ],
+      }),
+    )
+    renderVoluntarios()
+    await cargado()
+    expect(grupo('Maternal')).toHaveTextContent('Faltan voluntarios · falta 1')
+    expect(grupo('Preescolar I')).not.toHaveTextContent('Faltan voluntarios')
+    fireEvent.click(marca('v1', 'Llegó: Ana Prueba'))
+    expect(grupo('Maternal')).not.toHaveTextContent('Faltan voluntarios')
+  })
+
+  it('the metric cards filter the rows (Llegaron · Avisaron · Faltaron · Sin marcar); a second press clears it', async () => {
+    renderVoluntarios()
+    await cargado()
+    const metricas = screen.getByRole('group', { name: 'Qué necesita atención' })
+    const llegaron = within(metricas).getByRole('button', { name: /Llegaron/ })
+    expect(llegaron).toHaveTextContent('1')
+    expect(within(metricas).getByRole('button', { name: /Sin marcar/ })).toHaveTextContent('2')
+    fireEvent.click(llegaron)
+    expect(llegaron).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('voluntario-v2')).toBeInTheDocument()
+    expect(screen.queryByTestId('voluntario-v1')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('voluntario-v6')).not.toBeInTheDocument()
+    // The group count is still the whole group.
+    expect(grupo('Maternal')).toHaveTextContent('1/2')
+    fireEvent.click(within(metricas).getByRole('button', { name: /Faltaron/ }))
+    expect(screen.getByText('Nadie con este filtro')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar todo' }))
+    expect(screen.getByTestId('voluntario-v1')).toBeInTheDocument()
+    fireEvent.click(within(metricas).getByRole('button', { name: /Sin marcar/ }))
+    expect(screen.getByTestId('voluntario-v1')).toBeInTheDocument()
+    expect(screen.getByTestId('voluntario-v3')).toBeInTheDocument()
+    expect(screen.queryByTestId('voluntario-v2')).not.toBeInTheDocument()
+    fireEvent.click(within(metricas).getByRole('button', { name: /Sin marcar/ }))
+    expect(screen.getByTestId('voluntario-v2')).toBeInTheDocument()
+  })
+
+  it('filters by salón', async () => {
+    renderVoluntarios()
+    await cargado()
+    const salon = screen.getByRole('group', { name: 'Salón' })
+    fireEvent.click(within(salon).getByRole('button', { name: 'Preescolar I' }))
+    expect(within(salon).getByRole('button', { name: 'Preescolar I' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('voluntario-v6')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Maternal' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Qué necesita atención' })).getByRole('button', { name: /Avisaron/ })).toHaveTextContent('1')
+    fireEvent.click(within(salon).getByRole('button', { name: 'Todos' }))
+    expect(grupo('Maternal')).toBeInTheDocument()
+  })
+
+  it('lists who is pending first inside each salón, and a mark does not reorder the rows', async () => {
+    responder(
+      planilla({
+        voluntarios: voluntarios.map((v) => (v.servicio_id === 'v1' ? { ...v, estado: 'presente' } : v.servicio_id === 'v2' ? { ...v, estado: null } : v)),
+      }),
+    )
+    renderVoluntarios()
+    await cargado()
+    const ids = () => within(grupo('Maternal')).getAllByTestId(/^voluntario-/).map((e) => e.dataset.testid)
+    expect(ids()).toEqual(['voluntario-v2', 'voluntario-v1'])
+    fireEvent.click(marca('v2', 'Llegó: Luis Prueba'))
+    expect(ids()).toEqual(['voluntario-v2', 'voluntario-v1'])
+  })
+
   it('refreshes when the window regains focus', async () => {
     renderVoluntarios()
     await cargado()
