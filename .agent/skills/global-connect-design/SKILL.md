@@ -144,7 +144,10 @@ Key APIs:
 - `BotonSistema`: `variante` `primario | secundario | outline | ghost | peligro`;
   `tamaño` `sm | md | lg` (36/44/48px); `cargando`; `icono`; `asChild` with one
   `Link`; `soloIcono` + `aria-label`.
-- `PanelLateralSistema`: `abierto`, `onAbiertoChange`, `titulo`, `tamaño` `md | lg`, `pie`.
+- `PanelLateralSistema`: `abierto`, `onAbiertoChange`, `titulo`, `descripcion`,
+  `tamaño` `xl | md | lg` (default `xl` = `max(640px, 50vw)`, at least half the
+  screen; `md` 480px and `lg` 640px only when a narrow panel is explicitly
+  asked for), `pie`. `DetalleResponsivo` takes the same sizes as `ancho`.
   Submit buttons in `pie` use `type="submit" form={id}`.
 - Forms: sections are `TarjetaSistema` inside `SeccionesSistema`, fields in
   `CamposSistema`, actions in `PieAccionesSistema`.

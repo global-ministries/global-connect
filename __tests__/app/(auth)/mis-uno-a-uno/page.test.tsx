@@ -42,10 +42,14 @@ jest.mock('@/components/ui/sistema-diseno', () => ({
     </div>
   ),
 }))
-// The Supervisión content belongs to its own unit; here only what the page hands it.
+// The Supervisión content belongs to its own unit; here only what the page hands it
+// (T13k S13.27: the page tabs too, for the toolbar row they share with the selector).
 jest.mock('@/components/uno-a-uno/supervision-uno-a-uno', () => ({
-  SupervisionUnoAUno: ({ lideres, recientes }: { lideres: unknown[]; recientes: unknown[] }) => (
-    <p>{`Supervisión: ${lideres.length} líderes, ${recientes.length} recientes`}</p>
+  SupervisionUnoAUno: ({ lideres, recientes, pestanas }: { lideres: unknown[]; recientes: unknown[]; pestanas?: ReactNode }) => (
+    <section aria-label="Contenido de Supervisión">
+      {pestanas}
+      <p>{`Supervisión: ${lideres.length} líderes, ${recientes.length} recientes`}</p>
+    </section>
   ),
 }))
 
@@ -151,6 +155,10 @@ describe('MisUnoAUnoPage — Supervisión (S7.2, S7.4)', () => {
     await renderPage({ vista: 'supervision' })
     expect(screen.getByRole('link', { name: 'Supervisión' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('Supervisión: 1 líderes, 0 recientes')).toBeInTheDocument()
+    // T13k S13.27: the tabs go to the supervision view, which puts them in one row with its selector.
+    const contenido = screen.getByRole('region', { name: 'Contenido de Supervisión' })
+    expect(within(contenido).getByRole('navigation', { name: 'Vistas de Mis 1 a 1' })).toBeInTheDocument()
+    expect(screen.getAllByRole('navigation', { name: 'Vistas de Mis 1 a 1' })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Agendar 1 a 1' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Indicadores de tu primera línea' })).not.toBeInTheDocument()
   })
@@ -196,6 +204,8 @@ describe('MisUnoAUnoPage — Supervisión (S7.2, S7.4)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'No pudimos cargar la supervisión. Recarga la página para intentarlo de nuevo.',
     )
+    // The tabs stay, so «Mis 1 a 1» is one click away.
+    expect(screen.getByRole('link', { name: 'Mis 1 a 1' })).toHaveAttribute('href', '/mis-uno-a-uno')
   })
 })
 

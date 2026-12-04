@@ -111,7 +111,11 @@ function resumenCadena(lideres: readonly LiderSupervisado[]): ReactNode {
   )
 }
 
-async function cargarSupervision(supabase: Cliente): Promise<{ resumen?: ReactNode; contenido: ReactElement }> {
+/** The tabs go inside the supervision view, which puts them in one row with its selector (T13k, S13.27). */
+async function cargarSupervision(
+  supabase: Cliente,
+  pestanas: ReactNode,
+): Promise<{ resumen?: ReactNode; contenido: ReactElement }> {
   const [lideres, recientes] = await Promise.all([
     supabase.rpc('uno_a_uno_supervision_lideres', { p_dias: DIAS_SUPERVISION_LIDERES }),
     supabase.rpc('uno_a_uno_supervision', { p_desde: desdeHaceDias(DIAS_SUPERVISION_RECIENTES) }),
@@ -119,13 +123,20 @@ async function cargarSupervision(supabase: Cliente): Promise<{ resumen?: ReactNo
 
   if (lideres.error || recientes.error) {
     return {
-      contenido: <ErrorDeCarga mensaje="No pudimos cargar la supervisión. Recarga la página para intentarlo de nuevo." />,
+      contenido: (
+        <>
+          {pestanas}
+          <ErrorDeCarga mensaje="No pudimos cargar la supervisión. Recarga la página para intentarlo de nuevo." />
+        </>
+      ),
     }
   }
   const filas = parsearLideresSupervision(lideres.data ?? [])
   return {
     resumen: resumenCadena(filas),
-    contenido: <SupervisionUnoAUno lideres={filas} recientes={parsearSupervision(recientes.data ?? [])} />,
+    contenido: (
+      <SupervisionUnoAUno lideres={filas} recientes={parsearSupervision(recientes.data ?? [])} pestanas={pestanas} />
+    ),
   }
 }
 
@@ -137,11 +148,10 @@ export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPagePro
   const pestanas = acceso.supervisa ? <PestanasUnoAUno vista={vista} /> : null
 
   if (vista === 'supervision') {
-    const { resumen, contenido } = await cargarSupervision(supabase)
+    const { resumen, contenido } = await cargarSupervision(supabase, pestanas)
     return (
       <PaginaSistema titulo={TITULO}>
         <Heroe resumen={resumen} />
-        {pestanas}
         {contenido}
       </PaginaSistema>
     )

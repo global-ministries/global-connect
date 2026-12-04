@@ -18,9 +18,16 @@ const ESTADO_UNO_A_UNO: Record<EstadoUnoAUno, { etiqueta: string; tono: TonoEsta
   cancelado: { etiqueta: 'Cancelado', tono: 'muted' },
 }
 
-export function EstadoUnoAUnoPunto({ estado }: { estado: EstadoUnoAUno }): ReactElement {
+export function EstadoUnoAUnoPunto({
+  estado,
+  ocultarEtiquetaEnMovil,
+}: {
+  estado: EstadoUnoAUno
+  /** Phone inset rows (mobile.md): the label hides below md and stays for screen readers. */
+  ocultarEtiquetaEnMovil?: boolean
+}): ReactElement {
   const { etiqueta, tono } = ESTADO_UNO_A_UNO[estado]
-  return <PuntoEstado tono={tono} etiqueta={etiqueta} />
+  return <PuntoEstado tono={tono} etiqueta={etiqueta} ocultarEtiquetaEnMovil={ocultarEtiquetaEnMovil} />
 }
 
 /** «1 acuerdo», «3 acuerdos»; the same for any noun with a regular plural. */
