@@ -70,6 +70,9 @@ const migratedToDesignSystem = [
   'app/(auth)/ninos/salon/**',
   'components/ninos/salon-client.tsx',
   'components/ninos/salon/**',
+  // Niños › En vivo (T5c), same style.
+  'app/(auth)/ninos/en-vivo/**',
+  'components/ninos/en-vivo/**',
   // Talleres: the public reservation (T5b of odd/tasks/talleres-reserva-publica.md) and,
   // since T9, every internal screen and component (Reserva and Compartir were v2 from the start).
   'app/talleres/reservar/**',

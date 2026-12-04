@@ -5,7 +5,8 @@ import type { PlatformSession } from '@/lib/platform/session/types'
 
 /**
  * Mobile header title on the Niños check-in admin pages (odd/tasks/ninos-checkin-pco.md,
- * T3b): /ninos/etiquetas shows «Etiquetas», next to Eventos and Salones de check-in.
+ * T3b, T5c): /ninos/etiquetas shows «Etiquetas» and /ninos/en-vivo «En vivo», next to Eventos and
+ * Salones de check-in.
  */
 
 let currentPathname = '/dashboard'
@@ -43,6 +44,7 @@ describe('HeaderMovil title on the Niños check-in admin pages', () => {
     ['/ninos/eventos', 'Eventos'],
     ['/ninos/salones', 'Salones de check-in'],
     ['/ninos/etiquetas', 'Etiquetas'],
+    ['/ninos/en-vivo', 'En vivo'],
   ])('%s shows "%s"', (ruta, titulo) => {
     currentPathname = ruta
     render(<HeaderMovil />)
