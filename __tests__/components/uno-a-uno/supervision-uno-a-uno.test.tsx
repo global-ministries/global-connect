@@ -10,6 +10,10 @@
  *
  * The table and the phone list are both rendered (jsdom applies no
  * breakpoints), so assertions are scoped to one of them.
+ *
+ * T13k (S13.27, S13.28): the selector «Líderes · 1 a 1 recientes» sits in the
+ * row of the page tabs; each recent 1:1 is a compact row that expands in
+ * place to show everything the chain may read.
  */
 
 import { render, screen, within } from '@testing-library/react'
@@ -21,6 +25,7 @@ jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
   leerPanelLider: jest.fn(() => Promise.resolve({ ok: true, panel: null })),
 }))
 
+import { PestanasUnoAUno } from '@/components/uno-a-uno/pestanas-uno-a-uno'
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
 import type { LiderSupervisado, UbicacionLider, UnoAUnoSupervisado } from '@/lib/uno-a-uno/vista'
 
@@ -110,24 +115,58 @@ function renderLideres(lideres: readonly LiderSupervisado[] = LIDERES): void {
   render(<SupervisionUnoAUno lideres={lideres} recientes={[]} />)
 }
 
+const selector = () => screen.getByRole('group', { name: 'Supervisión' })
+
 async function abrirRecientes(): Promise<void> {
-  await userEvent.click(screen.getByRole('tab', { name: '1 a 1 recientes' }))
+  await userEvent.click(within(selector()).getByRole('button', { name: '1 a 1 recientes' }))
 }
 
-describe('SupervisionUnoAUno — sub-tabs (S8.5)', () => {
+describe('SupervisionUnoAUno — sub-views (S8.5)', () => {
   it('opens on "Líderes" and switches to "1 a 1 recientes" and back', async () => {
     render(<SupervisionUnoAUno lideres={LIDERES} recientes={[supervisado({})]} />)
-    expect(screen.getByRole('tab', { name: 'Líderes' })).toHaveAttribute('aria-selected', 'true')
+    const lideresBoton = within(selector()).getByRole('button', { name: 'Líderes' })
+    const recientesBoton = within(selector()).getByRole('button', { name: '1 a 1 recientes' })
+    expect(lideresBoton).toHaveAttribute('aria-pressed', 'true')
+    expect(recientesBoton).toHaveAttribute('aria-pressed', 'false')
     expect(tablaLideres()).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: '1 a 1 recientes' })).not.toBeInTheDocument()
 
     await abrirRecientes()
-    expect(screen.getByRole('tab', { name: '1 a 1 recientes' })).toHaveAttribute('aria-selected', 'true')
+    expect(recientesBoton).toHaveAttribute('aria-pressed', 'true')
+    expect(lideresBoton).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('table', { name: '1 a 1 recientes' })).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'Líderes' })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Líderes' }))
+    await userEvent.click(lideresBoton)
     expect(tablaLideres()).toBeInTheDocument()
+  })
+})
+
+describe('SupervisionUnoAUno — the selector in the row of the page tabs (S13.27)', () => {
+  it('renders the page tabs and the selector side by side in one wrapping toolbar row', () => {
+    render(<SupervisionUnoAUno lideres={LIDERES} recientes={[]} pestanas={<PestanasUnoAUno vista="supervision" />} />)
+    const navegacion = screen.getByRole('navigation', { name: 'Vistas de Mis 1 a 1' })
+    // The page tabs stay a navigation of links; the selector stays a group of pressed buttons, not tabs.
+    expect(within(navegacion).getByRole('link', { name: 'Supervisión' })).toHaveAttribute('aria-current', 'page')
+    expect(within(selector()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Líderes', '1 a 1 recientes'])
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+
+    const fila = navegacion.parentElement as HTMLElement
+    expect(selector().parentElement).toBe(fila)
+    expect(fila).toHaveClass('flex', 'flex-wrap', 'items-center')
+    // Tabs first, then the selector, and the list below the row.
+    expect(Array.from(fila.children)).toEqual([navegacion, selector()])
+    expect(fila.compareDocumentPosition(tablaLideres()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(fila.contains(tablaLideres())).toBe(false)
+  })
+
+  it('still switches the views from that row', async () => {
+    render(
+      <SupervisionUnoAUno lideres={LIDERES} recientes={[supervisado({})]} pestanas={<PestanasUnoAUno vista="supervision" />} />,
+    )
+    await abrirRecientes()
+    expect(screen.getByRole('table', { name: '1 a 1 recientes' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Vistas de Mis 1 a 1' })).toBeInTheDocument()
   })
 })
 
@@ -426,42 +465,112 @@ describe('SupervisionUnoAUno — 1 a 1 recientes (S8.5, S7.2)', () => {
     supervisado({ id: 's-3', estado: 'cancelado', motivoCancelacion: 'Viaje', lideres: [{ id: 'l-2', nombre: 'Pedro', apellido: 'Ruiz' }] }),
   ]
   const tablaRecientes = () => screen.getByRole('table', { name: '1 a 1 recientes' })
-  const titulosEnTabla = () => filasDe(tablaRecientes()).map((fila) => within(fila).getAllByRole('cell')[0].textContent)
+  /** The 1:1 rows of the table, without the rows an expanded 1:1 adds under itself. */
+  const filasRecientes = () => filasDe(tablaRecientes()).filter((fila) => within(fila).queryByRole('button') !== null)
+  const titulosEnTabla = () => filasRecientes().map((fila) => within(fila).getAllByRole('cell')[0].textContent)
+  const listaRecientes = () => screen.getByRole('list', { name: '1 a 1 recientes en lista' })
+  const itemsLista = () =>
+    within(listaRecientes())
+      .getAllByRole('listitem')
+      .filter((item) => item.parentElement === listaRecientes())
+  const disclosure = (contenedor: HTMLElement, titulo = 'Ana Pérez → Luis Gómez y María Gómez') =>
+    within(contenedor).getByRole('button', { name: titulo })
+  const controlado = (boton: HTMLElement) => document.getElementById(boton.getAttribute('aria-controls') ?? '')
 
   async function renderRecientes(recientes: readonly UnoAUnoSupervisado[] = RECIENTES): Promise<void> {
     render(<SupervisionUnoAUno lideres={LIDERES} recientes={recientes} />)
     await abrirRecientes()
   }
 
-  it('shows who with whom, date, estado, place, resumen and celebración in the table', async () => {
+  it('shows each 1:1 as a compact row: who with whom, date, estado, place and acuerdos, nothing written', async () => {
     await renderRecientes()
     const encabezados = within(tablaRecientes()).getAllByRole('columnheader').map((th) => th.textContent)
-    expect(encabezados).toEqual(['1 a 1', 'Fecha', 'Estado', 'Lugar', 'Detalle'])
-    const fila = within(filasDe(tablaRecientes())[0])
+    expect(encabezados).toEqual(['1 a 1', 'Fecha', 'Estado', 'Lugar', 'Acuerdos'])
+    const fila = within(filasRecientes()[0])
     expect(fila.getByText('Ana Pérez → Luis Gómez y María Gómez')).toBeInTheDocument()
     expect(fila.getByText('martes 20 de octubre de 2026, 15:30')).toBeInTheDocument()
     expect(fila.getByText('Realizado')).toBeInTheDocument()
     expect(fila.getByText('Café Centro')).toBeInTheDocument()
-    expect(fila.getByText('Hablamos de su familia.')).toBeInTheDocument()
-    expect(fila.getByText('Se bautizó')).toBeInTheDocument()
+    expect(screen.queryByText('Hablamos de su familia.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Se bautizó')).not.toBeInTheDocument()
+    expect(screen.queryByText('Motivo: Viaje')).not.toBeInTheDocument()
+    expect(filasDe(tablaRecientes())).toHaveLength(3)
   })
 
-  it('shows the motivo of a cancelled 1:1 and the estado of a scheduled one', async () => {
+  it('expands a row in place with resumen and celebración, and collapses it again', async () => {
     await renderRecientes()
-    const [, agendado, cancelado] = filasDe(tablaRecientes())
+    const boton = disclosure(filasRecientes()[0])
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(boton).toHaveAttribute('aria-controls')
+    expect(controlado(boton)).toBeNull()
+
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    const detalle = controlado(boton) as HTMLElement
+    expect(detalle).not.toBeNull()
+    // In place: the detail is the row right under it, not a dialog.
+    expect(filasRecientes()[0].nextElementSibling).toBe(detalle.closest('tr'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(detalle).getByText('Hablamos de su familia.')).toBeInTheDocument()
+    expect(within(detalle).getByText('Celebración')).toBeInTheDocument()
+    expect(within(detalle).getByText('Se bautizó')).toBeInTheDocument()
+
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(controlado(boton)).toBeNull()
+    expect(screen.queryByText('Hablamos de su familia.')).not.toBeInTheDocument()
+  })
+
+  it('toggles a row with the keyboard (Enter and Space) and keeps several rows open', async () => {
+    await renderRecientes()
+    const [primera, , cancelada] = filasRecientes()
+    const boton = disclosure(primera)
+    boton.focus()
+    expect(boton).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+
+    const otro = disclosure(cancelada, 'Pedro Ruiz → Luis Gómez y María Gómez')
+    otro.focus()
+    await userEvent.keyboard(' ')
+    expect(otro).toHaveAttribute('aria-expanded', 'true')
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(controlado(otro) as HTMLElement).getByText('Motivo: Viaje')).toBeInTheDocument()
+    expect(within(controlado(boton) as HTMLElement).getByText('Hablamos de su familia.')).toBeInTheDocument()
+
+    boton.focus()
+    await userEvent.keyboard(' ')
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(otro).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('shows the motivo of a cancelled 1:1 once expanded and the estado of a scheduled one', async () => {
+    await renderRecientes()
+    const [, agendado, cancelado] = filasRecientes()
     expect(within(agendado).getByText('Agendado')).toBeInTheDocument()
     expect(within(cancelado).getByText('Cancelado')).toBeInTheDocument()
-    expect(within(cancelado).getByText('Motivo: Viaje')).toBeInTheDocument()
+    await userEvent.click(disclosure(cancelado, 'Pedro Ruiz → Luis Gómez y María Gómez'))
+    expect(within(tablaRecientes()).getByText('Motivo: Viaje')).toBeInTheDocument()
   })
 
-  it('lists the same 1:1s on phones', async () => {
+  it('lists the same compact 1:1s on phones, with the same disclosure', async () => {
     await renderRecientes()
-    const lista = within(screen.getByRole('list', { name: '1 a 1 recientes en lista' }))
-    expect(lista.getAllByRole('listitem')).toHaveLength(3)
-    const primero = within(lista.getAllByRole('listitem')[0])
-    expect(primero.getByText('Ana Pérez → Luis Gómez y María Gómez')).toBeInTheDocument()
-    expect(primero.getByText('Café Centro')).toBeInTheDocument()
-    expect(primero.getByText('Se bautizó')).toBeInTheDocument()
+    expect(itemsLista()).toHaveLength(3)
+    const primero = itemsLista()[0]
+    expect(within(primero).getByText('Ana Pérez → Luis Gómez y María Gómez')).toBeInTheDocument()
+    expect(within(primero).getByText(/Café Centro/)).toBeInTheDocument()
+    expect(within(primero).queryByText('Se bautizó')).not.toBeInTheDocument()
+
+    const boton = disclosure(primero)
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    const detalle = controlado(boton) as HTMLElement
+    expect(primero.contains(detalle)).toBe(true)
+    expect(within(detalle).getByText('Se bautizó')).toBeInTheDocument()
+    expect(within(detalle).getByText('Hablamos de su familia.')).toBeInTheDocument()
+    // The table and the list each own their ids.
+    expect(boton.getAttribute('aria-controls')).not.toBe(disclosure(filasRecientes()[0]).getAttribute('aria-controls'))
   })
 
   it('filters by estado and counts "Mostrando X de N"', async () => {
@@ -476,6 +585,7 @@ describe('SupervisionUnoAUno — 1 a 1 recientes (S8.5, S7.2)', () => {
     ])
     await userEvent.selectOptions(selector, 'Cancelado')
     expect(titulosEnTabla()).toEqual(['Pedro Ruiz → Luis Gómez y María Gómez'])
+    expect(itemsLista()).toHaveLength(1)
     expect(mostrando()).toHaveTextContent('Mostrando 1 de 3')
   })
 
@@ -492,6 +602,10 @@ describe('SupervisionUnoAUno — 1 a 1 recientes (S8.5, S7.2)', () => {
     const conNota = { ...supervisado({ resumen: 'Bien' }), notaPrivada: 'Secreto pastoral' } as UnoAUnoSupervisado
     render(<SupervisionUnoAUno lideres={[lider({})]} recientes={[conNota]} />)
     await abrirRecientes()
+    expect(screen.queryByText('Secreto pastoral')).not.toBeInTheDocument()
+    // One open state per 1:1, so the table and the list expand together (only one shows at a width):
+    // the resumen shows in both, the note never.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Ana Pérez → Luis Gómez y María Gómez' })[0])
     expect(screen.getAllByText('Bien')).toHaveLength(2)
     expect(screen.queryByText('Secreto pastoral')).not.toBeInTheDocument()
     expect(screen.queryByText(/nota privada/i)).not.toBeInTheDocument()

@@ -463,7 +463,7 @@ describe('Supervisión — acuerdos of the recent 1:1s (S13.3)', () => {
 
   async function abrirRecientes(): Promise<void> {
     renderSupervision([lider({})], [CON_ACUERDOS, AGENDADO])
-    await userEvent.click(screen.getByRole('tab', { name: '1 a 1 recientes' }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Supervisión' })).getByRole('button', { name: '1 a 1 recientes' }))
   }
 
   it('shows the count of acuerdos in the row of each realizado, table and list', async () => {
@@ -475,11 +475,16 @@ describe('Supervisión — acuerdos of the recent 1:1s (S13.3)', () => {
     expect(within(lista.getAllByRole('listitem')[0]).getByText('3 acuerdos')).toBeInTheDocument()
   })
 
-  it('lists the acuerdos read-only in the detail of the 1:1, never with the private note', async () => {
+  it('lists the acuerdos read-only when the row expands in place (T13k S13.28), never with the private note', async () => {
     await abrirRecientes()
     const [fila] = filasDe(screen.getByRole('table', { name: '1 a 1 recientes' }))
-    await userEvent.click(within(fila).getByRole('button', { name: 'Rosaura Afonso → Yusmary Castillo' }))
-    const detalle = within(screen.getByRole('dialog', { name: 'Rosaura Afonso → Yusmary Castillo' }))
+    // Collapsed: neither the acuerdos nor what was written.
+    expect(screen.queryByText('Pasar la lista de cantantes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Revisamos la programación.')).not.toBeInTheDocument()
+    const boton = within(fila).getByRole('button', { name: 'Rosaura Afonso → Yusmary Castillo' })
+    await userEvent.click(boton)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const detalle = within(document.getElementById(boton.getAttribute('aria-controls') ?? '') as HTMLElement)
     expect(detalle.getByText('Revisamos la programación.')).toBeInTheDocument()
     expect(detalle.getByText('Su equipo creció.')).toBeInTheDocument()
     const acuerdos = within(detalle.getByRole('region', { name: 'Acuerdos · 3' }))
