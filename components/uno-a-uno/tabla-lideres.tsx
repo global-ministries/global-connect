@@ -12,7 +12,9 @@
  * Both keep the "Sin 1 a 1 en N días" mark and say "Nunca" without a last 1:1.
  * T13d-3: the mark follows the server's atrasado with the row's own days
  * (S13.16, S13.23), «Acuerdos pendientes» with a «n vencidos» tag (S13.7),
- * and every row opens the leader's panel.
+ * and every row opens the leader's panel. T13l (S13.29): a row is one fila (a
+ * person, or a couple in what they lead together), so one person can be in
+ * two rows; rows are keyed by fila.
  */
 
 import type { ReactElement } from 'react'
@@ -21,7 +23,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { BadgeSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
 import { cn } from '@/lib/utils'
 import { formatearFecha } from '@/lib/uno-a-uno/fecha'
-import { nombreDeLider } from '@/lib/uno-a-uno/supervision'
+import { filaDeLider, nombreDeLider } from '@/lib/uno-a-uno/supervision'
 import { DIAS_SUPERVISION_LIDERES, type LiderSupervisado } from '@/lib/uno-a-uno/vista'
 
 import { cantidadDe } from './supervision/acuerdos-solo-lectura'
@@ -153,7 +155,7 @@ export function TablaLideres({ lideres, orden, onOrdenar, onAbrir }: TablaLidere
         </thead>
         <tbody className="divide-y divide-border">
           {lideres.map((lider) => (
-            <tr key={lider.usuarioId} className="relative cursor-pointer hover:bg-accent/50">
+            <tr key={filaDeLider(lider)} className="relative cursor-pointer hover:bg-accent/50">
               <td className="px-4 py-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <BotonAbrir lider={lider} onAbrir={onAbrir} nombre={nombreDeLider(lider)} />
@@ -184,7 +186,7 @@ export function ListaLideres({ lideres, onAbrir }: { lideres: readonly LiderSupe
         {lideres.map((lider) => {
           const nombre = nombreDeLider(lider)
           return (
-            <li key={lider.usuarioId} aria-label={nombre} className="relative space-y-0.5 px-4 py-3">
+            <li key={filaDeLider(lider)} aria-label={nombre} className="relative space-y-0.5 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <BotonAbrir lider={lider} onAbrir={onAbrir} nombre={nombre} />
                 <MarcaSinUnoAUno lider={lider} />

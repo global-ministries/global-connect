@@ -24,11 +24,11 @@ jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
 import type { PanelLiderResult } from '@/app/(auth)/mis-uno-a-uno/actions'
 import { PanelLider } from '@/components/uno-a-uno/supervision/panel-lider'
 import type { PanelLiderDatos } from '@/lib/uno-a-uno/panel-lider'
-import type { LiderSupervisado } from '@/lib/uno-a-uno/vista'
+import type { LiderSupervisado, UnoAUnoSupervisado } from '@/lib/uno-a-uno/vista'
 
 const leerPanelLider = jest.requireMock('@/app/(auth)/mis-uno-a-uno/actions').leerPanelLider as jest.Mock<
   Promise<PanelLiderResult>,
-  [string]
+  [string, string?]
 >
 
 const ROSAURA: LiderSupervisado = {
@@ -335,5 +335,147 @@ describe('PanelLider — every open reads again, late answers dropped', () => {
     await deAna.responder({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' })
     expect(dialogo('Beto Dos').queryByRole('alert')).not.toBeInTheDocument()
     expect(dialogo('Beto Dos').getByText('Persona B')).toBeInTheDocument()
+  })
+})
+
+// T13l (S13.29): a row is one fila; the panel reads that fila, and another fila of the same person is another read.
+describe('PanelLider — the panel of one fila (T13l)', () => {
+  const JOSE = { id: 'u-jose', nombre: 'José', apellido: 'Giménez' }
+  const MARIA = { id: 'u-mar', nombre: 'Maria Laura', apellido: 'Navas' }
+  const PASTORES: LiderSupervisado = {
+    ...ROSAURA,
+    usuarioId: 'u-jose',
+    nombre: 'José',
+    apellido: 'Giménez',
+    pareja: [JOSE, MARIA],
+    rol: 'Pastor',
+    contextos: ['Pastor'],
+    filaId: 'u-jose+u-mar',
+  }
+  const DIRECTOR_GENERAL: LiderSupervisado = {
+    ...ROSAURA,
+    usuarioId: 'u-jose',
+    nombre: 'José',
+    apellido: 'Giménez',
+    pareja: [JOSE],
+    rol: 'Director general',
+    contextos: ['Director general: Matrimonios'],
+    filaId: 'u-jose',
+  }
+
+  function persona(apellido: string): PanelLiderDatos {
+    return {
+      ...DATOS,
+      acompana: [{ personas: [{ id: `p-${apellido}`, nombre: 'Persona', apellido }], contextos: [], ultimoRealizado: null, acuerdosPendientes: 0, acuerdosVencidos: 0 }],
+    }
+  }
+
+  function diferida(): { promesa: Promise<PanelLiderResult>; responder: (r: PanelLiderResult) => Promise<void> } {
+    let resolver: (r: PanelLiderResult) => void = () => {}
+    const promesa = new Promise<PanelLiderResult>((resolve) => (resolver = resolve))
+    return { promesa, responder: (r) => act(async () => resolver(r)) }
+  }
+
+  it('reads the panel of the fila it opens', async () => {
+    leerPanelLider.mockReturnValue(listo(DATOS))
+    panel(PASTORES)
+    expect(await dialogo('José Giménez y Maria Laura Navas').findByRole('list', { name: 'A quién acompaña' })).toBeInTheDocument()
+    expect(leerPanelLider.mock.calls).toEqual([['u-jose', 'u-jose+u-mar']])
+  })
+
+  it('another fila of the same person is another read, and the late answer of the first never shows', async () => {
+    const dePastores = diferida()
+    const delDirector = diferida()
+    leerPanelLider.mockImplementation((_id, filaId) => (filaId === 'u-jose+u-mar' ? dePastores.promesa : delDirector.promesa))
+    const { rerender } = render(<PanelLider lider={PASTORES} recientes={[]} abierto onAbiertoChange={jest.fn()} />)
+    rerender(<PanelLider lider={DIRECTOR_GENERAL} recientes={[]} abierto onAbiertoChange={jest.fn()} />)
+    expect(leerPanelLider.mock.calls).toEqual([
+      ['u-jose', 'u-jose+u-mar'],
+      ['u-jose', 'u-jose'],
+    ])
+    await dePastores.responder({ ok: true, panel: persona('Pastoral') })
+    expect(dialogo('José Giménez').queryByText('Persona Pastoral')).not.toBeInTheDocument()
+    await delDirector.responder({ ok: true, panel: persona('Etapa') })
+    expect(dialogo('José Giménez').getByText('Persona Etapa')).toBeInTheDocument()
+  })
+})
+
+// T13l B2: the panel of a fila lists exactly the 1:1s the server counts in it (uno_a_uno_ids),
+// never those of another fila of the same people.
+describe('PanelLider — the 1:1s of the fila only (T13l B2)', () => {
+  const JOSE = { id: 'u-jose', nombre: 'José', apellido: 'Giménez' }
+  const MARIA = { id: 'u-mar', nombre: 'Maria Laura', apellido: 'Navas' }
+  const PASTORES: LiderSupervisado = {
+    ...ROSAURA,
+    usuarioId: 'u-jose',
+    nombre: 'José',
+    apellido: 'Giménez',
+    pareja: [JOSE, MARIA],
+    rol: 'Pastor',
+    contextos: ['Pastor'],
+    acuerdosPendientes: 0,
+    acuerdosVencidos: 0,
+    filaId: 'u-jose+u-mar',
+  }
+  const BASE: UnoAUnoSupervisado = {
+    id: 'u-c1',
+    estado: 'realizado',
+    fechaHora: '2026-11-30T12:00:00Z',
+    lugar: null,
+    lideres: [JOSE, MARIA],
+    dirigidos: [{ id: 'p-rob', nombre: 'Roberto', apellido: 'Lima' }],
+    resumen: 'De los dos',
+    celebracion: null,
+    motivoCancelacion: null,
+    acuerdos: [],
+  }
+  // Maria Laura alone with someone of her own área: her own fila's 1:1, with an overdue acuerdo.
+  const DE_SU_AREA: UnoAUnoSupervisado = {
+    ...BASE,
+    id: 'u-c2',
+    lideres: [MARIA],
+    dirigidos: [{ id: 'p-hec', nombre: 'Héctor', apellido: 'Paz' }],
+    resumen: 'Solo de ella',
+    acuerdos: [{ texto: 'Plan del área', responsables: [], fechaLimite: '2026-11-01', estado: 'pendiente', vencido: true }],
+  }
+
+  it("lists only the 1:1s of the fila: no other fila's overdue acuerdo nor person", async () => {
+    leerPanelLider.mockReturnValue(listo({ ...DATOS, unoAUnoIds: ['u-c1'] }))
+    render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)
+    const dialogoPareja = dialogo('José Giménez y Maria Laura Navas')
+    expect(await dialogoPareja.findByRole('region', { name: 'Acuerdos vencidos · 0' })).toHaveTextContent('Ningún acuerdo vencido.')
+    expect(dialogoPareja.queryByRole('region', { name: 'Acuerdos vencidos · 1' })).not.toBeInTheDocument()
+    expect(dialogoPareja.getByRole('region', { name: '1 a 1 recientes' })).toHaveTextContent('Con Roberto Lima.')
+    expect(dialogoPareja.queryByText(/Héctor Paz/)).not.toBeInTheDocument()
+    expect(dialogoPareja.queryByText(/Solo de ella|Plan del área/)).not.toBeInTheDocument()
+  })
+
+  it('shows no empty block when the read fails: one error with «Reintentar», nothing listed', async () => {
+    leerPanelLider.mockReturnValue(Promise.resolve({ ok: false, error: 'unknown', message: 'No pudimos cargar los datos de este líder.' }))
+    render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)
+    const dialogoPareja = dialogo('José Giménez y Maria Laura Navas')
+    expect(await dialogoPareja.findByRole('alert')).toHaveTextContent('No pudimos cargar los datos de este líder.')
+    expect(dialogoPareja.getAllByRole('button', { name: 'Reintentar' })).toHaveLength(1)
+    expect(dialogoPareja.queryByRole('region', { name: /^Acuerdos vencidos/ })).not.toBeInTheDocument()
+    expect(dialogoPareja.queryByRole('region', { name: '1 a 1 recientes' })).not.toBeInTheDocument()
+    expect(dialogoPareja.queryByText(/Héctor Paz|Roberto Lima/)).not.toBeInTheDocument()
+  })
+
+  it('lists nothing when the server answered with no row for the fila', async () => {
+    leerPanelLider.mockReturnValue(listo(null))
+    render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)
+    const dialogoPareja = dialogo('José Giménez y Maria Laura Navas')
+    expect(await dialogoPareja.findByRole('region', { name: 'Acuerdos vencidos · 0' })).toHaveTextContent('Ningún acuerdo vencido.')
+    expect(dialogoPareja.getByRole('region', { name: '1 a 1 recientes' })).toHaveTextContent('Sin 1 a 1 en los últimos 90 días.')
+    expect(dialogoPareja.queryByText(/Héctor Paz|Roberto Lima|Plan del área/)).not.toBeInTheDocument()
+  })
+
+  it("lists none of them while the fila's 1:1s are loading", () => {
+    leerPanelLider.mockReturnValue(new Promise(() => {}))
+    render(<PanelLider lider={PASTORES} recientes={[BASE, DE_SU_AREA]} abierto onAbiertoChange={jest.fn()} />)
+    const dialogoPareja = dialogo('José Giménez y Maria Laura Navas')
+    expect(dialogoPareja.getByRole('region', { name: 'Acuerdos vencidos' })).toHaveAttribute('aria-busy', 'true')
+    expect(dialogoPareja.getByRole('region', { name: '1 a 1 recientes' })).toHaveAttribute('aria-busy', 'true')
+    expect(dialogoPareja.queryByText(/Héctor Paz|Roberto Lima/)).not.toBeInTheDocument()
   })
 })

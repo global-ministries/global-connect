@@ -432,8 +432,9 @@ SELECT pg_temp.assert_eq('Cat: signature, result, privileges (anon/authenticated
       || p.prosecdef::text || '/' || coalesce(array_to_string(p.proconfig, ';'), '-')
     FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'uno_a_uno_supervision_lider'$q$,
-  'p_lider uuid, p_dias integer DEFAULT 30 -> TABLE(lideres jsonb, personas jsonb, acuerdos_cumplidos integer, '
-  || 'acuerdos_vencian integer) : false/true/true/true/search_path=public');
+  -- T13l (20261204100000) appends p_fila and the column uno_a_uno_ids.
+  'p_lider uuid, p_dias integer DEFAULT 30, p_fila text DEFAULT NULL::text -> TABLE(lideres jsonb, personas jsonb, acuerdos_cumplidos integer, '
+  || 'acuerdos_vencian integer, uno_a_uno_ids uuid[]) : false/true/true/true/search_path=public');
 
 SELECT pg_temp.assert_eq('Cat: no PUBLIC execute', $q$
   SELECT count(*)::text
