@@ -41,6 +41,8 @@ export interface FilaVoluntario {
   sin_turno: boolean
   /** The current mark; null = "sin marcar". */
   estado: EstadoAsistencia | null
+  /** When the mark was stored (Niños planilla only, T5b2); null = no mark. */
+  marcado_at?: string | null
 }
 
 export interface AreaVoluntarios {

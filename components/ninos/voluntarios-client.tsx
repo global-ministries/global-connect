@@ -1,106 +1,130 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+/**
+ * Niños › Voluntarios — /ninos/voluntarios (odd/tasks/ninos-asistencia-voluntarios.md
+ * V3; redesigned in odd/tasks/ninos-checkin-pco.md T5b, S11, S7, L7–L9, L27,
+ * artboards design/ninos-checkin-pco/11 and 12).
+ *
+ * The planning frame of Eventos, Salones and Etiquetas: breadcrumbs «Niños /
+ * Voluntarios», the title with the summary line (llegaron · avisaron ·
+ * faltaron · sin marcar), the service picker, then one data region grouped by
+ * the salón of each volunteer for this service plus «Anfitriones / mesa», each
+ * group with «n/m» marcados and «Marcar el resto como Faltó». A row has
+ * «Avisó» · «Faltó» and the «Llegó» circle; its name opens the volunteer's
+ * panel with the salón (habitual or «Solo hoy»). Who came without being
+ * called is added from «Vino sin estar convocado» (header button, FAB on a
+ * phone). After 14 days the planilla is read-only: no marks, a plain notice.
+ *
+ * Data: ninos_voluntarios_planilla / ninos_voluntarios_marcar and
+ * ninos_voluntarios_salones / ninos_voluntario_salon_asignar; the server
+ * decides who may mark whom and the marking window.
+ *
+ * T5b2: each mark shows its hour («Llegó 09:05»), a salón band says
+ * «Faltan voluntarios · falta N» with the salón screen's rule, the metric
+ * cards (Sin marcar · Llegaron · Avisaron · Faltaron) and the salón pills
+ * filter the rows, and the rows pending at load come first in each band (a
+ * mark never reorders them until the next load).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Search, UserCheck } from 'lucide-react'
+import { Plus, Search, UsersRound } from 'lucide-react'
 
+import { AvisoFormulario } from '@/components/forms/aviso-formulario'
+import { EncabezadoEventos, MigasEventos, Num } from '@/components/ninos/eventos/partes'
+import { BandaSeccion, CLASE_ACCION_TEXTO, PieRegion, TablaPlanificacion } from '@/components/estudiantes/planificacion/region-datos'
+import { BotonFlotante } from '@/components/ui/BotonFlotante'
+import { DetalleResponsivo } from '@/components/ui/detalle-responsivo'
+import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
+import { MetricasAtencion, type MetricaAtencion } from '@/components/ui/metricas-atencion'
 import { GrupoPastillas, PastillaFiltro } from '@/components/ui/PastillasFiltro'
-import { BotonSistema, InputSistema, SkeletonSistema, TarjetaSistema, TituloSistema } from '@/components/ui/sistema-diseno'
+import { PuntoEstado } from '@/components/ui/punto-estado'
+import { BotonSistema, InputSistema, PaginaSistema, SkeletonSistema } from '@/components/ui/sistema-diseno'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
-import { cn } from '@/lib/utils'
 import type { Servicio } from '@/lib/platform/ninos/checkin'
 import {
-  agruparPorEquipo,
   ajustarFecha,
-  aplicarCambios,
   contarPlanilla,
-  filtrarPorEquipo,
-  filtrarPorNombre,
-  leerPlanilla,
   mensajeErrorMarcar,
   mensajeErrorPlanilla,
-  pendientesDeEquipo,
-  resumirEquipos,
-  separarPlanilla,
+  nombreCompleto,
   siguienteEstado,
-  TODOS_LOS_EQUIPOS,
   urlVoluntarios,
   type EstadoAsistencia,
   type FilaVoluntario,
-  type GrupoEquipo,
-  type Planilla,
   type TurnoVoluntarios,
 } from '@/lib/platform/ninos/voluntarios'
 import {
   asignarSalonVoluntario,
   cargarSalonesPlanilla,
+  textoFaltan,
   type AsignacionSalon,
   type SalonesPlanilla,
 } from '@/lib/platform/ninos/salon-voluntarios'
+import {
+  agruparPorSalon,
+  candidatosSinConvocar,
+  faltanVoluntarios,
+  filtrarGrupos,
+  leerPlanillaNinos,
+  llegaronPorSalon,
+  type GrupoSalon,
+  type MetricaPlanilla,
+  type PlanillaNinos,
+} from '@/lib/platform/ninos/voluntarios-salones'
 import { createClient } from '@/lib/supabase/client'
 
-import { EncabezadoNinos } from './encabezado-ninos'
-import { EstadoVacio } from './estado-vacio'
 import { SelectorServicio } from './selector-servicio'
 import { useRefrescoVisible } from './use-refresco'
-import { ContadoresVoluntarios } from './voluntarios-contadores'
-import { TarjetasEquiposVoluntarios } from './voluntarios-equipos'
 import { FilaVoluntarioItem } from './voluntarios-fila'
-import { FilaConSalon } from './voluntarios/salon-voluntario'
+import { SalonDelVoluntario } from './voluntarios/salon-voluntario'
+import { VinoSinConvocar } from './voluntarios/vino-sin-convocar'
 
 type Props = {
   turnos: TurnoVoluntarios[]
   servicio: Servicio
-  areaId: string | null
   /** Today in Caracas (YYYY-MM-DD): a service on another weekday moves the date to its last day. */
   hoy: string
 }
 
-function Desplegable({
-  titulo,
-  cantidad,
-  abierto,
-  onAlternar,
-  children,
-}: {
-  titulo: string
-  cantidad: number
-  abierto: boolean
-  onAlternar: () => void
-  children: ReactNode
-}) {
-  return (
-    <section className="space-y-2" aria-label={titulo}>
-      <button
-        type="button"
-        aria-expanded={abierto}
-        onClick={onAlternar}
-        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-border px-4 py-2 text-left text-sm font-medium text-foreground hover:bg-accent"
-      >
-        <span>
-          {titulo} ({cantidad})
-        </span>
-        <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', abierto && 'rotate-180')} aria-hidden />
-      </button>
-      {abierto && children}
-    </section>
-  )
+const palabra = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios)
+
+type Marca = Pick<FilaVoluntario, 'estado' | 'marcado_at'>
+
+/** The rows with the marks (estado and hour) of `marcas` applied. */
+const conMarcas = (filas: readonly FilaVoluntario[], marcas: ReadonlyMap<string, Marca>): FilaVoluntario[] =>
+  filas.map((f) => {
+    const m = marcas.get(f.servicio_id)
+    return m ? { ...f, ...m } : f
+  })
+
+/** What the last load said: rows pending then (they go first) and Llegó per salón (to correct the server count). */
+interface AlCargar {
+  readonly sinMarcar: ReadonlySet<string>
+  readonly llegaron: ReadonlyMap<string, number>
 }
 
-/** Marks who served in a Niños service (Presente / Avisó / Faltó), per equipo. */
-export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: areaInicial, hoy }: Props) {
+const METRICAS: readonly { readonly id: MetricaPlanilla; readonly etiqueta: string; readonly tono: MetricaAtencion['tono']; readonly pista: string }[] = [
+  { id: 'sin-marcar', etiqueta: 'Sin marcar', tono: 'muted', pista: 'convocados que aún no tienen marca' },
+  { id: 'llegaron', etiqueta: 'Llegaron', tono: 'success', pista: 'con la hora de llegada' },
+  { id: 'avisaron', etiqueta: 'Avisaron', tono: 'warning', pista: 'dijeron que no venían' },
+  { id: 'faltaron', etiqueta: 'Faltaron', tono: 'danger', pista: 'no vinieron ni avisaron' },
+]
+
+export function VoluntariosClient({ turnos, servicio: servicioInicial, hoy }: Props) {
   const router = useRouter()
   const toast = useNotificaciones()
   const [servicio, setServicio] = useState<Servicio>(servicioInicial)
-  const [planilla, setPlanilla] = useState<Planilla | null>(null)
+  const [planilla, setPlanilla] = useState<PlanillaNinos | null>(null)
+  const [alCargar, setAlCargar] = useState<AlCargar | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [areaElegida, setAreaElegida] = useState<string | null>(areaInicial)
-  const [equipoElegido, setEquipoElegido] = useState<string>(TODOS_LOS_EQUIPOS)
   const [busqueda, setBusqueda] = useState('')
-  // null = automatic: "Sin turno asignado" opens on its own when nobody is expected.
-  const [abiertos, setAbiertos] = useState<{ otros: boolean; sinTurno: boolean | null }>({ otros: false, sinTurno: null })
+  const [metrica, setMetrica] = useState<MetricaPlanilla | null>(null)
+  const [salonFiltro, setSalonFiltro] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState<string | null>(null)
-  // The salón of each volunteer (L27); null hides the selects, as before T2c.
+  // The volunteer whose panel is open, and the «Vino sin estar convocado» sheet.
+  const [abiertoId, setAbiertoId] = useState<string | null>(null)
+  const [hoja, setHoja] = useState(false)
+  // The salón of each volunteer (L27); null = everyone «Anfitriones / mesa», no select.
   const [salones, setSalones] = useState<SalonesPlanilla | null>(null)
   // «Solo hoy» ticked without a write yet: the next salón chosen is for this service.
   const [soloHoyMarcado, setSoloHoyMarcado] = useState<ReadonlySet<string>>(new Set())
@@ -138,7 +162,12 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: a
         return
       }
       setError(null)
-      setPlanilla(leerPlanilla(data))
+      const leida = leerPlanillaNinos(data)
+      setPlanilla(leida)
+      setAlCargar({
+        sinMarcar: new Set(leida.voluntarios.filter((f) => f.estado === null).map((f) => f.servicio_id)),
+        llegaron: llegaronPorSalon(leida.voluntarios, datosSalones),
+      })
     },
     [servicio],
   )
@@ -150,46 +179,54 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: a
   }, [cargar])
   useRefrescoVisible(() => void cargar(true))
 
-  const areas = useMemo(() => planilla?.areas ?? [], [planilla])
-  const areaId = areas.some((a) => a.id === areaElegida) ? areaElegida : (areas[0]?.id ?? null)
-  const filasArea = useMemo(() => (planilla?.voluntarios ?? []).filter((f) => f.area_id === areaId), [planilla, areaId])
-  const contadores = useMemo(() => contarPlanilla(filasArea), [filasArea])
-  const equipos = useMemo(() => resumirEquipos(filasArea), [filasArea])
-  // A card that left the roster (a refresh) falls back to every equipo.
-  const equipoId = equipos.some((e) => e.equipoId === equipoElegido) ? equipoElegido : TODOS_LOS_EQUIPOS
-  const filasEquipo = useMemo(() => filtrarPorEquipo(filasArea, equipoId), [filasArea, equipoId])
-  const buscando = busqueda.trim() !== ''
-  const { esperados, otros, sinTurno } = useMemo(() => separarPlanilla(filtrarPorNombre(filasEquipo, busqueda)), [filasEquipo, busqueda])
-  const grupos = useMemo(() => agruparPorEquipo(esperados), [esperados])
+  const filas = useMemo(() => planilla?.voluntarios ?? [], [planilla])
+  const contadores = useMemo(() => contarPlanilla(filas), [filas])
+  const grupos = useMemo(() => agruparPorSalon(filas, salones, alCargar?.sinMarcar), [filas, salones, alCargar])
+  // A salón filter left over from a group that is gone shows everything.
+  const salonId = grupos.some((g) => g.id === salonFiltro) ? salonFiltro : null
+  const visibles = useMemo(() => filtrarGrupos(grupos, { metrica, salonId, busqueda }), [grupos, metrica, salonId, busqueda])
+  // The metric cards count the rows of the salón filter, ignoring the metric and the search.
+  const enAlcance = useMemo(() => {
+    const filasAlcance = grupos.filter((g) => salonId === null || g.id === salonId).flatMap((g) => g.filas)
+    const c = contarPlanilla(filasAlcance)
+    const valores: Record<MetricaPlanilla, number> = { 'sin-marcar': c.sinMarcar, llegaron: c.presentes, avisaron: c.avisos, faltaron: c.faltas }
+    return { valores, total: filasAlcance.length }
+  }, [grupos, salonId])
+  // Volunteers each salón lacks: the server count, corrected by the marks and salón changes made since the load.
+  const faltan = useMemo(() => {
+    const ahora = llegaronPorSalon(filas, salones)
+    return new Map(
+      (planilla?.salones ?? []).map((s) => [
+        s.id,
+        faltanVoluntarios(s, s.voluntariosLlegaron - (alCargar?.llegaron.get(s.id) ?? 0) + (ahora.get(s.id) ?? 0)),
+      ]),
+    )
+  }, [planilla, filas, salones, alCargar])
+  const candidatos = useMemo(() => candidatosSinConvocar(filas), [filas])
   const editable = planilla?.editable === true
-  const sinTurnoAbierto = buscando || (abiertos.sinTurno ?? grupos.length === 0)
+  const abierto = filas.find((f) => f.servicio_id === abiertoId) ?? null
 
   function cambiarServicio(s: Servicio) {
     const ajustado = ajustarFecha(s, turnos, hoy)
     setServicio(ajustado)
     setPlanilla(null)
+    setAlCargar(null)
     setError(null)
     setConfirmando(null)
-    setEquipoElegido(TODOS_LOS_EQUIPOS)
     setSalones(null)
+    setSalonFiltro(null)
     setSoloHoyMarcado(new Set())
-    router.replace(urlVoluntarios(ajustado, areaId))
+    router.replace(urlVoluntarios(ajustado, null))
   }
 
-  function cambiarArea(id: string) {
-    setAreaElegida(id)
-    setEquipoElegido(TODOS_LOS_EQUIPOS)
-    setConfirmando(null)
-    router.replace(urlVoluntarios(servicio, id))
-  }
-
-  async function marcar(filas: readonly FilaVoluntario[], estado: EstadoAsistencia | null, soloSinMarcar = false) {
-    if (!servicio.turnoId || filas.length === 0) return
+  async function marcar(lista: readonly FilaVoluntario[], estado: EstadoAsistencia | null, soloSinMarcar = false) {
+    if (!servicio.turnoId || lista.length === 0) return
     const version = ++versionRef.current
-    const ids = filas.map((f) => f.servicio_id)
-    const previos = new Map(filas.map((f) => [f.servicio_id, f.estado] as const))
+    const ids = lista.map((f) => f.servicio_id)
+    const previos = new Map(lista.map((f) => [f.servicio_id, { estado: f.estado, marcado_at: f.marcado_at ?? null }] as const))
     for (const id of ids) duenoRef.current.set(id, version)
-    setPlanilla((p) => p && { ...p, voluntarios: aplicarCambios(p.voluntarios, new Map(ids.map((id) => [id, estado] as const))) })
+    const nueva: Marca = { estado, marcado_at: estado ? new Date().toISOString() : null }
+    setPlanilla((p) => p && { ...p, voluntarios: conMarcas(p.voluntarios, new Map(ids.map((id) => [id, nueva] as const))) })
 
     enVueloRef.current += 1
     const { error: err } = await createClient().rpc('ninos_voluntarios_marcar', {
@@ -204,7 +241,7 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: a
 
     if (err) {
       const deshacer = new Map([...previos].filter(([id]) => duenoRef.current.get(id) === version))
-      setPlanilla((p) => p && { ...p, voluntarios: aplicarCambios(p.voluntarios, deshacer) })
+      setPlanilla((p) => p && { ...p, voluntarios: conMarcas(p.voluntarios, deshacer) })
       toast.error(mensajeErrorMarcar(err))
       return
     }
@@ -212,11 +249,11 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: a
     if (soloSinMarcar) void cargar(true)
   }
 
-  function marcarResto(grupo: GrupoEquipo) {
-    const pendientes = new Set(pendientesDeEquipo(filasArea.filter((f) => f.equipo_id === grupo.equipoId)))
+  function marcarResto(grupo: GrupoSalon) {
+    const pendientes = new Set(grupo.pendientes)
     setConfirmando(null)
     void marcar(
-      filasArea.filter((f) => pendientes.has(f.servicio_id)),
+      filas.filter((f) => pendientes.has(f.servicio_id)),
       'ausente',
       true,
     )
@@ -267,39 +304,132 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: a
     if (!activo && a?.esDelDia) void asignarSalon(servicioId, a.habitualId, true)
   }
 
-  function filaVoluntario(f: FilaVoluntario, mostrarEquipo = false) {
-    const item = <FilaVoluntarioItem key={f.servicio_id} fila={f} editable={editable} mostrarEquipo={mostrarEquipo} onMarcar={onMarcar} />
-    if (!salones || salones.salones.length === 0) return item
-    const a = salones.porServicio.get(f.servicio_id)
-    return (
-      <FilaConSalon
-        key={f.servicio_id}
-        servicioId={f.servicio_id}
-        asignacion={a}
-        salones={salones.salones}
-        editableHoy={editable}
-        soloHoy={Boolean(a?.esDelDia) || soloHoyMarcado.has(f.servicio_id)}
-        onSoloHoy={(activo) => alternarSoloHoy(f.servicio_id, activo)}
-        onCambiar={(salonId, soloHoy) => void asignarSalon(f.servicio_id, salonId, soloHoy)}
-      >
-        {item}
-      </FilaConSalon>
-    )
+  /** «Vino sin estar convocado»: Llegó, in the chosen salón for this service only. */
+  function agregarSinConvocar(f: FilaVoluntario, salonId: string | null) {
+    if (salonId !== (salones?.porServicio.get(f.servicio_id)?.salonId ?? null)) void asignarSalon(f.servicio_id, salonId, true)
+    void marcar([f], 'presente')
+  }
+
+  const agregar = editable ? () => setHoja(true) : undefined
+  const resumen = planilla ? (
+    <>
+      <Num>{contadores.presentes}</Num> llegaron · <Num>{contadores.avisos}</Num> avisaron · <Num>{contadores.faltas}</Num> faltaron ·{' '}
+      <Num>{contadores.sinMarcar}</Num> sin marcar
+    </>
+  ) : (
+    'Marca quién sirvió en cada servicio.'
+  )
+
+  function limpiarFiltros() {
+    setMetrica(null)
+    setSalonFiltro(null)
+    setBusqueda('')
+  }
+
+  function lista() {
+    if (visibles.length === 0) {
+      if (grupos.length > 0 && !busqueda.trim()) {
+        return (
+          <EstadoVacioSistema
+            icono={UsersRound}
+            titulo="Nadie con este filtro"
+            subtitulo="Quita el filtro para ver toda la planilla."
+            accion={
+              <BotonSistema type="button" variante="outline" tamaño="sm" onClick={limpiarFiltros}>
+                Limpiar todo
+              </BotonSistema>
+            }
+          />
+        )
+      }
+      return busqueda.trim() ? (
+        <EstadoVacioSistema
+          icono={UsersRound}
+          titulo={`Nadie coincide con «${busqueda.trim()}»`}
+          subtitulo="Revisa el nombre o, si sirvió sin estar convocado, agrégalo con «Vino sin estar convocado»."
+        />
+      ) : (
+        <EstadoVacioSistema
+          icono={UsersRound}
+          titulo="No hay convocados en este servicio"
+          subtitulo={`${
+            filas.length > 0 && filas.every((f) => f.sin_turno)
+              ? 'Tus voluntarios todavía no tienen turno asignado, así que nadie cuenta como esperado.'
+              : 'A nadie le toca este servicio ese día.'
+          } La dirección o la coordinación de Atención al Voluntario asignan los turnos en Mi equipo. Si alguien sirvió, agrégalo con «Vino sin estar convocado».`}
+        />
+      )
+    }
+    return visibles.map((g) => {
+      const id = `voluntarios-salon-${g.id || 'mesa'}`
+      const pendientes = g.pendientes.length
+      const falta = faltan.get(g.id) ?? 0
+      return (
+        <section key={g.id} aria-labelledby={id}>
+          <BandaSeccion
+            id={id}
+            titulo={g.nombre}
+            cuenta={`${g.marcados}/${g.filas.length}`}
+            pista={
+              <>
+                <span className="sr-only">marcados</span>
+                {falta > 0 && (
+                  <PuntoEstado
+                    tono="warning"
+                    etiqueta={`Faltan voluntarios · ${textoFaltan(falta)}`}
+                    className="font-semibold text-warning-text"
+                  />
+                )}
+              </>
+            }
+            accion={
+              editable && pendientes > 0 && confirmando !== g.id ? (
+                <button type="button" onClick={() => setConfirmando(g.id)} className={CLASE_ACCION_TEXTO}>
+                  Marcar el resto como Faltó ({pendientes})
+                </button>
+              ) : undefined
+            }
+          />
+          {editable && pendientes > 0 && confirmando === g.id && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-border bg-danger/10 px-4 py-2.5 text-[13px] text-foreground md:px-3 md:py-2">
+              <span>
+                ¿Marcar a <span className="font-mono tabular-nums">{pendientes}</span> {palabra(pendientes, 'voluntario', 'voluntarios')} sin marca como Faltó?
+              </span>
+              <BotonSistema type="button" tamaño="sm" onClick={() => marcarResto(g)}>
+                Sí, marcar
+              </BotonSistema>
+              <BotonSistema type="button" tamaño="sm" variante="ghost" onClick={() => setConfirmando(null)}>
+                Cancelar
+              </BotonSistema>
+            </div>
+          )}
+          <ul aria-label={`Voluntarios de ${g.nombre}`}>
+            {g.visibles.map((f) => (
+              <FilaVoluntarioItem key={f.servicio_id} fila={f} editable={editable} onMarcar={onMarcar} onAbrir={(x) => setAbiertoId(x.servicio_id)} />
+            ))}
+          </ul>
+        </section>
+      )
+    })
   }
 
   return (
-    <>
-      <EncabezadoNinos titulo="Voluntarios" subtitulo="Marca quién sirvió en cada servicio: Presente, Avisó o Faltó." />
-
-      <div className="space-y-4 md:max-w-2xl">
-        <SelectorServicio idPrefijo="voluntarios" turnos={turnos} servicio={servicio} onCambiar={cambiarServicio} />
-        {areas.length > 1 && (
-          <GrupoPastillas etiqueta="Área">
-            {areas.map((a) => (
-              <PastillaFiltro key={a.id} etiqueta={a.nombre} activa={a.id === areaId} onClick={() => cambiarArea(a.id)} />
-            ))}
-          </GrupoPastillas>
-        )}
+    <PaginaSistema
+      breadcrumbs={<MigasEventos actual="Voluntarios" />}
+      acciones={
+        agregar ? (
+          <BotonSistema type="button" tamaño="sm" icono={Plus} aria-haspopup="dialog" onClick={agregar}>
+            Vino sin estar convocado
+          </BotonSistema>
+        ) : undefined
+      }
+      className="pb-28 md:pb-0"
+    >
+      <div className="grid min-w-0 gap-4 md:flex md:items-end md:justify-between">
+        <EncabezadoEventos titulo="Voluntarios" testId="resumen-voluntarios" resumen={resumen} />
+        <div className="md:w-[min(100%,420px)]">
+          <SelectorServicio idPrefijo="voluntarios" turnos={turnos} servicio={servicio} onCambiar={cambiarServicio} />
+        </div>
       </div>
 
       {error && (
@@ -309,136 +439,88 @@ export function VoluntariosClient({ turnos, servicio: servicioInicial, areaId: a
       )}
 
       {servicio.turnoId && !planilla && !error && (
-        <TarjetaSistema className="space-y-3 p-4">
+        <div className="space-y-2 rounded-md border border-border bg-card p-3">
           {[0, 1, 2, 3].map((i) => (
             <SkeletonSistema key={i} alto="44px" />
           ))}
-        </TarjetaSistema>
+        </div>
       )}
 
       {planilla && (
-        <>
-          <ContadoresVoluntarios contadores={contadores} />
-
-          {!editable && (
-            <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-              Solo se puede marcar hoy o hasta 14 días atrás. Esta lista es de solo lectura.
-            </p>
+        <div className="min-w-0 space-y-3">
+          {!editable && <AvisoFormulario>Esta planilla es de solo lectura. Solo se puede marcar hoy o hasta 14 días atrás.</AvisoFormulario>}
+          {grupos.length > 0 && (
+            <MetricasAtencion
+              etiqueta="Qué necesita atención"
+              onAlternar={(id) => setMetrica((m) => (m === id ? null : (id as MetricaPlanilla)))}
+              metricas={METRICAS.map((m) => ({ ...m, valor: enAlcance.valores[m.id], total: enAlcance.total, activa: metrica === m.id }))}
+            />
           )}
-
-          {filasArea.length === 0 ? (
-            <EstadoVacio icono={UserCheck} titulo="No hay voluntarios en esta área." />
-          ) : (
-            <div className="space-y-4">
-              {equipos.length > 1 && (
-                <TarjetasEquiposVoluntarios
-                  equipos={equipos}
-                  total={filasArea.length}
-                  sinMarcar={contadores.sinMarcar}
-                  seleccionadoId={equipoId}
-                  onSeleccionar={(id) => {
-                    setEquipoElegido(id)
-                    setConfirmando(null)
-                  }}
+          {grupos.length > 1 && (
+            <GrupoPastillas etiqueta="Salón">
+              <PastillaFiltro etiqueta="Todos" activa={salonId === null} onClick={() => setSalonFiltro(null)} />
+              {grupos.map((g) => (
+                <PastillaFiltro
+                  key={g.id}
+                  etiqueta={g.nombre}
+                  tono={(faltan.get(g.id) ?? 0) > 0 ? 'warning' : undefined}
+                  activa={salonId === g.id}
+                  onClick={() => setSalonFiltro(g.id)}
                 />
-              )}
-              <InputSistema
-                id="voluntarios-buscar"
-                type="search"
-                label="Buscar voluntario"
-                placeholder="Nombre o apellido"
-                icono={Search}
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-              />
-
-              {buscando && grupos.length + otros.length + sinTurno.length === 0 && (
-                <p className="text-sm text-muted-foreground">Nadie coincide con «{busqueda.trim()}».</p>
-              )}
-              {!buscando && grupos.length === 0 && (
-                <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-                  {sinTurno.length === filasEquipo.length
-                    ? `${equipoId === TODOS_LOS_EQUIPOS ? 'Esta área' : 'Este equipo'} todavía no tiene turno asignado a sus voluntarios, así que nadie cuenta como esperado. `
-                    : 'A nadie le toca este servicio ese día. '}
-                  La dirección o la coordinación de Atención al Voluntario asignan los turnos en Mi equipo. Mientras tanto, puedes marcar a quien sirvió en la lista de abajo.
-                </p>
-              )}
-
-              {grupos.map((g) => {
-                const delEquipo = filasArea.filter((f) => f.equipo_id === g.equipoId && f.esperado)
-                const marcados = delEquipo.filter((f) => f.estado !== null).length
-                const pendientes = delEquipo.length - marcados
-                return (
-                  <TarjetaSistema key={g.equipoId} data-testid={`equipo-${g.equipoId}`} className="space-y-1 p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <TituloSistema nivel={3}>{g.equipo}</TituloSistema>
-                      <span className="text-sm text-muted-foreground">
-                        {marcados} de {delEquipo.length} marcados
-                      </span>
-                    </div>
-                    <ul className="divide-y divide-border">
-                      {g.filas.map((f) => filaVoluntario(f))}
-                    </ul>
-                    {editable && pendientes > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 pt-2">
-                        {confirmando === g.equipoId ? (
-                          <>
-                            <span className="text-sm text-foreground">
-                              ¿Marcar a {pendientes} {pendientes === 1 ? 'voluntario' : 'voluntarios'} como Faltó?
-                            </span>
-                            <BotonSistema tamaño="sm" onClick={() => marcarResto(g)}>
-                              Sí, marcar
-                            </BotonSistema>
-                            <BotonSistema tamaño="sm" variante="ghost" onClick={() => setConfirmando(null)}>
-                              Cancelar
-                            </BotonSistema>
-                          </>
-                        ) : (
-                          <BotonSistema tamaño="sm" variante="outline" onClick={() => setConfirmando(g.equipoId)}>
-                            Marcar el resto como Faltó ({pendientes})
-                          </BotonSistema>
-                        )}
-                      </div>
-                    )}
-                  </TarjetaSistema>
-                )
-              })}
-
-              {otros.length > 0 && (
-                <Desplegable
-                  titulo="Otros voluntarios"
-                  cantidad={otros.length}
-                  abierto={abiertos.otros || buscando}
-                  onAlternar={() => setAbiertos((a) => ({ ...a, otros: !a.otros }))}
-                >
-                  <TarjetaSistema className="p-4">
-                    <p className="text-sm text-muted-foreground">Tienen otro turno o no les toca este día. Márcalos si sirvieron.</p>
-                    <ul className="divide-y divide-border">
-                      {agruparPorEquipo(otros).flatMap((g) => g.filas.map((f) => filaVoluntario(f, true)))}
-                    </ul>
-                  </TarjetaSistema>
-                </Desplegable>
-              )}
-
-              {sinTurno.length > 0 && (
-                <Desplegable
-                  titulo="Sin turno asignado"
-                  cantidad={sinTurno.length}
-                  abierto={sinTurnoAbierto}
-                  onAlternar={() => setAbiertos((a) => ({ ...a, sinTurno: !sinTurnoAbierto }))}
-                >
-                  <TarjetaSistema className="p-4">
-                    <p className="text-sm text-muted-foreground">Aún no tienen turno. No cuentan como esperados.</p>
-                    <ul className="divide-y divide-border">
-                      {agruparPorEquipo(sinTurno).flatMap((g) => g.filas.map((f) => filaVoluntario(f, true)))}
-                    </ul>
-                  </TarjetaSistema>
-                </Desplegable>
-              )}
-            </div>
+              ))}
+            </GrupoPastillas>
           )}
-        </>
+          <div className="md:w-72">
+            <InputSistema
+              id="voluntarios-buscar"
+              type="search"
+              aria-label="Buscar voluntario"
+              placeholder="Buscar voluntario"
+              icono={Search}
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </div>
+          <TablaPlanificacion className="-mx-4 sm:-mx-6 md:mx-0">{lista()}</TablaPlanificacion>
+          {editable && visibles.length > 0 && (
+            <PieRegion>
+              <span>Se guarda al tocar. El círculo es Llegó; toca otra vez la marca activa para quitarla.</span>
+            </PieRegion>
+          )}
+        </div>
       )}
-    </>
+
+      <DetalleResponsivo
+        abierto={abierto !== null}
+        onCambioAbierto={(a) => !a && setAbiertoId(null)}
+        titulo={abierto ? nombreCompleto(abierto) : 'Voluntario'}
+        descripcion={abierto ? `${abierto.rol} · ${abierto.equipo}` : undefined}
+      >
+        {abierto &&
+          (salones && salones.salones.length > 0 ? (
+            <SalonDelVoluntario
+              servicioId={abierto.servicio_id}
+              asignacion={salones.porServicio.get(abierto.servicio_id)}
+              salones={salones.salones}
+              editableHoy={editable}
+              soloHoy={Boolean(salones.porServicio.get(abierto.servicio_id)?.esDelDia) || soloHoyMarcado.has(abierto.servicio_id)}
+              onSoloHoy={(activo) => alternarSoloHoy(abierto.servicio_id, activo)}
+              onCambiar={(salonId, soloHoy) => void asignarSalon(abierto.servicio_id, salonId, soloHoy)}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Este campus no tiene salones de check-in: sirve en Anfitriones / mesa.</p>
+          ))}
+      </DetalleResponsivo>
+
+      <VinoSinConvocar
+        abierto={hoja && editable}
+        onCambioAbierto={setHoja}
+        candidatos={candidatos}
+        salones={salones?.salones ?? []}
+        onAgregar={agregarSinConvocar}
+      />
+
+      {agregar && <BotonFlotante onClick={agregar} icono={Plus} label="Vino sin estar convocado" />}
+    </PaginaSistema>
   )
 }

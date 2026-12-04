@@ -61,6 +61,11 @@ const migratedToDesignSystem = [
   // Niños › Etiquetas e impresoras (T3b), same style.
   'app/(auth)/ninos/etiquetas/**',
   'components/ninos/etiquetas/**',
+  // Niños › Voluntarios (T5b), same style.
+  'app/(auth)/ninos/voluntarios/**',
+  'components/ninos/voluntarios-client.tsx',
+  'components/ninos/voluntarios-fila.tsx',
+  'components/ninos/voluntarios/**',
   // Niños › Salón, the classroom roster (T5a), moved to the same frame.
   'app/(auth)/ninos/salon/**',
   'components/ninos/salon-client.tsx',
