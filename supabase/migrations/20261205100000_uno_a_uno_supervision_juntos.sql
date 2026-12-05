@@ -14,9 +14,15 @@
 --     side: a 1:1 José and Maria Laura held together with someone each leads
 --     by their own cargo counts in both own filas (before: only in the fila of
 --     higher rango).
--- Signatures, return types, who may see what and grants do not change.
+-- uno_a_uno_supervision_lideres also returns, last, acuerdos_vencidos_ids:
+-- the ids of the overdue acuerdos each fila counts (ids only, empty when
+-- none), so the totals of «Supervisión» count each acuerdo once even when two
+-- filas count it (S13.31). The return type changes, so the function is
+-- dropped first. Arguments, who may see what and grants do not change.
 
-create or replace function public.uno_a_uno_supervision_lideres(p_dias integer default 30)
+drop function if exists public.uno_a_uno_supervision_lideres(integer);
+
+create function public.uno_a_uno_supervision_lideres(p_dias integer default 30)
 returns table (
   usuario_id uuid,
   nombre text,
@@ -34,7 +40,8 @@ returns table (
   acuerdos_vencidos integer,
   dias_esperados integer,
   atrasado boolean,
-  fila_id text
+  fila_id text,
+  acuerdos_vencidos_ids uuid[]
 )
 language plpgsql
 stable security definer
@@ -207,11 +214,12 @@ begin
     from atribuidos a
     group by a.fila
   ),
-  -- The acuerdos of those same 1:1s, each once.
+  -- The acuerdos of those same 1:1s, each once; the ids of the overdue ones.
   acuerdos_fila as (
     select a.fila,
            count(*) filter (where ac.estado = 'pendiente') as pendientes,
-           count(*) filter (where ac.estado = 'pendiente' and ac.fecha_limite < v_hoy) as vencidos
+           count(*) filter (where ac.estado = 'pendiente' and ac.fecha_limite < v_hoy) as vencidos,
+           array_agg(ac.id order by ac.id) filter (where ac.estado = 'pendiente' and ac.fecha_limite < v_hoy) as vencidos_ids
     from atribuidos a
     join public.uno_a_uno_acuerdos ac on ac.uno_a_uno_id = a.id
     group by a.fila
@@ -233,7 +241,8 @@ begin
          coalesce(ag.vencidos, 0)::integer,
          coalesce(df.dias, ge.dias),
          (cu.ultimo is null or cu.ultimo < now() - make_interval(days => coalesce(df.dias, ge.dias))),
-         f.fila
+         f.fila,
+         coalesce(ag.vencidos_ids, '{}'::uuid[])
   from filas f
   join gente g on g.fila = f.fila
   join public.usuarios us on us.id = g.orden[1]
@@ -248,7 +257,7 @@ end;
 $$;
 
 comment on function public.uno_a_uno_supervision_lideres(integer) is
-  'Per cargo of the caller''s chain (admin and pastor: every leader), one row (fila): a person, or a couple in what they lead together, with the dirigidos of its contexts, realizados in p_dias, agendados, último realizado, places, its people, its highest role (rango 0 pastor to 4, rol), ordered by rango, its acuerdos pendientes and vencidos, the expected days, whether it is behind and its fila_id. A 1:1 counts once among the filas that share a person, except that a 1:1 held together counts in each own fila that leads its dirigido.';
+  'Per cargo of the caller''s chain (admin and pastor: every leader), one row (fila): a person, or a couple in what they lead together, with the dirigidos of its contexts, realizados in p_dias, agendados, último realizado, places, its people, its highest role (rango 0 pastor to 4, rol), ordered by rango, its acuerdos pendientes and vencidos, the expected days, whether it is behind, its fila_id and the ids of its overdue acuerdos. A 1:1 counts once among the filas that share a person, except that a 1:1 held together counts in each own fila that leads its dirigido.';
 
 revoke all on function public.uno_a_uno_supervision_lideres(integer) from public, anon;
 grant execute on function public.uno_a_uno_supervision_lideres(integer) to authenticated, service_role;

@@ -113,6 +113,11 @@ export interface LiderSupervisado {
   /** Pendientes (vencidos included) and vencidos of the 1:1s the row leads (T13a). */
   readonly acuerdosPendientes?: number
   readonly acuerdosVencidos?: number
+  /**
+   * The ids of the overdue acuerdos the row counts (S13.31): a 1:1 held together can count in two rows,
+   * so totals over rows count each id once. Absent when the database does not send the column.
+   */
+  readonly acuerdosVencidosIds?: readonly string[]
   /** Days the row is expected to go between 1:1s (S13.16); null when the value was malformed. */
   readonly diasEsperados?: number | null
   /** No realizado in the last diasEsperados days; never = atrasado (S13.23). */
@@ -318,6 +323,7 @@ export function parsearLideresSupervision(
       rol: texto(row.rol) ?? 'Líder',
       ...siViene(row, 'acuerdos_pendientes', 'acuerdosPendientes', () => entero(row.acuerdos_pendientes)),
       ...siViene(row, 'acuerdos_vencidos', 'acuerdosVencidos', () => entero(row.acuerdos_vencidos)),
+      ...(Array.isArray(row.acuerdos_vencidos_ids) ? { acuerdosVencidosIds: textos(row.acuerdos_vencidos_ids) } : {}),
       ...siViene(row, 'dias_esperados', 'diasEsperados', () =>
         Number.isInteger(row.dias_esperados) ? (row.dias_esperados as number) : null,
       ),

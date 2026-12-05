@@ -46,6 +46,10 @@
 --      fila counts (every 1:1 of the unit without p_fila), never one with
 --      por_linea_pastor for a caller who is not admin nor pastor, and no row
 --      for a fila the caller cannot see.
+--   S13.30/S13.31 a 1:1 JG and ML held together with someone each leads by
+--      their own cargo counts in both own filas, and its overdue acuerdo is
+--      in the acuerdos_vencidos_ids of both, once in their union; every fila
+--      lists as many distinct ids as its acuerdos_vencidos.
 --   Cat signatures, privileges, security definer with search_path, one
 --      definition each, no PUBLIC execute, the internal function closed.
 --
@@ -241,6 +245,21 @@ BEGIN
                     || '/' || x.dias_esperados, '#')
     INTO v
     FROM public.uno_a_uno_supervision_lideres(p_dias) x
+   WHERE pg_temp.gente(x.pareja) = p_gente;
+  RETURN coalesce(v, 'NONE');
+END;
+$$;
+
+-- `key,…` of acuerdos_vencidos_ids of the fila of exactly p_gente ('?' for an acuerdo of no key,
+-- '-' for none); 'NONE' without the fila.
+CREATE OR REPLACE FUNCTION pg_temp.vencidos_txt(p_gente text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  SELECT string_agg(coalesce((SELECT string_agg(coalesce(i.k, '?'), ',' ORDER BY coalesce(i.k, '?') COLLATE "C")
+                                FROM unnest(x.acuerdos_vencidos_ids) AS t(id)
+                                LEFT JOIN t_u13l_ids i ON i.id = t.id), '-'), '#')
+    INTO v
+    FROM public.uno_a_uno_supervision_lideres() x
    WHERE pg_temp.gente(x.pareja) = p_gente;
   RETURN coalesce(v, 'NONE');
 END;
@@ -522,7 +541,7 @@ SELECT pg_temp.assert_eq('Cat: arguments, result, privileges (anon/authenticated
   || 'uno_a_uno_supervision_lideres(p_dias integer DEFAULT 30) -> TABLE(usuario_id uuid, nombre text, apellido text, '
   || 'contextos text[], dirigidos integer, realizados integer, agendados integer, ultimo_realizado timestamp with time zone, '
   || 'ubicaciones jsonb, pareja jsonb, rango integer, rol text, acuerdos_pendientes integer, acuerdos_vencidos integer, '
-  || 'dias_esperados integer, atrasado boolean, fila_id text) : false/true/true/true/search_path=public');
+  || 'dias_esperados integer, atrasado boolean, fila_id text, acuerdos_vencidos_ids uuid[]) : false/true/true/true/search_path=public');
 
 SELECT pg_temp.assert_eq('Cat: no PUBLIC execute on any of the three', $q$
   SELECT count(*)::text
@@ -661,7 +680,9 @@ SELECT pg_temp.assert_ok('fixture: DE1 (JG leads as director general) also serve
     (pg_temp.id('uo', 30), pg_temp.u('DE1'), 'dirigido');
   INSERT INTO public.uno_a_uno_acuerdos (uno_a_uno_id, orden, texto, fecha_limite)
   VALUES (pg_temp.id('uo', 30), 1, 'Acuerdo de los dos', current_date - 3);
-  INSERT INTO t_u13l_ids (k, id) VALUES ('cj', pg_temp.id('uo', 30))$q$);
+  INSERT INTO t_u13l_ids (k, id) VALUES ('cj', pg_temp.id('uo', 30));
+  INSERT INTO t_u13l_ids (k, id) SELECT 'a-cj', ac.id FROM public.uno_a_uno_acuerdos ac WHERE ac.uno_a_uno_id = pg_temp.id('uo', 30);
+  INSERT INTO t_u13l_ids (k, id) SELECT 'a-c2', ac.id FROM public.uno_a_uno_acuerdos ac WHERE ac.uno_a_uno_id = pg_temp.k('c2')$q$);
 SELECT pg_temp.assert_eq('fixture: JG and ML each lead DE1 by their own cargo, not through Pastor', $q$
   SELECT string_agg(l.label || ':' || (r.contexto <> 'Pastor')::text, ', ' ORDER BY l.label COLLATE "C")
     FROM public.uno_a_uno_relaciones() r
@@ -676,12 +697,32 @@ SELECT pg_temp.assert_eq('S13.30: its id is in both own panels, not in the coupl
   SELECT pg_temp.ids_txt('JG', pg_temp.fila('JG+ML')) || ' # ' || pg_temp.ids_txt('JG', pg_temp.u('JG')::text)
       || ' # ' || pg_temp.ids_txt('ML', pg_temp.u('ML')::text) || ' # ' || pg_temp.ids_txt('JG', NULL)$q$,
   'c1,c5,c7 # c3,c6,cj # c2,c4,cj # c1,c2,c3,c4,c5,c6,c7,cj');
+SELECT pg_temp.assert_eq('S13.31: its overdue acuerdo is in the acuerdos_vencidos_ids of both own filas, not in the couple', $q$
+  SELECT pg_temp.vencidos_txt('JG+ML') || ' # ' || pg_temp.vencidos_txt('JG') || ' # ' || pg_temp.vencidos_txt('ML')$q$,
+  '- # a-cj # a-c2,a-cj');
+SELECT pg_temp.assert_eq('S13.31: the union over JG''s and ML''s filas has the two overdue acuerdos, while their acuerdos_vencidos add up to 3', $q$
+  SELECT (SELECT string_agg(DISTINCT coalesce(i.k, '?'), ',' ORDER BY coalesce(i.k, '?'))
+            FROM public.uno_a_uno_supervision_lideres() x
+            CROSS JOIN LATERAL unnest(x.acuerdos_vencidos_ids) AS t(id)
+            LEFT JOIN t_u13l_ids i ON i.id = t.id
+           WHERE x.pareja @> jsonb_build_array(jsonb_build_object('id', pg_temp.u('JG')))
+              OR x.pareja @> jsonb_build_array(jsonb_build_object('id', pg_temp.u('ML'))))
+      || ' / ' || (SELECT sum(x.acuerdos_vencidos)
+                     FROM public.uno_a_uno_supervision_lideres() x
+                    WHERE x.pareja @> jsonb_build_array(jsonb_build_object('id', pg_temp.u('JG')))
+                       OR x.pareja @> jsonb_build_array(jsonb_build_object('id', pg_temp.u('ML'))))$q$,
+  'a-c2,a-cj / 3');
+SELECT pg_temp.assert_eq('S13.31: every fila of the whole result lists as many distinct ids as its acuerdos_vencidos', $q$
+  SELECT count(*)::text FROM public.uno_a_uno_supervision_lideres() x
+   WHERE x.acuerdos_vencidos_ids IS NULL
+      OR cardinality(x.acuerdos_vencidos_ids) <> x.acuerdos_vencidos
+      OR (SELECT count(DISTINCT t.id) FROM unnest(x.acuerdos_vencidos_ids) AS t(id)) <> x.acuerdos_vencidos$q$, '0');
 RESET ROLE;
 SELECT pg_temp.assert_ok('fixture: remove cj and DE1 from AR2', $q$
   DELETE FROM public.uno_a_uno_acuerdos WHERE uno_a_uno_id = pg_temp.id('uo', 30);
   DELETE FROM public.uno_a_uno_personas WHERE uno_a_uno_id = pg_temp.id('uo', 30);
   DELETE FROM public.uno_a_uno WHERE id = pg_temp.id('uo', 30);
-  DELETE FROM t_u13l_ids WHERE k = 'cj';
+  DELETE FROM t_u13l_ids WHERE k IN ('cj', 'a-cj', 'a-c2');
   DELETE FROM public.dream_team_servicios WHERE id = pg_temp.id('sv', 16)$q$);
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_persona(pg_temp.a('ADM'));

@@ -176,6 +176,20 @@ describe('parsearLideresSupervision', () => {
     ])
   })
 
+  // S13.31: the ids of the overdue acuerdos a row counts, so totals over rows count each once.
+  it('reads acuerdos_vencidos_ids, and leaves it out when the row does not carry a list', () => {
+    const [conIds, vacia, sinColumna, malFormada] = parsearLideresSupervision([
+      { usuario_id: 'l-1', nombre: 'Ana', acuerdos_vencidos: 2, acuerdos_vencidos_ids: ['ac-1', 7, 'ac-2'] },
+      { usuario_id: 'l-2', nombre: 'Beto', acuerdos_vencidos: 0, acuerdos_vencidos_ids: [] },
+      { usuario_id: 'l-3', nombre: 'Carla', acuerdos_vencidos: 1 },
+      { usuario_id: 'l-4', nombre: 'Dina', acuerdos_vencidos: 1, acuerdos_vencidos_ids: null },
+    ])
+    expect(conIds.acuerdosVencidosIds).toEqual(['ac-1', 'ac-2'])
+    expect(vacia.acuerdosVencidosIds).toEqual([])
+    expect(sinColumna).not.toHaveProperty('acuerdosVencidosIds')
+    expect(malFormada).not.toHaveProperty('acuerdosVencidosIds')
+  })
+
   // S12.1: the highest role of the row, as the database ranks it.
   it('reads the rango and rol of a row', () => {
     const [fila] = parsearLideresSupervision([
