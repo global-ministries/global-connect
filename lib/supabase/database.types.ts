@@ -12652,6 +12652,7 @@ export type Database = {
         Returns: {
           acuerdos_pendientes: number
           acuerdos_vencidos: number
+          acuerdos_vencidos_ids: string[]
           agendados: number
           apellido: string
           atrasado: boolean

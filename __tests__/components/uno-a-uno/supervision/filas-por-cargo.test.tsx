@@ -19,7 +19,7 @@ jest.mock('@/app/(auth)/mis-uno-a-uno/actions', () => ({
 }))
 
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
-import { resumenDeCadena } from '@/components/uno-a-uno/supervision/lideres-supervision'
+import { resumenDeCadena, resumenSupervision } from '@/components/uno-a-uno/supervision/lideres-supervision'
 import { filaDeLider } from '@/lib/uno-a-uno/supervision'
 import { parsearLideresSupervision } from '@/lib/uno-a-uno/vista'
 
@@ -224,5 +224,58 @@ describe('resumenDeCadena — leadership units (S13.29)', () => {
         fila({ usuario_id: 'u-k2', pareja: [K2], atrasado: false, fila_id: 'u-k2' }),
       ]),
     ).toEqual({ lideres: 2, sinUnoAUno: 1, acuerdosVencidos: 0 })
+  })
+})
+
+// S13.31: a 1:1 José and Maria Laura held together with someone each leads by their own cargo counts its
+// overdue acuerdo in both own rows (S13.30); every total over rows counts that acuerdo once, by the ids the
+// server sends per row (acuerdos_vencidos_ids). The rows keep their own numbers.
+describe('totals over rows — each overdue acuerdo once (S13.31)', () => {
+  const JUNTOS = parsearLideresSupervision([
+    fila({ rango: 1, rol: 'Director general', acuerdos_vencidos: 1, acuerdos_vencidos_ids: ['ac-j'], fila_id: 'u-jose' }),
+    fila({
+      usuario_id: 'u-mar',
+      nombre: 'Maria Laura',
+      apellido: 'Navas',
+      pareja: [MARIA],
+      rango: 2,
+      rol: 'Director',
+      acuerdos_vencidos: 2,
+      acuerdos_vencidos_ids: ['ac-2', 'ac-j'],
+      fila_id: 'u-mar',
+    }),
+  ])
+
+  it('two rows that share an overdue acuerdo count it once in the cards and in «Tu cadena»', () => {
+    expect(resumenSupervision(JUNTOS)).toMatchObject({ conAcuerdosVencidos: 2, acuerdosVencidos: 2 })
+    expect(resumenDeCadena(JUNTOS).acuerdosVencidos).toBe(2)
+
+    render(<SupervisionUnoAUno lideres={JUNTOS} recientes={[]} />)
+    expect(
+      within(screen.getByRole('group', { name: 'Resumen de líderes' })).getByRole('button', { name: /^Con acuerdos vencidos/ }),
+    ).toHaveTextContent('Con vencidosCon acuerdos vencidos22 acuerdos vencidos')
+    // Each row still shows its own.
+    expect(JUNTOS.map((l) => l.acuerdosVencidos)).toEqual([1, 2])
+  })
+
+  it('one row with the shared acuerdo alone counts it once', () => {
+    const [jose] = JUNTOS
+    expect(resumenSupervision([jose]).acuerdosVencidos).toBe(1)
+    expect(resumenDeCadena([jose]).acuerdosVencidos).toBe(1)
+  })
+
+  it('the only shared acuerdo of two rows is 1, not 2', () => {
+    const soloJunto = JUNTOS.map((l) => ({ ...l, acuerdosVencidos: 1, acuerdosVencidosIds: ['ac-j'] }))
+    expect(resumenSupervision(soloJunto).acuerdosVencidos).toBe(1)
+    expect(resumenDeCadena(soloJunto).acuerdosVencidos).toBe(1)
+  })
+
+  it('rows without acuerdos_vencidos_ids (a database before S13.31) add up their numbers, as before', () => {
+    const sinIds = parsearLideresSupervision([
+      fila({ acuerdos_vencidos: 1, fila_id: 'u-jose' }),
+      fila({ usuario_id: 'u-mar', pareja: [MARIA], acuerdos_vencidos: 2, fila_id: 'u-mar' }),
+    ])
+    expect(resumenSupervision(sinIds).acuerdosVencidos).toBe(3)
+    expect(resumenDeCadena(sinIds).acuerdosVencidos).toBe(3)
   })
 })

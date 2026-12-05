@@ -82,16 +82,30 @@ export interface ResumenSupervision {
   readonly total: number
   readonly sinUnoAUno: number
   readonly alDia: number
-  /** Rows with at least one overdue acuerdo, and how many overdue acuerdos they add up to. */
+  /** Rows with at least one overdue acuerdo, and how many distinct overdue acuerdos they have (S13.31). */
   readonly conAcuerdosVencidos: number
   readonly acuerdosVencidos: number
+}
+
+/**
+ * The overdue acuerdos of the rows, each once (S13.31): a 1:1 held together counts in two own rows
+ * (S13.30), so the rows' ids are united; a row without ids (a database before S13.31) adds its number.
+ */
+function acuerdosVencidosUnaVez(lideres: readonly LiderSupervisado[]): number {
+  const ids = new Set<string>()
+  let sinIds = 0
+  for (const lider of lideres) {
+    if (lider.acuerdosVencidosIds) for (const id of lider.acuerdosVencidosIds) ids.add(id)
+    else sinIds += lider.acuerdosVencidos ?? 0
+  }
+  return ids.size + sinIds
 }
 
 export function resumenSupervision(lideres: readonly LiderSupervisado[]): ResumenSupervision {
   return {
     ...contadoresLideres(lideres),
     conAcuerdosVencidos: lideres.filter(conAcuerdosVencidos).length,
-    acuerdosVencidos: lideres.reduce((suma, lider) => suma + (lider.acuerdosVencidos ?? 0), 0),
+    acuerdosVencidos: acuerdosVencidosUnaVez(lideres),
   }
 }
 
@@ -105,10 +119,7 @@ export interface ResumenCadena {
   readonly lideres: number
   /** The units every row of which is atrasado (S13.23). */
   readonly sinUnoAUno: number
-  /**
-   * The overdue acuerdos summed over the rows. The server counts a 1:1 once per unit, so a 1:1 two units
-   * held together (spouses with nothing in common) counts in each, as before T13l.
-   */
+  /** The overdue acuerdos of the rows, each once even when two rows count it (S13.31). */
   readonly acuerdosVencidos: number
 }
 
@@ -128,7 +139,7 @@ export function resumenDeCadena(lideres: readonly LiderSupervisado[]): ResumenCa
   return {
     lideres: atrasadas.size,
     sinUnoAUno: [...atrasadas.values()].filter(Boolean).length,
-    acuerdosVencidos: resumenSupervision(lideres).acuerdosVencidos,
+    acuerdosVencidos: acuerdosVencidosUnaVez(lideres),
   }
 }
 
