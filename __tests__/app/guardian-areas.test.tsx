@@ -1,6 +1,7 @@
 /**
- * The pages of Dream Team, Niños, Estudiantes, DPS, Mis servicios, Ayuda and
- * the admin pages ask the one guard (odd/tasks/guardian-unico.md, S2, S3, S6):
+ * The pages of Dream Team, Niños, Estudiantes, DPS, Mis servicios, Ayuda, Mis
+ * 1 a 1, Talleres' Reportes and Pendientes and the admin pages ask the one
+ * guard (odd/tasks/guardian-unico.md, S2, S3, S6):
  * each page passes its route to exigirAcceso before it reads anything, and a
  * section-level denial is the guard's redirect to Inicio with the notice, not
  * a 404 of its own. The Dream Team flag still answers first with a 404.
@@ -109,6 +110,9 @@ import MiServicioPage from '@/app/(auth)/mis-servicios/[planId]/page'
 import SupportAdminPage from '@/app/(auth)/ayuda/admin/page'
 import TicketsPage from '@/app/(auth)/ayuda/tickets/page'
 import TicketDetailPage from '@/app/(auth)/ayuda/tickets/[id]/page'
+import MisUnoAUnoPage from '@/app/(auth)/mis-uno-a-uno/page'
+import TalleresReportesPage from '@/app/(auth)/talleres/reportes/page'
+import TalleresPendientesPage from '@/app/(auth)/talleres/pendientes/page'
 
 const UUID = '11111111-1111-4111-8111-111111111111'
 const props = {
@@ -156,6 +160,10 @@ const PAGINAS: readonly [string, () => Promise<unknown>][] = [
   ['/ayuda/admin', abrir(SupportAdminPage)],
   ['/ayuda/tickets', abrir(TicketsPage)],
   ['/ayuda/tickets/[id]', abrir(TicketDetailPage)],
+  // Open to any session (guardian-unico L5): the guard only asks for the session; the RPC and RLS decide.
+  ['/mis-uno-a-uno', abrir(MisUnoAUnoPage)],
+  ['/talleres/reportes', abrir(TalleresReportesPage)],
+  ['/talleres/pendientes', abrir(TalleresPendientesPage)],
 ]
 
 /** The pages behind the Dream Team flag: off, they stay a 404 for everyone. */

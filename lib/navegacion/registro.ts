@@ -31,7 +31,7 @@ import {
 import { puedeAbrirAsistenciaDps, type DpsAcceso } from '@/lib/platform/dps/acceso'
 import type { AccesoEstudiantes } from '@/lib/platform/estudiantes/acceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
-import { veMisUnoAUno, type AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
+import type { AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 
 /**
  * The single list of the app's own navigation entries, read by the desktop
@@ -70,14 +70,12 @@ export type ClaveAcceso =
   | 'estudiantes.grupos'
   | 'estudiantes.reportes'
   | 'estudiantes.voluntarios'
-  | 'unoAUno'
   | 'dreamTeam.lectura'
   | 'dreamTeam.miEquipo'
   | 'dreamTeam.pendientes'
   | 'dps.ver'
   | 'dps.planificar'
   | 'dps.asistencia'
-  | 'talleres.metricas'
 
 /** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
 export interface ReglaAcceso {
@@ -261,8 +259,8 @@ export interface ReglaRuta extends ReglaAcceso {
 
 /**
  * Routes with no registry entry of their own: the sections whose menu is
- * composed from the session (Dream Team, Niños, Estudiantes, DPS, Talleres, Mis
- * 1 a 1; components/navegacion/componer-navegacion.ts) and the pages reached
+ * composed from the session (Dream Team, Niños, Estudiantes, DPS;
+ * components/navegacion/componer-navegacion.ts) and the pages reached
  * from inside another page. Each rule is the one the menu or the page applies
  * today; where they differ, the narrower one the database enforces
  * (odd/tasks/guardian-unico.md, S6).
@@ -312,20 +310,17 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'dps', rutas: ['/dps'], acceso: ['dps.ver'] },
   { id: 'dps-asistencia', rutas: ['/dps/asistencia'], acceso: ['dps.asistencia'] },
   { id: 'dps-configuracion', rutas: ['/dps/configuracion'], acceso: ['dps.planificar'] },
-
-  // Mis 1 a 1 (components/uno-a-uno/uno-a-uno-menu-item.ts).
-  { id: 'mis-uno-a-uno', rutas: ['/mis-uno-a-uno'], acceso: ['unoAUno'] },
-
-  // Talleres: the cross-taller inbox and reports (lib/platform/talleres/route-access.ts).
-  { id: 'talleres-metricas', rutas: ['/talleres/pendientes', '/talleres/reportes'], acceso: ['talleres.metricas'] },
 ]
 
 /**
  * Routes open to any session, with the routes below them unless a more
  * specific rule says otherwise (/ayuda/admin is the support queue). Talleres
- * is for every signed-in person (its pages check each taller), and the old
- * /admin/talleres links only forward there; Mis servicios shows the person's
- * own services; the design-system showcase is a 404 in production.
+ * is for every signed-in person (its pages check each taller; its Reportes and
+ * Pendientes show only what RLS returns), and the old /admin/talleres links
+ * only forward there; Mis servicios shows the person's own services; Mis 1 a 1
+ * shows what uno_a_uno_acceso and the 1:1 RPCs return (a member with a leader
+ * but no 1:1 yet included; guardian-unico L5); the design-system showcase is a
+ * 404 in production.
  */
 export const RUTAS_ABIERTAS: readonly string[] = [
   '/dashboard',
@@ -333,6 +328,7 @@ export const RUTAS_ABIERTAS: readonly string[] = [
   '/ayuda',
   '/actualizaciones',
   '/mis-servicios',
+  '/mis-uno-a-uno',
   '/talleres',
   '/admin/talleres',
   '/design-system',
@@ -395,7 +391,6 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<HechosAcceso>) => boolean> 
   // As the menu's «Reportes»: the reportes fact, and vivo or gestiona that opened it before it existed.
   'estudiantes.reportes': (h) => h.estudiantes?.reportes === true || h.estudiantes?.vivo === true || h.estudiantes?.gestiona === true,
   'estudiantes.voluntarios': (h) => h.estudiantes?.voluntarios === true,
-  'unoAUno': (h) => (h.unoAUno ? veMisUnoAUno(h.unoAUno) : false),
   'dreamTeam.lectura': (h) => h.dreamTeam?.habilitado === true && !!h.platformSession && hasDreamTeamReadCapability(h.platformSession),
   'dreamTeam.miEquipo': (h) =>
     h.dreamTeam?.habilitado === true &&
@@ -406,7 +401,6 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<HechosAcceso>) => boolean> 
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
-  'talleres.metricas': (h) => !!h.platformSession?.capabilities.some((c) => c.key === 'talleres_crecimiento.metrics.read'),
 }
 
 /** Whether the credentials pass the rule: its roles and capabilities (canAccess) and, if any, one of its named facts. */
@@ -429,8 +423,9 @@ export function entradasDeSecciones(...secciones: SeccionNavegacion[]): EntradaN
 /**
  * Entries the credentials can see (the page rule, permiteRegla), each with only
  * the children it can see. A parent with no page of its own (no `rutas`, as
- * Configuración) leaves with its last child: the menu shows only what opens
- * (odd/tasks/guardian-unico.md, S6).
+ * Configuración) leaves with its last child, and when its route is a child's
+ * page the credentials cannot open, it links to its first visible child: the
+ * menu shows only what opens (odd/tasks/guardian-unico.md, S6).
  */
 export function filtrarVisibles<T extends SubEntradaNavegacion & { children?: SubEntradaNavegacion[] }>(
   entradas: readonly T[],
@@ -442,7 +437,11 @@ export function filtrarVisibles<T extends SubEntradaNavegacion & { children?: Su
       if (!entrada.children) return [entrada]
       const children = entrada.children.filter((hija) => permiteRegla(hija, credenciales))
       if (!entrada.rutas && entrada.children.length > 0 && children.length === 0) return []
-      return [{ ...entrada, children }]
+      const paginaOculta =
+        !entrada.rutas &&
+        entrada.children.some((hija) => hija.href === entrada.href) &&
+        !children.some((hija) => hija.href === entrada.href)
+      return [{ ...entrada, ...(paginaOculta ? { href: children[0].href } : {}), children }]
     })
 }
 

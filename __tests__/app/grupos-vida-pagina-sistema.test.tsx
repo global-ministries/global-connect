@@ -16,7 +16,14 @@ jest.mock('@/components/ui/desktop-header', () => ({
   ),
 }))
 jest.mock('@/components/forms/SeasonForm', () => ({ __esModule: true, default: () => <form aria-label="Temporada" /> }))
-jest.mock('@/components/temporadas/TemporadasList.client', () => ({ __esModule: true, default: () => <ul aria-label="Temporadas" /> }))
+const mockPropsLista = jest.fn()
+jest.mock('@/components/temporadas/TemporadasList.client', () => ({
+  __esModule: true,
+  default: (props: unknown) => {
+    mockPropsLista(props)
+    return <ul aria-label="Temporadas" />
+  },
+}))
 
 const getUserWithRoles = jest.fn()
 // The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
@@ -59,6 +66,19 @@ describe('Temporadas list', () => {
     expect(columnaDe(lista)).toHaveAttribute('data-ancho', 'default')
     expect(screen.getByText('Administra los períodos temporales de tu organización')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /Crear Temporada/ })).toHaveAttribute('href', '/grupos-vida/temporadas/crear')
+  })
+
+  it.each(['pastor', 'director-general'])('shows no Crear Temporada to a %s: creating a season is the admin (guardian-unico S6)', async (rol) => {
+    getUserWithRoles.mockResolvedValue({ user: { id: 'u1' }, roles: [rol] })
+    render((await TemporadasPage()) as ReactElement)
+    await screen.findByRole('list', { name: 'Temporadas' })
+    expect(screen.queryByRole('link', { name: /Crear Temporada/ })).toBeNull()
+    expect(mockPropsLista).toHaveBeenLastCalledWith(expect.objectContaining({ puedeEditar: false }))
+  })
+
+  it('lets the admin edit seasons from the list', async () => {
+    render((await TemporadasPage()) as ReactElement)
+    expect(mockPropsLista).toHaveBeenLastCalledWith(expect.objectContaining({ puedeEditar: true }))
   })
 })
 

@@ -48,6 +48,7 @@ import { leerEstadoUrl } from '@/components/uno-a-uno/mis/url'
 import { PestanasUnoAUno } from '@/components/uno-a-uno/pestanas-uno-a-uno'
 import { etiquetaAtrasados, resumenDeCadena } from '@/components/uno-a-uno/supervision/lideres-supervision'
 import { SupervisionUnoAUno } from '@/components/uno-a-uno/supervision-uno-a-uno'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { parsearAccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 import { parsearAcuerdos } from '@/lib/uno-a-uno/acuerdos'
@@ -143,6 +144,8 @@ async function cargarSupervision(
 }
 
 export default async function MisUnoAUnoPage({ searchParams }: MisUnoAUnoPageProps) {
+  // Open to any session (guardian-unico L5): uno_a_uno_acceso and the 1:1 RPCs decide what shows.
+  await exigirAcceso('/mis-uno-a-uno')
   const supabase = await createSupabaseServerClient()
   const params = (await searchParams) ?? {}
   const acceso = parsearAccesoUnoAUno(await supabase.rpc('uno_a_uno_acceso'))
