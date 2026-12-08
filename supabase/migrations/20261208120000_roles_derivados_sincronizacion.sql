@@ -28,7 +28,9 @@
 --          tipo_lider = 'director_etapa' (the rule of 2).
 --      Because those rows can stay, the new role is inserted only for the
 --      people that do not hold it yet; a repeated id in p_usuario_ids still
---      fails on usuario_roles_unico (23505) and rolls the whole call back.
+--      fails on usuario_roles_unico (23505) and rolls the whole call back,
+--      except when the person already kept the requested role (then the call
+--      succeeds with the same final state).
 --
 -- Who: the three trigger functions run as their owner (definer; they write
 -- usuario_roles whatever the role of the writer of grupo_miembros, grupos or
@@ -222,7 +224,7 @@ begin
      );
 
   -- One row per element of p_usuario_ids unless the person kept it above; a
-  -- repeated id still fails on usuario_roles_unico.
+  -- repeated id still fails on usuario_roles_unico unless the role was kept.
   insert into public.usuario_roles (usuario_id, rol_id)
   select x.usuario_id, v_rol
     from unnest(p_usuario_ids) as x(usuario_id)

@@ -313,6 +313,31 @@ SELECT pg_temp.assert_eq('S5: the admin and the other fixture people are untouch
   $q$SELECT string_agg(n || '=' || pg_temp.roles_de(n), ' ' ORDER BY n) FROM unnest(ARRAY[1, 2, 3, 9]) AS n$q$,
   '1=admin 2=lider 3=- 9=director-etapa');
 
+-- ── S3 edge events ─────────────────────────────────────────────────
+INSERT INTO public.usuarios (id, nombre, apellido, estado_civil, genero)
+SELECT pg_temp.id('us', n), 'ZZ Rd', 'P' || n, 'No especificado', 'Femenino' FROM generate_series(13, 18) AS n;
+INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, fecha_salida, estado) VALUES
+  (pg_temp.id('gr', 1), pg_temp.id('us', 13), 'Líder',   NULL,  NULL),
+  (pg_temp.id('gr', 1), pg_temp.id('us', 14), 'Líder',   now(), 'activo'),
+  (pg_temp.id('gr', 1), pg_temp.id('us', 15), 'Líder',   NULL,  'inactivo'),
+  (pg_temp.id('gr', 3), pg_temp.id('us', 16), 'Líder',   NULL,  'activo'),
+  (pg_temp.id('gr', 1), pg_temp.id('us', 17), 'Miembro', NULL,  'activo'),
+  (pg_temp.id('gr', 1), pg_temp.id('us', 18), 'Colíder', now(), 'activo');
+SELECT pg_temp.assert_eq('S3: estado NULL counts as activo', $q$SELECT pg_temp.roles_de(13)$q$, 'lider');
+SELECT pg_temp.assert_eq('S3: left / inactive / deleted group get nothing yet',
+  $q$SELECT pg_temp.roles_de(14)||' '||pg_temp.roles_de(15)||' '||pg_temp.roles_de(16)$q$, '- - -');
+UPDATE public.grupo_miembros SET fecha_salida = NULL WHERE usuario_id = pg_temp.id('us', 14);
+SELECT pg_temp.assert_eq('S3: rejoining (fecha_salida NULL) gives lider', $q$SELECT pg_temp.roles_de(14)$q$, 'lider');
+UPDATE public.grupo_miembros SET estado = 'activo' WHERE usuario_id = pg_temp.id('us', 15);
+SELECT pg_temp.assert_eq('S3: estado inactivo to activo gives lider', $q$SELECT pg_temp.roles_de(15)$q$, 'lider');
+UPDATE public.grupo_miembros SET grupo_id = pg_temp.id('gr', 4) WHERE usuario_id = pg_temp.id('us', 16);
+SELECT pg_temp.assert_eq('S3: moving to an active group gives lider', $q$SELECT pg_temp.roles_de(16)$q$, 'lider');
+INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol) VALUES (pg_temp.id('gr', 1), pg_temp.id('us', 17), 'Líder')
+  ON CONFLICT (grupo_id, usuario_id) DO UPDATE SET rol = EXCLUDED.rol, fecha_salida = NULL;
+SELECT pg_temp.assert_eq('S3: RPC-style upsert to Líder gives lider', $q$SELECT pg_temp.roles_de(17)$q$, 'lider');
+UPDATE public.grupo_miembros SET fecha_salida = NULL WHERE usuario_id = pg_temp.id('us', 18);
+SELECT pg_temp.assert_eq('S1: a Colíder rejoining gets nothing', $q$SELECT pg_temp.roles_de(18)$q$, '-');
+
 -- ── privileges ──────────────────────────────────────────────────────
 
 SELECT pg_temp.assert_eq('the trigger functions: SECURITY DEFINER, empty search_path, no EXECUTE for authenticated, anon or PUBLIC',
