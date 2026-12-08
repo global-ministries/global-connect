@@ -230,9 +230,9 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_persona(1);
 SELECT pg_temp.ok('a: the admin changes 10 and 11 to pastor', $q$SELECT pg_temp.cambiar(1, ARRAY[10, 11], 'pastor')$q$);
 RESET ROLE;
-SELECT pg_temp.assert_eq('a: the managed roles are replaced by one pastor row; zz-otro and the others stay',
+SELECT pg_temp.assert_eq('a: the managed roles are replaced by one pastor row; miembro, zz-otro and the others stay',
   $q$SELECT pg_temp.huella()$q$,
-  '1=admin 2=pastor 3=lider 10=pastor,zz-otro 11=pastor 12=director-general');
+  '1=admin 2=pastor 3=lider 10=pastor,zz-otro 11=miembro,pastor 12=director-general');
 
 -- ── e. privileges ───────────────────────────────────────────────────
 
