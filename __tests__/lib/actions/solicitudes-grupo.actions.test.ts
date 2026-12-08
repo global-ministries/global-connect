@@ -34,7 +34,9 @@ describe('listarSolicitudesPendientes expiring overdue requests', () => {
     createSupabaseServerClient.mockReset()
     createSupabaseAdminClient.mockReset()
     getUserWithRoles.mockReset()
-    getUserWithRoles.mockResolvedValue({ user: { id: authId }, roles: ['director-etapa'] })
+    // Expiring does not depend on the role; the scope of a director de etapa is
+    // covered in solicitudes-grupo.alcance.test.ts.
+    getUserWithRoles.mockResolvedValue({ user: { id: authId }, roles: ['admin'] })
   })
 
   it('expires them with the service client, never with the session client', async () => {
@@ -122,7 +124,9 @@ describe('obtenerHistorialMiembro role gate', () => {
     expect(session.from).not.toHaveBeenCalled()
   })
 
-  it.each([['director-etapa'], ['director-general'], ['admin']])('reads through the service client for %s', async (rol) => {
+  // A director de etapa also reads through the service client, limited to the
+  // people of their groups: solicitudes-grupo.alcance.test.ts.
+  it.each([['director-general'], ['admin']])('reads through the service client for %s', async (rol) => {
     getUserWithRoles.mockResolvedValue({ user: { id: authId }, roles: [rol] })
     const session = createClient([])
     const service = createClient([movimiento])

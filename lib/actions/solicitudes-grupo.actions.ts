@@ -86,6 +86,63 @@ async function obtenerGrupoIdsActivosDeDirectorGeneral(authId: string): Promise<
   return { success: true, data: data ?? [] };
 }
 
+/**
+ * IDs de los grupos asignados a un director de etapa (auth id): la regla de
+ * `puede_ver_grupo` y `puede_ver_usuario` en la base (`director_etapa_grupos`
+ * de sus filas `segmento_lideres` con tipo `director_etapa`), la misma consulta
+ * que usa `grupoIdsVisiblesSalud`. Sin usuario devuelve una lista vacía; si la
+ * consulta falla devuelve el error.
+ */
+async function obtenerGrupoIdsDeDirectorEtapa(authId: string): Promise<Res<string[]>> {
+  const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+  const adminDb = createSupabaseAdminClient();
+  const { data: usuarioInterno, error: usuarioError } = await adminDb
+    .from("usuarios")
+    .select("id")
+    .eq("auth_id", authId)
+    .maybeSingle();
+  if (usuarioError) {
+    console.error("[obtenerGrupoIdsDeDirectorEtapa] Error en usuarios:", usuarioError.message);
+    return { success: false, error: "No se pudieron obtener los grupos del director de etapa" };
+  }
+  if (!usuarioInterno) return { success: true, data: [] };
+  const { data, error } = await adminDb
+    .from("director_etapa_grupos")
+    .select("grupo_id, segmento_lideres!inner(usuario_id, tipo_lider)")
+    .eq("segmento_lideres.usuario_id", usuarioInterno.id)
+    .eq("segmento_lideres.tipo_lider", "director_etapa");
+  if (error) {
+    console.error("[obtenerGrupoIdsDeDirectorEtapa] Error en director_etapa_grupos:", error.message);
+    return { success: false, error: "No se pudieron obtener los grupos del director de etapa" };
+  }
+  return { success: true, data: [...new Set((data ?? []).map((fila) => fila.grupo_id))] };
+}
+
+/**
+ * Grupos cuyas solicitudes lee quien llama: todos (null) para admin y pastor;
+ * para director general y director de etapa, la unión de sus grupos. Un rol
+ * sin alcance propio no suma grupos.
+ */
+async function obtenerGrupoIdsPermitidos(
+  authId: string | undefined,
+  roles: string[],
+): Promise<Res<string[] | null>> {
+  if (roles.some((r) => r === "admin" || r === "pastor")) return { success: true, data: null };
+  if (!authId) return { success: true, data: [] };
+  const ids = new Set<string>();
+  if (roles.includes("director-general")) {
+    const grupos = await obtenerGrupoIdsActivosDeDirectorGeneral(authId);
+    if (!grupos.success) return { success: false, error: grupos.error };
+    for (const id of grupos.data ?? []) ids.add(id);
+  }
+  if (roles.includes("director-etapa")) {
+    const grupos = await obtenerGrupoIdsDeDirectorEtapa(authId);
+    if (!grupos.success) return { success: false, error: grupos.error };
+    for (const id of grupos.data ?? []) ids.add(id);
+  }
+  return { success: true, data: [...ids] };
+}
+
 // ─── Actions ─────────────────────────────────────────────────────────
 
 /**
@@ -202,24 +259,20 @@ export async function listarSolicitudesPendientes(): Promise<
     );
   }
 
-  // Check DG scoping: get user roles and filter by segments if DG
+  // Scope: admin and pastor see every group; a director general or director de
+  // etapa only their groups.
   const { getUserWithRoles } = await import("@/lib/getUserWithRoles");
   const userData = await getUserWithRoles(supabase);
-  const esAdmin = userData?.roles?.some((r: string) => ['admin', 'pastor'].includes(r));
-  const esDG = !esAdmin && userData?.roles?.some((r: string) => r === 'director-general');
   // v_solicitudes_pendientes is closed to signed-in sessions (migration
   // 20261004100000): only director de etapa and above read it, through the
   // service client. Anybody below gets the empty list.
   const esLectorSolicitudes = userData?.roles?.some((r: string) => ROLES_LECTORES_SOLICITUDES.includes(r));
   if (!esLectorSolicitudes) return { success: true, data: [] };
 
-  let grupoIdsPermitidos: string[] | null = null;
-  if (esDG && userData?.user?.id) {
-    const grupos = await obtenerGrupoIdsActivosDeDirectorGeneral(userData.user.id);
-    if (!grupos.success) return { success: false, error: grupos.error };
-    grupoIdsPermitidos = grupos.data ?? [];
-    if (grupoIdsPermitidos.length === 0) return { success: true, data: [] };
-  }
+  const permitidos = await obtenerGrupoIdsPermitidos(userData?.user?.id, userData?.roles ?? []);
+  if (!permitidos.success) return { success: false, error: permitidos.error };
+  const grupoIdsPermitidos = permitidos.data ?? null;
+  if (grupoIdsPermitidos && grupoIdsPermitidos.length === 0) return { success: true, data: [] };
 
   let lectorDb: ReturnType<typeof createSupabaseAdminClient>;
   try {
@@ -319,23 +372,21 @@ export async function listarSolicitudesCompletadas(): Promise<
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "No autenticado" };
 
+  // Same role gate as listarSolicitudesPendientes: the requests are read with
+  // the service client, so anybody who is not a reader gets the empty list.
+  const { getUserWithRoles } = await import("@/lib/getUserWithRoles");
+  const userData = await getUserWithRoles(supabase);
+  const esLectorSolicitudes = userData?.roles?.some((r: string) => ROLES_LECTORES_SOLICITUDES.includes(r));
+  if (!esLectorSolicitudes) return { success: true, data: [] };
+
+  const permitidos = await obtenerGrupoIdsPermitidos(userData?.user?.id, userData?.roles ?? []);
+  if (!permitidos.success) return { success: false, error: permitidos.error };
+  const grupoIdsPermitidos = permitidos.data ?? null;
+  if (grupoIdsPermitidos && grupoIdsPermitidos.length === 0) return { success: true, data: [] };
+
   const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
   const { extraerRelacion } = await import("@/lib/supabase/helpers");
   const adminDb = createSupabaseAdminClient();
-
-  // Check DG scoping
-  const { getUserWithRoles } = await import("@/lib/getUserWithRoles");
-  const userData = await getUserWithRoles(supabase);
-  const esAdmin = userData?.roles?.some((r: string) => ['admin', 'pastor'].includes(r));
-  const esDG = !esAdmin && userData?.roles?.some((r: string) => r === 'director-general');
-
-  let grupoIdsPermitidos: string[] | null = null;
-  if (esDG && userData?.user?.id) {
-    const grupos = await obtenerGrupoIdsActivosDeDirectorGeneral(userData.user.id);
-    if (!grupos.success) return { success: false, error: grupos.error };
-    grupoIdsPermitidos = grupos.data ?? [];
-    if (grupoIdsPermitidos.length === 0) return { success: true, data: [] };
-  }
 
   let query = adminDb
     .from("solicitudes_grupo")
@@ -487,6 +538,37 @@ export async function obtenerHistorialMiembro(
     );
     return { success: false, error: "No se pudo cargar el historial" };
   }
+
+  // A director de etapa (without a wider role) only reads themselves and people
+  // who belong to one of their groups, as puede_ver_usuario decides in the database.
+  const soloDirectorEtapa = !userData.roles.some((r: string) => ["admin", "pastor", "director-general"].includes(r));
+  const { data: propio, error: propioError } = soloDirectorEtapa
+    ? await lectorDb.from("usuarios").select("id").eq("auth_id", userData.user.id).maybeSingle()
+    : { data: null, error: null };
+  if (propioError) {
+    console.error("[obtenerHistorialMiembro] Error en usuarios:", propioError.message);
+    return { success: false, error: "No se pudo cargar el historial" };
+  }
+  if (soloDirectorEtapa && propio?.id !== usuarioId) {
+    const grupos = await obtenerGrupoIdsDeDirectorEtapa(userData.user.id);
+    if (!grupos.success) return { success: false, error: grupos.error };
+    const grupoIds = grupos.data ?? [];
+    if (grupoIds.length === 0) return { success: false, error: "No tienes permiso para ver el historial" };
+    const { data: membresias, error: membresiaError } = await lectorDb
+      .from("grupo_miembros")
+      .select("grupo_id")
+      .eq("usuario_id", usuarioId)
+      .in("grupo_id", grupoIds)
+      .limit(1);
+    if (membresiaError) {
+      console.error("[obtenerHistorialMiembro] Error en grupo_miembros:", membresiaError.message);
+      return { success: false, error: "No se pudo cargar el historial" };
+    }
+    if (!membresias || membresias.length === 0) {
+      return { success: false, error: "No tienes permiso para ver el historial" };
+    }
+  }
+
   const { data, error } = await lectorDb
     .from("v_historial_miembro")
     .select("*")

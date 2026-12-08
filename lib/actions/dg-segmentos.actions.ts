@@ -35,8 +35,10 @@ interface DirectorGeneralConSegmentos {
 }
 
 // ─── Obtener DGs con segmentos asignados ───────────────
+// Every director general with their email and segments: admin and pastor only,
+// like the writers below (no screen calls it).
 export async function obtenerDirectoresGenerales(): Promise<DirectorGeneralConSegmentos[]> {
-  await verificarGestor()
+  await exigirAdminOPastor()
   const adminDb = createSupabaseAdminClient()
 
   // 1. Obtener el rol_id de director-general
