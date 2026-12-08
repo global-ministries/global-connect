@@ -254,7 +254,7 @@ describe('mi-equipo — nobody else is let in', () => {
 
   it('redirects anonymous callers to the login', async () => {
     mockSession = null
-    await expect(renderMiEquipo()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderMiEquipo()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })
 

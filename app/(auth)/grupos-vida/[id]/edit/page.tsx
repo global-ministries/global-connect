@@ -20,7 +20,7 @@ export default async function EditGroupPage({ params }: PageProps) {
   // Obtener usuario autenticado
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    redirect("/login");
+    redirect("/");
   }
 
   // Obtener detalle del grupo usando RPC

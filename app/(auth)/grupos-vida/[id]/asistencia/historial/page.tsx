@@ -23,7 +23,7 @@ export default async function HistorialAsistenciaPage({
             <div className="text-center">
               <TituloSistema nivel={2}>Acceso requerido</TituloSistema>
               <p className="text-muted-foreground mb-4">Debes iniciar sesión para acceder a esta página.</p>
-              <Link href="/login">
+              <Link href="/">
                 <BotonSistema variante="primario">
                   Iniciar Sesión
                 </BotonSistema>

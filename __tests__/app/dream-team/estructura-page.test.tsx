@@ -179,7 +179,7 @@ describe('estructura page — authorization', () => {
 
     isDreamTeamEnabled.mockReturnValue(true)
     requireDreamTeamSession.mockResolvedValue(null)
-    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
 
     requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer', capabilities: [] })
     hasDreamTeamReadCapability.mockReturnValue(false)

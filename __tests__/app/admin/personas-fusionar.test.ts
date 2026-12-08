@@ -3,7 +3,7 @@
  *
  * /admin/personas/fusionar (T5, S6c): only admin and pastor reach it
  * (es_admin_o_pastor, the same rule the RPCs enforce); anyone else gets a
- * 404 and a signed-out visitor goes to /login.
+ * 404 and a signed-out visitor goes to /.
  */
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: jest.fn() }))
 jest.mock('next/navigation', () => ({
@@ -41,9 +41,9 @@ function contiene(nodo: unknown, tipo: unknown): boolean {
 }
 
 describe('/admin/personas/fusionar', () => {
-  it('redirects a signed-out visitor to /login', async () => {
+  it('redirects a signed-out visitor to /', async () => {
     setup({ user: null })
-    await expect(FusionarPersonasPage()).rejects.toThrow('NEXT_REDIRECT /login')
+    await expect(FusionarPersonasPage()).rejects.toThrow(/^NEXT_REDIRECT \/$/)
   })
 
   it('is a 404 for someone who is not admin or pastor', async () => {

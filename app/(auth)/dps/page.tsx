@@ -16,7 +16,7 @@ export default async function DpsPage(): Promise<never> {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const acceso = await resolverDpsAcceso(supabase, isDreamTeamEnabled())
   // The grants only matter for someone who sees DPS without planning it.

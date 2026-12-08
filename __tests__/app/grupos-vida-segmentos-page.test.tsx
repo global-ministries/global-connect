@@ -80,9 +80,9 @@ beforeEach(() => {
 })
 
 describe('/grupos-vida/segmentos — access', () => {
-  it('sends a visitor without a session to /login and loads nothing', async () => {
+  it('sends a visitor without a session to / and loads nothing', async () => {
     getUserWithRoles.mockResolvedValue(null)
-    await expect(SegmentosPage()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(SegmentosPage()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
     expect(cargarVistaSegmentos).not.toHaveBeenCalled()
   })
 

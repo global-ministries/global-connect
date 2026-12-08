@@ -12,7 +12,7 @@ export default async function Page() {
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
   if (!userData) {
-    redirect("/login")
+    redirect("/")
   }
   const rolesLiderazgo = ["admin", "pastor", "director-general", "director-etapa", "lider"]
   const tieneAcceso = userData.roles.some(r => rolesLiderazgo.includes(r))

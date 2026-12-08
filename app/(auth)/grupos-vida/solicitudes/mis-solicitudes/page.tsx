@@ -9,7 +9,7 @@ import { MisSolicitudesClient } from "./MisSolicitudesClient";
 export default async function MisSolicitudesPage() {
     const supabase = await createSupabaseServerClient();
     const userData = await getUserWithRoles(supabase);
-    if (!userData) redirect("/login");
+    if (!userData) redirect("/");
 
     const resultado = await obtenerMisSolicitudes();
     const solicitudes = resultado.success ? (resultado.data ?? []) : [];

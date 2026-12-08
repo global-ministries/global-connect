@@ -38,7 +38,7 @@ function leerPestana(valor: string | readonly string[] | undefined): PestanaDire
 export default async function DirectoresPage({ searchParams }: DirectoresPageProps = {}) {
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/login')
+  if (!userData?.user) redirect('/')
 
   // The role is the only gate, as in the other Grupos de Vida pages. The old
   // /configuracion/directores-generales also required a platform capability

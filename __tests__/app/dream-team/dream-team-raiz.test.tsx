@@ -82,9 +82,9 @@ describe('/dream-team', () => {
     expect(requireDreamTeamSession).not.toHaveBeenCalled()
   })
 
-  it('sends a signed-out visitor to /login', async () => {
+  it('sends a signed-out visitor to /', async () => {
     requireDreamTeamSession.mockResolvedValue(null)
-    await expect(renderPagina()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderPagina()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
   it('is a 404 for whoever opens no Dream Team page', async () => {

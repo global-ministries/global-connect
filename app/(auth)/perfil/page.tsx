@@ -49,7 +49,7 @@ export default async function PerfilPage() {
   const { data: { user }, error: authError } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return <ErrorPerfil titulo="Error de autenticación" texto="No se pudo verificar tu sesión" accion={{ href: '/auth/login', texto: 'Iniciar sesión' }} />
+    return <ErrorPerfil titulo="Error de autenticación" texto="No se pudo verificar tu sesión" accion={{ href: '/', texto: 'Iniciar sesión' }} />
   }
 
   // Admin client: the caller's own row by auth_id (bypasses RLS), as before.

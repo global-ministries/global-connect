@@ -18,7 +18,7 @@ export default async function ReporteSemanalPage({ searchParams }: PageProps) {
   } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    redirect('/login')
+    redirect('/')
   }
 
   // Resolver searchParams (Next.js 15)

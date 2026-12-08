@@ -17,7 +17,7 @@ export default async function SegmentoDetallePage({ params }: Props) {
 	console.log('[SEGMENTO_DETALLE] segmentoId param:', segmentoId)
 	const supabase = await createSupabaseServerClient()
 	const userData = await getUserWithRoles(supabase)
-	if (!userData) redirect("/login")
+	if (!userData) redirect("/")
 	const rolesPermitidos = ["admin", "pastor", "director-general", "director-etapa", "lider"]
 	const autorizado = userData.roles.some(r => rolesPermitidos.includes(r))
 	if (!autorizado) redirect("/dashboard")

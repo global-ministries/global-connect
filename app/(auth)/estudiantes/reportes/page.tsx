@@ -70,7 +70,7 @@ export default async function EstudiantesReportesPage({ searchParams }: Estudian
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const [gestionables, misGrupos, parametros] = await Promise.all([
     supabase.rpc('estudiantes_subareas_gestionables'),

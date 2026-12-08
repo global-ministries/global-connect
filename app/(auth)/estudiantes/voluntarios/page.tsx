@@ -36,7 +36,7 @@ export default async function EstudiantesVoluntariosPage({ searchParams }: Estud
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const { data: puede } = await supabase.rpc('estudiantes_puede_marcar_voluntarios')
   if (puede !== true) notFound()

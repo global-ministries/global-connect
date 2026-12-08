@@ -26,7 +26,7 @@ export default async function SaludMiembrosPage({ params }: { params: Promise<{ 
                         <div className="text-center">
                             <TituloSistema nivel={2}>Acceso requerido</TituloSistema>
                             <p className="text-muted-foreground mb-4">Debes iniciar sesión.</p>
-                            <Link href="/login">
+                            <Link href="/">
                                 <BotonSistema variante="primario">Iniciar Sesión</BotonSistema>
                             </Link>
                         </div>

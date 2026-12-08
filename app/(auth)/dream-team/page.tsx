@@ -27,7 +27,7 @@ export default async function DreamTeamPage() {
 
   // Roles too: a Grupos de Vida director opens Mi equipo by system role.
   const session = await requireDreamTeamSession({ includeRoles: true })
-  if (!session) redirect('/login')
+  if (!session) redirect('/')
 
   // The volunteer coordinator (or an area director) opens Mi equipo by
   // registering somewhere, the same flag as the sidebar (fails closed).

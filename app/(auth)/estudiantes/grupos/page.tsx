@@ -35,7 +35,7 @@ export default async function EstudiantesGruposPage({ searchParams }: Estudiante
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const datos = await cargarGestionGrupos(supabase)
   if (!datos) notFound()

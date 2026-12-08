@@ -22,7 +22,7 @@ export default async function EstudiantesPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const [grupos, subareasRes, accesoRes] = await Promise.all([
     cargarMisGrupos(supabase),

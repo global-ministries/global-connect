@@ -44,7 +44,7 @@ export default async function DreamTeamPendientesPage({ searchParams }: Pendient
   if (!isDreamTeamEnabled()) notFound()
 
   const session = await requireDreamTeamSession()
-  if (!session) redirect('/login')
+  if (!session) redirect('/')
 
   const supabase = await createSupabaseServerClient()
   const puedeRegistrar = await puedeRegistrarParaNavegacion(supabase, true)

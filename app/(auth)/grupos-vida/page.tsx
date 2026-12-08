@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
   if (!userData) {
-    redirect("/login")
+    redirect("/")
   }
   // Acceso: cualquier usuario autenticado puede entrar; la RPC limitará visibilidad según permisos
 

@@ -46,7 +46,7 @@ export default async function EstudiantesPromocionPage({ searchParams }: Estudia
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const { data: filas, error } = await supabase.rpc('estudiantes_subareas_gestionables')
   if (error) console.error('[estudiantes/promocion] subareas_gestionables failed', error)

@@ -3,7 +3,7 @@
  *
  * /admin/uno-a-uno (odd/tasks/uno-a-uno.md, T13d-4, S13.16, S13.20): only an
  * administrator reaches it, the same rule the configuration RPCs enforce
- * (42501 for anyone else). A signed-out visitor goes to /login and anyone
+ * (42501 for anyone else). A signed-out visitor goes to / and anyone
  * else gets a 404 before any configuration is read, like «Fusionar personas».
  */
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: jest.fn() }))
@@ -91,9 +91,9 @@ function textoDe(nodo: unknown): string {
 const pagina = (pastor?: string) => ConfiguracionUnoAUnoPage({ searchParams: Promise.resolve(pastor ? { pastor } : {}) })
 
 describe('/admin/uno-a-uno — who reaches it', () => {
-  it('redirects a signed-out visitor to /login without reading anything', async () => {
+  it('redirects a signed-out visitor to / without reading anything', async () => {
     setup({ user: null })
-    await expect(pagina()).rejects.toThrow('NEXT_REDIRECT /login')
+    await expect(pagina()).rejects.toThrow(/^NEXT_REDIRECT \/$/)
     expect(rpc).not.toHaveBeenCalled()
   })
 

@@ -42,7 +42,7 @@ export default async function DpsProgramacionPage({ searchParams }: DpsProgramac
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const hoy = hoyEnCaracas()

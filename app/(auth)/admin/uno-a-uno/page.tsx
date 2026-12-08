@@ -7,7 +7,7 @@
  * (20261201110000_uno_a_uno_configuracion.sql: uno_a_uno_config_guardar,
  * uno_a_uno_pastores and the line functions refuse anyone else with 42501).
  * Anyone else gets a 404 before any configuration is read; a signed-out
- * visitor goes to /login (the guard of /admin/personas/fusionar).
+ * visitor goes to / (the guard of /admin/personas/fusionar).
  *
  * ?pastor=<id> chooses whose line is shown (the first pastor otherwise);
  * the client components reload the route after each change.
@@ -41,7 +41,7 @@ export default async function ConfiguracionUnoAUnoPage({ searchParams }: Configu
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const { data: roles, error } = await supabase.rpc('obtener_roles_usuario', { p_auth_id: user.id })
   if (error || !normalizeLegacyRoles(roles).includes('admin')) notFound()

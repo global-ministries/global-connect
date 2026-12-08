@@ -309,7 +309,7 @@ describe('publish page', () => {
   it('sends someone without a session to the login', async () => {
     getUserWithRoles.mockResolvedValue(null)
     const { default: PublicarTemporadaPage } = await import('@/app/(auth)/grupos-vida/planificar/publicar/page')
-    await expect(PublicarTemporadaPage({})).rejects.toThrow('redirect:/login')
+    await expect(PublicarTemporadaPage({})).rejects.toThrow(/^redirect:\/$/)
   })
 
   it('opens the review of the requested season for the director general', async () => {

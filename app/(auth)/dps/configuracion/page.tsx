@@ -29,7 +29,7 @@ export default async function DpsConfiguracionPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const [{ data, error }, listas] = await Promise.all([rpc('dps_config_leer', undefined), cargarListasDps(rpc)])

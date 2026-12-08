@@ -89,8 +89,8 @@ describe('/dps/asistencia', () => {
     await expect(pagina()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
-  it('sends a signed-out visitor to /login', async () => {
+  it('sends a signed-out visitor to /', async () => {
     getUser.mockResolvedValueOnce({ data: { user: null } })
-    await expect(pagina()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(pagina()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })

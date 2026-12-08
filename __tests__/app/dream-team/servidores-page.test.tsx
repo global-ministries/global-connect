@@ -246,7 +246,7 @@ describe("authorization", () => {
     await expect(renderizar()).rejects.toThrow("NEXT_NOT_FOUND");
     hasDreamTeamReadCapability.mockReturnValue(true);
     requireDreamTeamSession.mockResolvedValue(null);
-    await expect(renderizar()).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
   });
 });
 

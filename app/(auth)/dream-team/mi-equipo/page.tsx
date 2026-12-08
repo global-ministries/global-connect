@@ -69,7 +69,7 @@ export default async function DreamTeamMiEquipoPage({ searchParams }: MiEquipoPa
   // below still comes from the write capability, and see just what the database
   // hands them (see hasDreamTeamMiEquipoAccess).
   const session = await requireDreamTeamSession({ includeRoles: true })
-  if (!session) redirect('/login')
+  if (!session) redirect('/')
 
   const supabase = await createSupabaseServerClient()
   // Registering NEW people and fixing their ficha is the volunteer coordinator's

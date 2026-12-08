@@ -59,7 +59,7 @@ export default async function DreamTeamEstructuraPage({ searchParams }: Estructu
   // without a Dream Team grant (equiposQueGestiona below, the same rule as
   // dream_team_gestiona_equipo).
   const session = await requireDreamTeamSession({ includeRoles: true })
-  if (!session) redirect('/login')
+  if (!session) redirect('/')
 
   if (!hasDreamTeamReadCapability(session)) notFound()
 

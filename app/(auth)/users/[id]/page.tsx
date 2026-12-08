@@ -52,7 +52,7 @@ export default async function PaginaFichaUsuario({
   const consulta = await searchParams
   const supabase = await createSupabaseServerClient()
   const actual = await getUserWithRoles(supabase)
-  if (!actual) redirect('/login')
+  if (!actual) redirect('/')
 
   const authId = actual.user.id
   const ficha = await cargarFichaPersona(supabase, { usuarioId: id, authId })
