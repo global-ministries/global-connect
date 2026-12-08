@@ -85,8 +85,8 @@ export function MisGruposVida({ grupos }: { grupos: readonly MiGrupoVida[] }) {
       {anteriores.length > 0 && (
         <Seccion id="mis-grupos-anteriores" titulo="Grupos anteriores" cantidad={anteriores.length}>
           <ul className="divide-y divide-border/60">
-            {anteriores.map((grupo) => (
-              <li key={grupo.id} className="flex min-h-16 min-w-0 items-center gap-3 py-2.5">
+            {anteriores.map((grupo, indice) => (
+              <li key={`${grupo.id}-${grupo.desde ?? ""}-${indice}`} className="flex min-h-16 min-w-0 items-center gap-3 py-2.5">
                 <Contenido grupo={grupo} />
               </li>
             ))}
