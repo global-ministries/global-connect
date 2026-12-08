@@ -38,6 +38,20 @@ function adminConUpdate(
 
 const datosBase = { nombre: 'Beatriz', apellido: 'Paz', genero: 'Femenino', estado_civil: 'Soltero' } as const
 
+describe('createUser: role', () => {
+  beforeEach(() => createSupabaseAdminClient.mockReset())
+
+  it('creates the person and leaves the miembro role to the database', async () => {
+    const { admin } = adminConInsert(null)
+    createSupabaseAdminClient.mockReturnValue(admin)
+
+    const res = await createUser({ ...datosBase })
+
+    expect(res).toEqual({ ok: true, id: 'nuevo' })
+    expect(admin.from.mock.calls.map(([tabla]: [string]) => tabla)).toEqual(['usuarios'])
+  })
+})
+
 describe('createUser: cedula', () => {
   beforeEach(() => createSupabaseAdminClient.mockReset())
 

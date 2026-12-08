@@ -407,28 +407,9 @@ export async function createUser(data: {
       return { ok: false, error: 'No se pudo crear el usuario.' }
     }
 
-    const newUserId = String(newUser.id)
-
-    const { data: roleData, error: roleError } = await supabaseAdmin
-      .from("roles_sistema")
-      .select("id")
-      .eq("nombre_interno", "miembro")
-      .single()
-    
-    if (roleError || !roleData) {
-      return { ok: false, error: 'No fue posible asignar el rol de miembro (rol no encontrado).' }
-    }
-    
-    const miembroRoleId = roleData.id
-    const { error: roleAssignmentError } = await supabaseAdmin
-      .from("usuario_roles")
-      .insert({ usuario_id: newUserId, rol_id: miembroRoleId })
-    
-    if (roleAssignmentError) {
-      return { ok: false, error: 'Se creó el usuario, pero no se pudo asignar el rol de miembro automáticamente. Puedes asignarlo manualmente.' }
-    }
-    
-    return { ok: true, id: newUserId }
+    // The database gives the new person the 'miembro' role
+    // (trigger usuarios_rol_miembro_por_defecto).
+    return { ok: true, id: String(newUser.id) }
   } catch (e: any) {
     return { ok: false, error: mapearErrorBD(e) }
   }

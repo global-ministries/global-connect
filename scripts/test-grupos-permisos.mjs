@@ -102,7 +102,10 @@ async function createAuthAndUsuario(label, rolInterno) {
   }
   // Asignar rol
   const rolId = await ensureRole(rolInterno);
-  const { error: rErr } = await admin.from('usuario_roles').insert({ usuario_id: usuarioId, rol_id: rolId });
+  // The database already gave a new person 'miembro' (trigger usuarios_rol_miembro_por_defecto).
+  const { error: rErr } = await admin
+    .from('usuario_roles')
+    .upsert({ usuario_id: usuarioId, rol_id: rolId }, { onConflict: 'usuario_id,rol_id', ignoreDuplicates: true });
   if (rErr) throw new Error(`Error asignando rol ${rolInterno} a ${label}: ${rErr.message}`);
   state.usuarios[label] = { auth_id: authId, usuario_id: usuarioId, rol: rolInterno };
   return state.usuarios[label];

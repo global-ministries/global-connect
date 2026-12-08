@@ -139,12 +139,8 @@ export async function POST(req: NextRequest) {
             resultados.push({ fila: filaN, ok: false, detalle: `Error creando usuario: ${cErr?.message || 'desconocido'}` })
             continue
           }
+          // La base le asigna el rol Miembro (trigger usuarios_rol_miembro_por_defecto).
           usuarioId = created.id
-          // Asignar rol del sistema Miembro por defecto (si existe)
-          const { data: roleData } = await admin.from('roles_sistema').select('id').eq('nombre_interno', 'miembro').single()
-          if (roleData?.id) {
-            await admin.from('usuario_roles').insert({ usuario_id: usuarioId, rol_id: roleData.id })
-          }
         } else if (cedulaCsv) {
           // Si existe usuario por nombre y no tiene cédula, intentar setearla
           await admin.from('usuarios').update({ cedula: cedulaCsv }).eq('id', usuarioId)
