@@ -555,6 +555,11 @@ BEGIN
 END;
 $function$;
 
+-- CREATE OR REPLACE keeps the grants of 20260927130000; restated so this file
+-- is safe on its own (matches the live ACL: authenticated and service_role).
+REVOKE ALL ON FUNCTION public.generate_taller_sesiones(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.generate_taller_sesiones(uuid) TO authenticated, service_role;
+
 -- ===========================================================================
 -- F. Rendering in the one writer and the builders' data
 -- ===========================================================================
