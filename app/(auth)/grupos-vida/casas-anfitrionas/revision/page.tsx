@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation"
 import Link from "next/link"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 
 import { PaginaSistema, TarjetaSistema, TextoSistema, TituloSistema } from "@/components/ui/sistema-diseno"
 import { obtenerCasasRevisionPendiente } from "@/lib/actions/casas-anfitrionas.actions"
@@ -20,9 +19,8 @@ type PendingReviewRow = {
 }
 
 export default async function RevisionCasaAnfitrionaPage() {
-  const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/")
+  // Director de etapa and above; the queue action scopes the casas (lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/casas-anfitrionas/revision")
 
   const reviewResult = await Promise.allSettled([obtenerCasasRevisionPendiente()])
   const pendingResult = reviewResult[0]

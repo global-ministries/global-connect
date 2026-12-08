@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import CreateGroupPage from '@/app/(auth)/grupos-vida/crear/page'
+import { permiteRuta } from '@/lib/navegacion/registro'
 
 const createSupabaseServerClient = jest.fn()
 const createSupabaseAdminClient = jest.fn()
@@ -8,7 +9,14 @@ const getUserWithRoles = jest.fn()
 
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => createSupabaseAdminClient() }))
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (...args: unknown[]) => getUserWithRoles(...args) }))
+// The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
+const exigirAcceso = jest.fn(async (ruta: string) => {
+  const sesion = await getUserWithRoles(null)
+  if (!sesion?.user) throw new Error('redirect:/')
+  if (!permiteRuta(ruta, { roles: sesion.roles, supportCapabilities: [] })) throw new Error('redirect:/dashboard?sin-acceso=1')
+  return { roles: sesion.roles, supportCapabilities: [], snapshot: { authUserId: sesion.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/components/forms/GroupCreateForm', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ContenedorDashboard: ({ children }: { children: unknown }) => children,

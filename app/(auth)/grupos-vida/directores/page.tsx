@@ -14,8 +14,7 @@
  */
 import { redirect } from 'next/navigation'
 
-import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { cargarVistaDirectores } from '@/lib/platform/grupos-vida/directores-datos'
 import { DirectoresClient, type PestanaDirectores } from '@/components/grupos-vida/directores/directores-client'
 
@@ -23,8 +22,6 @@ export const metadata = {
   title: 'Directores | Grupos de Vida',
   description: 'Directores generales y de etapa de Grupos de Vida: qué ve cada uno y a quién responde',
 }
-
-const ROLES_PERMITIDOS = ['admin', 'pastor', 'director-general']
 
 export interface DirectoresPageProps {
   readonly searchParams?: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>
@@ -36,16 +33,14 @@ function leerPestana(valor: string | readonly string[] | undefined): PestanaDire
 }
 
 export default async function DirectoresPage({ searchParams }: DirectoresPageProps = {}) {
-  const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/')
-
-  // The role is the only gate, as in the other Grupos de Vida pages. The old
-  // /configuracion/directores-generales also required a platform capability
+  // Admin, pastor and director general: the registry rule of the route (lib/navegacion/registro.ts).
+  // The old /configuracion/directores-generales also required a platform capability
   // that a single admin held, which locked out pastors and general directors.
-  if (!userData.roles.some((rol) => ROLES_PERMITIDOS.includes(rol))) redirect('/dashboard')
+  const { roles, snapshot } = await exigirAcceso('/grupos-vida/directores')
+  const authId = snapshot?.authUserId
+  if (!authId) redirect('/')
 
-  const vista = await cargarVistaDirectores({ authId: userData.user.id, roles: userData.roles })
+  const vista = await cargarVistaDirectores({ authId, roles })
   if (!vista) redirect('/dashboard')
 
   const parametros = (await searchParams) ?? {}

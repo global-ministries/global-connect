@@ -93,6 +93,8 @@ export interface PlannerClientProps {
   readonly vistaInicial?: Vista
   /** `?alertas=1` of the URL: the alerts panel starts open. */
   readonly alertasIniciales?: boolean
+  /** Whether the breadcrumb links Temporadas: the page passes whether the viewer opens it (MigasPlanner). */
+  readonly verTemporadas?: boolean
 }
 
 const EVENTO_BANCO = 'planner-gdv:banco'
@@ -172,7 +174,7 @@ function useGruposOrigen(temporadaId: string, origenNombre: string | null) {
   return { estado, pedir, reintentar }
 }
 
-export function PlannerClient({ datos, pasos = null, vistaInicial = 'tablero', alertasIniciales = false }: PlannerClientProps): ReactElement {
+export function PlannerClient({ datos, pasos = null, vistaInicial = 'tablero', alertasIniciales = false, verTemporadas = false }: PlannerClientProps): ReactElement {
   const { capacidades, temporada, estado, localidades, faltantes } = datos
   const control = usePasosPlanner(datos, pasos)
   // null on the server and during hydration: the desktop tree until the client knows.
@@ -280,7 +282,7 @@ export function PlannerClient({ datos, pasos = null, vistaInicial = 'tablero', a
           <main> is not positioned, so without it their containing block is
           the viewport and, placed at the end of the long board, they make
           the document scroll past the shell into an empty area. */}
-      <PaginaSistema breadcrumbs={<MigasPlanner actual={temporada.nombre} />} className="relative">
+      <PaginaSistema breadcrumbs={<MigasPlanner actual={temporada.nombre} verTemporadas={verTemporadas} />} className="relative">
         {telefono ? (
           <>
             {cabecera}

@@ -1,3 +1,6 @@
+import { redirect } from 'next/navigation'
+
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 
@@ -9,25 +12,12 @@ export default async function MasAusenciasPage({
 }: {
     params: Promise<{ id: string }>
 }) {
+    // Any session; the group's RPCs decide below (lib/navegacion/registro.ts).
+    await exigirAcceso('/grupos-vida/[id]/asistencia/historial/mas-ausencias')
     const { id } = await params
     const supabase = await createSupabaseServerClient()
     const { data: { user } } = await supabase.auth.getUser()
-
-    if (!user) {
-        return (
-<PaginaSistema>
-                    <div className="flex items-center justify-center min-h-[50vh]">
-                        <div className="text-center">
-                            <TituloSistema nivel={2}>Acceso requerido</TituloSistema>
-                            <p className="text-muted-foreground mb-4">Debes iniciar sesión.</p>
-                            <Link href="/">
-                                <BotonSistema variante="primario">Iniciar Sesión</BotonSistema>
-                            </Link>
-                        </div>
-                    </div>
-                </PaginaSistema>
-)
-    }
+    if (!user) redirect('/')
 
     // Obtener nombre del grupo
     const { data: grupo } = await supabase.rpc('obtener_detalle_grupo', {

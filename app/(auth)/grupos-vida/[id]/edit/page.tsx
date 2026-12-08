@@ -1,3 +1,4 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
@@ -12,6 +13,8 @@ interface PageProps {
 }
 
 export default async function EditGroupPage({ params }: PageProps) {
+  // Any session; obtener_detalle_grupo and puede_editar_grupo decide below (lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/[id]/edit");
   const { id } = await params;
 
   const supabase = await createSupabaseServerClient();

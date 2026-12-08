@@ -72,6 +72,24 @@ describe('navigation registry', () => {
     expect(gruposVida.children?.map((hija) => hija.id)).toContain('gv-mapa')
   })
 
+  it('hides «Configuración» from whoever cannot open any of its pages (odd/tasks/guardian-unico.md, S6)', () => {
+    const configuracion = ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'configuracion-global')
+    const hijas = (roles: string[], supportCapabilities: string[]) =>
+      filtrarVisibles(configuracion, { roles, supportCapabilities }).map((entrada) => entrada.children?.map((hija) => hija.id))
+    expect(hijas(['director-general'], [])).toEqual([])
+    expect(hijas(['director-general'], ['support.manage'])).toEqual([['config-soporte']])
+    expect(hijas(['pastor'], [])).toEqual([['config-general']])
+  })
+
+  it('keeps a parent with a page of its own when none of its children shows: Grupos de Vida for a member', () => {
+    const [gruposVida] = filtrarVisibles(
+      ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'grupos-vida'),
+      { roles: ['miembro'], supportCapabilities: [] },
+    )
+    expect(gruposVida?.href).toBe('/grupos-vida')
+    expect(gruposVida?.children).toEqual([])
+  })
+
   it('matches a route and the routes below it, but /dashboard only itself', () => {
     expect(esRutaActiva('/users/123', '/users')).toBe(true)
     expect(esRutaActiva('/usersx', '/users')).toBe(false)

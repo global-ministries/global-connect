@@ -18,9 +18,14 @@ jest.mock('@/lib/supabase/admin', () => ({
   }),
 }))
 let roles = ['admin']
-jest.mock('@/lib/getUserWithRoles', () => ({
-  getUserWithRoles: async () => ({ user: { id: 'auth-1' }, roles, platformSession: { personaId: 'u-1' } }),
+// The one guard (lib/navegacion/acceso.ts) lets any session open a ficha and hands the page the credentials.
+const exigirAcceso = jest.fn(async (_ruta: string) => ({
+  roles,
+  supportCapabilities: [],
+  platformSession: { personaId: 'u-1' },
+  snapshot: { authUserId: 'auth-1' },
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 const cargarFicha = jest.fn()
 jest.mock('@/lib/platform/usuarios/ficha-persona', () => ({ cargarFichaPersona: (...a: unknown[]) => cargarFicha(...a) }))
 const cargarAsistencia = jest.fn()

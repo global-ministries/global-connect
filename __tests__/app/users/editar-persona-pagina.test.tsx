@@ -18,6 +18,14 @@ const getUser = jest.fn()
 const rpc = jest.fn()
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ auth: { getUser }, rpc }) }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }))
+// The one guard (lib/navegacion/acceso.ts): any session opens a ficha to edit (the welcome flow, Mi familia);
+// signed out goes home. puede_editar_usuario then decides the person.
+const exigirAcceso = jest.fn(async (_ruta: string) => {
+  const { data } = await getUser()
+  if (!data.user) return redirect('/')
+  return { roles: ['miembro'], supportCapabilities: [], snapshot: { authUserId: data.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 const cargarUsuarioEditable = jest.fn()
 jest.mock('@/lib/platform/usuarios/editar-carga', () => ({
@@ -52,6 +60,7 @@ describe('/users/[id]/edit: who may open it (unchanged)', () => {
   it('sends a signed-out visitor home', async () => {
     getUser.mockResolvedValue({ data: { user: null }, error: null })
     await expect(EditUserPage(parametros)).rejects.toThrow('NEXT_REDIRECT /')
+    expect(exigirAcceso).toHaveBeenCalledWith('/users/[id]/edit')
     expect(cargarUsuarioEditable).not.toHaveBeenCalled()
   })
 

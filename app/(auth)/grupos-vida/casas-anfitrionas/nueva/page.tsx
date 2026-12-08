@@ -1,3 +1,4 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
@@ -16,6 +17,8 @@ import {
  * - Si el backend permite crear para otros, habilita búsqueda bajo demanda de propietario.
  */
 export default async function NuevaCasaAnfitrionaPage() {
+    // Any session; the registration flags decide below (lib/navegacion/registro.ts).
+    await exigirAcceso("/grupos-vida/casas-anfitrionas/nueva");
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
 

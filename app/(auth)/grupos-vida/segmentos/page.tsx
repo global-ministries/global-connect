@@ -10,8 +10,7 @@
  */
 import { redirect } from "next/navigation"
 import { Layers } from "lucide-react"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { cargarVistaSegmentos } from "@/lib/platform/grupos-vida/segmentos-datos"
 
 import { PaginaSistema, TarjetaSistema, TextoSistema } from "@/components/ui/sistema-diseno"
@@ -19,16 +18,13 @@ import GestionSegmentosModales from "@/components/grupos/FormularioSegmento.clie
 import { SegmentosClient } from "@/components/grupos-vida/segmentos/segmentos-client"
 
 export default async function Page() {
-  const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) redirect("/")
+  // Solo admin, pastor, director-general y director-etapa pueden ver segmentos, líderes no
+  // (la regla de la ruta en lib/navegacion/registro.ts)
+  const { roles, snapshot } = await exigirAcceso("/grupos-vida/segmentos")
+  const authId = snapshot?.authUserId
+  if (!authId) redirect("/")
 
-  // Solo admin, pastor, director-general y director-etapa pueden ver segmentos (líderes no)
-  const rolesPermitidos = ["admin", "pastor", "director-general", "director-etapa"]
-  const tieneAcceso = userData.roles.some((r) => rolesPermitidos.includes(r))
-  if (!tieneAcceso) redirect("/grupos-vida")
-
-  const datos = await cargarVistaSegmentos({ authId: userData.user.id, roles: userData.roles })
+  const datos = await cargarVistaSegmentos({ authId, roles })
   if (!datos) redirect("/grupos-vida")
 
   const { vista, puedeGestionar, esGeneralSinSegmentos } = datos

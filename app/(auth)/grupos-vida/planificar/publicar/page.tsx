@@ -15,8 +15,9 @@
  */
 import { redirect } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
 import { calcularAvisos } from '@/lib/platform/grupos-vida/planner'
 import { cargarPlanner, comoClientePlanner } from '@/lib/platform/grupos-vida/planner/datos'
 import { PlannerError, PlannerSinTemporada } from '@/components/grupos-vida/planner/estado-planner'
@@ -25,28 +26,30 @@ import { PublicarTemporada } from '@/components/grupos-vida/planner/publicar-tem
 
 export const metadata = { title: 'Publicar temporada | Grupos de Vida' }
 
-const ROLES_PUBLICAR: readonly string[] = ['admin', 'pastor', 'director-general']
-
 export interface PublicarPageProps {
   readonly searchParams?: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>
 }
 
 export default async function PublicarTemporadaPage({ searchParams }: PublicarPageProps = {}) {
+  // Admin, pastor and director general: the registry rule of the route (lib/navegacion/registro.ts).
+  const credenciales = await exigirAcceso('/grupos-vida/planificar/publicar')
+  const verTemporadas = permiteRuta('/grupos-vida/temporadas', credenciales)
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/')
-  if (!userData.roles.some((rol) => ROLES_PUBLICAR.includes(rol))) redirect('/dashboard')
 
   const pedida = (await searchParams)?.temporada
   const id = typeof pedida === 'string' ? pedida : (pedida?.[0] ?? null)
   const resultado = await cargarPlanner(comoClientePlanner(supabase), id)
 
   if (resultado.tipo === 'sin_acceso') redirect('/dashboard')
-  if (resultado.tipo === 'error') return <PlannerError mensaje={resultado.mensaje} />
-  if (resultado.tipo === 'sin_temporada') return <PlannerSinTemporada puedeCrearTemporada={resultado.capacidades.puede_crear_temporada} />
+  if (resultado.tipo === 'error') return <PlannerError mensaje={resultado.mensaje} verTemporadas={verTemporadas} />
+  if (resultado.tipo === 'sin_temporada') {
+    return <PlannerSinTemporada puedeCrearTemporada={resultado.capacidades.puede_crear_temporada} verTemporadas={verTemporadas} />
+  }
 
   const { capacidades, temporada, grupos, banco, localidades, bloqueos, estado } = resultado.datos
-  if (!estado) return <PlannerError mensaje={`No se pudo leer el estado de publicación de ${temporada.nombre}. Recarga la página.`} />
+  if (!estado) {
+    return <PlannerError mensaje={`No se pudo leer el estado de publicación de ${temporada.nombre}. Recarga la página.`} verTemporadas={verTemporadas} />
+  }
 
   const avisos = avisosDelAlcance(calcularAvisos({ grupos, banco, localidades, segmentos: capacidades.segmentos }), grupos, banco, capacidades)
   const resumen = seccionesAvisos(avisos, grupos, temporada.origen_nombre).map(({ id: clave, titulo, cantidad }) => ({ id: clave, titulo, cantidad }))
@@ -60,6 +63,7 @@ export default async function PublicarTemporadaPage({ searchParams }: PublicarPa
       segmentos={capacidades.segmentos}
       avisos={resumen}
       totalAvisos={avisos.length}
+      verTemporadas={verTemporadas}
     />
   )
 }

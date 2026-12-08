@@ -24,6 +24,9 @@ const notFound = jest.fn(() => {
 
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => createSupabaseAdminClient() }))
+// The one guard (lib/navegacion/acceso.ts) lets these callers in; each page's route and denial are pinned in
+// __tests__/app/grupos-vida/guardian-grupos-vida.test.tsx, the rules in __tests__/lib/navegacion/reglas-rutas.test.ts.
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['director-etapa'], supportCapabilities: [] }) }))
 jest.mock('next/navigation', () => ({
   notFound: () => notFound(),
   redirect: (path: string) => redirect(path),

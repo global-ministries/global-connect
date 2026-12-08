@@ -14,6 +14,7 @@ import { MigasEditar } from '@/components/users/editar/migas-editar'
 import { BotonSistema, PaginaSistema, TituloSistema } from '@/components/ui/sistema-diseno'
 import { obtenerSugerenciasDireccionFamiliar } from '@/lib/actions/direccion-familiar.actions'
 import { cargarCatalogosEdicion, cargarIdentidadEdicion, cargarUsuarioEditable } from '@/lib/platform/usuarios/editar-carga'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -22,6 +23,8 @@ interface Props {
 }
 
 export default async function EditUserPage({ params }: Props) {
+  // Any session (the welcome flow, Mi familia); puede_editar_usuario decides this person below.
+  await exigirAcceso('/users/[id]/edit')
   const { id } = await params
 
   // Verificar permisos antes de mostrar el formulario

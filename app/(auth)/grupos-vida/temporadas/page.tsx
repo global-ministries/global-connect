@@ -1,24 +1,15 @@
 import { Plus } from "lucide-react"
 import Link from "next/link"
-import { redirect } from "next/navigation"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
 import TemporadasListClient from "@/components/temporadas/TemporadasList.client"
 
 import { PaginaSistema, BotonSistema } from "@/components/ui/sistema-diseno"
 
 export default async function Page() {
-  // Seguridad: verificar roles de liderazgo
+  // Admin, pastor y director general (la regla de la ruta en lib/navegacion/registro.ts)
+  const { roles } = await exigirAcceso("/grupos-vida/temporadas")
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) {
-    redirect("/")
-  }
-  const rolesLiderazgo = ["admin", "pastor", "director-general", "director-etapa", "lider"]
-  const tieneAcceso = userData.roles.some(r => rolesLiderazgo.includes(r))
-  if (!tieneAcceso) {
-    redirect("/dashboard")
-  }
 
   // Obtener temporadas
   const { data: temporadas, error } = await supabase
@@ -29,8 +20,6 @@ export default async function Page() {
   if (error) {
     console.error('Error al obtener temporadas:', error)
   }
-
-  const roles = userData.roles || []
 
   return (
     <PaginaSistema

@@ -1,3 +1,4 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import AuditViewer from "@/components/grupos/AuditViewer.client";
 import Link from "next/link";
@@ -6,6 +7,8 @@ import { ArrowLeft } from "lucide-react";
 import { PaginaSistema, BotonSistema } from "@/components/ui/sistema-diseno";
 
 export default async function GrupoAuditPage({ params }: { params: Promise<{ id: string }> }) {
+  // Any session; obtener_detalle_grupo and the audit RPC decide below (lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/[id]/auditoria");
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
