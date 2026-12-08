@@ -1,7 +1,5 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
-import { checkPlatformRouteAccess } from "@/lib/platform/routeGuard"
-import { redirect } from "next/navigation"
 
 import { PaginaSistema } from "@/components/ui/sistema-diseno"
 import { ConfiguracionGlobalClient } from "./ConfiguracionGlobalClient"
@@ -12,26 +10,9 @@ export const metadata = {
 }
 
 export default async function PaginaConfiguracion() {
+  // Admin and pastor (the registry rule of /configuracion; lib/navegacion/registro.ts).
+  await exigirAcceso("/configuracion")
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-
-  if (!userData?.user) {
-    redirect("/login")
-  }
-
-  const roles = userData.roles || []
-  const esAdmin = roles.includes("admin")
-  const esPastor = roles.includes("pastor")
-
-  if (!esAdmin && !esPastor) {
-    redirect("/dashboard")
-  }
-
-  const routeGuard = checkPlatformRouteAccess({
-    platformSession: userData.platformSession,
-    requiredCapability: "configuracion.platform.manage",
-  })
-  if (!routeGuard.allowed) redirect("/dashboard")
 
   // Obtener configuración de la plataforma (org data + branding)
   const { data: config } = await supabase

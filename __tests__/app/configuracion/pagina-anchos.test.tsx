@@ -14,10 +14,7 @@ jest.mock('@/lib/supabase/server', () => ({
     from: () => ({ select: () => ({ limit: () => ({ single: async () => ({ data: null, error: null }) }) }) }),
   }),
 }))
-jest.mock('@/lib/getUserWithRoles', () => ({
-  getUserWithRoles: async () => ({ user: { id: 'u1' }, roles: ['admin'], platformSession: null }),
-}))
-jest.mock('@/lib/platform/routeGuard', () => ({ checkPlatformRouteAccess: () => ({ allowed: true }) }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['admin'] }) }))
 jest.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`)

@@ -1,5 +1,4 @@
 import { act, render, screen } from '@testing-library/react'
-import type { PlatformSession } from '@/lib/platform/session/types'
 
 import AyudaPage from '@/app/(auth)/ayuda/page'
 import SupportAdminPage from '@/app/(auth)/ayuda/admin/page'
@@ -11,8 +10,7 @@ import SupportCapabilitiesPage from '@/app/(auth)/configuracion/soporte/page'
 
 const staffQueueResult = { success: true, supportCapabilities: ['support.view'], tickets: [{ id: 'ticket-2', ticketNumber: 43, title: 'Cannot submit attendance', status: 'in_progress', category: 'bug', severity: 'high', assigneeUsuarioId: 'assignee-1', campusId: 'campus-1', createdAt: '2026-06-10T00:00:00Z', updatedAt: '2026-06-10T00:05:00Z' }] }
 const listStaffSupportTickets = jest.fn().mockResolvedValue(staffQueueResult)
-const createSupabaseServerClient = jest.fn()
-const getUserWithRoles = jest.fn()
+const exigirAcceso = jest.fn()
 const redirect = jest.fn((path: string) => {
   throw new Error(`NEXT_REDIRECT:${path}`)
 })
@@ -61,16 +59,15 @@ jest.mock('@/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ usuario: n
 jest.mock('@/hooks/useBranding', () => ({ useBranding: () => ({ logoLightUrl: null, logoDarkUrl: null }) }))
 jest.mock('@/hooks/use-notificaciones', () => ({ useNotificaciones: () => ({ error: jest.fn(), info: jest.fn(), success: jest.fn() }) }))
 jest.mock('@/lib/actions/support-capabilities.actions', () => ({ grantSupportCapability: jest.fn(), revokeSupportCapability: jest.fn() }))
-jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (...args: unknown[]) => getUserWithRoles(...args) }))
+// Who opens Configuración de soporte is the guard's rule (lib/navegacion/registro.ts, config-soporte).
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('next/navigation', () => ({ redirect: (path: string) => redirect(path), usePathname: () => '/ayuda', useRouter: () => ({ push: jest.fn() }) }))
 
 describe('reporter support pages', () => {
   beforeEach(() => {
     listStaffSupportTickets.mockClear()
     listStaffSupportTickets.mockResolvedValue(staffQueueResult)
-    createSupabaseServerClient.mockReset()
-    getUserWithRoles.mockReset()
+    exigirAcceso.mockReset()
     redirect.mockClear()
   })
 
@@ -425,35 +422,15 @@ describe('reporter support pages', () => {
     expect(screen.getAllByRole('link', { name: /Responder #43/i })[0]).toHaveAttribute('href', '/ayuda/tickets/ticket-2')
   })
 
-  it('explains the required access for denied support capability configuration', async () => {
-    setSupportNavigationEnv({ enabled: 'true' })
-    const supabase = createSupportCapabilitiesPageSupabase(true)
-    createSupabaseServerClient.mockResolvedValue(supabase)
-    getUserWithRoles.mockResolvedValue({
-      user: { id: 'auth-1' },
-      roles: ['miembro'],
-      platformSession: buildSupportPlatformSession([{ key: 'support.manage', experience: 'support', scopeType: 'experience', source: 'legacy' }]),
-    })
+  it('sends whoever the guard denies back to Inicio with the notice, rendering nothing', async () => {
+    exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
 
-    await act(async () => {
-      render(await SupportCapabilitiesPage())
-    })
-
-    expect(screen.getByRole('heading', { name: /Acceso requerido/i })).toBeInTheDocument()
-    expect(screen.getByText(/requiere un rol de administracion alto y la capacidad support.manage/i)).toBeInTheDocument()
-    expect(redirect).not.toHaveBeenCalledWith('/dashboard')
-    expect(document.querySelector('[data-ancho="form"]')).toBeNull()
+    await expect(SupportCapabilitiesPage()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/configuracion/soporte')
   })
 
   it('renders support capability configuration for higher-role support managers', async () => {
-    setSupportNavigationEnv({ enabled: 'true' })
-    const supabase = createSupportCapabilitiesPageSupabase(true)
-    createSupabaseServerClient.mockResolvedValue(supabase)
-    getUserWithRoles.mockResolvedValue({
-      user: { id: 'auth-1' },
-      roles: ['director-general'],
-      platformSession: buildSupportPlatformSession([{ key: 'support.manage', experience: 'support', scopeType: 'experience', source: 'legacy' }]),
-    })
+    exigirAcceso.mockResolvedValue({ roles: ['director-general'], supportCapabilities: ['support.manage'] })
 
     await act(async () => {
       render(await SupportCapabilitiesPage())
@@ -472,105 +449,3 @@ describe('reporter support pages', () => {
     }
   })
 })
-
-describe('support capability configuration page platform route guard', () => {
-  const originalEnabled = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED
-  const originalKillSwitch = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH
-
-  beforeEach(() => {
-    jest.clearAllMocks()
-  })
-
-  afterEach(() => {
-    restoreSupportNavigationEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED', originalEnabled)
-    restoreSupportNavigationEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH', originalKillSwitch)
-  })
-
-  it.each([
-    ['kill switch is active', { enabled: 'true', killSwitch: 'true' }, null],
-    ['platform session is missing', { enabled: 'true' }, null],
-    ['platform session has no capabilities', { enabled: 'true' }, buildSupportPlatformSession([])],
-    ['platform session lacks the required capability', { enabled: 'true' }, buildSupportPlatformSession([{ key: 'support.view', experience: 'support', scopeType: 'experience', source: 'legacy' }])],
-  ] satisfies Array<[string, { enabled?: 'true'; killSwitch?: 'true' }, PlatformSession | null]>)('redirects to /dashboard when the %s', async (_label, env, platformSession) => {
-    setSupportNavigationEnv(env)
-    createSupabaseServerClient.mockResolvedValue(createSupportCapabilitiesPageSupabase(true))
-    getUserWithRoles.mockResolvedValue({ user: { id: 'auth-1' }, roles: ['director-general'], platformSession })
-
-    await expect(SupportCapabilitiesPage()).rejects.toThrow(/NEXT_REDIRECT:\/dashboard/)
-  })
-
-  it('renders the support capability configuration when the platform flag is off (pre-slice behavior preserved)', async () => {
-    setSupportNavigationEnv({})
-    createSupabaseServerClient.mockResolvedValue(createSupportCapabilitiesPageSupabase(true))
-    getUserWithRoles.mockResolvedValue({
-      user: { id: 'auth-1' },
-      roles: ['director-general'],
-      platformSession: null,
-    })
-
-    await act(async () => { render(await SupportCapabilitiesPage()) })
-
-    expect(screen.getByRole('heading', { name: /Capacidades permitidas/i })).toBeInTheDocument()
-  })
-
-  it('renders the configuration UI when the platform flag is on and the required capability is present', async () => {
-    setSupportNavigationEnv({ enabled: 'true' })
-    createSupabaseServerClient.mockResolvedValue(createSupportCapabilitiesPageSupabase(true))
-    getUserWithRoles.mockResolvedValue({
-      user: { id: 'auth-1' },
-      roles: ['director-general'],
-      platformSession: buildSupportPlatformSession([{ key: 'support.manage', experience: 'support', scopeType: 'experience', source: 'legacy' }]),
-    })
-
-    await act(async () => { render(await SupportCapabilitiesPage()) })
-
-    expect(screen.getByRole('heading', { name: /Capacidades permitidas/i })).toBeInTheDocument()
-  })
-})
-
-function restoreSupportNavigationEnv(key: string, value: string | undefined) {
-  if (value === undefined) {
-    delete process.env[key]
-    return
-  }
-  process.env[key] = value
-}
-
-function setSupportNavigationEnv(env: { enabled?: 'true'; killSwitch?: 'true' }) {
-  restoreSupportNavigationEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED', env.enabled)
-  restoreSupportNavigationEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH', env.killSwitch)
-}
-
-function buildSupportPlatformSession(capabilities: PlatformSession['capabilities']): PlatformSession {
-  return { personaId: 'persona-1', subjectAuthId: 'auth-1', globalRoles: ['director-general'], contexts: [], capabilities }
-}
-
-function createSupportCapabilitiesPageSupabase(hasSupportManage: boolean) {
-  return {
-    from: jest.fn((table) => {
-      if (table === 'usuarios') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              maybeSingle: jest.fn().mockResolvedValue({ data: { id: 'usuario-1' }, error: null }),
-            }),
-          }),
-        }
-      }
-      if (table === 'support_user_capabilities') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                is: jest.fn().mockReturnValue({
-                  maybeSingle: jest.fn().mockResolvedValue({ data: hasSupportManage ? { capability: 'support.manage' } : null, error: null }),
-                }),
-              }),
-            }),
-          }),
-        }
-      }
-      throw new Error(`Unexpected table ${table}`)
-    }),
-  }
-}

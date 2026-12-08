@@ -6,17 +6,12 @@ import { BrandingProvider } from "@/hooks/useBranding"
 import { CurrentUserProvider } from "@/hooks/useCurrentUser"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { createSupabaseServerClient, createSupabaseServerClientOrNull } from "@/lib/supabase/server"
-import { resolveCurrentUserSnapshot } from "@/lib/auth/currentUserSnapshot"
 import { DreamTeamAccesoProvider } from "@/hooks/useDreamTeamAcceso"
 import { NinosAccesoProvider } from "@/hooks/useNinosAcceso"
 import { EstudiantesAccesoProvider } from "@/hooks/useEstudiantesAcceso"
 import { DpsAccesoProvider } from "@/hooks/useDpsAcceso"
 import { UnoAUnoAccesoProvider } from "@/hooks/useUnoAUnoAcceso"
-import { parsearAccesoUnoAUno, SIN_ACCESO_UNO_A_UNO, type AccesoUnoAUno } from "@/lib/uno-a-uno/acceso"
-import { conVoluntarios, parsearAccesoEstudiantes, SIN_ACCESO_ESTUDIANTES, type AccesoEstudiantes } from "@/lib/platform/estudiantes/acceso"
-import { isDreamTeamEnabled } from "@/lib/platform/dream-team/route-access"
-import { puedeRegistrarParaNavegacion } from "@/lib/platform/dream-team/ficha-persona"
-import { resolverDpsAcceso } from "@/lib/platform/dps/acceso"
+import { resolverCredenciales } from "@/lib/navegacion/acceso"
 
 interface PropiedadesLayoutTablero {
   children: React.ReactNode
@@ -25,58 +20,6 @@ interface PropiedadesLayoutTablero {
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
 const DEFAULT_BRANDING = { logoLightUrl: null as string | null, logoDarkUrl: null as string | null, faviconUrl: null as string | null }
-
-// Niños sidebar flags (odd/tasks/ninos-checkin.md, N6/N7, and
-// odd/tasks/ninos-asistencia-voluntarios.md, V2): four definer checks, fail
-// closed on any error.
-async function resolveNinosAcceso(supabase: SupabaseServerClient | null) {
-  const sinAcceso = { puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: false }
-  if (!supabase) return sinAcceso
-  try {
-    const [operar, ver, configurar, marcarVoluntarios] = await Promise.all([
-      supabase.rpc("ninos_puede_operar_algun_area"),
-      supabase.rpc("ninos_puede_ver_algun_salon"),
-      supabase.rpc("ninos_puede_configurar_algun_area"),
-      supabase.rpc("ninos_puede_marcar_voluntarios_algun_area"),
-    ])
-    return {
-      puedeOperar: operar.data === true,
-      puedeVerSalon: ver.data === true,
-      puedeConfigurar: configurar.data === true,
-      puedeMarcarVoluntarios: marcarVoluntarios.data === true,
-    }
-  } catch {
-    return sinAcceso
-  }
-}
-
-// "Mis 1 a 1" menu entry (odd/tasks/uno-a-uno.md, T4/T7): shown to whoever
-// leads someone, supervises or takes part in a 1:1 (uno_a_uno_acceso()).
-// Fails closed on any error.
-async function resolveUnoAUnoAcceso(supabase: SupabaseServerClient | null): Promise<AccesoUnoAUno> {
-  if (!supabase) return SIN_ACCESO_UNO_A_UNO
-  try {
-    return parsearAccesoUnoAUno(await supabase.rpc("uno_a_uno_acceso"))
-  } catch {
-    return SIN_ACCESO_UNO_A_UNO
-  }
-}
-
-// Estudiantes menu section (odd/tasks/estudiantes-fase-b.md, C4): Mi grupo,
-// En vivo and Grupos from estudiantes_acceso(); Voluntarios (C5) from
-// estudiantes_puede_marcar_voluntarios(). Fails closed on any error.
-async function resolveEstudiantesAcceso(supabase: SupabaseServerClient | null): Promise<AccesoEstudiantes> {
-  if (!supabase) return SIN_ACCESO_ESTUDIANTES
-  try {
-    const [acceso, voluntarios] = await Promise.all([
-      supabase.rpc("estudiantes_acceso"),
-      supabase.rpc("estudiantes_puede_marcar_voluntarios"),
-    ])
-    return conVoluntarios(parsearAccesoEstudiantes(acceso), voluntarios)
-  } catch {
-    return SIN_ACCESO_ESTUDIANTES
-  }
-}
 
 async function resolveBranding(supabase: SupabaseServerClient) {
   // Obtener datos de branding para pasar a sidebar/header
@@ -106,31 +49,22 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
   // group if it ever throws (a missing cookies() context, a misconfigured
   // env) — createSupabaseServerClient() used to live inside resolveBranding's
   // own try/catch for exactly this reason. `null` here means default
-  // branding and no `initial` snapshot: resolveCurrentUserSnapshot(undefined)
-  // still tries to build its own client and, per its own contract, degrades
-  // to `null` (not a throw) if that also fails — CurrentUserProvider then
-  // falls back to its normal client-side load.
+  // branding; resolverCredenciales degrades the same way on its own (no
+  // facts, and a `null` snapshot that CurrentUserProvider answers with its
+  // normal client-side load).
   const supabase = await createSupabaseServerClientOrNull()
-  // Branding and the current-user snapshot (see lib/auth/currentUserSnapshot.ts)
-  // are independent server reads that both used to happen — one here, one on
-  // the client — so resolve them together instead of one after another. The
-  // snapshot reuses this same client instead of creating a second one; see
-  // resolveCurrentUserSnapshot's doc comment.
-  // The Dream Team sidebar links Mi equipo for the volunteer coordinator, whose
-  // session carries no read capability, and for an area director who may
-  // register people: the registrables lookup, then (if none) one boolean RPC;
-  // fails closed. The DPS menu section (odd/tasks/dps-asistencia-pco.md, T9)
-  // needs dps_puede_ver / dps_puede_planificar: two boolean RPCs in parallel
-  // with the rest; fail closed.
-  const [branding, initialCurrentUser, dreamTeamPuedeRegistrar, ninosAcceso, unoAUnoAcceso, estudiantesAcceso, dpsAcceso] = await Promise.all([
+  // Branding and the request credentials (lib/navegacion/acceso.ts) are
+  // independent server reads, resolved together. The credentials — the
+  // current-user snapshot (see lib/auth/currentUserSnapshot.ts) and the menu
+  // facts the database decides (Niños, Estudiantes, Mis 1 a 1, DPS, who may
+  // register people in Dream Team) — are read once per request and are the
+  // same ones each page's exigirAcceso decides with, so the menu and the
+  // pages never disagree and no RPC runs twice. Each fact fails closed.
+  const [branding, credenciales] = await Promise.all([
     supabase ? resolveBranding(supabase) : Promise.resolve(DEFAULT_BRANDING),
-    resolveCurrentUserSnapshot(supabase ?? undefined),
-    puedeRegistrarParaNavegacion(supabase, isDreamTeamEnabled()),
-    resolveNinosAcceso(supabase),
-    resolveUnoAUnoAcceso(supabase),
-    resolveEstudiantesAcceso(supabase),
-    resolverDpsAcceso(supabase, isDreamTeamEnabled()),
+    resolverCredenciales(),
   ])
+  const { snapshot: initialCurrentUser, ninos: ninosAcceso, estudiantes: estudiantesAcceso, unoAUno: unoAUnoAcceso, dps: dpsAcceso } = credenciales
 
   return (
     // CurrentUserProvider wraps CampusProvider because CampusProvider reads
@@ -141,7 +75,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
           to `undefined` here reproduces the pre-snapshot behaviour:
           loading starts true and the client fetch runs as a normal load. */}
       <CurrentUserProvider initial={initialCurrentUser ?? undefined}>
-        <DreamTeamAccesoProvider puedeRegistrar={dreamTeamPuedeRegistrar}>
+        <DreamTeamAccesoProvider puedeRegistrar={credenciales.dreamTeam.puedeRegistrar}>
           <NinosAccesoProvider puedeOperar={ninosAcceso.puedeOperar} puedeVerSalon={ninosAcceso.puedeVerSalon}
             puedeConfigurar={ninosAcceso.puedeConfigurar} puedeMarcarVoluntarios={ninosAcceso.puedeMarcarVoluntarios}>
             <EstudiantesAccesoProvider acceso={estudiantesAcceso}>

@@ -99,7 +99,10 @@ const GRUPOS_VIDA_DIRECCION = [
   '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas', '/grupos-vida/planificar',
   '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/grupos-vida/solicitudes',
 ]
-const GRUPOS_VIDA_ETAPA = GRUPOS_VIDA_DIRECCION.filter((href) => href !== '/grupos-vida/directores' && href !== '/grupos-vida/temporadas')
+// Solicitudes left the director de etapa's menu with the page rule (odd/tasks/guardian-unico.md, S6): the page sends them to their own requests.
+const GRUPOS_VIDA_ETAPA = GRUPOS_VIDA_DIRECCION.filter(
+  (href) => href !== '/grupos-vida/directores' && href !== '/grupos-vida/temporadas' && href !== '/grupos-vida/solicitudes',
+)
 const PIE = ['/actualizaciones', '/ayuda', '/perfil']
 const FUSIONAR = '/admin/personas/fusionar'
 // «Configuración de 1 a 1» (odd/tasks/uno-a-uno.md, T13d-4) joined after Fusionar personas, admin only.
