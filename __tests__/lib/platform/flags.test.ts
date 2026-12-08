@@ -1,4 +1,4 @@
-import { getDreamTeamFlags, type DreamTeamFlags } from '@/lib/platform/flags'
+import { getDreamTeamFlags, getPlatformNavigationFlags, type DreamTeamFlags } from '@/lib/platform/flags'
 
 describe('lib/platform/flags', () => {
   describe('getDreamTeamFlags', () => {
@@ -82,4 +82,40 @@ describe('lib/platform/flags', () => {
       })
     })
   })
+
+  // Also covered in __tests__/lib/platform/routeGuard.test.ts; routeGuard.ts is unused by pages since guardian-unico S5 but stays byte-protected.
+  describe('getPlatformNavigationFlags', () => {
+    const originalEnabled = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED
+    const originalKillSwitch = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH
+
+    afterEach(() => {
+      restoreEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED', originalEnabled)
+      restoreEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH', originalKillSwitch)
+    })
+
+    it('reads the platform navigation feature flag and kill switch from runtime env', () => {
+      process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED = 'true'
+      process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH = 'true'
+
+      expect(getPlatformNavigationFlags()).toEqual({ enabled: true, killSwitch: true })
+    })
+
+    it('defaults both flags to false when env vars are absent or not exactly "true"', () => {
+      delete process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED
+      delete process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH
+      expect(getPlatformNavigationFlags()).toEqual({ enabled: false, killSwitch: false })
+
+      process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED = 'TRUE'
+      process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH = '1'
+      expect(getPlatformNavigationFlags()).toEqual({ enabled: false, killSwitch: false })
+    })
+  })
 })
+
+function restoreEnv(key: string, value: string | undefined) {
+  if (value === undefined) {
+    delete process.env[key]
+    return
+  }
+  process.env[key] = value
+}

@@ -1,13 +1,8 @@
 import { grantSupportCapability, revokeSupportCapability } from '@/lib/actions/support-capabilities.actions'
 import { SUPPORT_CAPABILITIES, SUPPORT_CAPABILITY_LABELS } from '@/lib/support/capabilities'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
-import { checkPlatformRouteAccess } from '@/lib/platform/routeGuard'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 
 import { BotonSistema, CamposSistema, InputSistema, PaginaSistema, SeccionesSistema, SelectSistema, TarjetaSistema, TextoSistema, TituloSistema } from '@/components/ui/sistema-diseno'
-import { redirect } from 'next/navigation'
-
-const SUPPORT_CONFIGURATION_ROLES = ['admin', 'pastor', 'director-general']
 
 const CAPABILITY_OPTIONS = SUPPORT_CAPABILITIES.map((capability) => ({
   valor: capability,
@@ -15,30 +10,10 @@ const CAPABILITY_OPTIONS = SUPPORT_CAPABILITIES.map((capability) => ({
 }))
 
 export default async function SupportCapabilitiesPage() {
-  const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-
-  if (!userData?.user) redirect('/login')
-
-  const hasHigherRole = userData.roles.some((role: string) => SUPPORT_CONFIGURATION_ROLES.includes(role))
-  const hasSupportManage = await hasSupportManageCapability(supabase, userData.user.id)
-
-  const routeGuard = checkPlatformRouteAccess({
-    platformSession: userData.platformSession,
-    requiredCapability: 'support.manage',
-  })
-  if (!routeGuard.allowed) redirect('/dashboard')
-
-  if (!hasHigherRole || !hasSupportManage) {
-    return (
-      <PaginaSistema titulo="Configuracion de soporte" regreso={{ href: '/dashboard', texto: 'Dashboard' }}>
-        <TarjetaSistema className="space-y-3">
-          <TituloSistema nivel={2}>Acceso requerido</TituloSistema>
-          <TextoSistema variante="sutil">Esta configuracion requiere un rol de administracion alto y la capacidad support.manage. Si necesitas administrar soporte, solicita acceso a un administrador autorizado.</TextoSistema>
-        </TarjetaSistema>
-      </PaginaSistema>
-    )
-  }
+  // Admin, pastor or director general with support.manage (the registry rule of
+  // /configuracion/soporte; lib/navegacion/registro.ts). The grant and revoke
+  // actions check again on their own.
+  await exigirAcceso('/configuracion/soporte')
 
   async function grantAction(formData: FormData) {
     'use server'
@@ -76,19 +51,4 @@ export default async function SupportCapabilitiesPage() {
       </SeccionesSistema>
     </PaginaSistema>
   )
-}
-
-async function hasSupportManageCapability(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, authId: string) {
-  const { data: usuario } = await supabase.from('usuarios').select('id').eq('auth_id', authId).maybeSingle()
-  if (!usuario?.id) return false
-
-  const { data, error } = await supabase
-    .from('support_user_capabilities')
-    .select('capability')
-    .eq('usuario_id', usuario.id)
-    .eq('capability', 'support.manage')
-    .is('revoked_at', null)
-    .maybeSingle()
-
-  return !error && Boolean(data)
 }

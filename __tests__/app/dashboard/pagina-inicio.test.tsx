@@ -49,6 +49,7 @@ jest.mock('@/components/mis-servicios/tarjeta-mis-servicios', () => ({
   TarjetaMisServicios: ({ inicial }: { inicial: { porResponder: number } }) => <h2>Mis servicios · {inicial.porResponder}</h2>,
 }))
 jest.mock('@/components/dashboard/TarjetaMisHijosDashboard', () => ({ TarjetaMisHijosDashboard: () => <h2>Mis hijos</h2> }))
+jest.mock('@/components/navegacion/aviso-sin-acceso', () => ({ AvisoSinAcceso: () => <p data-testid="aviso-sin-acceso" /> }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ...jest.requireActual('@/components/ui/sistema-diseno'),
   PaginaSistema: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
@@ -281,10 +282,22 @@ describe('PaginaInicio', () => {
     expect(within(screen.getByRole('region', { name: 'Explorar' })).getByRole('link', { name: /Talleres/ })).toHaveTextContent('Ver talleres')
   })
 
-  it('sin sesión va al login', async () => {
+  it('sin sesión va a / (no existe /login, S4)', async () => {
     getUser.mockResolvedValue({ data: { user: null } })
 
-    await expect(PaginaInicio()).rejects.toThrow('redirect /login')
+    await expect(PaginaInicio()).rejects.toThrow('redirect /')
+    expect(redirect).toHaveBeenCalledWith('/')
     expect(cargarHechosInicio).not.toHaveBeenCalled()
+  })
+
+  it('al volver de una página negada muestra el aviso (S3); sin la marca, no', async () => {
+    cargarHechosInicio.mockResolvedValue(hechos({}))
+
+    const { unmount } = render(await PaginaInicio({ searchParams: Promise.resolve({ 'sin-acceso': '1' }) }))
+    expect(screen.getByTestId('aviso-sin-acceso')).toBeInTheDocument()
+    unmount()
+
+    render(await PaginaInicio({ searchParams: Promise.resolve({}) }))
+    expect(screen.queryByTestId('aviso-sin-acceso')).not.toBeInTheDocument()
   })
 })

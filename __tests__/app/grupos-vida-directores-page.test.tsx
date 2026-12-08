@@ -16,8 +16,15 @@ jest.mock('next/navigation', () => ({ redirect: (to: string) => redirect(to) }))
 
 const createSupabaseServerClient = jest.fn()
 const getUserWithRoles = jest.fn()
-jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
+jest.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: () => createSupabaseServerClient(),
+  createSupabaseServerClientOrNull: async () => ({ rpc: async () => ({ data: null, error: null }) }),
+}))
 jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (client: unknown) => getUserWithRoles(client) }))
+// The legacy route asks the real guard (lib/navegacion/acceso.ts), which reads the session snapshot.
+const resolveCurrentUserSnapshot = jest.fn()
+jest.mock('@/lib/auth/currentUserSnapshot', () => ({ resolveCurrentUserSnapshot: () => resolveCurrentUserSnapshot() }))
+jest.mock('@/lib/platform/dream-team/ficha-persona', () => ({ puedeRegistrarParaNavegacion: async () => false }))
 
 const cargarVistaDirectores = jest.fn()
 jest.mock('@/lib/platform/grupos-vida/directores-datos', () => ({
@@ -66,6 +73,7 @@ const originalKillSwitch = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWIT
 
 function conSesion(roles: string[], platformSession: PlatformSession | null = null) {
   getUserWithRoles.mockResolvedValue({ user: { id: 'auth-1' }, roles, platformSession })
+  resolveCurrentUserSnapshot.mockResolvedValue({ authUserId: 'auth-1', usuario: null, roles, supportCapabilities: [], platformSession })
 }
 
 async function renderizar(searchParams: Readonly<Record<string, string | readonly string[] | undefined>> = {}): Promise<DirectoresClientProps> {
@@ -90,9 +98,9 @@ afterEach(() => {
 })
 
 describe('/grupos-vida/directores — access', () => {
-  it('sends a visitor without a session to /login and loads nothing', async () => {
+  it('sends a visitor without a session to / and loads nothing', async () => {
     getUserWithRoles.mockResolvedValue(null)
-    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
     expect(cargarVistaDirectores).not.toHaveBeenCalled()
   })
 
@@ -165,10 +173,16 @@ describe('/grupos-vida/directores — tab and read-only mode', () => {
 })
 
 describe('/configuracion/directores-generales — legacy route', () => {
-  it.each([[['admin']], [['director-general']], [['lider']]])('redirects the roles %j to /grupos-vida/directores', async (roles) => {
+  it.each([[['admin']], [['director-general']]])('redirects the roles %j to /grupos-vida/directores', async (roles) => {
     conSesion(roles)
-    expect(() => DirectoresGeneralesLegacyPage()).toThrow('NEXT_REDIRECT:/grupos-vida/directores')
+    await expect(DirectoresGeneralesLegacyPage()).rejects.toThrow('NEXT_REDIRECT:/grupos-vida/directores')
     expect(redirect).toHaveBeenCalledWith('/grupos-vida/directores')
+  })
+
+  // Under the destination's rule (odd/tasks/guardian-unico.md, S2, S3): who cannot open Directores is told so on Inicio.
+  it('sends a lider back to Inicio with the notice', async () => {
+    conSesion(['lider'])
+    await expect(DirectoresGeneralesLegacyPage()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
   })
 })
 

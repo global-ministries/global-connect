@@ -1,0 +1,44 @@
+/**
+ * Every page of app/(auth) has an access rule (odd/tasks/guardian-unico.md,
+ * S9): a rule in the registry or a place in the list open to any session.
+ * And there is no /login (S4): signed-out visitors go to /.
+ */
+import { readdirSync, readFileSync } from 'fs'
+import { join, sep } from 'path'
+
+import { reglaDeRuta } from '@/lib/navegacion/registro'
+
+const RAIZ = join(process.cwd(), 'app', '(auth)')
+
+function archivos(nombre: (archivo: string) => boolean): string[] {
+  return (readdirSync(RAIZ, { recursive: true }) as string[]).filter(nombre).sort()
+}
+
+/** app/(auth)/grupos-vida/[id]/edit/page.tsx → /grupos-vida/[id]/edit (route groups dropped). */
+function rutaDePagina(archivo: string): string {
+  const segmentos = archivo.split(sep).slice(0, -1).filter((s) => !(s.startsWith('(') && s.endsWith(')')))
+  return '/' + segmentos.join('/')
+}
+
+const paginas = archivos((a) => a === 'page.tsx' || a.endsWith(`${sep}page.tsx`))
+
+describe('access rule coverage of app/(auth) (S9)', () => {
+  it('finds the pages', () => {
+    expect(paginas.length).toBeGreaterThan(100)
+    expect(paginas.map(rutaDePagina)).toEqual(expect.arrayContaining(['/dashboard', '/grupos-vida/[id]/edit', '/configuracion/soporte']))
+  })
+
+  it('every page has a registry rule or is open to any session', () => {
+    const sinRegla = paginas.map(rutaDePagina).filter((ruta) => reglaDeRuta(ruta) === null)
+    expect(sinRegla).toEqual([])
+  })
+})
+
+describe('no /login under app/(auth) (S4)', () => {
+  it('no page or component redirects or links to /login', () => {
+    const conLogin = archivos((a) => /\.(tsx?|jsx?)$/.test(a)).filter((a) =>
+      /redirect\(\s*['"`]\/login['"`]|href=\{?\s*['"`]\/login['"`]/.test(readFileSync(join(RAIZ, a), 'utf8')),
+    )
+    expect(conLogin).toEqual([])
+  })
+})

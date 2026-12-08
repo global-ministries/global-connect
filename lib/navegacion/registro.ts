@@ -20,8 +20,18 @@ import {
   Users,
 } from 'lucide-react'
 
+import type { NinosAcceso } from '@/hooks/useNinosAcceso'
 import { canAccess } from '@/lib/navigation/canAccess'
 import type { SeccionNavegacion } from '@/lib/navegacion/secciones'
+import {
+  hasDreamTeamMiEquipoAccess,
+  hasDreamTeamPendientesAccess,
+  hasDreamTeamReadCapability,
+} from '@/lib/platform/dream-team/capabilities'
+import { puedeAbrirAsistenciaDps, type DpsAcceso } from '@/lib/platform/dps/acceso'
+import type { AccesoEstudiantes } from '@/lib/platform/estudiantes/acceso'
+import type { PlatformSession } from '@/lib/platform/session/types'
+import { veMisUnoAUno, type AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 
 /**
  * The single list of the app's own navigation entries, read by the desktop
@@ -34,21 +44,63 @@ import type { SeccionNavegacion } from '@/lib/navegacion/secciones'
  * navigation items — keep their own modules and are composed in
  * components/navegacion/componer-navegacion.ts. Each entry's `seccion` and the
  * phone tab bar rule live in lib/navegacion/secciones.ts.
+ *
+ * It is also the one source of the page rules (odd/tasks/guardian-unico.md,
+ * S1, S9): an entry's `rutas` are the routes its rule protects, REGLAS_RUTAS
+ * holds the routes with no registry entry of their own (the sections composed
+ * elsewhere and the pages reached from inside a page) and RUTAS_ABIERTAS the
+ * routes open to any session. exigirAcceso (lib/navegacion/acceso.ts) finds a
+ * route's rule with reglaDeRuta and decides with permiteRegla.
  */
 
 export type IconoNavegacion = ComponentType<{ className?: string }>
 
-export interface SubEntradaNavegacion {
-  id: string
-  label: string
-  href: string
-  icon?: IconoNavegacion
+/**
+ * A fact the database decides, named. Each reads the credentials computed once
+ * per request (lib/navegacion/acceso.ts) from the same RPC or session the menu
+ * reads; see CLAVES_ACCESO for what each one means.
+ */
+export type ClaveAcceso =
+  | 'ninos.operar'
+  | 'ninos.configurar'
+  | 'ninos.verSalon'
+  | 'ninos.marcarVoluntarios'
+  | 'estudiantes.miGrupo'
+  | 'estudiantes.vivo'
+  | 'estudiantes.grupos'
+  | 'estudiantes.reportes'
+  | 'estudiantes.voluntarios'
+  | 'unoAUno'
+  | 'dreamTeam.lectura'
+  | 'dreamTeam.miEquipo'
+  | 'dreamTeam.pendientes'
+  | 'dps.ver'
+  | 'dps.planificar'
+  | 'dps.asistencia'
+  | 'talleres.metricas'
+
+/** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
+export interface ReglaAcceso {
   /** Roles that can see it. Undefined: everyone. */
   roles?: string[]
   /** Support capabilities that can see it. Undefined: everyone. */
   capabilities?: string[]
+  /** Named facts, any of which opens it. Undefined: no fact needed. */
+  acceso?: ClaveAcceso[]
+}
+
+export interface SubEntradaNavegacion extends ReglaAcceso {
+  id: string
+  label: string
+  href: string
+  icon?: IconoNavegacion
   /** One line under the label where a page lists its section's pages (components/navegacion/accesos-seccion.tsx). */
   descripcion?: string
+  /**
+   * Routes this entry's rule protects, each with the routes below it; a
+   * `[param]` segment matches any one segment. See reglaDeRuta.
+   */
+  rutas?: string[]
 }
 
 export interface EntradaNavegacion extends SubEntradaNavegacion {
@@ -66,6 +118,18 @@ export interface CredencialesNavegacion {
   supportCapabilities: string[]
 }
 
+/** The RPC and session facts behind the named keys, computed once per request by resolverCredenciales. */
+export interface HechosAcceso {
+  platformSession: PlatformSession | null
+  ninos: NinosAcceso
+  estudiantes: AccesoEstudiantes
+  unoAUno: AccesoUnoAUno
+  dps: DpsAcceso
+  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean }
+}
+
+export type CredencialesAcceso = CredencialesNavegacion & HechosAcceso
+
 export const ROLES_DIRECCION = ['admin', 'pastor', 'director-general']
 const ROLES_DIRECCION_ETAPA = [...ROLES_DIRECCION, 'director-etapa']
 const ROLES_ADMIN_PASTOR = ['admin', 'pastor']
@@ -80,6 +144,7 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/users',
     seccion: 'administracion',
     roles: [...ROLES_DIRECCION_ETAPA, 'lider'],
+    rutas: ['/users'],
   },
   // Merge two records of the same person (odd/tasks/dream-team-estructura-correcciones.md,
   // S6c, T6): admin and pastor only, the same rule as the page and its RPCs.
@@ -90,6 +155,7 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/admin/personas/fusionar',
     seccion: 'administracion',
     roles: ROLES_ADMIN_PASTOR,
+    rutas: ['/admin/personas/fusionar'],
   },
   // How often a 1 a 1 is expected and the pastor's direct line (odd/tasks/uno-a-uno.md,
   // T13d-4, S13.16, S13.20): admin only, the same rule as the page and its RPCs.
@@ -100,6 +166,7 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/admin/uno-a-uno',
     seccion: 'administracion',
     roles: ['admin'],
+    rutas: ['/admin/uno-a-uno'],
   },
   {
     id: 'grupos-vida',
@@ -108,19 +175,46 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     icon: UserCheck,
     href: '/grupos-vida',
     seccion: 'ministerios',
+    // Any session: each group page checks the group itself (puede_ver_grupo, puede_editar_grupo).
+    rutas: ['/grupos-vida'],
     children: [
-      { id: 'gv-casas', label: 'Casas Anfitrionas', href: '/grupos-vida/casas-anfitrionas', icon: House, roles: ROLES_DIRECCION_ETAPA },
-      { id: 'gv-segmentos', label: 'Segmentos', href: '/grupos-vida/segmentos', icon: Users, roles: ROLES_DIRECCION_ETAPA },
-      { id: 'gv-directores', label: 'Directores', href: '/grupos-vida/directores', icon: UserCog, roles: ROLES_DIRECCION },
-      { id: 'gv-temporadas', label: 'Temporadas', href: '/grupos-vida/temporadas', icon: Calendar, roles: ROLES_DIRECCION },
+      // The list and the two review pages; one casa's own pages are gv-casa-registro (REGLAS_RUTAS).
+      {
+        id: 'gv-casas',
+        label: 'Casas Anfitrionas',
+        href: '/grupos-vida/casas-anfitrionas',
+        icon: House,
+        roles: ROLES_DIRECCION_ETAPA,
+        rutas: ['/grupos-vida/casas-anfitrionas', '/grupos-vida/casas-anfitrionas/asignar', '/grupos-vida/casas-anfitrionas/revision'],
+      },
+      { id: 'gv-segmentos', label: 'Segmentos', href: '/grupos-vida/segmentos', icon: Users, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/segmentos'] },
+      // The old /configuracion/directores-generales only forwards here.
+      {
+        id: 'gv-directores',
+        label: 'Directores',
+        href: '/grupos-vida/directores',
+        icon: UserCog,
+        roles: ROLES_DIRECCION,
+        rutas: ['/grupos-vida/directores', '/configuracion/directores-generales'],
+      },
+      { id: 'gv-temporadas', label: 'Temporadas', href: '/grupos-vida/temporadas', icon: Calendar, roles: ROLES_DIRECCION, rutas: ['/grupos-vida/temporadas'] },
       // The season planner (odd/tasks/planner-gdv.md T9; S10: a director de etapa plans their segments).
-      { id: 'gv-planificar', label: 'Planificar temporada', href: '/grupos-vida/planificar', icon: CalendarRange, roles: ROLES_DIRECCION_ETAPA },
-      { id: 'gv-mapa', label: 'Mapa', href: '/grupos-vida/mapa', icon: MapPin, roles: ROLES_DIRECCION_ETAPA },
-      { id: 'gv-reportes', label: 'Reportes', href: '/grupos-vida/reportes/asistencia-semanal', icon: BarChart3, roles: ROLES_DIRECCION_ETAPA },
+      { id: 'gv-planificar', label: 'Planificar temporada', href: '/grupos-vida/planificar', icon: CalendarRange, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/planificar'] },
+      { id: 'gv-mapa', label: 'Mapa', href: '/grupos-vida/mapa', icon: MapPin, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/mapa'] },
+      { id: 'gv-reportes', label: 'Reportes', href: '/grupos-vida/reportes/asistencia-semanal', icon: BarChart3, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/reportes'] },
       // Named after the page it opens ("Salud de los Grupos"), not its URL.
-      { id: 'gv-riesgo', label: 'Salud de los Grupos', href: '/grupos-vida/dashboard-riesgo', icon: ShieldAlert, roles: ROLES_DIRECCION_ETAPA },
-      { id: 'gv-solicitudes', label: 'Solicitudes', href: '/grupos-vida/solicitudes', icon: ClipboardList, roles: ROLES_DIRECCION_ETAPA },
-      { id: 'gv-config', label: 'Configuración', href: '/grupos-vida/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR },
+      {
+        id: 'gv-riesgo',
+        label: 'Salud de los Grupos',
+        href: '/grupos-vida/dashboard-riesgo',
+        icon: ShieldAlert,
+        roles: ROLES_DIRECCION_ETAPA,
+        rutas: ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo'],
+      },
+      // The page sends a director de etapa to their own requests (guardian-unico S6): direction only.
+      // Their own requests are gv-mis-solicitudes (REGLAS_RUTAS).
+      { id: 'gv-solicitudes', label: 'Solicitudes', href: '/grupos-vida/solicitudes', icon: ClipboardList, roles: ROLES_DIRECCION, rutas: ['/grupos-vida/solicitudes'] },
+      { id: 'gv-config', label: 'Configuración', href: '/grupos-vida/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR, rutas: ['/grupos-vida/configuracion'] },
     ],
   },
   {
@@ -130,8 +224,10 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/configuracion',
     seccion: 'administracion',
     roles: ROLES_DIRECCION,
+    // The section's own route is its General page's (config-general).
     children: [
-      { id: 'config-general', label: 'General', href: '/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR },
+      // Configuración de Grupos de Vida too: es_superadmin is admin or pastor.
+      { id: 'config-general', label: 'General', href: '/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR, rutas: ['/configuracion'] },
       {
         id: 'config-soporte',
         label: 'Configuración de soporte',
@@ -139,6 +235,7 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
         icon: Settings,
         roles: ROLES_DIRECCION,
         capabilities: ['support.manage'],
+        rutas: ['/configuracion/soporte'],
       },
     ],
   },
@@ -149,27 +246,180 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/ayuda/admin',
     seccion: 'administracion',
     capabilities: ['support.view', 'support.reply', 'support.manage'],
+    rutas: ['/ayuda/admin'],
   },
   { id: 'actualizaciones', label: 'Actualizaciones', icon: Megaphone, href: '/actualizaciones', seccion: 'pie' },
   { id: 'ayuda', label: 'Ayuda', icon: HelpCircle, href: '/ayuda', seccion: 'pie' },
   { id: 'perfil', label: 'Mi perfil', icon: User, href: '/perfil', seccion: 'cuenta' },
 ]
 
+export interface ReglaRuta extends ReglaAcceso {
+  id: string
+  rutas: string[]
+}
+
+/**
+ * Routes with no registry entry of their own: the sections whose menu is
+ * composed from the session (Dream Team, Niños, Estudiantes, DPS, Talleres, Mis
+ * 1 a 1; components/navegacion/componer-navegacion.ts) and the pages reached
+ * from inside another page. Each rule is the one the menu or the page applies
+ * today; where they differ, the narrower one the database enforces
+ * (odd/tasks/guardian-unico.md, S6).
+ */
+export const REGLAS_RUTAS: readonly ReglaRuta[] = [
+  // Grupos de Vida pages without a menu entry.
+  { id: 'gv-crear', rutas: ['/grupos-vida/crear', '/grupos-vida/importar'], roles: ROLES_DIRECCION_ETAPA },
+  { id: 'gv-salud-grupo', rutas: ['/grupos-vida/[id]/salud'], roles: ROLES_DIRECCION_ETAPA },
+  // One casa: the page checks that casa (puede_ver / puede_editar_casa_anfitriona, the registration flags).
+  { id: 'gv-casa-registro', rutas: ['/grupos-vida/casas-anfitrionas/[id]'] },
+  { id: 'gv-temporada-editar', rutas: ['/grupos-vida/temporadas/crear', '/grupos-vida/temporadas/[id]/edit'], roles: ['admin'] },
+  { id: 'gv-planificar-temporada', rutas: ['/grupos-vida/planificar/nueva', '/grupos-vida/planificar/publicar'], roles: ROLES_DIRECCION },
+  // Whoever asked: the page lists only their own requests.
+  { id: 'gv-mis-solicitudes', rutas: ['/grupos-vida/solicitudes/mis-solicitudes'] },
+  // The leaders' notes: whoever oversees leaders, as Inicio's «Notas de líderes».
+  { id: 'notas-lideres', rutas: ['/notas-lideres'], roles: ROLES_DIRECCION_ETAPA },
+
+  // Dream Team (lib/platform/dream-team/navigation.ts).
+  { id: 'dt-mi-equipo', rutas: ['/dream-team', '/dream-team/mi-equipo'], acceso: ['dreamTeam.miEquipo'] },
+  { id: 'dt-pendientes', rutas: ['/dream-team/pendientes'], acceso: ['dreamTeam.pendientes'] },
+  { id: 'dt-lectura', rutas: ['/admin/dream-team'], acceso: ['dreamTeam.lectura'] },
+
+  // Niños (components/ninos/ninos-menu-item.ts).
+  { id: 'ninos-operar', rutas: ['/ninos/checkin', '/ninos/familias', '/ninos/cartel'], acceso: ['ninos.operar'] },
+  { id: 'ninos-configurar', rutas: ['/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo'], acceso: ['ninos.configurar'] },
+  { id: 'ninos-salon', rutas: ['/ninos/salon'], acceso: ['ninos.verSalon'] },
+  { id: 'ninos-voluntarios', rutas: ['/ninos/voluntarios'], acceso: ['ninos.marcarVoluntarios'] },
+  { id: 'ninos-reportes', rutas: ['/ninos/reportes'], acceso: ['ninos.configurar', 'ninos.marcarVoluntarios'] },
+
+  // Estudiantes (lib/platform/estudiantes/acceso.ts).
+  { id: 'estudiantes-mi-grupo', rutas: ['/estudiantes', '/estudiantes/grupos/[grupoId]'], acceso: ['estudiantes.miGrupo', 'estudiantes.grupos'] },
+  { id: 'estudiantes-grupos', rutas: ['/estudiantes/grupos', '/estudiantes/promocion'], acceso: ['estudiantes.grupos'] },
+  { id: 'estudiantes-vivo', rutas: ['/estudiantes/vivo'], acceso: ['estudiantes.vivo'] },
+  { id: 'estudiantes-reportes', rutas: ['/estudiantes/reportes'], acceso: ['estudiantes.reportes'] },
+  { id: 'estudiantes-voluntarios', rutas: ['/estudiantes/voluntarios'], acceso: ['estudiantes.voluntarios'] },
+
+  // DPS (components/dps/dps-menu-item.ts): /dps, the plan, the programación and the matriz read dps_puede_ver.
+  { id: 'dps', rutas: ['/dps'], acceso: ['dps.ver'] },
+  { id: 'dps-asistencia', rutas: ['/dps/asistencia'], acceso: ['dps.asistencia'] },
+  { id: 'dps-configuracion', rutas: ['/dps/configuracion'], acceso: ['dps.planificar'] },
+
+  // Mis 1 a 1 (components/uno-a-uno/uno-a-uno-menu-item.ts).
+  { id: 'mis-uno-a-uno', rutas: ['/mis-uno-a-uno'], acceso: ['unoAUno'] },
+
+  // Talleres: the cross-taller inbox and reports (lib/platform/talleres/route-access.ts).
+  { id: 'talleres-metricas', rutas: ['/talleres/pendientes', '/talleres/reportes'], acceso: ['talleres.metricas'] },
+]
+
+/**
+ * Routes open to any session, with the routes below them unless a more
+ * specific rule says otherwise (/ayuda/admin is the support queue). Talleres
+ * is for every signed-in person (its pages check each taller), and the old
+ * /admin/talleres links only forward there; Mis servicios shows the person's
+ * own services; the design-system showcase is a 404 in production.
+ */
+export const RUTAS_ABIERTAS: readonly string[] = [
+  '/dashboard',
+  '/perfil',
+  '/ayuda',
+  '/actualizaciones',
+  '/mis-servicios',
+  '/talleres',
+  '/admin/talleres',
+  '/design-system',
+]
+
+type ReglaEncontrada = ReglaAcceso & { id: string }
+
+const ABIERTA: ReglaEncontrada = { id: 'abierta' }
+
+function segmentosDe(ruta: string): string[] {
+  return ruta.split(/[?#]/)[0].split('/').filter(Boolean)
+}
+
+const esParametro = (segmento: string) => segmento.startsWith('[') && segmento.endsWith(']')
+
+const TABLA_RUTAS: readonly { patron: string[]; literales: number; regla: ReglaEncontrada }[] = [
+  ...ENTRADAS_NAVEGACION.flatMap((entrada) => [entrada, ...(entrada.children ?? [])]).flatMap((entrada) =>
+    (entrada.rutas ?? []).map((ruta) => ({ ruta, regla: { id: entrada.id, roles: entrada.roles, capabilities: entrada.capabilities, acceso: entrada.acceso } })),
+  ),
+  ...REGLAS_RUTAS.flatMap(({ rutas, ...regla }) => rutas.map((ruta) => ({ ruta, regla }))),
+  ...RUTAS_ABIERTAS.map((ruta) => ({ ruta, regla: ABIERTA })),
+].map(({ ruta, regla }) => {
+  const patron = segmentosDe(ruta)
+  return { patron, literales: patron.filter((s) => !esParametro(s)).length, regla }
+})
+
+/**
+ * The rule of a route: the declared route that is it or above it with the most
+ * segments, a literal segment winning over a `[param]` one. Null when none
+ * covers it, which the guard denies (fails closed).
+ */
+export function reglaDeRuta(ruta: string): ReglaEncontrada | null {
+  const segmentos = segmentosDe(ruta)
+  let mejor: (typeof TABLA_RUTAS)[number] | null = null
+  for (const fila of TABLA_RUTAS) {
+    if (fila.patron.length > segmentos.length) continue
+    if (!fila.patron.every((s, i) => esParametro(s) || s === segmentos[i])) continue
+    if (
+      !mejor ||
+      fila.patron.length > mejor.patron.length ||
+      (fila.patron.length === mejor.patron.length && fila.literales > mejor.literales)
+    ) {
+      mejor = fila
+    }
+  }
+  return mejor?.regla ?? null
+}
+
+const SIN_NINOS: NinosAcceso = { puedeOperar: false, puedeVerSalon: false }
+
+/** What each named key reads. A fact the credentials do not carry is a no. */
+const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<HechosAcceso>) => boolean> = {
+  'ninos.operar': (h) => (h.ninos ?? SIN_NINOS).puedeOperar === true,
+  'ninos.configurar': (h) => (h.ninos ?? SIN_NINOS).puedeConfigurar === true,
+  'ninos.verSalon': (h) => (h.ninos ?? SIN_NINOS).puedeVerSalon === true,
+  'ninos.marcarVoluntarios': (h) => (h.ninos ?? SIN_NINOS).puedeMarcarVoluntarios === true,
+  'estudiantes.miGrupo': (h) => (h.estudiantes?.grupos ?? 0) > 0,
+  'estudiantes.vivo': (h) => h.estudiantes?.vivo === true,
+  'estudiantes.grupos': (h) => h.estudiantes?.gestiona === true,
+  // As the menu's «Reportes»: the reportes fact, and vivo or gestiona that opened it before it existed.
+  'estudiantes.reportes': (h) => h.estudiantes?.reportes === true || h.estudiantes?.vivo === true || h.estudiantes?.gestiona === true,
+  'estudiantes.voluntarios': (h) => h.estudiantes?.voluntarios === true,
+  'unoAUno': (h) => (h.unoAUno ? veMisUnoAUno(h.unoAUno) : false),
+  'dreamTeam.lectura': (h) => h.dreamTeam?.habilitado === true && !!h.platformSession && hasDreamTeamReadCapability(h.platformSession),
+  'dreamTeam.miEquipo': (h) =>
+    h.dreamTeam?.habilitado === true &&
+    ((!!h.platformSession && hasDreamTeamMiEquipoAccess(h.platformSession)) || h.dreamTeam.puedeRegistrar),
+  'dreamTeam.pendientes': (h) =>
+    h.dreamTeam?.habilitado === true &&
+    ((!!h.platformSession && hasDreamTeamPendientesAccess(h.platformSession)) || h.dreamTeam.puedeRegistrar),
+  'dps.ver': (h) => h.dps?.ver === true,
+  'dps.planificar': (h) => h.dps?.planificar === true,
+  'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
+  'talleres.metricas': (h) => !!h.platformSession?.capabilities.some((c) => c.key === 'talleres_crecimiento.metrics.read'),
+}
+
+/** Whether the credentials pass the rule: its roles and capabilities (canAccess) and, if any, one of its named facts. */
+export function permiteRegla(regla: ReglaAcceso, credenciales: CredencialesNavegacion & Partial<HechosAcceso>): boolean {
+  if (!canAccess(regla, credenciales)) return false
+  return !regla.acceso || regla.acceso.some((clave) => CLAVES_ACCESO[clave](credenciales))
+}
+
 /** The registry entries in these sections, in registry order. */
 export function entradasDeSecciones(...secciones: SeccionNavegacion[]): EntradaNavegacion[] {
   return ENTRADAS_NAVEGACION.filter((entrada) => secciones.includes(entrada.seccion))
 }
 
-/** Entries the credentials can see, each with only the children it can see. */
+/** Entries the credentials can see (the page rule, permiteRegla), each with only the children it can see. */
 export function filtrarVisibles<T extends SubEntradaNavegacion & { children?: SubEntradaNavegacion[] }>(
   entradas: readonly T[],
-  credenciales: CredencialesNavegacion,
+  credenciales: CredencialesNavegacion & Partial<HechosAcceso>,
 ): T[] {
   return entradas
-    .filter((entrada) => canAccess(entrada, credenciales))
+    .filter((entrada) => permiteRegla(entrada, credenciales))
     .map((entrada) =>
       entrada.children
-        ? { ...entrada, children: entrada.children.filter((hija) => canAccess(hija, credenciales)) }
+        ? { ...entrada, children: entrada.children.filter((hija) => permiteRegla(hija, credenciales)) }
         : entrada,
     )
 }

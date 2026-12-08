@@ -15,6 +15,9 @@
  *
  * «Explorar» (S15): only when present, the talleres with open enrollment for
  * the person (cargarTalleresAbiertos); unknown says «Ver talleres».
+ *
+ * A page that denied the person sends them here with `?sin-acceso=1`
+ * (exigirAcceso, odd/tasks/guardian-unico.md S3): Inicio shows the notice once.
  */
 import { redirect } from 'next/navigation'
 
@@ -23,6 +26,7 @@ import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import { cargarMisServiciosPanel } from '@/components/mis-servicios/cargar-mis-servicios'
 import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-servicios'
+import { AvisoSinAcceso } from '@/components/navegacion/aviso-sin-acceso'
 import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 import { cargarACargo, type DatosCargo } from '@/lib/inicio/cargar-a-cargo'
@@ -54,7 +58,11 @@ async function leerNombre(authId: string): Promise<string | null> {
   }
 }
 
-export default async function PaginaInicio() {
+interface PaginaInicioProps {
+  readonly searchParams?: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>
+}
+
+export default async function PaginaInicio({ searchParams }: PaginaInicioProps = {}) {
   // Started first so it runs alongside the facts; shown only when «Mis hijos» is decided.
   const misHijosPromesa = cargarMisHijosDashboard()
   // «Mis servicios» (S2, feat/dps-avisos #696): null without services or unseen notices.
@@ -63,7 +71,8 @@ export default async function PaginaInicio() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
+  const sinAcceso = (await searchParams)?.['sin-acceso'] !== undefined
 
   const hoy = hoyEnCaracas()
   const [hechosBase, nombre, misServicios] = await Promise.all([
@@ -121,6 +130,7 @@ export default async function PaginaInicio() {
 
   return (
     <PaginaSistema breadcrumbs={<MigasInicio />}>
+      {sinAcceso && <AvisoSinAcceso />}
       <PantallaInicio
         nombre={nombre}
         hoy={hoy}
