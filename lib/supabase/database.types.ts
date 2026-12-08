@@ -9949,6 +9949,10 @@ export type Database = {
           total_count: number
         }[]
       }
+      cambiar_rol_usuarios: {
+        Args: { p_auth_id: string; p_rol: string; p_usuario_ids: string[] }
+        Returns: undefined
+      }
       casas_map_actor_can_approve_review: {
         Args: { p_auth_id: string; p_casa_id: string }
         Returns: boolean
