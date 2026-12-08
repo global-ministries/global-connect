@@ -45,7 +45,7 @@ const primero = (valor: string | readonly string[] | undefined): string | null =
 export default async function PlanificarPage({ searchParams }: PlanificarPageProps = {}) {
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/login')
+  if (!userData?.user) redirect('/')
   if (!userData.roles.some((rol) => ROLES_PLANIFICADOR.includes(rol))) redirect('/dashboard')
 
   const parametros = (await searchParams) ?? {}

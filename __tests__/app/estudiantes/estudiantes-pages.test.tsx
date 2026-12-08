@@ -110,7 +110,7 @@ describe('/estudiantes', () => {
 
   it('sends a signed-out visitor to the login', async () => {
     usuario = null
-    await expect(EstudiantesPage()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(EstudiantesPage()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })
 

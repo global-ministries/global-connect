@@ -27,7 +27,7 @@ const hoyEnCaracas = (): string => new Intl.DateTimeFormat('en-CA', { year: 'num
 export default async function NuevaTemporadaPage() {
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/login')
+  if (!userData?.user) redirect('/')
   if (!userData.roles.some((rol) => ROLES_CREAR_TEMPORADA.includes(rol))) {
     redirect(userData.roles.includes('director-etapa') ? RUTA_PLANIFICAR : '/dashboard')
   }

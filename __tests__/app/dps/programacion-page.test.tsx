@@ -103,6 +103,6 @@ describe('/dps/programacion', () => {
     await expect(pagina()).rejects.toThrow('NEXT_NOT_FOUND')
     isDreamTeamEnabled.mockReturnValue(true)
     getUser.mockResolvedValueOnce({ data: { user: null } })
-    await expect(pagina()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(pagina()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })

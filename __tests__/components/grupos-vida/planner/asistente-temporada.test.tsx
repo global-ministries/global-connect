@@ -308,7 +308,7 @@ describe('new-season page', () => {
   it('sends a director de etapa to the board and other roles to the dashboard, without reading anything', async () => {
     await expect(pagina(['director-etapa'])).rejects.toThrow('redirect:/grupos-vida/planificar')
     await expect(pagina(['lider'])).rejects.toThrow('redirect:/dashboard')
-    await expect(pagina(null)).rejects.toThrow('redirect:/login')
+    await expect(pagina(null)).rejects.toThrow(/^redirect:\/$/)
     expect(rpc).not.toHaveBeenCalled()
   })
 

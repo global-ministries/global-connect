@@ -90,7 +90,7 @@ export default async function DreamTeamServidoresPage({
   if (!isDreamTeamEnabled()) notFound();
 
   const session = await requireDreamTeamSession();
-  if (!session) redirect("/login");
+  if (!session) redirect("/");
 
   if (!hasDreamTeamReadCapability(session)) notFound();
 

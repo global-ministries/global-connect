@@ -19,7 +19,7 @@ export default async function NuevaCasaAnfitrionaPage() {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) redirect("/login");
+    if (!user) redirect("/");
 
     const permisosCasa = await obtenerPermisosCasaAnfitrionaUI(supabase, user.id);
     if (!puedeMostrarRegistroCasa(permisosCasa)) redirect("/grupos-vida/casas-anfitrionas");

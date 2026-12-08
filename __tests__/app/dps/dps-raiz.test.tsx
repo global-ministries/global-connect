@@ -70,6 +70,6 @@ describe('/dps', () => {
 
   it('asks to sign in without a session', async () => {
     getUser.mockResolvedValueOnce({ data: { user: null } })
-    await expect(DpsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(DpsPage()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })

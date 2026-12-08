@@ -9,7 +9,7 @@ import { SolicitudesPendientesClient } from "./SolicitudesPendientesClient";
 export default async function SolicitudesPage() {
     const supabase = await createSupabaseServerClient();
     const userData = await getUserWithRoles(supabase);
-    if (!userData) redirect("/login");
+    if (!userData) redirect("/");
 
     // Solo DG+ puede ver solicitudes pendientes
     const esDG = userData.roles.some((r) =>

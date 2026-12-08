@@ -83,7 +83,7 @@ beforeEach(() => {
 describe('/estudiantes/promocion', () => {
   it('sends a signed-out visitor to the login', async () => {
     usuario = null
-    await expect(EstudiantesPromocionPage({})).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(EstudiantesPromocionPage({})).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
   it('is not found for whoever manages no Transit / Inside Out sub-área', async () => {

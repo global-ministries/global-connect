@@ -32,7 +32,7 @@ export default async function AsignarCasaAnfitrionaPage({ searchParams }: Assign
   const requestedGroupId = getRequestedGroupId(searchParams ? await searchParams : undefined)
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/login")
+  if (!user) redirect("/")
 
   const [groupsResult, casasResult] = await Promise.allSettled([
     obtenerGruposSinCasaAnfitriona({ scope: "active", includeLeaders: true }),

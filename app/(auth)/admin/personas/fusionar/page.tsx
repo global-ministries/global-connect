@@ -7,7 +7,7 @@
  * the RPCs enforce (es_admin_o_pastor; personas_fusionar and its helpers
  * refuse anyone else with 42501). Merging is global (any two people of any
  * campus), so a campus-level dream_team.org.manage does not open it. Anyone
- * else gets a 404; a signed-out visitor goes to /login.
+ * else gets a 404; a signed-out visitor goes to /.
  *
  * Linked from the Administración section of the navigation («Fusionar
  * personas», admin and pastor only).
@@ -25,7 +25,7 @@ export default async function FusionarPersonasPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const { data: esAdminOPastor, error } = await supabase.rpc('es_admin_o_pastor', { p_auth_id: user.id })
   if (error || esAdminOPastor !== true) notFound()

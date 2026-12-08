@@ -29,7 +29,7 @@ export default async function DetalleCasaAnfitrionaPage({ params }: PageProps) {
     const { id } = await params;
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/login");
+    if (!user) redirect("/");
 
     const puedeVer = await puedeVerCasaAnfitrionaUI(supabase, user.id, id);
     if (!puedeVer) notFound();

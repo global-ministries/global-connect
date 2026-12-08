@@ -32,7 +32,7 @@ export default async function EstudiantesVivoPage({ searchParams }: EstudiantesV
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const parametros: ParametrosVivo = (await searchParams) ?? {}
   const pagina = await cargarVivo(supabase, {

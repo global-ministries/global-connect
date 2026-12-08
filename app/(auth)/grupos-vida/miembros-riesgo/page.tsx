@@ -11,7 +11,7 @@ const ROLES_PERMITIDOS = ["admin", "pastor", "director-etapa", "director-general
 export default async function MiembrosRiesgoPage() {
     const supabase = await createSupabaseServerClient()
     const userData = await getUserWithRoles(supabase)
-    if (!userData) redirect("/login")
+    if (!userData) redirect("/")
 
     const tieneAcceso = userData.roles.some((r) => ROLES_PERMITIDOS.includes(r))
     if (!tieneAcceso) redirect("/grupos-vida")

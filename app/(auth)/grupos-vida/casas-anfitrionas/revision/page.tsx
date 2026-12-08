@@ -22,7 +22,7 @@ type PendingReviewRow = {
 export default async function RevisionCasaAnfitrionaPage() {
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/login")
+  if (!user) redirect("/")
 
   const reviewResult = await Promise.allSettled([obtenerCasasRevisionPendiente()])
   const pendingResult = reviewResult[0]

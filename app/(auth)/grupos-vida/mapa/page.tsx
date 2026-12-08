@@ -20,7 +20,7 @@ const MEMBER_MAP_TIMEOUT_ERROR = "member-map-timeout";
 export default async function MapaGruposPage({ searchParams }: { searchParams?: Promise<MapSearchParams> } = {}) {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/login");
+    if (!user) redirect("/");
 
     const sp = searchParams ? await searchParams : {};
     const scope = resolveMapScope(Array.isArray(sp.scope) ? sp.scope[0] : sp.scope);

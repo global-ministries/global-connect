@@ -46,7 +46,7 @@ export default async function DpsAsistenciaPage({ searchParams }: DpsAsistenciaP
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const hoy = hoyEnCaracas()

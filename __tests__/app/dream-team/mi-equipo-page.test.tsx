@@ -185,7 +185,7 @@ describe('mi-equipo page — authorization', () => {
 
     isDreamTeamEnabled.mockReturnValue(true)
     requireDreamTeamSession.mockResolvedValue(null)
-    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
 
     requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer' })
     hasDreamTeamMiEquipoAccess.mockReturnValue(false)
@@ -444,7 +444,7 @@ describe('mi-equipo page — phone and account of each person', () => {
 
   it('does not look contacts up for an anonymous or unauthorized caller', async () => {
     requireDreamTeamSession.mockResolvedValue(null)
-    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
     hasDreamTeamMiEquipoAccess.mockReturnValue(false)
     requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer' })
     await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')

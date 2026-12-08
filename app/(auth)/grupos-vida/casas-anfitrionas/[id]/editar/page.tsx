@@ -23,7 +23,7 @@ export default async function EditarCasaAnfitrionaPage({ params }: PageProps) {
     const { id } = await params;
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/login");
+    if (!user) redirect("/");
 
     const { data: puedeEditar, error: editPermissionError } = await supabase.rpc("puede_editar_casa_anfitriona", {
         p_auth_id: user.id,

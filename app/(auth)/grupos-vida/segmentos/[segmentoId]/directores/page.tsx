@@ -15,7 +15,7 @@ export default async function DirectoresSegmentoPage({ params }: Props) {
   const { segmentoId } = await params
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
-  if (!userData) redirect('/login')
+  if (!userData) redirect('/')
   console.log('[DIRECTORES_SEGMENTO] roles usuario:', userData.roles)
   const puedeVer = userData.roles.some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
   if (!puedeVer) redirect('/dashboard')

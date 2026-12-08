@@ -148,7 +148,7 @@ beforeEach(() => {
 describe('/estudiantes/reportes', () => {
   it('sends a visitor without a session to the login', async () => {
     usuario = null
-    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
   it('answers not found to a leader (level 1) with nothing to report', async () => {

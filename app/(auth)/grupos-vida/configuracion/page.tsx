@@ -9,7 +9,7 @@ import { obtenerConfiguracionGrupos } from "@/lib/actions/configuracion-grupos-v
 export default async function ConfiguracionPage() {
     const supabase = await createSupabaseServerClient();
     const userData = await getUserWithRoles(supabase);
-    if (!userData) redirect("/login");
+    if (!userData) redirect("/");
 
     // Solo admin y pastor pueden ver la configuración
     const esSuperadmin = userData.roles.some((r) =>

@@ -126,6 +126,6 @@ describe('/dps/matriz', () => {
 
   it('sends a visitor without a session to log in', async () => {
     getUser.mockResolvedValue({ data: { user: null } })
-    await expect(pagina()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(pagina()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })

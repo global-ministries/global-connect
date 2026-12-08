@@ -86,8 +86,8 @@ describe('/dps/configuracion', () => {
     expect(ultima()).toMatchObject({ config: null, error: 'No se pudo cargar la configuración. Actualiza la página.' })
   })
 
-  it('sends a signed-out visitor to /login', async () => {
+  it('sends a signed-out visitor to /', async () => {
     getUser.mockResolvedValueOnce({ data: { user: null } })
-    await expect(DpsConfiguracionPage()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(DpsConfiguracionPage()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 })

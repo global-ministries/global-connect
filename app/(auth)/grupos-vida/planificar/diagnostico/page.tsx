@@ -39,7 +39,7 @@ export interface DiagnosticoPageProps {
 export default async function DiagnosticoCierrePage({ searchParams }: DiagnosticoPageProps = {}) {
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/login')
+  if (!userData?.user) redirect('/')
   if (!userData.roles.some((rol) => ROLES_PLANIFICADOR.includes(rol))) redirect('/dashboard')
 
   const pedida = (await searchParams)?.temporada

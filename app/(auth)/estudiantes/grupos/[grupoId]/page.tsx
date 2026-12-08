@@ -42,7 +42,7 @@ export default async function ListaGrupoPage({ params, searchParams }: ListaGrup
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/')
 
   const parametros: Parametros = (await searchParams) ?? {}
   const datos = await cargarListaLider(supabase, {

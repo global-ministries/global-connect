@@ -21,7 +21,7 @@ import { SegmentosClient } from "@/components/grupos-vida/segmentos/segmentos-cl
 export default async function Page() {
   const supabase = await createSupabaseServerClient()
   const userData = await getUserWithRoles(supabase)
-  if (!userData) redirect("/login")
+  if (!userData) redirect("/")
 
   // Solo admin, pastor, director-general y director-etapa pueden ver segmentos (líderes no)
   const rolesPermitidos = ["admin", "pastor", "director-general", "director-etapa"]

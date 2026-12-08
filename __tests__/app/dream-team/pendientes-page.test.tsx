@@ -88,9 +88,9 @@ describe('/dream-team/pendientes — who opens it', () => {
     await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
-  it('sends a signed-out visitor to /login', async () => {
+  it('sends a signed-out visitor to /', async () => {
     requireDreamTeamSession.mockResolvedValue(null)
-    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
   it('is a 404 for whoever has no team authority and registers nowhere', async () => {

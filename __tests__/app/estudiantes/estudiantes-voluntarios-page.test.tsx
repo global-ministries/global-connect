@@ -57,7 +57,7 @@ beforeEach(() => {
 describe('/estudiantes/voluntarios', () => {
   it('sends a signed-out visitor to the login', async () => {
     usuario = null
-    await expect(EstudiantesVoluntariosPage({})).rejects.toThrow('NEXT_REDIRECT:/login')
+    await expect(EstudiantesVoluntariosPage({})).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
   it('is not found for whoever may mark no volunteer', async () => {

@@ -17,7 +17,7 @@ import { obtenerPermisosCasaAnfitrionaUI, puedeMostrarRegistroCasa } from "@/lib
 export default async function CasasAnfitrionasPage() {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/login");
+    if (!user) redirect("/");
 
     // Obtener permisos y IDs visibles desde los predicados backend.
     const [permisosCasa, { data: casasVisiblesIds }] = await Promise.all([
