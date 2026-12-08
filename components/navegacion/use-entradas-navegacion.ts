@@ -12,6 +12,7 @@ import { useTalleresMenuItem } from '@/components/ui/talleres-menu-item'
 import { useUnoAUnoMenuItem } from '@/components/uno-a-uno/uno-a-uno-menu-item'
 import { useCachedAccessCredentials } from '@/hooks/useCachedAccessCredentials'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { useGruposVidaAcceso } from '@/hooks/useGruposVidaAcceso'
 import type { CredencialesNavegacion } from '@/lib/navegacion/registro'
 
 export type { EntradaMenu }
@@ -41,7 +42,10 @@ export function useCredencialesNavegacion(): CredencialesNavegacion {
  */
 export function useEntradasNavegacion() {
   const { usuario, platformSession } = useCurrentUser()
-  const credenciales = useCredencialesNavegacion()
+  const credencialesSesion = useCredencialesNavegacion()
+  // Server-fed (hooks/useGruposVidaAcceso): «Grupos de Vida» for a member who belongs or belonged to a group.
+  const gruposVida = useGruposVidaAcceso()
+  const credenciales = useMemo(() => ({ ...credencialesSesion, gruposVida }), [credencialesSesion, gruposVida])
   const plataforma = usePlatformNavigationViewItems(platformSession)
   const dreamTeam = useDreamTeamMenuItem(platformSession)
   const ninos = useNinosMenuItem()

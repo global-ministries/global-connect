@@ -84,10 +84,38 @@ describe('navigation registry', () => {
   it('keeps a parent with a page of its own when none of its children shows: Grupos de Vida for a member', () => {
     const [gruposVida] = filtrarVisibles(
       ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'grupos-vida'),
-      { roles: ['miembro'], supportCapabilities: [] },
+      { roles: ['miembro'], supportCapabilities: [], gruposVida: { pertenece: true } },
     )
     expect(gruposVida?.href).toBe('/grupos-vida')
     expect(gruposVida?.children).toEqual([])
+  })
+
+  // odd/tasks/guardian-unico.md, S8.
+  describe('«Grupos de Vida» for whoever does not lead or direct', () => {
+    const gruposVida = (credenciales: Parameters<typeof filtrarVisibles>[1]) =>
+      filtrarVisibles(ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'grupos-vida'), credenciales)
+
+    it('hidden from a member with no group, current or past', () => {
+      expect(gruposVida({ roles: ['miembro'], supportCapabilities: [], gruposVida: { pertenece: false } })).toEqual([])
+      expect(gruposVida({ roles: ['miembro'], supportCapabilities: [] })).toEqual([])
+    })
+
+    it('shown to a member who belongs or belonged to a group (past groups only included)', () => {
+      expect(gruposVida({ roles: ['miembro'], supportCapabilities: [], gruposVida: { pertenece: true } }).map((e) => e.id)).toEqual(['grupos-vida'])
+    })
+
+    it('unchanged for whoever leads or directs: the entry and the children of their role, with no group of their own', () => {
+      const lider = gruposVida({ roles: ['lider'], supportCapabilities: [], gruposVida: { pertenece: false } })
+      expect(lider.map((e) => e.id)).toEqual(['grupos-vida'])
+      expect(lider[0].children?.map((h) => h.id)).toEqual([])
+      const etapa = gruposVida({ roles: ['director-etapa'], supportCapabilities: [] })
+      expect(etapa[0].children?.map((h) => h.id)).toEqual(
+        expect.arrayContaining(['gv-casas', 'gv-segmentos', 'gv-planificar', 'gv-mapa', 'gv-reportes', 'gv-riesgo']),
+      )
+      for (const rol of ['admin', 'pastor', 'director-general']) {
+        expect(gruposVida({ roles: [rol], supportCapabilities: [] }).map((e) => e.id)).toEqual(['grupos-vida'])
+      }
+    })
   })
 
   it('matches a route and the routes below it, but /dashboard only itself', () => {

@@ -1,8 +1,13 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
 
 import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import { resolvePlatformNavigation } from '@/lib/platform/navigation'
 import type { PlatformSession } from '@/lib/platform/session/types'
+
+// The sample member belongs to a Grupo de Vida, so «Grupos de Vida» shows (odd/tasks/guardian-unico.md, S8).
+const conGrupo = (ui: ReactElement) => <GruposVidaAccesoProvider acceso={{ pertenece: true }}>{ui}</GruposVidaAccesoProvider>
 
 let currentPathname = '/dashboard'
 let currentPlatformSession: PlatformSession | null = null
@@ -71,7 +76,7 @@ describe('MenuInferiorMovil platform navigation', () => {
     if (killSwitch) process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH = killSwitch
     currentPlatformSession = platformSession
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     expect(screen.getByLabelText('Navegar a Inicio')).toHaveAttribute('href', '/dashboard')
     // Members do not see Usuarios: the bottom bar follows the sidebar's role rule.
@@ -85,7 +90,7 @@ describe('MenuInferiorMovil platform navigation', () => {
     currentLoading = true
     currentPlatformSession = withCapabilities([])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     expect(screen.getByLabelText('Navegar a Inicio')).toHaveAttribute('href', '/dashboard')
     // Members do not see Usuarios: the bottom bar follows the sidebar's role rule.
@@ -99,7 +104,7 @@ describe('MenuInferiorMovil platform navigation', () => {
     currentLoading = true
     currentPlatformSession = null
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     expect(screen.getByLabelText('Navegar a Inicio')).toHaveAttribute('href', '/dashboard')
     // Members do not see Usuarios: the bottom bar follows the sidebar's role rule.
@@ -113,7 +118,7 @@ describe('MenuInferiorMovil platform navigation', () => {
     currentLoading = false
     currentPlatformSession = withCapabilities([])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     expect(screen.getByLabelText('Navegar a Inicio')).toHaveAttribute('href', '/dashboard')
     // Members do not see Usuarios: the bottom bar follows the sidebar's role rule.
@@ -136,7 +141,7 @@ describe('MenuInferiorMovil platform navigation', () => {
       { experience: 'grupos_vida', scopeType: 'etapa', scopeId: 'adultos', label: 'Grupos de Vida — Adultos' },
     ])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     expect(await screen.findByLabelText('Navegar a Talleres')).toHaveAttribute('href', '/talleres/explorar')
     expect(hrefsDeLaBarra()).toEqual(TABS_CON_TALLERES)
@@ -153,11 +158,11 @@ describe('MenuInferiorMovil platform navigation', () => {
       { experience: 'grupos_vida', scopeType: 'etapa', scopeId: 'adultos', label: 'Grupos de Vida — Adultos' },
     ])
 
-    const { rerender } = render(<MenuInferiorMovil />)
+    const { rerender } = render(conGrupo(<MenuInferiorMovil />))
     expect(await screen.findByLabelText('Navegar a Talleres')).toHaveAttribute('href', '/talleres/explorar')
 
     currentLoading = true
-    rerender(<MenuInferiorMovil />)
+    rerender(conGrupo(<MenuInferiorMovil />))
 
     expect(await screen.findByLabelText('Navegar a Talleres')).toHaveAttribute('href', '/talleres/explorar')
     expect(hrefsDeLaBarra()).toEqual(TABS_CON_TALLERES)
@@ -179,7 +184,7 @@ describe('MenuInferiorMovil platform navigation', () => {
       { experience: 'grupos_vida', scopeType: 'etapa', scopeId: 'adultos', label: 'Grupos de Vida — Adultos' },
     ])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     // A scoped Talleres grant keeps its scoped name; the tab text stays "Talleres".
     const talleres = await screen.findByLabelText('Navegar a Talleres — de-hombre-a-hombre')
@@ -201,7 +206,7 @@ describe('MenuInferiorMovil platform navigation', () => {
       { key: 'dps.team.serve', experience: 'dps', scopeType: 'equipo', scopeId: 'musica', source: 'dream-team' },
     ])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     // finding #1: every authenticated session resolves the shared "Talleres"
     // parent (/talleres/explorar); the other tabs are the sidebar's own entries.
@@ -219,13 +224,13 @@ describe('MenuInferiorMovil platform navigation', () => {
       { experience: 'grupos_vida', scopeType: 'etapa', scopeId: 'adultos', label: 'Grupos de Vida — Adultos' },
     ])
 
-    const { rerender } = render(<MenuInferiorMovil />)
+    const { rerender } = render(conGrupo(<MenuInferiorMovil />))
     expect(await screen.findByLabelText('Navegar a Talleres')).toHaveAttribute('href', '/talleres/explorar')
 
     currentPlatformSession = withCapabilities([
       { key: 'dps.team.serve', experience: 'dps', scopeType: 'equipo', scopeId: 'musica', source: 'dream-team' },
     ])
-    rerender(<MenuInferiorMovil />)
+    rerender(conGrupo(<MenuInferiorMovil />))
 
     await waitFor(() => expect(hrefsDeLaBarra()).toEqual(TABS_CON_TALLERES))
     expect(screen.queryByLabelText('Navegar a Grupos de Vida — Adultos')).not.toBeInTheDocument()

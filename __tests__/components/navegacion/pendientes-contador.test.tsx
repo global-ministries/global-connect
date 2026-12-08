@@ -10,6 +10,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
+
 import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
 import { DreamTeamAccesoProvider } from '@/hooks/useDreamTeamAcceso'
@@ -59,7 +61,12 @@ const directorGdv: PlatformSession = { ...base, globalRoles: ['director-etapa'] 
 
 const fetchMock = jest.fn()
 const respuesta = (status: number, cuerpo: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(cuerpo) } as Response)
-const conProveedor = (ui: ReactElement) => <DreamTeamAccesoProvider puedeRegistrar={false}>{ui}</DreamTeamAccesoProvider>
+// A member of a group, so «Grupos de Vida» keeps its tab (odd/tasks/guardian-unico.md, S8).
+const conProveedor = (ui: ReactElement) => (
+  <GruposVidaAccesoProvider acceso={{ pertenece: true }}>
+    <DreamTeamAccesoProvider puedeRegistrar={false}>{ui}</DreamTeamAccesoProvider>
+  </GruposVidaAccesoProvider>
+)
 const envOriginal = { ...process.env }
 
 beforeEach(() => {

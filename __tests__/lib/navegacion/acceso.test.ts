@@ -3,6 +3,8 @@
  * are read once per request and every protected page asks exigirAcceso.
  */
 const rpc = jest.fn()
+const from = jest.fn()
+const eq = jest.fn()
 const resolveCurrentUserSnapshot = jest.fn()
 const puedeRegistrarParaNavegacion = jest.fn()
 const redirect = jest.fn((ruta: string) => {
@@ -10,7 +12,7 @@ const redirect = jest.fn((ruta: string) => {
 })
 
 jest.mock('next/navigation', () => ({ redirect: (ruta: string) => redirect(ruta) }))
-jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClientOrNull: async () => ({ rpc }) }))
+jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClientOrNull: async () => ({ rpc, from }) }))
 jest.mock('@/lib/auth/currentUserSnapshot', () => ({
   resolveCurrentUserSnapshot: (...a: unknown[]) => resolveCurrentUserSnapshot(...a),
 }))
@@ -22,9 +24,9 @@ jest.mock('react', () => {
   const actual = jest.requireActual('react')
   return {
     ...actual,
-    cache: <T,>(fn: () => Promise<T>) => {
+    cache: <T,>(fn: (...argumentos: unknown[]) => Promise<T>) => {
       let valor: Promise<T> | undefined
-      const memo = () => (valor ??= fn())
+      const memo = (...argumentos: unknown[]) => (valor ??= fn(...argumentos))
       memo.reiniciar = () => {
         valor = undefined
       }
@@ -33,9 +35,12 @@ jest.mock('react', () => {
   }
 })
 
-import { exigirAcceso, resolverCredenciales } from '@/lib/navegacion/acceso'
+import { cargarMisGruposVida, exigirAcceso, resolverCredenciales } from '@/lib/navegacion/acceso'
 
-const reiniciarPeticion = () => (resolverCredenciales as unknown as { reiniciar: () => void }).reiniciar()
+const reiniciarPeticion = () => {
+  ;(resolverCredenciales as unknown as { reiniciar: () => void }).reiniciar()
+  ;(cargarMisGruposVida as unknown as { reiniciar: () => void }).reiniciar()
+}
 
 const snapshot = (roles: string[], supportCapabilities: string[] = []) => ({
   authUserId: 'auth-1',
@@ -64,6 +69,8 @@ beforeEach(() => {
   rpc.mockImplementation(async (nombre: string) => RESPUESTAS[nombre] ?? { data: null, error: { message: 'desconocida' } })
   resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['lider']))
   puedeRegistrarParaNavegacion.mockResolvedValue(false)
+  from.mockReturnValue({ select: () => ({ eq }) })
+  eq.mockResolvedValue({ data: [], error: null })
 })
 
 afterAll(() => {
@@ -177,5 +184,70 @@ describe('exigirAcceso: Usuarios and Casas anfitrionas', () => {
     await expect(exigirAcceso('/grupos-vida/casas-anfitrionas/asignar')).resolves.toBeTruthy()
     await expect(exigirAcceso('/grupos-vida/casas-anfitrionas')).resolves.toBeTruthy()
     expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+// odd/tasks/guardian-unico.md, S8: whether a person who does not lead or direct belongs or belonged to a group.
+describe('resolverCredenciales: Grupos de Vida for members (S8)', () => {
+  const miembro = { ...snapshot(['miembro']), usuario: { id: 'u-1' } }
+  const fila = (grupo: Record<string, unknown>, cambios: Record<string, unknown> = {}) => ({
+    rol: 'Miembro',
+    estado: 'activo',
+    fecha_asignacion: '2025-02-01',
+    fecha_salida: null,
+    ...cambios,
+    grupo: { id: 'g-1', nombre: 'Jóvenes', activo: true, eliminado: false, temporada: null, ...grupo },
+  })
+
+  beforeEach(() => {
+    resolveCurrentUserSnapshot.mockResolvedValue(miembro)
+  })
+
+  it('reads the person\'s own grupo_miembros rows: one group makes them belong', async () => {
+    eq.mockResolvedValue({ data: [fila({})], error: null })
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.gruposVida).toEqual({ pertenece: true })
+    expect(from).toHaveBeenCalledWith('grupo_miembros')
+    expect(eq).toHaveBeenCalledWith('usuario_id', 'u-1')
+  })
+
+  it('a past group only (inactive group, ended temporada or a leaving date) also counts', async () => {
+    eq.mockResolvedValue({ data: [fila({ activo: false }), fila({ id: 'g-2' }, { fecha_salida: '2025-06-01' })], error: null })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true })
+  })
+
+  it('no row, or only deleted groups: does not belong; the list is denied and one group\'s page is not', async () => {
+    eq.mockResolvedValue({ data: [fila({ eliminado: true })], error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false })
+    await expect(exigirAcceso('/grupos-vida')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    await expect(exigirAcceso('/grupos-vida/[id]')).resolves.toBeTruthy()
+  })
+
+  it('a member with a group opens the list', async () => {
+    eq.mockResolvedValue({ data: [fila({})], error: null })
+    await expect(exigirAcceso('/grupos-vida')).resolves.toEqual(expect.objectContaining({ gruposVida: { pertenece: true } }))
+  })
+
+  it('fails closed when the rows cannot be read', async () => {
+    eq.mockResolvedValue({ data: null, error: { message: 'caída' } })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false })
+  })
+
+  it('a leading role opens the list without the query (the role decides)', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue({ ...snapshot(['lider']), usuario: { id: 'u-1' } })
+
+    await expect(exigirAcceso('/grupos-vida')).resolves.toBeTruthy()
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it('the page and the credentials share one read per request', async () => {
+    eq.mockResolvedValue({ data: [fila({})], error: null })
+
+    await Promise.all([resolverCredenciales(), cargarMisGruposVida('u-1')])
+
+    expect(from).toHaveBeenCalledTimes(1)
   })
 })

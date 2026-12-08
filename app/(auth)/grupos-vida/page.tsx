@@ -1,6 +1,8 @@
 import { Upload } from "lucide-react"
 import Link from "next/link"
-import { exigirAcceso } from "@/lib/navegacion/acceso"
+import { cargarMisGruposVida, exigirAcceso } from "@/lib/navegacion/acceso"
+import { lideraGrupoActual, tieneRolLiderazgoGruposVida } from "@/lib/navegacion/grupos-vida"
+import { MisGruposVida } from "@/components/grupos-vida/mis-grupos/mis-grupos-vida"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import GruposListClient from "@/components/grupos/GruposList.client"
 
@@ -10,8 +12,23 @@ import { obtenerConfiguracionGrupos } from "@/lib/actions/configuracion-grupos-v
 // (El color por segmento ahora se maneja dentro del componente cliente)
 
 export default async function Page({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
-  // Acceso: cualquier sesión (la regla de /grupos-vida en lib/navegacion/registro.ts); la RPC limitará visibilidad según permisos
+  // Acceso: quien lidera o dirige, o pertenece o perteneció a un grupo (la regla de /grupos-vida en
+  // lib/navegacion/registro.ts, guardian-unico S8); la RPC limitará visibilidad según permisos
   const credenciales = await exigirAcceso("/grupos-vida")
+
+  // S8: quien no lidera ni dirige ve su grupo actual y su historia, sin gestión. Un Colíder de un
+  // grupo actual conserva la lista de hoy (solo lectura).
+  if (!tieneRolLiderazgoGruposVida(credenciales.roles)) {
+    const usuarioId = credenciales.snapshot?.usuario?.id
+    const misGrupos = usuarioId ? await cargarMisGruposVida(usuarioId) : []
+    if (!lideraGrupoActual(misGrupos)) {
+      return (
+        <PaginaSistema titulo="Grupos de Vida" descripcion="Tu grupo y los grupos en los que has estado">
+          <MisGruposVida grupos={misGrupos} />
+        </PaginaSistema>
+      )
+    }
+  }
   const supabase = await createSupabaseServerClient()
 
   // Resolver searchParams (puede venir como Promise según tipos de Next)

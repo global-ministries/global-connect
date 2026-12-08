@@ -22,6 +22,7 @@ import {
 
 import type { NinosAcceso } from '@/hooks/useNinosAcceso'
 import { canAccess } from '@/lib/navigation/canAccess'
+import { tieneRolLiderazgoGruposVida, type AccesoGruposVida } from '@/lib/navegacion/grupos-vida'
 import type { SeccionNavegacion } from '@/lib/navegacion/secciones'
 import {
   hasDreamTeamMiEquipoAccess,
@@ -76,6 +77,7 @@ export type ClaveAcceso =
   | 'dps.ver'
   | 'dps.planificar'
   | 'dps.asistencia'
+  | 'gruposVida.ver'
 
 /** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
 export interface ReglaAcceso {
@@ -124,6 +126,8 @@ export interface HechosAcceso {
   unoAUno: AccesoUnoAUno
   dps: DpsAcceso
   dreamTeam: { habilitado: boolean; puedeRegistrar: boolean }
+  /** Whether the person belongs or belonged to a group (lib/navegacion/grupos-vida.ts, guardian-unico S8). */
+  gruposVida: AccesoGruposVida
 }
 
 export type CredencialesAcceso = CredencialesNavegacion & HechosAcceso
@@ -174,7 +178,9 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     icon: UserCheck,
     href: '/grupos-vida',
     seccion: 'ministerios',
-    // Any session: each group page checks the group itself (puede_ver_grupo, puede_editar_grupo).
+    // The list: whoever leads or directs, or belongs or belonged to a group (guardian-unico S8).
+    // One group's pages keep their own rule (gv-grupo in REGLAS_RUTAS).
+    acceso: ['gruposVida.ver'],
     rutas: ['/grupos-vida'],
     children: [
       // The review queue; the list, Asignar and one casa's own pages have their rules in REGLAS_RUTAS.
@@ -267,6 +273,9 @@ export interface ReglaRuta extends ReglaAcceso {
  */
 export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   // Grupos de Vida pages without a menu entry.
+  // One group's pages, open to any session as before S8: each checks the group (puede_ver_grupo, puede_editar_grupo).
+  // A literal sibling (segmentos, temporadas, ...) wins over [id], so only the group pages land here.
+  { id: 'gv-grupo', rutas: ['/grupos-vida/[id]'] },
   { id: 'gv-crear', rutas: ['/grupos-vida/crear', '/grupos-vida/importar'], roles: ROLES_DIRECCION_ETAPA },
   { id: 'gv-salud-grupo', rutas: ['/grupos-vida/[id]/salud'], roles: ROLES_DIRECCION_ETAPA },
   // The list of casas: obtener_casas_visibles_ids gives a líder their groups' casas and anyone their own,
@@ -380,7 +389,7 @@ export function reglaDeRuta(ruta: string): ReglaEncontrada | null {
 const SIN_NINOS: NinosAcceso = { puedeOperar: false, puedeVerSalon: false }
 
 /** What each named key reads. A fact the credentials do not carry is a no. */
-const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<HechosAcceso>) => boolean> = {
+const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & HechosAcceso>) => boolean> = {
   'ninos.operar': (h) => (h.ninos ?? SIN_NINOS).puedeOperar === true,
   'ninos.configurar': (h) => (h.ninos ?? SIN_NINOS).puedeConfigurar === true,
   'ninos.verSalon': (h) => (h.ninos ?? SIN_NINOS).puedeVerSalon === true,
@@ -401,6 +410,7 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<HechosAcceso>) => boolean> 
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
+  'gruposVida.ver': (h) => tieneRolLiderazgoGruposVida(h.roles ?? []) || h.gruposVida?.pertenece === true,
 }
 
 /** Whether the credentials pass the rule: its roles and capabilities (canAccess) and, if any, one of its named facts. */

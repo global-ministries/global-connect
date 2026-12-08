@@ -3,6 +3,9 @@
  * protected route resolves to one rule by its longest matching prefix, and the
  * rule decides with the same credentials the menu reads.
  */
+import { readdirSync } from 'fs'
+import { join, sep } from 'path'
+
 import {
   ENTRADAS_NAVEGACION,
   REGLAS_RUTAS,
@@ -23,6 +26,7 @@ const sinHechos: CredencialesAcceso = {
   unoAUno: { lidera: false, supervisa: false, participa: false },
   dps: { ver: false, planificar: false },
   dreamTeam: { habilitado: true, puedeRegistrar: false },
+  gruposVida: { pertenece: false },
 }
 
 const con = (cambios: Partial<CredencialesAcceso>): CredencialesAcceso => ({ ...sinHechos, ...cambios })
@@ -204,7 +208,7 @@ describe('area A rules', () => {
   })
 
   it('one group\'s pages are open to any session (the page checks the group), its salud is not', () => {
-    for (const ruta of ['/grupos-vida', '/grupos-vida/g-1', '/grupos-vida/g-1/edit', '/grupos-vida/g-1/asistencia/historial']) {
+    for (const ruta of ['/grupos-vida/g-1', '/grupos-vida/g-1/edit', '/grupos-vida/g-1/asistencia/historial']) {
       expect(permite(ruta, miembro)).toBe(true)
     }
     expect(permite('/grupos-vida/g-1/salud', lider)).toBe(false)
@@ -218,5 +222,52 @@ describe('permiteRuta', () => {
     expect(permiteRuta('/grupos-vida/temporadas', con({ roles: ['director-general'] }))).toBe(true)
     expect(permiteRuta('/grupos-vida/temporadas', con({ roles: ['director-etapa'] }))).toBe(false)
     expect(permiteRuta('/no-existe', con({ roles: ['admin'] }))).toBe(false)
+  })
+})
+
+/**
+ * S8: the Grupos de Vida list is for whoever leads or directs it, or belongs or
+ * belonged to a group; every page below it keeps the rule T2 left it.
+ */
+describe('Grupos de Vida list for members (S8)', () => {
+  const paginasGruposVida = (readdirSync(join(process.cwd(), 'app', '(auth)', 'grupos-vida'), { recursive: true }) as string[])
+    .filter((archivo) => archivo === 'page.tsx' || archivo.endsWith(`${sep}page.tsx`))
+    .map((archivo) => ['/grupos-vida', ...archivo.split(sep).slice(0, -1)].join('/'))
+
+  it('a person with no group and no leading role is denied the list', () => {
+    expect(permite('/grupos-vida', con({ roles: ['miembro'] }))).toBe(false)
+    expect(permite('/grupos-vida', sinHechos)).toBe(false)
+  })
+
+  it('a person who belongs or belonged to a group opens it', () => {
+    expect(permite('/grupos-vida', con({ roles: ['miembro'], gruposVida: { pertenece: true } }))).toBe(true)
+  })
+
+  it.each(['admin', 'pastor', 'director-general', 'director-etapa', 'lider'])('%s opens it without a group of their own', (rol) => {
+    expect(permite('/grupos-vida', con({ roles: [rol] }))).toBe(true)
+  })
+
+  it('closed when the credentials do not carry the fact (fails closed)', () => {
+    expect(permite('/grupos-vida', { roles: ['miembro'], supportCapabilities: [] })).toBe(false)
+  })
+
+  it('one group\'s pages keep their rule: open to any session, the page checks the group', () => {
+    for (const ruta of ['/grupos-vida/[id]', '/grupos-vida/g-1', '/grupos-vida/[id]/asistencia/historial', '/grupos-vida/[id]/edit']) {
+      const regla = reglaDeRuta(ruta)
+      expect(regla).not.toBeNull()
+      expect([regla?.roles, regla?.capabilities, regla?.acceso]).toEqual([undefined, undefined, undefined])
+      expect(permite(ruta, sinHechos)).toBe(true)
+    }
+    expect(reglaDeRuta('/grupos-vida/[id]/salud')?.id).toBe('gv-salud-grupo')
+  })
+
+  it('the named key applies to the list page only: no page below it takes the list rule', () => {
+    expect(paginasGruposVida.length).toBeGreaterThan(30)
+    expect(reglaDeRuta('/grupos-vida')?.acceso).toEqual(['gruposVida.ver'])
+    const conReglaDeLista = paginasGruposVida.filter((ruta) => ruta !== '/grupos-vida' && reglaDeRuta(ruta)?.id === 'grupos-vida')
+    expect(conReglaDeLista).toEqual([])
+    for (const ruta of paginasGruposVida.filter((r) => r !== '/grupos-vida')) {
+      expect(reglaDeRuta(ruta)?.acceso ?? []).not.toContain('gruposVida.ver')
+    }
   })
 })
