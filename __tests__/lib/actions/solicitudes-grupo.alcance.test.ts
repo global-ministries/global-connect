@@ -128,6 +128,17 @@ describe.each(listadores)('$nombre scope of the director de etapa (S2)', ({ ejec
     expect(leidas(tablaSolicitudes)).toHaveLength(0)
   })
 
+  it('reports a failure, without reading requests, when the person lookup fails', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+    preparar(['director-etapa'], { usuarios: { data: null, error: { message: 'connection reset' } }, director_etapa_grupos: ok([{ grupo_id: grupoA }]) })
+
+    const resultado = await ejecutar()
+
+    expect(resultado).toEqual({ success: false, error: 'No se pudieron obtener los grupos del director de etapa' })
+    expect(leidas(tablaSolicitudes)).toHaveLength(0)
+    errorSpy.mockRestore()
+  })
+
   it('returns nothing, without reading requests, when the person is not found', async () => {
     preparar(['director-etapa'], { usuarios: ok(null), director_etapa_grupos: ok([{ grupo_id: grupoA }]) })
 

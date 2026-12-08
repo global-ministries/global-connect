@@ -96,11 +96,15 @@ async function obtenerGrupoIdsActivosDeDirectorGeneral(authId: string): Promise<
 async function obtenerGrupoIdsDeDirectorEtapa(authId: string): Promise<Res<string[]>> {
   const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
   const adminDb = createSupabaseAdminClient();
-  const { data: usuarioInterno } = await adminDb
+  const { data: usuarioInterno, error: usuarioError } = await adminDb
     .from("usuarios")
     .select("id")
     .eq("auth_id", authId)
-    .single();
+    .maybeSingle();
+  if (usuarioError) {
+    console.error("[obtenerGrupoIdsDeDirectorEtapa] Error en usuarios:", usuarioError.message);
+    return { success: false, error: "No se pudieron obtener los grupos del director de etapa" };
+  }
   if (!usuarioInterno) return { success: true, data: [] };
   const { data, error } = await adminDb
     .from("director_etapa_grupos")
@@ -538,9 +542,13 @@ export async function obtenerHistorialMiembro(
   // A director de etapa (without a wider role) only reads themselves and people
   // who belong to one of their groups, as puede_ver_usuario decides in the database.
   const soloDirectorEtapa = !userData.roles.some((r: string) => ["admin", "pastor", "director-general"].includes(r));
-  const { data: propio } = soloDirectorEtapa
+  const { data: propio, error: propioError } = soloDirectorEtapa
     ? await lectorDb.from("usuarios").select("id").eq("auth_id", userData.user.id).maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
+  if (propioError) {
+    console.error("[obtenerHistorialMiembro] Error en usuarios:", propioError.message);
+    return { success: false, error: "No se pudo cargar el historial" };
+  }
   if (soloDirectorEtapa && propio?.id !== usuarioId) {
     const grupos = await obtenerGrupoIdsDeDirectorEtapa(userData.user.id);
     if (!grupos.success) return { success: false, error: grupos.error };
