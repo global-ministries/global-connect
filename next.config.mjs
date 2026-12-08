@@ -1,4 +1,33 @@
 import { withSentryConfig } from '@sentry/nextjs';
+
+// S6 (odd/tasks/seguridad-fase-0.md, T4): security headers for every route.
+// No script CSP in this phase (it would break Sentry, Supabase and the maps
+// without an inventory). Permissions-Policy keeps camera, microphone and
+// geolocation for the app itself (the profile photo uses the camera) and
+// closes them to embedded third parties.
+const SECURITY_HEADERS = [
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self)' },
+];
+
+// Only the app itself may frame its pages, EXCEPT the public reservation pages
+// (`/talleres/reservar` and `/talleres/reservar/<slug>`, exactly one segment):
+// other church sites embed them and middleware.ts gives them
+// `frame-ancestors *`. The negative lookahead keeps these two headers off
+// exactly those paths (a second CSP header would be enforced too and block
+// the embed). Same shape as isPublicReservationPath in middleware.ts.
+const FRAME_HEADERS = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+];
+
+// Kept as constants: __tests__/lib/platform/talleres/rutas.test.ts reads every
+// quoted source literal of this file as a redirect.
+const TODAS_LAS_RUTAS = '/:path*';
+const RUTAS_NO_EMBEBIBLES = '/((?!talleres/reservar(?:/[^/]+)?$).*)';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
@@ -38,6 +67,12 @@ const nextConfig = {
       ],
       bodySizeLimit: '10mb', // Aumentar límite a 10MB para fotos
     },
+  },
+  async headers() {
+    return [
+      { source: TODAS_LAS_RUTAS, headers: SECURITY_HEADERS },
+      { source: RUTAS_NO_EMBEBIBLES, headers: FRAME_HEADERS },
+    ]
   },
   // T10 (odd/tasks/talleres-consolidar-pantallas.md) — every old talleres
   // URL that has a static (no-lookup) new destination. The single source
