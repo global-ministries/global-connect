@@ -9,7 +9,7 @@ Reemplaza el rol principal de cada usuario:
   - Elimina cualquier rol existente del set manejado y asigna el nuevo
   - Requiere que el solicitante sea admin
 El cambio corre en una sola transacción en la base (RPC cambiar_rol_usuarios,
-migración 20261208100000_cambiar_rol_atomico.sql), con la sesión de quien llama;
+migración 20261208110000_cambiar_rol_atomico.sql), con la sesión de quien llama;
 la RPC vuelve a comprobar que es admin. Los errores no exponen roles ni
 mensajes de Postgres: el detalle va a console.error.
 */

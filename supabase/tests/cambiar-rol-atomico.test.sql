@@ -1,6 +1,6 @@
 -- T3 (odd/tasks/seguridad-fase-0.md, S5) — «Cambiar rol» in one transaction:
 -- public.cambiar_rol_usuarios(p_auth_id, p_usuario_ids, p_rol), migration
--- 20261208100000_cambiar_rol_atomico.sql.
+-- 20261208110000_cambiar_rol_atomico.sql.
 --
 -- Covers:
 --   a. The admin changes two people to Pastor: their managed roles (miembro,
