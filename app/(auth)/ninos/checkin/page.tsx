@@ -3,7 +3,8 @@
  *
  * Sunday check-in at the table. Same gate as Familias:
  * ninos_puede_operar_algun_area() (Anfitriones, area coordinators, Directora
- * de Niños, admin, pastor); everyone else gets a 404. The service (turno and
+ * de Niños, admin, pastor; exigirAcceso, ninos.operar); everyone else goes
+ * back to Inicio. The service (turno and
  * date) lives in the query (?turno=&fecha=) so a reload keeps it; ?q=&padre=
  * selects a family just registered from here. The services are the Sunday
  * turnos plus the Niños events planned that day (cargarTurnosDelServicio).
@@ -17,7 +18,6 @@
  * Labels (T3b, S10): the campuses of the salones go to the desk, which reads
  * its print stations itself (ninos_impresion_estaciones, as the user).
  */
-import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { CheckinClient } from '@/components/ninos/checkin-client'
@@ -27,6 +27,7 @@ import { nombreCampus } from '@/lib/platform/ninos/checkin-vista'
 import type { SalonFila } from '@/lib/platform/ninos/familias-vista'
 import { parseHorarios } from '@/lib/platform/ninos/mesa-reglas'
 import { cargarTurnosDelServicio } from '@/lib/platform/ninos/turnos-servicio'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Check-in — Niños' }
@@ -36,9 +37,8 @@ type Props = {
 }
 
 export default async function NinosCheckinPage({ searchParams }: Props) {
+  await exigirAcceso('/ninos/checkin')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_operar_algun_area')
-  if (!puede) notFound()
 
   const query = await searchParams
   const sinTipos = supabase as unknown as SupabaseClient

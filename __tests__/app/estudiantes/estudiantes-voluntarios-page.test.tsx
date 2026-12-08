@@ -13,6 +13,9 @@ const redirect = jest.fn((to: string) => {
   throw new Error(`NEXT_REDIRECT:${to}`)
 })
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
+// The guard (odd/tasks/guardian-unico.md, S2): without a session it sends to /; the page rule itself is the registry's.
+const exigirAcceso = jest.fn(async (_ruta: string) => (usuario ? { roles: [] } : redirect('/')))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/platform/ninos/fecha', () => ({
   ...jest.requireActual('@/lib/platform/ninos/fecha'),
   hoyEnCaracas: () => '2026-10-31',
@@ -48,7 +51,6 @@ beforeEach(() => {
   jest.clearAllMocks()
   usuario = { id: 'auth-1' }
   respuestas = {
-    estudiantes_puede_marcar_voluntarios: { data: true, error: null },
     estudiantes_voluntarios_turnos: { data: TURNOS, error: null },
     estudiantes_voluntarios_planilla: { data: PLANILLA, error: null },
   }
@@ -60,10 +62,12 @@ describe('/estudiantes/voluntarios', () => {
     await expect(EstudiantesVoluntariosPage({})).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
-  it('is not found for whoever may mark no volunteer', async () => {
-    respuestas.estudiantes_puede_marcar_voluntarios = { data: false, error: null }
-    await expect(EstudiantesVoluntariosPage({})).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(rpc).not.toHaveBeenCalledWith('estudiantes_voluntarios_planilla', expect.anything())
+  it('asks exigirAcceso for its route; whoever may mark no volunteer leaves through the guard', async () => {
+    exigirAcceso.mockRejectedValueOnce(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(EstudiantesVoluntariosPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/estudiantes/voluntarios')
+    expect(notFound).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('opens the first service on its last date and loads its roster', async () => {

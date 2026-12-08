@@ -3,7 +3,8 @@
  *
  * Find or register a family at the check-in table. Open to whoever
  * ninos_puede_operar_algun_area() allows (Anfitriones, area coordinators,
- * Directora de Niños, admin, pastor); everyone else gets a 404. Every write
+ * Directora de Niños, admin, pastor; exigirAcceso, ninos.operar); everyone
+ * else goes back to Inicio. Every write
  * goes through SECURITY DEFINER RPCs that re-check that authority.
  *
  * The «Custodia» section of a ficha (T2e of odd/tasks/ninos-checkin-pco.md,
@@ -14,13 +15,13 @@
  * ?nueva=1&volver=checkin&turno=&fecha= opens the registration and returns to
  * the check-in with the new family selected (N4).
  */
-import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { ContenedorDashboard } from '@/components/ui/sistema-diseno'
 import { FamiliasClient } from '@/components/ninos/familias-client'
 import { fechaServicioCaracas } from '@/lib/platform/ninos/fecha'
 import type { SalonFila } from '@/lib/platform/ninos/familias-vista'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Familias — Niños' }
@@ -30,9 +31,8 @@ type Props = {
 }
 
 export default async function NinosFamiliasPage({ searchParams }: Props) {
+  await exigirAcceso('/ninos/familias')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_operar_algun_area')
-  if (!puede) notFound()
 
   const query = await searchParams
   // The salón rule columns are newer than the generated types, as in the desk page.

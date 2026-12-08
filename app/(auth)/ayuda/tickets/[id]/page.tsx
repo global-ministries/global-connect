@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 
 import { createStaffSupportTicketReply, createSupportTicketMessage, getSupportTicketDetail, updateSupportTicketStatus } from '@/lib/actions/support.actions'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { formatSupportStatus } from '@/lib/support/support-labels'
 
 import { BadgeSistema, PaginaSistema, TarjetaSistema, TextoSistema, TituloSistema } from '@/components/ui/sistema-diseno'
@@ -16,6 +17,8 @@ const STATUS_OPTIONS = [
 ]
 
 export default async function TicketDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  // Open to any session; getSupportTicketDetail decides this ticket.
+  await exigirAcceso('/ayuda/tickets/[id]')
   const { id } = await params
   const result = await getSupportTicketDetail(id)
   if (!result.success || !result.ticket) notFound()

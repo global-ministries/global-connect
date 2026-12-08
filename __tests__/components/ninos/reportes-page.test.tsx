@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react'
 import NinosReportesPage from '@/app/(auth)/ninos/reportes/page'
 
 const rpc = jest.fn()
+const exigirAcceso = jest.fn()
 
 function consulta(data: unknown) {
   const q = {
@@ -31,6 +32,7 @@ jest.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND')
   },
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc, from }) }))
 jest.mock('@/lib/platform/ninos/fecha', () => ({
   ...jest.requireActual('@/lib/platform/ninos/fecha'),
@@ -52,6 +54,7 @@ beforeEach(() => {
   rpc.mockReset()
   from.mockClear()
   rpc.mockResolvedValue({ data: true, error: null })
+  exigirAcceso.mockReset().mockResolvedValue({ ninos: { puedeOperar: true, puedeVerSalon: true, puedeConfigurar: true, puedeMarcarVoluntarios: true } })
 })
 
 describe('/ninos/reportes page', () => {
@@ -73,28 +76,27 @@ describe('/ninos/reportes page', () => {
   })
 
   it('gives a sub-area coordinator only the volunteers report, with the turnos they mark', async () => {
-    rpc.mockImplementation(async (fn: string) =>
-      fn === 'ninos_puede_configurar_algun_area'
-        ? { data: false, error: null }
-        : fn === 'ninos_puede_marcar_voluntarios_algun_area'
-          ? { data: true, error: null }
-          : {
-              data: [
-                { id: 't9', nombre: 'Domingo 9:00', campus_id: 'c1', campus: 'Campus Uno', dia_semana: 0, orden: 1 },
-                { id: 't7', nombre: 'Miércoles 7:00', campus_id: 'c1', campus: 'Campus Uno', dia_semana: 3, orden: 2 },
-              ],
-              error: null,
-            },
-    )
+    // The guard's facts: marks volunteers, configures no area.
+    exigirAcceso.mockResolvedValue({ ninos: { puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: true } })
+    rpc.mockResolvedValue({
+      data: [
+        { id: 't9', nombre: 'Domingo 9:00', campus_id: 'c1', campus: 'Campus Uno', dia_semana: 0, orden: 1 },
+        { id: 't7', nombre: 'Miércoles 7:00', campus_id: 'c1', campus: 'Campus Uno', dia_semana: 3, orden: 2 },
+      ],
+      error: null,
+    })
     render(await NinosReportesPage({ searchParams: Promise.resolve({ campus: 'c1' }) }))
     expect(screen.queryByTestId('reporte-ninos')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Niños' })).not.toBeInTheDocument()
     expect(JSON.parse(screen.getByTestId('reporte-voluntarios').textContent ?? '').turnos).toEqual(['Domingo 9:00'])
     expect(from).not.toHaveBeenCalledWith('ninos_salones')
+    expect(rpc).not.toHaveBeenCalledWith('ninos_puede_configurar_algun_area')
   })
 
-  it('is a 404 for whoever cannot see the reports', async () => {
-    rpc.mockResolvedValue({ data: false, error: null })
-    await expect(NinosReportesPage({ searchParams: Promise.resolve({ reporte: 'voluntarios' }) })).rejects.toThrow('NEXT_NOT_FOUND')
+  it('asks exigirAcceso for its route; whoever cannot see the reports leaves through the guard', async () => {
+    exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(NinosReportesPage({ searchParams: Promise.resolve({ reporte: 'voluntarios' }) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/ninos/reportes')
+    expect(rpc).not.toHaveBeenCalled()
   })
 })

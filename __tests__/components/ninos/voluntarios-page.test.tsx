@@ -3,12 +3,14 @@ import { render, screen } from '@testing-library/react'
 import NinosVoluntariosPage from '@/app/(auth)/ninos/voluntarios/page'
 
 const rpc = jest.fn()
+const exigirAcceso = jest.fn()
 
 jest.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND')
   },
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc }) }))
 jest.mock('@/lib/platform/ninos/fecha', () => ({
   ...jest.requireActual('@/lib/platform/ninos/fecha'),
@@ -31,31 +33,20 @@ const turnos = [
   { id: 't9', nombre: 'Domingo 9:00', hora: '09:00:00', orden: 1, dia_semana: 0, campus_id: 'c1', campus: 'Campus Uno' },
 ]
 
-function conFlag(flag: unknown) {
-  rpc.mockImplementation((nombre: string) =>
-    Promise.resolve(
-      nombre === 'ninos_puede_marcar_voluntarios_algun_area' ? { data: flag, error: null } : { data: turnos, error: null },
-    ),
-  )
-}
-
-beforeEach(() => rpc.mockReset())
+beforeEach(() => {
+  rpc.mockReset().mockResolvedValue({ data: turnos, error: null })
+  exigirAcceso.mockReset().mockResolvedValue({ ninos: { puedeOperar: false, puedeVerSalon: false, puedeMarcarVoluntarios: true } })
+})
 
 describe('/ninos/voluntarios page', () => {
-  it('is a 404 for whoever cannot mark volunteers', async () => {
-    conFlag(false)
-    await expect(NinosVoluntariosPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(rpc).toHaveBeenCalledWith('ninos_puede_marcar_voluntarios_algun_area')
-    expect(rpc).not.toHaveBeenCalledWith('ninos_voluntarios_turnos')
-  })
-
-  it('fails closed when the flag cannot be read', async () => {
-    conFlag(null)
-    await expect(NinosVoluntariosPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
+  it('asks exigirAcceso for its route; whoever cannot mark volunteers leaves through the guard', async () => {
+    exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(NinosVoluntariosPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/ninos/voluntarios')
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('hands the services and the last service date to the screen', async () => {
-    conFlag(true)
     render(await NinosVoluntariosPage({ searchParams: Promise.resolve({}) }))
     expect(JSON.parse(screen.getByTestId('cliente').textContent ?? '')).toEqual({
       turnos: ['Domingo 11:00', 'Domingo 9:00'],

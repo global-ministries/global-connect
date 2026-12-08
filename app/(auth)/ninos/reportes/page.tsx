@@ -3,7 +3,8 @@
  *
  * Attendance reports for whoever may configure some Niños area
  * (ninos_puede_configurar_algun_area: Directora de Niños, area coordinators,
- * admin and pastor). Anfitriones and Líderes get a 404. Every aggregate comes
+ * admin and pastor). Anfitriones and Líderes go back to Inicio (exigirAcceso,
+ * ninos.configurar or ninos.marcarVoluntarios). Every aggregate comes
  * from ninos_reporte_asistencia, which also checks authority per room.
  * Query: ?desde=&hasta=&campus=&turno=&vista=mes (default: the last 8
  * Sundays, per Sunday; dates and quick ranges in Caracas time).
@@ -14,7 +15,6 @@
  * equipos they mark, with the Sunday turnos from ninos_voluntarios_turnos (they
  * cannot read ninos_salones).
  */
-import { notFound } from 'next/navigation'
 
 import { ReportesClient, type FiltrosReporte } from '@/components/ninos/reportes-client'
 import { PestanasReportes } from '@/components/ninos/reportes-pestanas'
@@ -22,6 +22,7 @@ import { ReportesVoluntariosClient } from '@/components/ninos/reportes-voluntari
 import { ContenedorDashboard } from '@/components/ui/sistema-diseno'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { rangoPorDefecto } from '@/lib/platform/ninos/reportes'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Reportes — Niños' }
@@ -40,12 +41,9 @@ type Props = {
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 
 export default async function NinosReportesPage({ searchParams }: Props) {
+  const { ninos } = await exigirAcceso('/ninos/reportes')
+  const puedeConfigurar = ninos.puedeConfigurar === true
   const supabase = await createSupabaseServerClient()
-  const { data: puedeConfigurar } = await supabase.rpc('ninos_puede_configurar_algun_area')
-  if (!puedeConfigurar) {
-    const { data: puedeMarcar } = await supabase.rpc('ninos_puede_marcar_voluntarios_algun_area')
-    if (!puedeMarcar) notFound()
-  }
 
   const query = await searchParams
   const { campus, turnos } = puedeConfigurar ? await opcionesCompletas(supabase) : await opcionesDeVoluntarios(supabase)

@@ -5,7 +5,7 @@
  * and 02-plan-domingo-orden.html).
  *
  * For whoever sees DPS (dps_planes_rango / dps_plan_leer require
- * dps_puede_ver); everyone else gets the app's not-found state. Without
+ * dps_puede_ver; exigirAcceso, dps.ver); everyone else goes back to Inicio. Without
  * `?plan=` it opens the next plan from today (today's included), else the
  * most recent one of the last year; `?plan=<id>` opens that plan. The date
  * pill steps to the plans before and after it (dps_planes_rango around its
@@ -16,7 +16,7 @@
  * cover through lib/actions/dps-plan.actions.ts, and edits the order and
  * the horarios through lib/actions/dps-orden.actions.ts; the RPCs decide.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { PlanClient, type PlanClientProps } from '@/components/dps/plan-client'
 import { codigoErrorDps, mensajeErrorDps } from '@/lib/platform/dps/errores'
@@ -25,6 +25,7 @@ import { elegirProximoPlan, leerEquiposPlan, leerPlanCabecera, leerPlanesCabecer
 import { rpcDps } from '@/lib/platform/dps/rpc'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Plan — DPS' }
@@ -49,12 +50,9 @@ export interface DpsPlanPageProps {
 
 export default async function DpsPlanPage({ searchParams }: DpsPlanPageProps = {}) {
   if (!isDreamTeamEnabled()) notFound()
+  await exigirAcceso('/dps/plan')
 
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const hoy = hoyEnCaracas()

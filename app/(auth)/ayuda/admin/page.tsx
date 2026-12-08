@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Filter, MessageSquare, TicketIcon } from 'lucide-react'
 
 import { listStaffSupportTickets, updateSupportTicketStatus } from '@/lib/actions/support.actions'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { formatSupportCategory, formatSupportSeverity, formatSupportStatus } from '@/lib/support/support-labels'
 
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
@@ -40,6 +41,8 @@ const STATUS_OPTIONS = [
 ]
 
 export default async function SupportAdminPage({ searchParams }: SupportAdminPageProps = {}) {
+  // Support staff (the registry rule of /ayuda/admin: support.view, support.reply or support.manage).
+  await exigirAcceso('/ayuda/admin')
   const params = await searchParams
   const activeStatusFilter = normalizeSupportAdminStatusFilter(emptyToUndefined(params?.estado))
   const filters = {

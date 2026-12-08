@@ -3,8 +3,8 @@
  *
  * The check-in events of a campus, their horarios and check-in window. Read
  * by whoever may configure some Niños area (ninos_puede_configurar_algun_area:
- * Directora de Niños, area coordinators, admin and pastor); everyone else gets
- * a 404. The campuses offered are those with active salones where the caller
+ * Directora de Niños, area coordinators, admin and pastor; exigirAcceso,
+ * ninos.configurar); everyone else goes back to Inicio. The campuses offered are those with active salones where the caller
  * configures some area (ninos_puede_configurar_algun_area_campus, the gate of
  * ninos_eventos_admin). Writing needs ninos_puede_configurar_campus (every
  * area of the campus): without it the screen is read-only; every RPC checks
@@ -12,12 +12,12 @@
  * The ninos_eventos RPCs are not in database.types.ts yet: they go through
  * lib/platform/ninos/eventos.ts with an untyped client.
  */
-import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { EventosClient } from '@/components/ninos/eventos/eventos-client'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { cargarEventosAdmin, consultarPermiso, type TurnoSemanal } from '@/lib/platform/ninos/eventos'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Eventos — Niños' }
@@ -27,9 +27,8 @@ type Props = {
 }
 
 export default async function NinosEventosPage({ searchParams }: Props) {
+  await exigirAcceso('/ninos/eventos')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_configurar_algun_area')
-  if (puede !== true) notFound()
 
   const cliente = supabase as unknown as SupabaseClient
   const [query, { data: salones }] = await Promise.all([
