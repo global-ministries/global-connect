@@ -31,7 +31,9 @@
 --   d. No session at all (plain postgres) or a NULL id: refusal, nothing written.
 --      anon cannot execute (42501).
 --   e. Catalog: signature, return type, volatility, definer flag, owner, ACL as
---      before; search_path pinned; the guard literal is in the body; the rebuilt
+--      before (except that, since 20261208140000_grupo_miembros_escritura_acotada.sql,
+--      odd/tasks/roles-derivados.md S8, authenticated no longer executes
+--      crear_grupo and asignar_lider_matrimonio); search_path pinned; the guard literal is in the body; the rebuilt
 --      pre-migration definitions have the md5 captured before the migration.
 --   f. crear_grupo_con_director (the only caller of crear_grupo) still creates
 --      the group and its director link(s); planner_guardar_planificacion does
@@ -605,7 +607,10 @@ SELECT 'e ' || f.fn || ': ' || x.what || ' changed (' || x.got || ')'
     ('security definer flag', p.prosecdef::text, 'true'),
     ('owner', pg_get_userbyid(p.proowner), 'postgres'),
     ('language', (SELECT l.lanname FROM pg_language l WHERE l.oid = p.prolang)::text, 'plpgsql'),
-    ('ACL', p.proacl::text, '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,supabase_admin=X/postgres}'),
+    -- S8 (20261208140000): no authenticated EXECUTE on crear_grupo and asignar_lider_matrimonio.
+    ('ACL', p.proacl::text, CASE WHEN f.fn IN ('crear_grupo', 'asignar_lider_matrimonio')
+                              THEN '{postgres=X/postgres,service_role=X/postgres,supabase_admin=X/postgres}'
+                              ELSE '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,supabase_admin=X/postgres}' END),
     ('search_path', p.proconfig::text, '{search_path=public}')
   ) x(what, got, expected)
  WHERE x.got IS DISTINCT FROM x.expected;
@@ -624,10 +629,14 @@ SELECT 'e the guard is not the first statement of ' || f.fn
  WHERE position(E'BEGIN\n  -- The caller is the person in the session; only service_role may act for\n  -- somebody else.\n  IF coalesce(v_request_role' IN p.prosrc) = 0;
 
 INSERT INTO t_di_failures
-SELECT format('e %s privilege on %s: expected %s', r.priv_role, f.fn, r.expected)
+SELECT format('e %s privilege on %s: expected %s', r.priv_role, f.fn, x.expected)
   FROM t_di_fns f
   CROSS JOIN (VALUES ('anon', false), ('authenticated', true), ('service_role', true)) r(priv_role, expected)
- WHERE has_function_privilege(r.priv_role, f.sig, 'execute') IS DISTINCT FROM r.expected;
+  -- S8 (20261208140000): authenticated no longer executes crear_grupo and asignar_lider_matrimonio.
+  CROSS JOIN LATERAL (SELECT r.expected
+                             AND NOT (r.priv_role = 'authenticated' AND f.fn IN ('crear_grupo', 'asignar_lider_matrimonio'))
+                             AS expected) x
+ WHERE has_function_privilege(r.priv_role, f.sig, 'execute') IS DISTINCT FROM x.expected;
 
 INSERT INTO t_di_failures
 SELECT 'e PUBLIC can execute ' || f.fn
