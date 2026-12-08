@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { getUserWithRoles } from '@/lib/getUserWithRoles'
+import { alcanceEnSegmento, gestionaSegmento, MENSAJE_FUERA_DE_ALCANCE } from '@/app/api/segmentos/[segmentoId]/alcance-segmento'
 
 export async function POST(req: Request, { params }: { params: Promise<{ segmentoId: string }>}) {
   const { segmentoId } = await params
@@ -20,6 +21,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ segment
   const superior = roles.some(r => ['admin','pastor','director-general'].includes(r))
   if (!superior) {
     return NextResponse.json({ error: 'Permiso denegado', rolesActuales: roles }, { status: 403 })
+  }
+  if (!gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userData.user.id, roles, segmentoId))) {
+    return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 })
   }
 
   // Verificar que no exista ya

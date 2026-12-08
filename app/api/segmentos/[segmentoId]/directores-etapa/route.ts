@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getUserWithRoles } from '@/lib/getUserWithRoles';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { alcanceEnSegmento, gestionaSegmento, MENSAJE_FUERA_DE_ALCANCE } from '@/app/api/segmentos/[segmentoId]/alcance-segmento';
 import {
   asegurarEnlacesDirectorGrupo,
   idsDirectorConPareja,
@@ -29,6 +30,9 @@ export async function GET(req: Request, context: { params: Promise<{ segmentoId:
 
     // Usar admin client para evitar restricciones de RLS en la consulta de datos
     const supabaseAdmin = createSupabaseAdminClient();
+    if (!gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userWithRoles.user.id, roles, segmentoId))) {
+      return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 });
+    }
 
     // Query directa sin join para evitar problemas de RLS
     const { data: filasBase, error: baseErr } = await supabaseAdmin
@@ -103,8 +107,9 @@ export async function POST(req: Request, context: { params: Promise<{ segmentoId
     const { data: { user }, error: authErr } = await supabase.auth.getUser();
     if (authErr || !user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
 
-    // Mismo criterio que grupos-asignables: superiores sobre cualquier director del segmento;
-    // un director-etapa solo sobre su propio registro; el resto no puede.
+    // Mismo criterio que grupos-asignables: admin/pastor y el director general que tiene el
+    // segmento, sobre cualquier director del segmento; un director-etapa solo sobre su propio
+    // registro; el resto no puede.
     const roles = userWithRoles.roles || [];
     const esSuperior = roles.some((rol: string) => ROLES_SUPERIORES.includes(rol));
     const esDE = roles.includes('director-etapa');
@@ -123,6 +128,8 @@ export async function POST(req: Request, context: { params: Promise<{ segmentoId
     // La tabla director_etapa_grupos tiene RLS sin políticas: todo se lee y escribe con admin,
     // y solo DESPUÉS de validar rol, director y grupo.
     const supabaseAdmin = createSupabaseAdminClient();
+    const gestiona = gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userWithRoles.user.id, roles, segmentoId));
+    if (!gestiona && !esDE) return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 });
 
     const { data: dirRow, error: dirErr } = await supabaseAdmin
       .from('segmento_lideres')
@@ -134,7 +141,7 @@ export async function POST(req: Request, context: { params: Promise<{ segmentoId
     if (dirRow.segmento_id !== segmentoId) return NextResponse.json({ error: 'No pertenece al segmento' }, { status: 403 });
     if (dirRow.tipo_lider !== 'director_etapa') return NextResponse.json({ error: 'Registro no es director_etapa' }, { status: 400 });
 
-    if (esDE && !esSuperior) {
+    if (!gestiona) {
       const { data: usuarioData } = await supabaseAdmin
         .from('usuarios')
         .select('id')
@@ -196,6 +203,9 @@ export async function DELETE(req: Request, context: { params: Promise<{ segmento
     const url = new URL(req.url);
     const directorId = url.searchParams.get('directorId'); // id de segmento_lideres
     if (!directorId) return NextResponse.json({ error: 'directorId requerido' }, { status: 400 });
+    if (!gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userData.user.id, roles, segmentoId))) {
+      return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 });
+    }
 
     // Obtener registro del director usando admin para evitar RLS
     const { data: dirRow, error: dirErr } = await supabaseAdmin

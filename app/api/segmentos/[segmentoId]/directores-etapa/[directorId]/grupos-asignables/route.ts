@@ -8,6 +8,7 @@ import {
   idsDirectorConPareja,
   quitarEnlacesDirectorGrupo,
 } from '@/lib/platform/grupos-vida/directores-pareja'
+import { alcanceEnSegmento, gestionaSegmento, MENSAJE_FUERA_DE_ALCANCE } from '@/app/api/segmentos/[segmentoId]/alcance-segmento'
 
 // GET: lista grupos del segmento con flag asignado a director específico
 export async function GET(req: Request, ctx: { params: Promise<{ segmentoId: string; directorId: string }> | { segmentoId: string; directorId: string } }) {
@@ -23,6 +24,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ segmentoId: str
     const esSuperior = roles.some(r => ['admin','pastor','director-general'].includes(r))
     const esDE = roles.includes('director-etapa')
 
+    // Quien lee con el cliente de servicio debe tener el segmento en su alcance; admin/pastor y el
+    // director general que tiene el segmento lo gestionan entero.
+    let gestiona = false
+    if (esSuperior || esDE) {
+      const alcance = await alcanceEnSegmento(supabaseAdmin, userWithRoles.user.id, roles, segmentoId)
+      if (!alcance) return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 })
+      gestiona = gestionaSegmento(alcance)
+    }
+
     // Verificar director pertenece al segmento (podemos usar admin para evitar RLS si es superior)
     const { data: dirRow, error: dirErr } = await ((esSuperior || esDE) ? supabaseAdmin : supabase)
       .from('segmento_lideres')
@@ -36,7 +46,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ segmentoId: str
 
     // Verificar si el director-etapa está consultando su propio registro
     let esSuPropioRegistro = false
-    if (esDE && !esSuperior) {
+    if (esDE && !gestiona) {
       const { data: usuarioData } = await supabaseAdmin
         .from('usuarios')
         .select('id')
@@ -48,7 +58,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ segmentoId: str
     // Director-etapa puede ver todos los grupos de su segmento (para poder auto-asignarse)
     // Otros roles no superiores solo ven asignados
     let soloAsignados = false
-    if (!esSuperior && !esSuPropioRegistro) soloAsignados = true
+    if (!gestiona && !esSuPropioRegistro) soloAsignados = true
 
     // Obtener asignaciones del director
     const { data: asignaciones, error: asignErr } = await ((esSuperior || esDE) ? supabaseAdmin : supabase)
@@ -213,6 +223,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ segmentoId: st
     const esDE = roles.includes('director-etapa')
     // Director-etapa puede auto-asignarse grupos; superiores pueden asignar a cualquier director
     if (!esSuperior && !esDE) return NextResponse.json({ error: 'Permiso denegado', rolesActuales: roles }, { status: 403 })
+    const gestiona = gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userWithRoles.user.id, roles, segmentoId))
+    if (!gestiona && !esDE) return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 })
 
     // Verificar director
     const { data: dirRow, error: dirErr } = await supabaseAdmin
@@ -225,8 +237,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ segmentoId: st
     if (dirRow.segmento_id !== segmentoId) return NextResponse.json({ error: 'No pertenece al segmento' }, { status: 403 })
     if (dirRow.tipo_lider !== 'director_etapa') return NextResponse.json({ error: 'No es director_etapa' }, { status: 400 })
 
-    // Si es director-etapa (no superior), solo puede modificar su propio registro
-    if (esDE && !esSuperior) {
+    // Si no gestiona el segmento, un director-etapa solo puede modificar su propio registro
+    if (!gestiona) {
       const { data: usuarioData } = await supabaseAdmin
         .from('usuarios')
         .select('id')

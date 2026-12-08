@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getUserWithRoles } from '@/lib/getUserWithRoles'
+import { alcanceEnSegmento, gestionaSegmento, MENSAJE_FUERA_DE_ALCANCE } from '@/app/api/segmentos/[segmentoId]/alcance-segmento'
 
 const ROLES_SUPERIORES = ['admin', 'pastor', 'director-general']
 
@@ -21,6 +22,9 @@ export async function GET(_req: Request, context: { params: Promise<{ segmentoId
     if (!esSuperior) return NextResponse.json({ error: 'Permiso denegado', rolesActuales: roles }, { status: 403 })
 
     const supabaseAdmin = createSupabaseAdminClient()
+    if (!gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userWithRoles.user.id, roles, segmentoId))) {
+      return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 })
+    }
     const { data: ciudades, error: eC } = await supabaseAdmin.from('segmento_ubicaciones').select('id,nombre').eq('segmento_id', segmentoId)
     if (eC) return NextResponse.json({ error: eC.message }, { status: 500 })
     const { data: directores, error: eD } = await supabaseAdmin.from('v_directores_etapa_segmento').select('*').eq('segmento_id', segmentoId)
@@ -60,6 +64,9 @@ export async function POST(req: Request, context: { params: Promise<{ segmentoId
     const rolesList = userWithRoles.roles || []
     const esSuperior = rolesList.some((r: string) => ROLES_SUPERIORES.includes(r))
     if (!esSuperior) return NextResponse.json({ error: 'Permiso denegado' }, { status: 403 })
+    if (!gestionaSegmento(await alcanceEnSegmento(supabaseAdmin, userWithRoles.user.id, rolesList, segmentoId))) {
+      return NextResponse.json({ error: MENSAJE_FUERA_DE_ALCANCE }, { status: 403 })
+    }
 
     // Validar que el id corresponde a un director_etapa del segmento
     const { data: dirRow, error: dirErr } = await supabaseAdmin
