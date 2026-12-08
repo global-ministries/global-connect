@@ -169,6 +169,13 @@ DECLARE
   ]::uuid[];
   -- IDS: fin
 BEGIN
+  -- A database built from scratch (local reset, CI, preview branch) has none of
+  -- these people: there is nothing to repair there, so the migration skips
+  -- instead of failing. Where any of them exists, the function's guards apply.
+  IF NOT EXISTS (SELECT 1 FROM public.usuarios u WHERE u.id = ANY (c_quitar_lider)) THEN
+    RAISE NOTICE 'roles_derivados_reparar: ninguna persona de la lista existe en esta base; reparación omitida';
+    RETURN;
+  END IF;
   PERFORM public.roles_derivados_reparar(c_quitar_lider);
 END;
 $reparacion$;
