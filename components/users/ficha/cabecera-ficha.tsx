@@ -1,6 +1,6 @@
 /**
  * The top of the ficha (prototype `.ficha-hero`, `.quick`, `.motivo`,
- * `.avisos`): "‹ Usuarios" on phones, the avatar, the name (the page h1 from
+ * `.avisos`): "‹ Usuarios" ("‹ Mi perfil" without Usuarios) on phones, the avatar, the name (the page h1 from
  * md; an h2 on phones, where the shell's header holds the h1), the identity
  * line (neutral role tag, campus, cédula, account state), the contact actions
  * (outline buttons on desktop, four large quick actions on phones), why a
@@ -21,6 +21,7 @@ import { ETIQUETA_CUENTA, type CuentaEstado } from '@/lib/platform/usuarios/list
 import { AvisosUsuario } from '../avisos-usuario'
 
 import { AvatarFicha, EtiquetaNeutra } from './partes-ficha'
+import type { RegresoFicha } from './regreso-ficha'
 
 interface Accion {
   readonly id: string
@@ -64,6 +65,8 @@ function BotonAccion({ accion, grande = false }: { readonly accion: Accion; read
 export interface CabeceraFichaProps {
   readonly persona: PersonaFicha
   readonly resumen: ResumenFicha
+  /** The phone back link (regresoFicha). */
+  readonly regreso: RegresoFicha
   readonly cuenta: CuentaEstado | null
   readonly acciones: AccionesFicha
   readonly avisos: readonly AvisoFicha[]
@@ -71,7 +74,7 @@ export interface CabeceraFichaProps {
   readonly accionAviso: Partial<Record<AvisoFicha['id'], ReactNode>>
 }
 
-export function CabeceraFicha({ persona, resumen, cuenta, acciones, avisos, accionAviso }: CabeceraFichaProps): ReactElement {
+export function CabeceraFicha({ persona, resumen, regreso, cuenta, acciones, avisos, accionAviso }: CabeceraFichaProps): ReactElement {
   const nombre = `${persona.nombre} ${persona.apellido}`.trim()
   const contacto = accionesDeContacto(acciones)
   const rapidas = acciones.editar
@@ -82,7 +85,7 @@ export function CabeceraFicha({ persona, resumen, cuenta, acciones, avisos, acci
   return (
     <div className="grid gap-4">
       <div className="-mx-2 -mt-2 md:hidden">
-        <BotonAtrasMovil atras={{ etiqueta: 'Usuarios', href: '/users' }} />
+        <BotonAtrasMovil atras={regreso} />
       </div>
       <section aria-label="Identidad" className="flex min-w-0 items-center gap-3.5 md:gap-[18px]">
         <AvatarFicha nombre={persona.nombre} apellido={persona.apellido} fotoUrl={persona.fotoUrl} tamano="xl" />

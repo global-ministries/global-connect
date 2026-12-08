@@ -20,10 +20,11 @@ jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async ()
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }))
 // The one guard (lib/navegacion/acceso.ts): any session opens a ficha to edit (the welcome flow, Mi familia);
 // signed out goes home. puede_editar_usuario then decides the person.
+let roles = ['admin']
 const exigirAcceso = jest.fn(async (_ruta: string) => {
   const { data } = await getUser()
   if (!data.user) return redirect('/')
-  return { roles: ['miembro'], supportCapabilities: [], snapshot: { authUserId: data.user.id } }
+  return { roles, supportCapabilities: [], snapshot: { authUserId: data.user.id } }
 })
 jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
@@ -50,6 +51,7 @@ const USUARIO = { id: 'u-1', nombre: 'Ana', apellido: 'Pérez', fecha_nacimiento
 const parametros = { params: Promise.resolve({ id: 'u-1' }) }
 
 beforeEach(() => {
+  roles = ['admin']
   redirect.mockClear()
   getUser.mockReset().mockResolvedValue({ data: { user: { id: 'auth-admin' } }, error: null })
   rpc.mockReset().mockImplementation(async (nombre: string) => (nombre === 'puede_editar_usuario' ? { data: true, error: null } : { data: [], error: null }))
@@ -78,6 +80,27 @@ describe('/users/[id]/edit: who may open it (unchanged)', () => {
     expect(await screen.findByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/users')
     expect(screen.getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute('href', '/users/u-1')
     expect(screen.queryByText(/Asignar contraseña/)).not.toBeInTheDocument()
+  })
+
+  // guardian-unico S7: a member editing their own or a family ficha cannot open Usuarios.
+  it('starts the crumbs at Mi perfil for a member', async () => {
+    roles = ['miembro']
+    render(await EditUserPage(parametros))
+    expect(await screen.findByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/perfil')
+    expect(screen.getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute('href', '/users/u-1')
+    expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['miembro', 'Volver a Mi perfil', '/perfil'],
+    ['lider', 'Volver a Usuarios', '/users'],
+  ])('when the person cannot be loaded, sends %s back with %p', async (rol, texto, href) => {
+    roles = [rol]
+    cargarUsuarioEditable.mockResolvedValue({ usuario: null, error: 'no existe' })
+    render(await EditUserPage(parametros))
+    const enlaces = await screen.findAllByRole('link', { name: texto })
+    expect(enlaces.length).toBeGreaterThan(0)
+    for (const enlace of enlaces) expect(enlace).toHaveAttribute('href', href)
   })
 })
 

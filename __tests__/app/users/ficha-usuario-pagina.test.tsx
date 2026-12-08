@@ -87,7 +87,19 @@ describe('/users/[id] page', () => {
   it('renders the error state when the ficha cannot load', async () => {
     cargarFicha.mockResolvedValue({ ok: false, motivo: 'sin-permiso', mensaje: 'No tienes permiso para ver esta ficha.' })
     const p = await props()
-    expect(p).toMatchObject({ motivo: 'sin-permiso', reintentarHref: '/users/u-2' })
+    expect(p).toMatchObject({ motivo: 'sin-permiso', reintentarHref: '/users/u-2', puedeVerUsuarios: true })
+  })
+
+  // guardian-unico S7: the back links lead to Usuarios only for whoever may open the list.
+  it.each([
+    ['admin', true],
+    ['lider', true],
+    ['miembro', false],
+  ])('tells the ficha and its error state whether %s may open Usuarios', async (rol, puede) => {
+    roles = [rol]
+    expect((await props()).puedeVerUsuarios).toBe(puede)
+    cargarFicha.mockResolvedValue({ ok: false, motivo: 'sin-permiso', mensaje: 'No tienes permiso para ver esta ficha.' })
+    expect((await props()).puedeVerUsuarios).toBe(puede)
   })
 })
 
