@@ -1,24 +1,13 @@
 "use server"
 
 import { z } from "zod"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
 import { revalidatePath } from "next/cache"
 import { exigirAdminOPastor } from "@/lib/platform/grupos-vida/permisos"
 
-// ─── Constantes ────────────────────────────────────────
-const ROLES_GESTORES = ["admin", "pastor", "director-general"]
-
-// ─── Helpers ───────────────────────────────────────────
-async function verificarGestor() {
-  const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) throw new Error("No autenticado")
-  if (!userData.roles.some((r) => ROLES_GESTORES.includes(r)))
-    throw new Error("No autorizado")
-  return { supabase, userData }
-}
+// The readers below return every director de etapa of a segment (with email)
+// and every DG→DE assignment. No screen calls them, so, like the writers, they
+// are for admin and pastor only.
 
 // ─── Schemas ───────────────────────────────────────────
 const asignarDESchema = z.object({
@@ -41,7 +30,7 @@ export interface DirectorEtapaConAsignaciones {
 export async function obtenerDEsDeSegmentoConAsignaciones(
   segmentoId: string
 ): Promise<DirectorEtapaConAsignaciones[]> {
-  await verificarGestor()
+  await exigirAdminOPastor()
   const adminDb = createSupabaseAdminClient()
 
   // 1. Líderes tipo director_etapa del segmento
@@ -160,7 +149,7 @@ export interface DEAsignadoPreview {
 export async function obtenerDEsAsignadosPorDG(): Promise<
   Record<string, DEAsignadoPreview[]>
 > {
-  await verificarGestor()
+  await exigirAdminOPastor()
   const adminDb = createSupabaseAdminClient()
 
   // 1. Todas las asignaciones DG→DE
