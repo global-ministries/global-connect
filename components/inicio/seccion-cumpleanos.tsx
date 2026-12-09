@@ -2,12 +2,13 @@
  * «Próximos cumpleaños» (odd/tasks/home-por-rol.md T7, S12; T8, S14a): so the
  * leader, the directors and admin/pastor can celebrate the people in their
  * care, and everyone the people of their Grupos de Vida, current and past
- * (odd/tasks/gdv-lider-miembro.md T3, S4).
+ * (odd/tasks/gdv-lider-miembro.md T3, S4), and their students and volunteers
+ * (odd/tasks/ninos-estudiantes-rol.md T3, S6).
  * Up to MAX_CUMPLEANOS rows sorted by date: initials, name, context (the
- * label by tipo, «Grupo de Vida» or «Grupo de Vida · anterior», and the
- * group, when known) and the day («Hoy», «Mañana», «jue 12 nov»). No page
- * lists every birthday, so there is no «Ver todos». Hidden by the screen
- * when the list is empty.
+ * label by tipo, «Grupo de Vida», «Grupo de Vida · anterior», «Estudiante» or
+ * «Voluntario», and the group or equipo, when known) and the day («Hoy»,
+ * «Mañana», «jue 12 nov»). No page lists every birthday, so there is no
+ * «Ver todos». Hidden by the screen when the list is empty.
  *
  * Server-safe: no hooks, no handlers.
  */

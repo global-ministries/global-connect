@@ -137,6 +137,19 @@ describe('Próximos cumpleaños (S12)', () => {
     expect(within(anterior).getByText('Grupo de Vida · anterior · Jóvenes Norte')).toBeInTheDocument()
   })
 
+  it('el estudiante o voluntario sin Grupo de Vida ve a los suyos, etiquetados por tipo (ninos-estudiantes-rol S6)', () => {
+    const lista: Cumpleanos[] = [
+      { id: 'u-2', nombre: 'Sofía Gil', fecha: '2026-11-10', contexto: 'Transit 1er año', tipo: 'estudiante', actual: true },
+      { id: 'u-3', nombre: 'Mario Paz', fecha: '2026-11-11', contexto: 'Alabanza', tipo: 'voluntario', actual: true },
+    ]
+    pintar(hechos({}), { cumpleanos: lista })
+
+    const [estudiante, voluntario] = within(screen.getByRole('region', { name: 'Próximos cumpleaños' })).getAllByRole('listitem')
+    expect(within(estudiante).getByText('Estudiante · Transit 1er año')).toBeInTheDocument()
+    expect(within(voluntario).getByText('Voluntario · Alabanza')).toBeInTheDocument()
+    expect(estudiante).not.toHaveTextContent(/\d{4}|años/)
+  })
+
   it('el miembro sin cumpleaños cercanos en su grupo no ve la sección', () => {
     pintar(hechos({ grupos: [{ grupoId: 'g-1', nombre: 'G', rol: 'Miembro' }] }), { cumpleanos: [] })
 

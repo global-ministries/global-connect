@@ -94,6 +94,40 @@ describe('cargarCumpleanosGrupos', () => {
     await expect(cargar(c)).resolves.toEqual([{ id: 'u-4', nombre: 'Rosa Díaz', fecha: '2026-11-20', contexto: null, tipo: null, actual: true }])
   })
 
+  it('estudiantes y voluntarios llegan con su tipo y su grupo o equipo (ninos-estudiantes-rol S6)', async () => {
+    const c = cliente(
+      ok([
+        { ...fila('u-4', 'Sofía', 'Gil', 'Transit 1er año', '2026-11-12'), tipo: 'estudiante' },
+        { ...fila('u-5', 'Mario', 'Paz', 'Alabanza', '2026-11-13'), tipo: 'voluntario' },
+      ]),
+    )
+
+    await expect(cargar(c)).resolves.toEqual([
+      { id: 'u-4', nombre: 'Sofía Gil', fecha: '2026-11-12', contexto: 'Transit 1er año', tipo: 'estudiante', actual: true },
+      { id: 'u-5', nombre: 'Mario Paz', fecha: '2026-11-13', contexto: 'Alabanza', tipo: 'voluntario', actual: true },
+    ])
+  })
+
+  it('quien llega por varios tipos sale una vez: Grupo de Vida, luego estudiante, luego voluntario', async () => {
+    const c = cliente(
+      ok([
+        { ...fila('u-4', 'Sofía', 'Gil', 'Alabanza', '2026-11-12'), tipo: 'voluntario' },
+        { ...fila('u-4', 'Sofía', 'Gil', 'Transit 1er año', '2026-11-12'), tipo: 'estudiante' },
+        { ...fila('u-5', 'Mario', 'Paz', 'Alabanza', '2026-11-13'), tipo: 'voluntario' },
+        fila('u-5', 'Mario', 'Paz', 'Matrimonios', '2026-11-13'),
+        { ...fila('u-6', 'Rosa', 'Díaz', 'Alabanza', '2026-11-14'), tipo: 'voluntario' },
+        fila('u-6', 'Rosa', 'Díaz', 'Jóvenes', '2026-11-14', false),
+      ]),
+    )
+
+    await expect(cargar(c)).resolves.toEqual([
+      { id: 'u-4', nombre: 'Sofía Gil', fecha: '2026-11-12', contexto: 'Transit 1er año', tipo: 'estudiante', actual: true },
+      { id: 'u-5', nombre: 'Mario Paz', fecha: '2026-11-13', contexto: 'Matrimonios', tipo: 'grupo_vida', actual: true },
+      // A past Grupo de Vida gives way to where the person is now.
+      { id: 'u-6', nombre: 'Rosa Díaz', fecha: '2026-11-14', contexto: 'Alabanza', tipo: 'voluntario', actual: true },
+    ])
+  })
+
   it('si la RPC falla o lanza queda vacía y lo registra', async () => {
     await expect(cargar(cliente(fallo('permission denied')))).resolves.toEqual([])
     expect(consola).toHaveBeenCalled()
@@ -141,5 +175,12 @@ describe('etiquetaCumpleanos', () => {
     expect(etiquetaCumpleanos(base)).toBe('Grupo de Vida')
     expect(etiquetaCumpleanos({ ...base, actual: false })).toBe('Grupo de Vida · anterior')
     expect(etiquetaCumpleanos({ ...base, tipo: null })).toBeNull()
+  })
+
+  it('Estudiante y Voluntario (ninos-estudiantes-rol S6)', () => {
+    const base: Cumpleanos = { id: 'u-1', nombre: 'Ana', fecha: '2026-11-10', contexto: null, tipo: 'estudiante', actual: true }
+
+    expect(etiquetaCumpleanos(base)).toBe('Estudiante')
+    expect(etiquetaCumpleanos({ ...base, tipo: 'voluntario' })).toBe('Voluntario')
   })
 })

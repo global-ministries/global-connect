@@ -13,19 +13,23 @@
  *   of their next birthday, never the birth year, the tipo and whether the
  *   group is current (past groups: who overlapped in time; Miembro or Colíder
  *   the last two temporadas, Líder no limit), whatever groups are asked for.
+ *   The same RPC adds the students of the person's Estudiantes groups (or of
+ *   the groups they lead or oversee) and the volunteers of their Dream Team
+ *   equipos (or of the area they direct or coordinate), each by tipo
+ *   (odd/tasks/ninos-estudiantes-rol.md T3, S6).
  */
 import { datos, intentar, type PedidoGruposMiembro } from './cargar-grupos-miembro'
 import type { ClienteInicio } from './cargar-hechos'
 
-/** Where the person comes from; Dream Team and Estudiantes can add theirs. */
-export type TipoCumpleanos = 'grupo_vida'
+/** Where the person comes from. */
+export type TipoCumpleanos = 'grupo_vida' | 'estudiante' | 'voluntario'
 
 export type Cumpleanos = {
   id: string
   nombre: string
   /** YYYY-MM-DD of the next birthday. */
   fecha: string
-  /** The group, when known; null when the list mixes several. */
+  /** The group (Grupo de Vida or Estudiantes) or the Dream Team equipo, when known; null when the list mixes several. */
   contexto: string | null
   /** null for the scope lists of directors, admin and pastor (no label). */
   tipo: TipoCumpleanos | null
@@ -33,11 +37,14 @@ export type Cumpleanos = {
   actual: boolean
 }
 
-const ETIQUETAS: Record<TipoCumpleanos, string> = { grupo_vida: 'Grupo de Vida' }
+// In this order a person who comes by several tipos keeps the first (cargarCumpleanosGrupos).
+const ETIQUETAS: Record<TipoCumpleanos, string> = { grupo_vida: 'Grupo de Vida', estudiante: 'Estudiante', voluntario: 'Voluntario' }
+
+const TIPOS = Object.keys(ETIQUETAS) as TipoCumpleanos[]
 
 const esTipo = (v: unknown): v is TipoCumpleanos => typeof v === 'string' && Object.hasOwn(ETIQUETAS, v)
 
-/** «Grupo de Vida», «Grupo de Vida · anterior» for a past group, null without tipo. */
+/** «Grupo de Vida», «Estudiante», «Voluntario»; «Grupo de Vida · anterior» for a past group; null without tipo. */
 export function etiquetaCumpleanos(c: Cumpleanos): string | null {
   if (!esTipo(c.tipo)) return null
   const etiqueta = ETIQUETAS[c.tipo]
@@ -88,7 +95,9 @@ export function cumpleanosDelTablero(tablero: { rol: string; widgets: Record<str
  * the person's Grupos de Vida, current and past, without the person.
  * `pedido.grupos` does not limit it: a person with no current group, with
  * only past groups, or who leads, has them too. Each person once, as current
- * when they are in both. When the RPC fails the list is empty.
+ * when they are in both; among the current, Grupo de Vida, then estudiante,
+ * then voluntario (the RPC returns one row per person and tipo). When the RPC
+ * fails the list is empty.
  */
 export async function cargarCumpleanosGrupos(supabase: ClienteInicio, pedido: PedidoGruposMiembro): Promise<Cumpleanos[]> {
   const respuesta = await intentar(
@@ -104,7 +113,7 @@ export async function cargarCumpleanosGrupos(supabase: ClienteInicio, pedido: Pe
     if (!id || id === pedido.usuarioId || !nombre || !fecha) return []
     return [{ id, nombre, fecha, contexto: texto(f.contexto), tipo: esTipo(f.tipo) ? f.tipo : null, actual: f.actual !== false }]
   })
-  return unirCumpleanos(lista)
+  return unirCumpleanos(...TIPOS.map((t) => lista.filter((c) => c.tipo === t)), lista.filter((c) => c.tipo === null))
 }
 
 /**
