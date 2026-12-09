@@ -364,7 +364,7 @@ function BloqueSubareaEstudiantes({ d, className }: { readonly d: Extract<DatosE
           { id: 'visitantes', etiqueta: 'Visitantes', valor: suma(totales, (t) => t.visitantes), tono: 'info' },
         ]
   const filasVoluntarios: FilaInicio[] = voluntarios.map((v) => ({
-    clave: v.turnoId,
+    clave: `${v.campusId ?? ''}-${v.turnoId}-${v.fecha ?? ''}`,
     titulo: [v.turno ?? 'Turno', v.hora && hora12(v.hora)].filter(Boolean).join(' · '),
     detalle: `${v.presentes} de ${v.esperados} presentes`,
     icono: Users,

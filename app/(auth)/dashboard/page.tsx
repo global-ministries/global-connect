@@ -88,7 +88,10 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
 
   const hoy = hoyEnCaracas()
   const [hechosBase, nombre, misServicios] = await Promise.all([
-    resolverCredenciales().then((credenciales) => cargarHechosInicio(supabase, user, credenciales)),
+    // A failure resolving the role credentials degrades to «no roles», never the whole home.
+    resolverCredenciales()
+      .catch(() => undefined)
+      .then((credenciales) => cargarHechosInicio(supabase, user, credenciales)),
     leerNombre(user.id),
     misServiciosPromesa,
   ])

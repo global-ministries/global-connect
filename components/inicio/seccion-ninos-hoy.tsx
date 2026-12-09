@@ -44,7 +44,7 @@ function BloqueCoordinador({ c, className }: { readonly c: NonNullable<Props['co
   const suma = (valor: (t: (typeof c.enVivo)[number]) => number) => c.enVivo.reduce((total, t) => total + valor(t), 0)
   const faltantes = suma((t) => t.voluntariosFaltantes)
   const turnos: FilaInicio[] = c.enVivo.map((t) => ({
-    clave: t.turnoId,
+    clave: `${t.campusId ?? ''}-${t.turnoId}`,
     titulo: turnoHora(t),
     detalle: `${t.adentro} adentro · ${t.salieron} salieron · ${t.esperados} por llegar`,
     icono: Radio,
@@ -90,7 +90,7 @@ function BloqueOperador({ prechecks, className }: { readonly prechecks: NonNulla
         { texto: 'Cartel QR', href: RUTA_NINOS_CARTEL },
       ]}
       metricas={prechecks.map((p) => ({
-        id: p.turnoId,
+        id: `${p.campusId ?? ''}-${p.turnoId}`,
         etiqueta: turnoHora(p),
         valor: p.pendientes,
         tono: p.pendientes > 0 ? 'warning' : 'success',

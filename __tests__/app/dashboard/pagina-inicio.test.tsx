@@ -30,7 +30,8 @@ const CREDENCIALES = {
 }
 
 jest.mock('next/navigation', () => ({ redirect: (ruta: string) => redirect(ruta) }))
-jest.mock('@/lib/navegacion/acceso', () => ({ resolverCredenciales: async () => CREDENCIALES }))
+const resolverCredenciales = jest.fn(async () => CREDENCIALES)
+jest.mock('@/lib/navegacion/acceso', () => ({ resolverCredenciales: () => resolverCredenciales() }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => supabase }))
 jest.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdminClient: () => ({
@@ -85,6 +86,16 @@ describe('PaginaInicio', () => {
     cargarMisServiciosPanel.mockResolvedValue(null)
     cargarNotasLideres.mockResolvedValue([])
     cargarTalleresAbiertos.mockResolvedValue(null)
+  })
+
+  it('si las credenciales fallan, el inicio carga igual sin roles', async () => {
+    resolverCredenciales.mockRejectedValueOnce(new Error('caida'))
+    cargarHechosInicio.mockResolvedValue(hechos({ grupos: [], hizoProximoPaso: false }))
+
+    render(await PaginaInicio())
+
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Hola, Carlos' }).length).toBeGreaterThan(0)
+    expect(cargarHechosInicio).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined)
   })
 
   it('miembro de un grupo: carga su grupo y no el tablero', async () => {
