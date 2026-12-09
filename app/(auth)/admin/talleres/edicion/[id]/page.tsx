@@ -18,6 +18,7 @@
 
 import { redirect } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isTalleresEnabled } from '@/lib/platform/talleres/flags'
 import { resolveEdicionBridge } from '@/lib/platform/talleres/bridges'
@@ -28,6 +29,8 @@ interface RouteContext {
 }
 
 export default async function EdicionBridgePage(ctx: RouteContext) {
+  // Open to any session (the registry's RUTAS_ABIERTAS).
+  await exigirAcceso('/admin/talleres/edicion/[id]')
   const { id } = await ctx.params
 
   if (isTalleresEnabled()) {

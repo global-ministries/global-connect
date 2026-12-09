@@ -5,8 +5,8 @@
  *
  * For whoever may mark some Estudiantes volunteer
  * (estudiantes_puede_marcar_voluntarios: the coordinators of the node or
- * above, Atención al Voluntario, the pastor of the campus, the system admin);
- * everyone else gets the app's not-found state. The services come from
+ * above, Atención al Voluntario, the pastor of the campus, the system admin;
+ * exigirAcceso, estudiantes.voluntarios); everyone else goes back to Inicio. The services come from
  * estudiantes_voluntarios_turnos (a dated The Living Room service only on its
  * planned dates); the roster loads here and the client island
  * (components/estudiantes/voluntarios/voluntarios-client.tsx) marks through
@@ -16,13 +16,12 @@
  * URL: `?turno&fecha` (the first service on its last date by default) and
  * `?ambito`.
  */
-import { notFound, redirect } from 'next/navigation'
-
 import { VoluntariosClient } from '@/components/estudiantes/voluntarios/voluntarios-client'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { leerPlanilla, mensajeErrorPlanilla, type Planilla } from '@/lib/platform/ninos/voluntarios'
 import { leerTurnosVoluntariosEstudiantes, resolverServicioVoluntariosEstudiantes } from '@/lib/platform/estudiantes/voluntarios'
 import { primerParametro, type ParametrosVivo } from '@/lib/platform/estudiantes/vivo-vista'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Voluntarios — Estudiantes' }
@@ -32,14 +31,8 @@ export interface EstudiantesVoluntariosPageProps {
 }
 
 export default async function EstudiantesVoluntariosPage({ searchParams }: EstudiantesVoluntariosPageProps = {}) {
+  await exigirAcceso('/estudiantes/voluntarios')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
-
-  const { data: puede } = await supabase.rpc('estudiantes_puede_marcar_voluntarios')
-  if (puede !== true) notFound()
 
   const [parametros, { data: filas }] = await Promise.all([searchParams, supabase.rpc('estudiantes_voluntarios_turnos')])
   const query = parametros ?? {}

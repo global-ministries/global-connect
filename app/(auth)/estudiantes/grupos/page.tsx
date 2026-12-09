@@ -17,8 +17,9 @@
  * `?grupo=` opens that group's drawer (the "‹ Grupos" of its leader list).
  * Not in the menu yet: C4 adds the Estudiantes tab.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { cargarGestionGrupos } from '@/lib/platform/estudiantes/grupos-servidor'
 import { leerFiltrosDeUrl, type ParametrosDeUrl } from '@/lib/platform/estudiantes/grupos-vista'
@@ -31,11 +32,8 @@ export interface EstudiantesGruposPageProps {
 }
 
 export default async function EstudiantesGruposPage({ searchParams }: EstudiantesGruposPageProps = {}) {
+  await exigirAcceso('/estudiantes/grupos')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const datos = await cargarGestionGrupos(supabase)
   if (!datos) notFound()

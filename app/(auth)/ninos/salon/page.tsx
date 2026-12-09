@@ -5,7 +5,8 @@
  * see some room (ninos_puede_ver_algun_salon: operators plus Líderes); the
  * room picker only lists rooms RLS lets the caller see (ninos_puede_ver_salon).
  * Check-out is shown only to ninos_puede_operar_algun_area(); the RPC still
- * checks each room. Everyone else gets a 404. Query: ?turno=&fecha=&salon=.
+ * checks each room. Everyone else goes back to Inicio (exigirAcceso,
+ * ninos.verSalon). Query: ?turno=&fecha=&salon=.
  * Esperados / Retirados, moving a child and «Llegó» from the salón come from
  * ninos_salon_estado, which answers what the caller may do (T2b of
  * odd/tasks/ninos-checkin-pco.md).
@@ -14,12 +15,12 @@
  * T5a (S11): SalonClient renders its own planning frame (`PaginaSistema`), as
  * Eventos, Salones and Etiquetas.
  */
-import { notFound } from 'next/navigation'
 
 import { SalonClient } from '@/components/ninos/salon-client'
 import { resolverServicio } from '@/lib/platform/ninos/checkin'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { cargarTurnosDelServicio } from '@/lib/platform/ninos/turnos-servicio'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Salones — Niños' }
@@ -29,12 +30,9 @@ type Props = {
 }
 
 export default async function NinosSalonPage({ searchParams }: Props) {
+  const { ninos } = await exigirAcceso('/ninos/salon')
+  const puedeOperar = ninos.puedeOperar
   const supabase = await createSupabaseServerClient()
-  const [{ data: puedeVer }, { data: puedeOperar }] = await Promise.all([
-    supabase.rpc('ninos_puede_ver_algun_salon'),
-    supabase.rpc('ninos_puede_operar_algun_area'),
-  ])
-  if (!puedeVer) notFound()
 
   const query = await searchParams
   const { data: salones } = await supabase
