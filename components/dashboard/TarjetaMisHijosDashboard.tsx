@@ -2,19 +2,25 @@
  * "Mis hijos" on the dashboard (R3b of odd/tasks/ninos-roles-validacion.md):
  * an adult parent finds their children without knowing Mi Perfil, and during
  * a precheck window "Voy en camino" is right here. The data comes from
- * cargarMisHijosDashboard, which already hides it from minors.
+ * cargarMisHijosDashboard, which already hides it from minors. While a child
+ * is inside a salón, its pickup code shows here too (odd/tasks/mis-hijos-unificado.md
+ * T4, S5).
  */
 import { Baby } from 'lucide-react'
 
+import { VisitaActivaHijos } from '@/components/perfil/visita-activa'
 import { VoyEnCamino } from '@/components/perfil/voy-en-camino'
 import { EnlaceSistema, TarjetaSistema, TextoSistema, TituloSistema } from '@/components/ui/sistema-diseno'
 import { DESTINO_MIS_HIJOS } from '@/lib/auth/destino-mis-hijos'
 import type { MiHijo } from '@/lib/platform/ninos/mis-hijos'
+import type { VisitaActiva } from '@/lib/platform/ninos/mis-hijos-visita'
 import type { MisPrechecks } from '@/lib/platform/ninos/precheck'
 
 type Props = {
   hijos: MiHijo[]
   prechecks: MisPrechecks
+  /** Today's active visits with the pickup code (mis_hijos_visita_activa). */
+  visitas?: VisitaActiva[]
 }
 
 function listaDeNombres(nombres: string[]): string {
@@ -22,7 +28,7 @@ function listaDeNombres(nombres: string[]): string {
   return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 }
 
-export function TarjetaMisHijosDashboard({ hijos, prechecks }: Props) {
+export function TarjetaMisHijosDashboard({ hijos, prechecks, visitas = [] }: Props) {
   if (hijos.length === 0) return null
 
   return (
@@ -39,6 +45,7 @@ export function TarjetaMisHijosDashboard({ hijos, prechecks }: Props) {
             </TextoSistema>
           </div>
         </div>
+        <VisitaActivaHijos inicial={visitas} />
         <VoyEnCamino hijos={hijos} prechecks={prechecks} />
         <EnlaceSistema variante="marca" href={DESTINO_MIS_HIJOS} className="inline-flex min-h-[44px] items-center text-sm">
           Ver a mis hijos

@@ -150,4 +150,24 @@ describe('MisHijos', () => {
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Registrar un adolescente' })).getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar un adolescente' })).toBeNull())
   })
+
+  // odd/tasks/mis-hijos-unificado.md T4: the active visit (S5) and the teen's group (S4).
+  it('shows the active visit with the pickup code, and «Su grupo» for each teen', () => {
+    render(
+      <MisHijos
+        hijos={parseMisHijos([luis])}
+        visitas={[{ ninoId: 'h1', nombre: 'Luis', salon: 'Preescolar II', entradaAt: '2026-10-11T13:05:00Z', estado: 'en_salon', codigo: '7301' }]}
+        estudiantes={[{ hijo: { id: 't-1', nombre: 'Sofía', apellido: 'Pérez' }, grupos: [] }]}
+      />,
+    )
+    expect(screen.getByRole('region', { name: 'Luis está en Preescolar II' })).toBeInTheDocument()
+    expect(screen.getByTestId('codigo-retiro-h1')).toHaveTextContent('7301')
+    expect(within(screen.getByRole('region', { name: 'Sofía Pérez' })).getByText('Su grupo')).toBeInTheDocument()
+  })
+
+  it('without a visit or teens nothing of that shows', () => {
+    render(<MisHijos hijos={parseMisHijos([luis])} />)
+    expect(screen.queryByText(/Código de retiro/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Su grupo')).not.toBeInTheDocument()
+  })
 })

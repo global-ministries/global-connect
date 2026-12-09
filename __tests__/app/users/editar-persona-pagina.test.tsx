@@ -32,7 +32,13 @@ jest.mock('@/components/users/editar/formulario-editar-persona', () => ({
   ),
 }))
 jest.mock('@/components/ui/desktop-header', () => ({ DesktopHeader: ({ breadcrumbs }: { breadcrumbs?: React.ReactNode }) => <header>{breadcrumbs}</header> }))
-jest.mock('@/components/perfil/mis-hijos', () => ({ MisHijos: () => <section aria-label="Mis hijos" /> }))
+const misHijos = jest.fn()
+jest.mock('@/components/perfil/mis-hijos', () => ({
+  MisHijos: (props: Record<string, unknown>) => {
+    misHijos(props)
+    return <section aria-label="Mis hijos" />
+  },
+}))
 const miFamilia = jest.fn()
 jest.mock('@/components/users/familia/mi-familia', () => ({
   MiFamilia: (props: Record<string, unknown>) => {
@@ -129,6 +135,27 @@ describe('/perfil «Mis hijos» tab (mis-hijos-unificado S2)', () => {
     consola.mockRestore()
   })
 
+  // T4 (S4, S5): the active visit and «Su grupo» of each teen reach the tab.
+  it('pasa la visita activa y el grupo de cada adolescente a la pestaña', async () => {
+    respuestas({
+      mis_hijos_resumen: { data: { respuesta: null, hijos: [hijo(false, true), { ...hijo(true, false), id: 'k-1', nombre: 'Luis' }] }, error: null },
+      mis_hijos_visita_activa: {
+        data: [{ nino_id: 'k-1', nombre: 'Luis', salon: 'Preescolar II', entrada_at: '2026-12-06T13:05:00Z', estado: 'en_salon', codigo: '7301' }],
+        error: null,
+      },
+      mis_hijos_estudiante: { data: { grupos: [] }, error: null },
+    })
+    render(await PerfilPage())
+    expect(rpc).toHaveBeenCalledWith('mis_hijos_estudiante', { p_hijo: 'h-1' })
+    expect(rpc).not.toHaveBeenCalledWith('mis_hijos_estudiante', { p_hijo: 'k-1' })
+    expect(misHijos).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        visitas: [expect.objectContaining({ ninoId: 'k-1', codigo: '7301' })],
+        estudiantes: [{ hijo: { id: 'h-1', nombre: 'Sofía', apellido: 'Pérez' }, grupos: [] }],
+      }),
+    )
+  })
+
   it('a un menor no le muestra la pestaña ni «Registrar un hijo», y no lee sus hijos', async () => {
     cargarUsuarioEditable.mockResolvedValue({ usuario: { ...USUARIO, fecha_nacimiento: '2015-01-01' }, error: null })
     respuestas({ mis_hijos_resumen: { data: { respuesta: 'si', hijos: [hijo(true, false)] }, error: null } })
@@ -136,5 +163,6 @@ describe('/perfil «Mis hijos» tab (mis-hijos-unificado S2)', () => {
     expect(screen.queryByRole('tab', { name: 'Mis hijos' })).not.toBeInTheDocument()
     expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo: null }))
     expect(rpc).not.toHaveBeenCalledWith('mis_hijos_resumen')
+    expect(rpc).not.toHaveBeenCalledWith('mis_hijos_visita_activa')
   })
 })

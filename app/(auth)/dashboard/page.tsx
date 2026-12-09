@@ -141,7 +141,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         secciones={secciones}
         gruposMiembro={gruposMiembro}
         misServicios={misServicios && <TarjetaMisServicios inicial={misServicios} hoy={hoy} />}
-        misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} />}
+        misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} visitas={misHijos.visitas} />}
         preguntaHijos={<PreguntaHijos />}
         aCargo={cargos}
         visionGeneral={visionGeneral}

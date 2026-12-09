@@ -9,6 +9,7 @@ import { SkeletonLista } from '@/components/ui/estado-vacio-sistema'
 import { PaginaSistema, SelectSistema } from '@/components/ui/sistema-diseno'
 import type { Servicio, TurnoFila } from '@/lib/platform/ninos/checkin'
 import { fechaCorta } from '@/lib/platform/ninos/eventos'
+import { leerMisHijosEnSalon } from '@/lib/platform/ninos/mis-hijos-visita'
 import type { FilaLista } from '@/lib/platform/ninos/salon'
 import {
   cargarEstadoSalon,
@@ -74,11 +75,13 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
   const [pestana, setPestana] = useState<Pestana>('aqui')
   const [seleccion, setSeleccion] = useState<SeleccionSalon | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  // «Tu hijo está en este salón» (odd/tasks/mis-hijos-unificado.md T4, S7): the caller's own children here.
+  const [misHijos, setMisHijos] = useState<ReadonlySet<string>>(() => new Set())
 
   const cargar = useCallback(async () => {
     if (!servicio.turnoId || !salonId) return
     const cliente = createClient()
-    const [{ data, error: err }, datosVoluntarios, datosEstado] = await Promise.all([
+    const [{ data, error: err }, datosVoluntarios, datosEstado, idsMisHijos] = await Promise.all([
       cliente.rpc('ninos_lista_salon', {
         p_salon_id: salonId,
         p_fecha: servicio.fecha,
@@ -86,9 +89,11 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
       }),
       cargarSalonVoluntarios(cliente, salonId, servicio.turnoId, servicio.fecha),
       cargarEstadoSalon(cliente, salonId, servicio.turnoId, servicio.fecha),
+      leerMisHijosEnSalon(cliente, salonId, servicio.fecha),
     ])
     setVoluntarios(datosVoluntarios)
     setEstado(datosEstado)
+    setMisHijos(idsMisHijos)
     if (err) {
       setError('No se pudo cargar la lista del salón.')
       return
@@ -110,6 +115,7 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
     setFilas(null)
     setVoluntarios(null)
     setEstado(null)
+    setMisHijos(new Set())
     setSeleccion(null)
     setAviso(null)
     router.replace(urlSalon(s, salon))
@@ -246,6 +252,7 @@ export function SalonClient({ salones, turnos, servicio: servicioInicial, salonI
               fecha={servicio.fecha}
               custodia={custodia}
               onAbrir={estado ? (f: FilaLista) => setSeleccion({ tipo: 'aqui', fila: f }) : null}
+              misHijos={misHijos}
             />
           )}
         </section>

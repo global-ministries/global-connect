@@ -11205,8 +11205,20 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      mis_hijos_estudiante: { Args: { p_hijo: string }; Returns: Json }
       mis_hijos_responder: { Args: { p_respuesta: string }; Returns: string }
       mis_hijos_resumen: { Args: never; Returns: Json }
+      mis_hijos_visita_activa: {
+        Args: never
+        Returns: {
+          codigo: string
+          entrada_at: string
+          estado: string
+          nino_id: string
+          nombre: string
+          salon: string
+        }[]
+      }
       mis_lideres: {
         Args: never
         Returns: {
@@ -11387,6 +11399,12 @@ export type Database = {
       }
       ninos_mis_hijos: { Args: never; Returns: Json }
       ninos_mis_hijos_campus: { Args: never; Returns: Json }
+      ninos_mis_hijos_en_salon: {
+        Args: { p_fecha?: string; p_salon: string }
+        Returns: {
+          nino_id: string
+        }[]
+      }
       ninos_mis_hijos_guardar: {
         Args: { p: Json; p_nino_id: string }
         Returns: Json

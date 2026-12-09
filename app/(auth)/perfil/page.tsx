@@ -7,6 +7,8 @@
  * children question, to register them (odd/tasks/mis-hijos-unificado.md S2).
  * "Mi familia" (S15) sits between them and offers «Registrar un hijo»; the
  * identity (photo, name, rol, campus, cuenta) is above the tabs, as in the ficha.
+ * The tab also gets today's active visits with the pickup code and «Su grupo»
+ * of each teen (odd/tasks/mis-hijos-unificado.md T4, S4, S5).
  */
 import { AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
@@ -21,8 +23,10 @@ import { BotonSistema, PaginaSistema, TituloSistema } from '@/components/ui/sist
 import { obtenerSugerenciasDireccionFamiliar } from '@/lib/actions/direccion-familiar.actions'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { esMayorDeEdad, parseMisHijos } from '@/lib/platform/ninos/mis-hijos'
+import { leerEstudiantesHijos } from '@/lib/platform/ninos/mis-hijos-estudiante'
 import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 import { parsePendientesMisHijos } from '@/lib/platform/ninos/mis-hijos-registrar'
+import { leerVisitasActivas } from '@/lib/platform/ninos/mis-hijos-visita'
 import { parseMisPrechecks } from '@/lib/platform/ninos/precheck'
 import { cargarCatalogosEdicion, cargarIdentidadEdicion, cargarUsuarioEditable } from '@/lib/platform/usuarios/editar-carga'
 import { parseMiFamilia } from '@/lib/platform/usuarios/familia-vista'
@@ -75,7 +79,7 @@ export default async function PerfilPage() {
   const conMisHijos = esMayorDeEdad(usuario.fecha_nacimiento, hoyEnCaracas())
   const sinDatos = Promise.resolve({ data: null })
   // Mi familia (S15) is read with the session client too: the actor is auth.uid().
-  const [{ ocupaciones, profesiones, catalogos }, identidad, { sugerencias }, { data: misHijosData }, { data: pendientesData }, { data: prechecksData }, { data: familiaData }, resumenHijos] =
+  const [{ ocupaciones, profesiones, catalogos }, identidad, { sugerencias }, { data: misHijosData }, { data: pendientesData }, { data: prechecksData }, { data: familiaData }, resumenHijos, visitas] =
     await Promise.all([
       cargarCatalogosEdicion(adminSupabase),
       cargarIdentidadEdicion(supabase, { usuarioId: usuario.id, authId: user.id }),
@@ -85,6 +89,7 @@ export default async function PerfilPage() {
       conMisHijos ? supabase.rpc('ninos_mis_prechecks') : sinDatos,
       supabase.rpc('familia_mis_solicitudes'),
       conMisHijos ? leerResumenMisHijos(supabase) : Promise.resolve(null),
+      conMisHijos ? leerVisitasActivas(supabase) : Promise.resolve(null),
     ])
   const familia = parseMiFamilia(familiaData)
   const hijosNinos = parseMisHijos(misHijosData)
@@ -92,6 +97,8 @@ export default async function PerfilPage() {
   // read keep it when the summary fails, so a failed read never hides a parent's children.
   const conPestanaHijos =
     conMisHijos && (hijosVinculados(resumenHijos).length > 0 || resumenHijos?.respuesta === 'si' || hijosNinos.length > 0)
+  // «Su grupo» (S4): one read per teen, only for the tab.
+  const estudiantes = conPestanaHijos ? await leerEstudiantesHijos(supabase, resumenHijos?.hijos ?? []) : []
 
   return (
     <PaginaSistema breadcrumbs={<MigasPerfil />}>
@@ -127,7 +134,13 @@ export default async function PerfilPage() {
         }
         hijos={
           conPestanaHijos ? (
-            <MisHijos hijos={hijosNinos} pendientes={parsePendientesMisHijos(pendientesData)} prechecks={parseMisPrechecks(prechecksData)} />
+            <MisHijos
+              hijos={hijosNinos}
+              pendientes={parsePendientesMisHijos(pendientesData)}
+              prechecks={parseMisPrechecks(prechecksData)}
+              visitas={visitas ?? []}
+              estudiantes={estudiantes}
+            />
           ) : null
         }
       />
