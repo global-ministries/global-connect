@@ -1,3 +1,4 @@
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 
@@ -6,6 +7,8 @@ import NotasLideresListado from './NotasLideresListado.client'
 export const dynamic = 'force-dynamic'
 
 export default async function PaginaNotasLideres() {
+    // Whoever oversees leaders (the registry rule of the route; lib/navegacion/registro.ts).
+    await exigirAcceso('/notas-lideres')
     const supabase = await createSupabaseServerClient()
     const { data: { user } } = await supabase.auth.getUser()
 

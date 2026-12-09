@@ -47,6 +47,7 @@ function renderizar(tab: 'datos' | 'familia' = 'datos') {
       persona={persona}
       resumen={{ cuenta: 'si', campus: 'Barquisimeto', esDeMiGrupo: false, grupoActual: null }}
       puedeEditar
+      puedeVerUsuarios
       visor={{ roles: ['admin'], usuarioId: 'u-9' }}
       tabInicial={tab}
       asistencia={null}

@@ -13,13 +13,19 @@ import { MigasPlanner } from './migas-planner'
 
 const RUTA = '/grupos-vida/planificar'
 
+/** Whether the breadcrumb links Temporadas (MigasPlanner); the page decides, hidden when it does not say. */
+interface ConTemporadas {
+  readonly verTemporadas?: boolean
+}
+
 function Marco({
   migas,
   icono,
   titulo,
   subtitulo,
   accion,
-}: {
+  verTemporadas = false,
+}: ConTemporadas & {
   readonly migas: string
   readonly icono: LucideIcon
   readonly titulo: string
@@ -27,7 +33,7 @@ function Marco({
   readonly accion?: ReactElement
 }): ReactElement {
   return (
-    <PaginaSistema titulo="Planificar temporada" breadcrumbs={<MigasPlanner actual={migas} />}>
+    <PaginaSistema titulo="Planificar temporada" breadcrumbs={<MigasPlanner actual={migas} verTemporadas={verTemporadas} />}>
       <div className="rounded-2xl border border-border bg-card py-6">
         <EstadoVacioSistema icono={icono} titulo={titulo} subtitulo={subtitulo} accion={accion} />
       </div>
@@ -36,9 +42,13 @@ function Marco({
 }
 
 /** S18: the director general (admin, pastor) can open a new season; a director de etapa waits. */
-export function PlannerSinTemporada({ puedeCrearTemporada }: { readonly puedeCrearTemporada: boolean }): ReactElement {
+export function PlannerSinTemporada({
+  puedeCrearTemporada,
+  verTemporadas,
+}: ConTemporadas & { readonly puedeCrearTemporada: boolean }): ReactElement {
   return puedeCrearTemporada ? (
     <Marco
+      verTemporadas={verTemporadas}
       migas="Planificar temporada"
       icono={CalendarPlus}
       titulo="No hay ninguna temporada en planificación"
@@ -51,6 +61,7 @@ export function PlannerSinTemporada({ puedeCrearTemporada }: { readonly puedeCre
     />
   ) : (
     <Marco
+      verTemporadas={verTemporadas}
       migas="Planificar temporada"
       icono={CalendarX}
       titulo="El director general todavía no abrió la próxima temporada"
@@ -59,6 +70,14 @@ export function PlannerSinTemporada({ puedeCrearTemporada }: { readonly puedeCre
   )
 }
 
-export function PlannerError({ mensaje }: { readonly mensaje: string }): ReactElement {
-  return <Marco migas="Planificar temporada" icono={TriangleAlert} titulo="No se pudo abrir el planificador" subtitulo={mensaje} />
+export function PlannerError({ mensaje, verTemporadas }: ConTemporadas & { readonly mensaje: string }): ReactElement {
+  return (
+    <Marco
+      verTemporadas={verTemporadas}
+      migas="Planificar temporada"
+      icono={TriangleAlert}
+      titulo="No se pudo abrir el planificador"
+      subtitulo={mensaje}
+    />
+  )
 }

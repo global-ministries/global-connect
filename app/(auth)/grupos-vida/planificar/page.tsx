@@ -20,8 +20,9 @@
  */
 import { redirect } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
 import { cargarPlanner, comoClientePlanner } from '@/lib/platform/grupos-vida/planner/datos'
 import { ultimosPasos } from '@/lib/platform/grupos-vida/planner/acciones'
 import { PlannerClient } from '@/components/grupos-vida/planner/planner-client'
@@ -32,9 +33,6 @@ export const metadata = {
   description: 'Planificador de temporadas de Grupos de Vida: grupos por segmento, banco de personas y alertas antes de publicar',
 }
 
-/** The roles of planner_alcance_actor() (supabase/migrations/20261107100000_planner_lecturas.sql). */
-const ROLES_PLANIFICADOR: readonly string[] = ['admin', 'pastor', 'director-general', 'director-etapa']
-
 export interface PlanificarPageProps {
   readonly searchParams?: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>
 }
@@ -43,18 +41,22 @@ const primero = (valor: string | readonly string[] | undefined): string | null =
   (typeof valor === 'string' ? valor : valor?.[0]) ?? null
 
 export default async function PlanificarPage({ searchParams }: PlanificarPageProps = {}) {
+  // The roles of planner_alcance_actor() (supabase/migrations/20261107100000_planner_lecturas.sql):
+  // the registry rule of the route (lib/navegacion/registro.ts).
+  const credenciales = await exigirAcceso('/grupos-vida/planificar')
+  // The breadcrumb links Temporadas only for whoever opens it (direction; not a director de etapa).
+  const verTemporadas = permiteRuta('/grupos-vida/temporadas', credenciales)
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/')
-  if (!userData.roles.some((rol) => ROLES_PLANIFICADOR.includes(rol))) redirect('/dashboard')
 
   const parametros = (await searchParams) ?? {}
   const cliente = comoClientePlanner(supabase)
   const resultado = await cargarPlanner(cliente, primero(parametros.temporada))
 
   if (resultado.tipo === 'sin_acceso') redirect('/dashboard')
-  if (resultado.tipo === 'error') return <PlannerError mensaje={resultado.mensaje} />
-  if (resultado.tipo === 'sin_temporada') return <PlannerSinTemporada puedeCrearTemporada={resultado.capacidades.puede_crear_temporada} />
+  if (resultado.tipo === 'error') return <PlannerError mensaje={resultado.mensaje} verTemporadas={verTemporadas} />
+  if (resultado.tipo === 'sin_temporada') {
+    return <PlannerSinTemporada puedeCrearTemporada={resultado.capacidades.puede_crear_temporada} verTemporadas={verTemporadas} />
+  }
   // Without the history the board still opens; Deshacer then says it could not read it.
   const pasos = await ultimosPasos(cliente, { temporadaId: resultado.datos.temporada.id })
   const vista = primero(parametros.vista) === 'lado' ? 'lado' : 'tablero'
@@ -64,6 +66,7 @@ export default async function PlanificarPage({ searchParams }: PlanificarPagePro
       pasos={pasos.ok ? pasos.datos : null}
       vistaInicial={vista}
       alertasIniciales={primero(parametros.alertas) === '1'}
+      verTemporadas={verTemporadas}
     />
   )
 }

@@ -10089,6 +10089,15 @@ export type Database = {
         Args: { p_auth_id: string; p_grupo_id: string }
         Returns: boolean
       }
+      casas_zona: {
+        Args: { p_casa_ids: string[] }
+        Returns: {
+          barrio: string
+          capacidad: number
+          id: string
+          nombre_lugar: string
+        }[]
+      }
       claim_operating_core_notification_outbox_batch: {
         Args: { p_limit?: number; p_lock_timeout?: string }
         Returns: {
@@ -10320,6 +10329,7 @@ export type Database = {
           rol: string
         }[]
       }
+      dream_team_mi_servicio: { Args: never; Returns: Json }
       dream_team_nivel_desde_label: {
         Args: { p_label: string }
         Returns: string
@@ -10382,6 +10392,7 @@ export type Database = {
           nombre: string
         }[]
       }
+      dream_team_tiene_servicio: { Args: never; Returns: boolean }
       dream_team_turno_activo_en: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: boolean
@@ -11000,6 +11011,32 @@ export type Database = {
       gdv_dg_ve_grupo: {
         Args: { p_grupo_id: string; p_usuario_id: string }
         Returns: boolean
+      }
+      gdv_mi_proxima_reunion: {
+        Args: never
+        Returns: {
+          barrio: string
+          calle: string
+          casa_nombre: string
+          dia_reunion: string
+          grupo_id: string
+          grupo_nombre: string
+          hora_reunion: string
+          latitud: number
+          longitud: number
+          referencia: string
+        }[]
+      }
+      gdv_mis_grupos_anteriores: {
+        Args: never
+        Returns: {
+          eliminado: boolean
+          grupo_id: string
+          lideres: string[]
+          nombre: string
+          sigue_activo: boolean
+          temporada: string
+        }[]
       }
       generate_taller_sesiones: { Args: { p_grupo_id: string }; Returns: Json }
       get_my_internal_id: { Args: never; Returns: string }
@@ -12172,6 +12209,18 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      proximos_cumpleanos_mis_personas: {
+        Args: { p_dias?: number }
+        Returns: {
+          actual: boolean
+          apellido: string
+          contexto: string
+          nombre: string
+          proxima: string
+          tipo: string
+          usuario_id: string
+        }[]
+      }
       puede_aprobar_casa_anfitriona: {
         Args: { p_auth_id: string; p_casa_id: string }
         Returns: boolean
@@ -12231,6 +12280,7 @@ export type Database = {
         Args: { p_direccion_id: string }
         Returns: boolean
       }
+      puede_ver_direccion_casa: { Args: { p_casa_id: string }; Returns: boolean }
       puede_ver_grupo: {
         Args: { p_grupo_id: string; p_user_id: string }
         Returns: boolean

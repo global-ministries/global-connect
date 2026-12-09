@@ -24,7 +24,7 @@ jest.mock('@/lib/supabase/admin', () => ({
   }),
 }))
 jest.mock('@/lib/inicio/cargar-hechos', () => ({ cargarHechosInicio: (...a: unknown[]) => cargarHechosInicio(...a) }))
-jest.mock('@/lib/inicio/cargar-grupos-miembro', () => ({ cargarGruposMiembro: async () => ({}) }))
+jest.mock('@/lib/inicio/cargar-grupos-miembro', () => ({ ...jest.requireActual('@/lib/inicio/cargar-grupos-miembro'), cargarGruposMiembro: async () => ({}) }))
 jest.mock('@/lib/inicio/cargar-notas-lideres', () => ({ cargarNotasLideres: async () => [] }))
 jest.mock('@/lib/inicio/cargar-a-cargo', () => ({ ...jest.requireActual('@/lib/inicio/cargar-a-cargo'), cargarACargo: async () => [] }))
 jest.mock('@/app/(auth)/dashboard/tablero', () => ({ cargarTablero: async () => null, cargarVisionGeneral: async () => null }))

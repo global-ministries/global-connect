@@ -14,6 +14,8 @@ jest.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+// Any session passes the one guard (lib/navegacion/acceso.ts); the group decides below.
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: [], supportCapabilities: [] }) }))
 jest.mock('@/components/asistencia/GraficoTendencia.client', () => ({ __esModule: true, default: () => null }))
 // The real history component, wrapped so its props can be checked too.
 const propsHistorial = jest.fn()

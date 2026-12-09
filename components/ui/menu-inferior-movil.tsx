@@ -7,7 +7,7 @@ import { Ellipsis } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { HojaMas } from '@/components/navegacion/hoja-mas'
 import { useEntradasNavegacion } from '@/components/navegacion/use-entradas-navegacion'
-import { CLASE_CONTADOR_MENU, etiquetaUrgentes } from '@/components/navegacion/estilos-navegacion'
+import { CLASE_CONTADOR_MENU, etiquetaContador } from '@/components/navegacion/estilos-navegacion'
 import { ID_PENDIENTES } from '@/components/ui/dream-team-menu-item'
 import { useUrgentesPendientes } from '@/hooks/useDreamTeamAcceso'
 import { esRutaActiva } from '@/lib/navegacion/registro'
@@ -79,7 +79,7 @@ export function MenuInferiorMovil() {
               <Link
                 href={pestana.hrefRaiz ?? pestana.href}
                 prefetch={false}
-                aria-label={`Navegar a ${etiquetaUrgentes(pestana.label, contador)}`}
+                aria-label={`Navegar a ${etiquetaContador(pestana.label, contador)}`}
                 aria-current={activa ? 'page' : undefined}
                 className={cn(CLASE_PESTANA, 'relative', activa ? 'font-semibold text-brand-text' : 'font-medium text-muted-foreground')}
               >

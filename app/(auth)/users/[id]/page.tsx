@@ -14,7 +14,8 @@ import { redirect } from 'next/navigation'
 
 import { ErrorFicha } from '@/components/users/ficha/estado-ficha'
 import { FichaUsuario } from '@/components/users/ficha/ficha-usuario'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { cargarAsistenciaPersona, type AsistenciaPersona } from '@/lib/platform/usuarios/asistencia-persona'
@@ -48,15 +49,20 @@ export default async function PaginaFichaUsuario({
   params: Promise<{ id: string }>
   searchParams: Promise<Parametros>
 }) {
+  // Any session: cargarFichaPersona lets the database decide whether this person shows.
+  const actual = await exigirAcceso('/users/[id]')
+  const authId = actual.snapshot?.authUserId
+  if (!authId) redirect('/')
   const { id } = await params
   const consulta = await searchParams
   const supabase = await createSupabaseServerClient()
-  const actual = await getUserWithRoles(supabase)
-  if (!actual) redirect('/')
+  // A member opens fichas from Mi familia but not the Usuarios list (guardian-unico S7): back links follow.
+  const puedeVerUsuarios = permiteRuta('/users', actual)
 
-  const authId = actual.user.id
   const ficha = await cargarFichaPersona(supabase, { usuarioId: id, authId })
-  if (!ficha.ok) return <ErrorFicha motivo={ficha.motivo} mensaje={ficha.mensaje} reintentarHref={`/users/${id}`} />
+  if (!ficha.ok) {
+    return <ErrorFicha motivo={ficha.motivo} mensaje={ficha.mensaje} reintentarHref={`/users/${id}`} puedeVerUsuarios={puedeVerUsuarios} />
+  }
 
   const esAdmin = puedeAdministrarCuenta(actual.roles)
   const [asistencia, historia, servicios, authIdPersona] = await Promise.all([
@@ -71,6 +77,7 @@ export default async function PaginaFichaUsuario({
       persona={ficha.persona}
       resumen={ficha.resumen}
       puedeEditar={ficha.puedeEditar}
+      puedeVerUsuarios={puedeVerUsuarios}
       visor={{ roles: actual.roles, usuarioId: actual.platformSession?.personaId ?? null }}
       tabInicial={leerTab(typeof consulta.tab === 'string' ? consulta.tab : null)}
       asistencia={asistencia}

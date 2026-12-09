@@ -25,7 +25,9 @@ const paginas = archivos((a) => a === 'page.tsx' || a.endsWith(`${sep}page.tsx`)
 describe('access rule coverage of app/(auth) (S9)', () => {
   it('finds the pages', () => {
     expect(paginas.length).toBeGreaterThan(100)
-    expect(paginas.map(rutaDePagina)).toEqual(expect.arrayContaining(['/dashboard', '/grupos-vida/[id]/edit', '/configuracion/soporte']))
+    expect(paginas.map(rutaDePagina)).toEqual(
+      expect.arrayContaining(['/dashboard', '/grupos-vida/[id]/edit', '/configuracion/soporte', '/mis-servicios', '/mis-servicios/[planId]', '/mis-servicios/fechas']),
+    )
   })
 
   it('every page has a registry rule or is open to any session', () => {

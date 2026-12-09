@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Eye, Plus, TicketIcon } from 'lucide-react'
 
 import { listSupportTickets } from '@/lib/actions/support.actions'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { formatSupportCategory, formatSupportSeverity, formatSupportStatus } from '@/lib/support/support-labels'
 
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
@@ -19,6 +20,8 @@ const TICKET_FILTERS = [
 type TicketFilter = (typeof TICKET_FILTERS)[number]['value']
 
 export default async function TicketsPage({ searchParams }: { searchParams?: Promise<{ estado?: string }> } = {}) {
+  // Open to any session: the person's own tickets (the registry's RUTAS_ABIERTAS).
+  await exigirAcceso('/ayuda/tickets')
   const params = await searchParams
   const activeFilter = normalizeTicketFilter(params?.estado)
   const result = await listSupportTickets()

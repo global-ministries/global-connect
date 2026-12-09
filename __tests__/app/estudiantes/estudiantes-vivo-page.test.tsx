@@ -13,6 +13,9 @@ const redirect = jest.fn((to: string) => {
   throw new Error(`NEXT_REDIRECT:${to}`)
 })
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
+// The guard (odd/tasks/guardian-unico.md, S2): without a session it sends to /; the page rule itself is the registry's.
+const exigirAcceso = jest.fn(async (_ruta: string) => (usuario ? { roles: [] } : redirect('/')))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/platform/ninos/fecha', () => ({
   ...jest.requireActual('@/lib/platform/ninos/fecha'),
   hoyEnCaracas: () => '2026-10-25',

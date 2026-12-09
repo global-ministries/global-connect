@@ -18,14 +18,15 @@ const redirect = jest.fn((to: string) => {
 })
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
 
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
+
 const isDreamTeamEnabled = jest.fn(() => true)
 const requireDreamTeamSession = jest.fn()
-const hasDreamTeamPendientesAccess = jest.fn(() => true)
 const hasDreamTeamWriteCapability = jest.fn(() => true)
 jest.mock('@/lib/platform/dream-team/route-access', () => ({
   isDreamTeamEnabled: () => isDreamTeamEnabled(),
   requireDreamTeamSession: () => requireDreamTeamSession(),
-  hasDreamTeamPendientesAccess: () => hasDreamTeamPendientesAccess(),
   hasDreamTeamWriteCapability: () => hasDreamTeamWriteCapability(),
 }))
 
@@ -76,16 +77,17 @@ async function renderizar(searchParams: Record<string, string> = {}): Promise<Pe
 beforeEach(() => {
   jest.clearAllMocks()
   isDreamTeamEnabled.mockReturnValue(true)
+  exigirAcceso.mockResolvedValue({ roles: [] })
   requireDreamTeamSession.mockResolvedValue({ personaId: 'yo', globalRoles: [], capabilities: [] })
-  hasDreamTeamPendientesAccess.mockReturnValue(true)
   hasDreamTeamWriteCapability.mockReturnValue(true)
   puedeRegistrar = false
 })
 
 describe('/dream-team/pendientes — who opens it', () => {
-  it('is a 404 with Dream Team off', async () => {
+  it('is a 404 with Dream Team off, before the guard', async () => {
     isDreamTeamEnabled.mockReturnValue(false)
     await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(exigirAcceso).not.toHaveBeenCalled()
   })
 
   it('sends a signed-out visitor to /', async () => {
@@ -93,14 +95,14 @@ describe('/dream-team/pendientes — who opens it', () => {
     await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
   })
 
-  it('is a 404 for whoever has no team authority and registers nowhere', async () => {
-    hasDreamTeamPendientesAccess.mockReturnValue(false)
-    await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(rpc).not.toHaveBeenCalledWith('dream_team_pendientes', expect.anything())
+  it('asks exigirAcceso for its route; a denial is the guard\'s redirect and reads nothing', async () => {
+    exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/dream-team/pendientes')
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('opens for whoever registers people (the volunteer coordinator), as a coordinador', async () => {
-    hasDreamTeamPendientesAccess.mockReturnValue(false)
     hasDreamTeamWriteCapability.mockReturnValue(false)
     puedeRegistrar = true
     expect((await renderizar()).rol).toBe('coordinador')

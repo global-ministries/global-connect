@@ -4,9 +4,9 @@
  *
  * The rules of the salones of a campus and «Probar reglas». Read by whoever
  * may configure some Niños area (ninos_puede_configurar_algun_area: Directora
- * de Niños, area coordinators, admin and pastor; the gate of /ninos/eventos);
- * everyone else gets a 404. Campuses: those with active salones where the
- * caller configures some area (ninos_puede_configurar_algun_area_campus).
+ * de Niños, area coordinators, admin and pastor; the gate of /ninos/eventos,
+ * through exigirAcceso, ninos.configurar); everyone else goes back to Inicio.
+ * Campuses: those with active salones where the caller configures some area (ninos_puede_configurar_algun_area_campus).
  * Each salón is editable when the caller passes ninos_puede_configurar on its
  * equipo (an area coordinator edits only their area); the RPC and the RLS
  * check again. Also read: the carpetas of the campus and the children inside
@@ -14,13 +14,13 @@
  * The rule columns, ninos_carpetas and the RPCs are not in database.types.ts
  * yet: they go through an untyped client (lib/platform/ninos/salones-reglas.ts).
  */
-import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { SalonesClient } from '@/components/ninos/salones/salones-client'
 import { consultarPermiso } from '@/lib/platform/ninos/eventos'
 import { fechaServicioPorDefecto, hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { COLUMNAS_SALON, leerCarpetas, leerSalones } from '@/lib/platform/ninos/salones-reglas'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Salones de check-in — Niños' }
@@ -30,9 +30,8 @@ type Props = {
 }
 
 export default async function NinosSalonesPage({ searchParams }: Props) {
+  await exigirAcceso('/ninos/salones')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_configurar_algun_area')
-  if (puede !== true) notFound()
 
   const cliente = supabase as unknown as SupabaseClient
   const [query, { data: activos }] = await Promise.all([

@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation"
+
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import RegistroAsistenciaAvanzado from "@/components/grupos/RegistroAsistenciaAvanzado.client"
 import Link from "next/link"
@@ -14,25 +17,12 @@ interface GrupoDetalle {
 }
 
 export default async function RegistrarAsistenciaPage({ params }: { params: Promise<{ id: string }> }) {
+  // Any session; puede_editar_grupo decides below (lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/[id]/asistencia")
   const { id } = await params
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return (
-<PaginaSistema>
-          <div className="flex items-center justify-center min-h-[50vh]">
-            <div className="text-center">
-              <TituloSistema nivel={2}>Acceso requerido</TituloSistema>
-              <p className="text-muted-foreground mb-4">Debes iniciar sesión para acceder a esta página.</p>
-              <Link href="/">
-                <BotonSistema variante="primario">Iniciar Sesión</BotonSistema>
-              </Link>
-            </div>
-          </div>
-        </PaginaSistema>
-)
-  }
+  if (!user) redirect("/")
 
   const [{ data: grupoRaw }, { data: puedeEditar }, configResult] = await Promise.all([
     supabase.rpc("obtener_detalle_grupo", { p_auth_id: user.id, p_grupo_id: id }),

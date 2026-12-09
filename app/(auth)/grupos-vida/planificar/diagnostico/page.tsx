@@ -17,8 +17,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { CalendarX } from 'lucide-react'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
 import { cargarDiagnostico, comoClientePlanner } from '@/lib/platform/grupos-vida/planner/datos'
 import { BotonSistema } from '@/components/ui/sistema-diseno'
 import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
@@ -30,26 +31,30 @@ import { PlannerError, PlannerSinTemporada } from '@/components/grupos-vida/plan
 
 export const metadata = { title: 'Diagnóstico de cierre | Grupos de Vida' }
 
-const ROLES_PLANIFICADOR: readonly string[] = ['admin', 'pastor', 'director-general', 'director-etapa']
-
 export interface DiagnosticoPageProps {
   readonly searchParams?: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>
 }
 
 export default async function DiagnosticoCierrePage({ searchParams }: DiagnosticoPageProps = {}) {
+  // Every planner role: the registry rule of /grupos-vida/planificar (lib/navegacion/registro.ts).
+  const credenciales = await exigirAcceso('/grupos-vida/planificar/diagnostico')
+  // The breadcrumb links Temporadas only for whoever opens it (direction; not a director de etapa).
+  const verTemporadas = permiteRuta('/grupos-vida/temporadas', credenciales)
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData?.user) redirect('/')
-  if (!userData.roles.some((rol) => ROLES_PLANIFICADOR.includes(rol))) redirect('/dashboard')
 
   const pedida = (await searchParams)?.temporada
   const id = typeof pedida === 'string' ? pedida : (pedida?.[0] ?? null)
   const resultado = await cargarDiagnostico(comoClientePlanner(supabase), id)
 
   if (resultado.tipo === 'sin_acceso') redirect('/dashboard')
-  if (resultado.tipo === 'error') return <PlannerError mensaje={resultado.mensaje} />
+  if (resultado.tipo === 'error') return <PlannerError mensaje={resultado.mensaje} verTemporadas={verTemporadas} />
   if (resultado.tipo === 'sin_temporada') {
-    return <PlannerSinTemporada puedeCrearTemporada={['admin', 'pastor', 'director-general'].some((r) => userData.roles.includes(r))} />
+    return (
+      <PlannerSinTemporada
+        puedeCrearTemporada={['admin', 'pastor', 'director-general'].some((r) => credenciales.roles.includes(r))}
+        verTemporadas={verTemporadas}
+      />
+    )
   }
 
   const { temporada } = resultado
@@ -58,7 +63,13 @@ export default async function DiagnosticoCierrePage({ searchParams }: Diagnostic
       <Link href={hrefTemporada(temporada.id)}>Volver al tablero</Link>
     </BotonSistema>
   )
-  const migas = <MigasPlanner actual="Diagnóstico de cierre" temporada={{ nombre: temporada.nombre, href: hrefTemporada(temporada.id) }} />
+  const migas = (
+    <MigasPlanner
+      actual="Diagnóstico de cierre"
+      temporada={{ nombre: temporada.nombre, href: hrefTemporada(temporada.id) }}
+      verTemporadas={verTemporadas}
+    />
+  )
   if (resultado.tipo === 'sin_origen') {
     return (
       <MarcoPlanner migas={migas} encabezado={<h1 className={CLASE_TITULO_PAGINA}>Diagnóstico de cierre</h1>} acciones={volver}>

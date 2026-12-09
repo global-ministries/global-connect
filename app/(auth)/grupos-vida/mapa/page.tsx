@@ -1,5 +1,4 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import Link from "next/link";
 import { PaginaSistema, TarjetaSistema, TextoSistema, BadgeSistema } from "@/components/ui/sistema-diseno";
 
@@ -18,9 +17,8 @@ const MEMBER_MAP_TIMEOUT_MS = 1500;
 const MEMBER_MAP_TIMEOUT_ERROR = "member-map-timeout";
 
 export default async function MapaGruposPage({ searchParams }: { searchParams?: Promise<MapSearchParams> } = {}) {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/");
+    // Director de etapa and above (the registry rule of the route; lib/navegacion/registro.ts).
+    await exigirAcceso("/grupos-vida/mapa");
 
     const sp = searchParams ? await searchParams : {};
     const scope = resolveMapScope(Array.isArray(sp.scope) ? sp.scope[0] : sp.scope);

@@ -9,6 +9,7 @@
  */
 import { redirect } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { cargarMisGrupos } from '@/lib/platform/estudiantes/lista-servidor'
 import { grupoUnico } from '@/lib/platform/estudiantes/lista-vista'
@@ -18,11 +19,9 @@ import { MisGruposClient } from '@/components/estudiantes/mis-grupos-client'
 export const metadata = { title: 'Estudiantes' }
 
 export default async function EstudiantesPage() {
+  // Whoever sees an active group or manages groups (the registry rule of /estudiantes).
+  await exigirAcceso('/estudiantes')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const [grupos, subareasRes, accesoRes] = await Promise.all([
     cargarMisGrupos(supabase),

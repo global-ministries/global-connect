@@ -30,6 +30,7 @@ import {
 import { MigasReportesTalleres } from '@/components/talleres/reportes/partes-reportes'
 import { ReportesTalleresClient, TITULO_REPORTES } from '@/components/talleres/reportes/reportes-talleres-client'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   findPlatformSessionPersonaByAuthId,
@@ -75,6 +76,8 @@ function aGrupo(r: ReporteRow): ReporteGrupo {
 }
 
 export default async function ReportesPage({ searchParams }: ReportesPageProps = {}) {
+  // Open to any session (guardian-unico L5): RLS decides which reports come back.
+  await exigirAcceso('/talleres/reportes')
   if (!isTalleresEnabled()) return aviso('El módulo de talleres está deshabilitado.')
 
   const supabase = await createSupabaseServerClient()

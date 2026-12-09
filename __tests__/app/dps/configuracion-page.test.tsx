@@ -19,6 +19,8 @@ jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to:
 
 const isDreamTeamEnabled = jest.fn(() => true)
 jest.mock('@/lib/platform/dream-team/route-access', () => ({ isDreamTeamEnabled: () => isDreamTeamEnabled() }))
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 const getUser = jest.fn()
 let respuesta: { data: unknown; error: unknown } = { data: null, error: null }
@@ -45,6 +47,7 @@ beforeEach(() => {
   recibidas.length = 0
   isDreamTeamEnabled.mockReturnValue(true)
   getUser.mockResolvedValue({ data: { user: { id: 'u1' } } })
+  exigirAcceso.mockResolvedValue({ roles: [] })
   respuesta = { data: { horarios: ['09:15'], llegada: '07:00', planificadores: [], pasan_asistencia: [] }, error: null }
   listas = {
     productores: { data: { lista: 'productores', puede_editar: true, personas: [] }, error: null },
@@ -87,7 +90,8 @@ describe('/dps/configuracion', () => {
   })
 
   it('sends a signed-out visitor to /', async () => {
-    getUser.mockResolvedValueOnce({ data: { user: null } })
+    exigirAcceso.mockRejectedValueOnce(new Error('NEXT_REDIRECT:/'))
     await expect(DpsConfiguracionPage()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
+    expect(exigirAcceso).toHaveBeenLastCalledWith('/dps/configuracion')
   })
 })

@@ -14,6 +14,8 @@ jest.mock('@/lib/actions/casas-anfitrionas.actions', () => ({
   obtenerMapaMiembros: (input: unknown) => obtenerMapaMiembros(input),
 }))
 jest.mock('next/navigation', () => ({ redirect: (path: string) => redirect(path) }))
+// Director de etapa and above pass the one guard (lib/navegacion/acceso.ts); its rule has its own tests.
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['director-etapa'], supportCapabilities: [] }) }))
 jest.mock('@/components/layout/dashboard-layout', () => ({ DashboardLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   BadgeSistema: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,

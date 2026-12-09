@@ -75,6 +75,8 @@ export interface PublicarTemporadaProps {
   readonly segmentos: readonly SegmentoConDirectores[]
   readonly avisos: readonly ResumenAviso[]
   readonly totalAvisos: number
+  /** Whether the breadcrumb links Temporadas: the page passes whether the viewer opens it (MigasPlanner). */
+  readonly verTemporadas?: boolean
 }
 
 function Seccion({ numero, titulo, children, nota }: { readonly numero: number; readonly titulo: string; readonly children: ReactNode; readonly nota?: ReactNode }): ReactElement {
@@ -189,7 +191,7 @@ function AvisoBorrador({ usuarioId, temporada }: { readonly usuarioId: string; r
   )
 }
 
-export function PublicarTemporada({ temporada, usuarioId, estado, bloqueos, segmentos, avisos, totalAvisos }: PublicarTemporadaProps): ReactElement {
+export function PublicarTemporada({ temporada, usuarioId, estado, bloqueos, segmentos, avisos, totalAvisos, verTemporadas = false }: PublicarTemporadaProps): ReactElement {
   const idMotivo = useId()
   const [confirmando, setConfirmando] = useState(false)
   const [publicando, setPublicando] = useState(false)
@@ -215,7 +217,7 @@ export function PublicarTemporada({ temporada, usuarioId, estado, bloqueos, segm
 
   return (
     <MarcoPlanner
-      migas={<MigasPlanner actual="Revisar y publicar" temporada={{ nombre: temporada.nombre, href: hrefTemporada(temporada.id) }} />}
+      migas={<MigasPlanner actual="Revisar y publicar" temporada={{ nombre: temporada.nombre, href: hrefTemporada(temporada.id) }} verTemporadas={verTemporadas} />}
       encabezado={
         <>
           <h1 className={CLASE_TITULO_PAGINA}>Revisar y publicar {nombre}</h1>

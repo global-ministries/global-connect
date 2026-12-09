@@ -23,6 +23,7 @@ jest.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${to}`);
   },
 }));
+jest.mock("@/lib/navegacion/acceso", () => ({ exigirAcceso: async () => ({ roles: [] }) }));
 jest.mock("@/lib/platform/dream-team/route-access", () => ({
   isDreamTeamEnabled: () => true,
   requireDreamTeamSession: async () => ({ personaId: "me" }),

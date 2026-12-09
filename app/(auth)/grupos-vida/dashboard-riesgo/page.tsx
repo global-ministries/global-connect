@@ -1,22 +1,13 @@
 
 import { PaginaSistema, TarjetaSistema } from "@/components/ui/sistema-diseno"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
-import { redirect } from "next/navigation"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { obtenerDashboardRiesgo } from "@/lib/actions/asistencia-avanzada.actions"
 import DashboardRiesgoClient from "@/components/reportes/DashboardRiesgo.client"
 import { AlertTriangle } from "lucide-react"
 
-/** Roles permitidos para acceder al dashboard de riesgo */
-const ROLES_PERMITIDOS = ["admin", "pastor", "director-etapa", "director-general"]
-
 export default async function DashboardRiesgoPage() {
-    const supabase = await createSupabaseServerClient()
-    const userData = await getUserWithRoles(supabase)
-    if (!userData) redirect("/")
-
-    const tieneAcceso = userData.roles.some((r) => ROLES_PERMITIDOS.includes(r))
-    if (!tieneAcceso) redirect("/grupos-vida")
+    // Director de etapa and above (the registry rule of the route; lib/navegacion/registro.ts).
+    await exigirAcceso("/grupos-vida/dashboard-riesgo")
 
     const result = await obtenerDashboardRiesgo()
 

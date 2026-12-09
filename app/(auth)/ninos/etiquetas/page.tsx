@@ -5,20 +5,21 @@
  *
  * Same gate as /ninos/eventos and /ninos/salones: whoever may configure some
  * Niños area (ninos_puede_configurar_algun_area: Directora de Niños, area
- * coordinators, admin and pastor); everyone else gets a 404. Campuses: those
+ * coordinators, admin and pastor; exigirAcceso, ninos.configurar); everyone
+ * else goes back to Inicio. Campuses: those
  * with active salones where the caller configures some area. Reads, as the
  * user: ninos_impresion_estaciones() (filtered to the campus) and
  * ninos_impresion_reimpresiones(campus, today, today). Managing a station is
  * checked again by its RPC (ninos_impresion_puede_administrar). Query:
  * ?campus=. These RPCs are not in database.types.ts yet: untyped client.
  */
-import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { EtiquetasClient } from '@/components/ninos/etiquetas/etiquetas-client'
 import { consultarPermiso } from '@/lib/platform/ninos/eventos'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { leerEstaciones, leerReimpresiones } from '@/lib/platform/ninos/impresion-vista'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Etiquetas e impresoras — Niños' }
@@ -28,9 +29,8 @@ type Props = {
 }
 
 export default async function NinosEtiquetasPage({ searchParams }: Props) {
+  await exigirAcceso('/ninos/etiquetas')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_configurar_algun_area')
-  if (puede !== true) notFound()
 
   const cliente = supabase as unknown as SupabaseClient
   const [query, { data: activos }] = await Promise.all([

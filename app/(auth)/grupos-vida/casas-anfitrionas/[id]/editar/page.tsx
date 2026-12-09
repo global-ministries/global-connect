@@ -1,3 +1,4 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { extraerRelacion } from "@/lib/supabase/helpers";
@@ -20,6 +21,8 @@ interface PageProps {
  * Renderiza el formulario con datos pre-cargados.
  */
 export default async function EditarCasaAnfitrionaPage({ params }: PageProps) {
+    // Any session; puede_editar_casa_anfitriona decides below (lib/navegacion/registro.ts).
+    await exigirAcceso("/grupos-vida/casas-anfitrionas/[id]/editar");
     const { id } = await params;
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();

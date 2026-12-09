@@ -31,6 +31,7 @@ import { PendientesClient } from '@/components/talleres/pendientes/pendientes-cl
 import { construirItems, leerFiltros } from '@/components/talleres/pendientes/vista-pendientes'
 import { PaginaSistema, TarjetaSistema, TextoSistema } from '@/components/ui/sistema-diseno'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   findPlatformSessionPersonaByAuthId,
@@ -64,6 +65,8 @@ function aviso(texto: string) {
 }
 
 export default async function PendientesPage({ searchParams }: PageProps) {
+  // Open to any session (guardian-unico L5): RLS decides which rows come back.
+  await exigirAcceso('/talleres/pendientes')
   if (!isTalleresEnabled()) return aviso('El módulo de talleres está deshabilitado.')
 
   const supabase = await createSupabaseServerClient()

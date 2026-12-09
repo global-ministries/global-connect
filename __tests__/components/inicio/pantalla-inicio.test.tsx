@@ -22,7 +22,10 @@ const GRUPO: DatosGrupoMiembro = {
   nombre: 'Matrimonios · Zona Este',
   lideres: ['Luis Torres', 'Andreína Torres'],
   proximaReunion: { fecha: '2026-11-12', hora: '19:30' },
+  casa: null,
   lugar: 'Casa de los Hernández · Urb. El Pedregal',
+  referencia: null,
+  coordenadas: null,
   comoLlegar: 'https://www.google.com/maps/search/?api=1&query=10.07%2C-69.28',
   escribirLider: 'https://wa.me/584145557346',
   asistencia: { fui: 6, de: 8 },
@@ -164,5 +167,51 @@ describe('PantallaInicio', () => {
 
       expect(screen.queryByRole('article', { name: 'Tarjeta Próximo Paso' })).not.toBeInTheDocument()
     })
+  })
+})
+
+// odd/tasks/gdv-lider-miembro.md, S2: «Pasar asistencia» fixed at the top of a leader's home.
+describe('PantallaInicio · pasar asistencia (gdv-lider-miembro S2)', () => {
+  const lider = (grupos: HechosInicio['grupos'], reportesSinCargar = 1) =>
+    hechos({ grupos, hizoProximoPaso: true, pendientes: { ...HECHOS_VACIOS.pendientes, reportesSinCargar, solicitudesGrupo: 2 } })
+  const enlaces = (raiz: HTMLElement) => within(raiz).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])
+
+  it('con un grupo: un acceso directo arriba de todo, aunque «A tu cargo» no haya cargado', () => {
+    render(<PantallaInicio nombre="Luis" hoy="2026-11-09" secciones={decidirSecciones(lider([{ grupoId: 'g-1', nombre: 'Hombres +36', rol: 'Líder' }]))} aCargo={[null]} />)
+
+    const atajo = screen.getByRole('region', { name: 'Pasar asistencia' })
+    expect(enlaces(atajo)).toEqual([['Pasar asistencia', '/grupos-vida/g-1/asistencia']])
+    const responder = screen.getByRole('region', { name: 'Para responder' })
+    expect(atajo.compareDocumentPosition(responder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Grupo que lidero' })).not.toBeInTheDocument()
+    // The overdue reports go to that group.
+    expect(within(responder).getByRole('link', { name: /Reportes de asistencia sin cargar/ })).toHaveAttribute('href', '/grupos-vida/g-1/asistencia')
+  })
+
+  it('siempre visible, también sin reportes pendientes', () => {
+    render(<PantallaInicio nombre="Luis" hoy="2026-11-09" secciones={decidirSecciones(lider([{ grupoId: 'g-1', nombre: 'Hombres +36', rol: 'Líder' }], 0))} />)
+
+    expect(enlaces(screen.getByRole('region', { name: 'Pasar asistencia' }))).toEqual([['Pasar asistencia', '/grupos-vida/g-1/asistencia']])
+  })
+
+  it('con varios grupos: un botón por grupo con su nombre, y los reportes van a la lista', () => {
+    const grupos: HechosInicio['grupos'] = [
+      { grupoId: 'g-1', nombre: 'Hombres +36', rol: 'Líder' },
+      { grupoId: 'g-2', nombre: 'Matrimonios', rol: 'Miembro' },
+      { grupoId: 'g-3', nombre: null, rol: 'Líder' },
+    ]
+    render(<PantallaInicio nombre="Luis" hoy="2026-11-09" secciones={decidirSecciones(lider(grupos, 2))} />)
+
+    expect(enlaces(screen.getByRole('region', { name: 'Pasar asistencia' }))).toEqual([
+      ['Pasar asistencia · Hombres +36', '/grupos-vida/g-1/asistencia'],
+      ['Pasar asistencia · Grupo sin nombre', '/grupos-vida/g-3/asistencia'],
+    ])
+    const responder = screen.getByRole('region', { name: 'Para responder' })
+    expect(within(responder).getByRole('link', { name: /Reportes de asistencia sin cargar/ })).toHaveAttribute('href', '/grupos-vida')
+  })
+
+  it('no aparece para el colíder ni el miembro', () => {
+    pintar(COLIDER)
+    expect(screen.queryByRole('region', { name: 'Pasar asistencia' })).not.toBeInTheDocument()
   })
 })

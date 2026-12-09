@@ -42,7 +42,8 @@ export function getNinosNavItems(acceso: NinosAcceso): NinosMenuChild[] {
     items.push({ id: 'ninos-etiquetas', label: 'Etiquetas', href: '/ninos/etiquetas', icon: Printer })
     items.push({ id: 'ninos-en-vivo', label: 'En vivo', href: '/ninos/en-vivo', icon: Radio })
   }
-  if (acceso.puedeVerSalon || acceso.puedeOperar) {
+  // Same gate as /ninos/salon: ninos.verSalon (guardian-unico S6).
+  if (acceso.puedeVerSalon) {
     items.push({ id: 'ninos-salon', label: 'Salones', href: '/ninos/salon', icon: House })
   }
   // Same gate as /ninos/voluntarios: ninos_puede_marcar_voluntarios_algun_area().

@@ -14,8 +14,9 @@
  * default; date and turno alone are enough) and the filters
  * `?area&metrica&estado&orden&q`.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { cargarVivo } from '@/lib/platform/estudiantes/vivo-servidor'
 import { leerFiltrosVivo, primerParametro, type ParametrosVivo } from '@/lib/platform/estudiantes/vivo-vista'
@@ -28,11 +29,8 @@ export interface EstudiantesVivoPageProps {
 }
 
 export default async function EstudiantesVivoPage({ searchParams }: EstudiantesVivoPageProps = {}) {
+  await exigirAcceso('/estudiantes/vivo')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const parametros: ParametrosVivo = (await searchParams) ?? {}
   const pagina = await cargarVivo(supabase, {

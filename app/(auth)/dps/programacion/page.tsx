@@ -4,8 +4,8 @@
  * S7.1, S7.3; artboard
  * docs/design-system/prototipos/planificacion-dps/04-programacion-anual-hoja.html).
  *
- * For whoever sees DPS (dps_planes_rango requires dps_puede_ver); everyone
- * else gets the app's not-found state. `?anio=` picks the year (else this
+ * For whoever sees DPS (dps_planes_rango requires dps_puede_ver; exigirAcceso,
+ * dps.ver); everyone else goes back to Inicio. `?anio=` picks the year (else this
  * year in Caracas); its plans come from dps_planes_rango (1 Jan to 31 Dec)
  * and dps_puede_planificar says whether the caller edits (S6: plain
  * servidores read). The client island (components/dps/programacion-client.tsx)
@@ -14,7 +14,7 @@
  * by position (dps_lista_leer, S12.3) feed the suggestions of the
  * Productor, Host, Comunicador and Cantantes cells.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { ProgramacionClient } from '@/components/dps/programacion-client'
 import { codigoErrorDps } from '@/lib/platform/dps/errores'
@@ -23,6 +23,7 @@ import { leerPlanesHoja } from '@/lib/platform/dps/programacion'
 import { rpcDps } from '@/lib/platform/dps/rpc'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Programación — DPS' }
@@ -37,12 +38,9 @@ export interface DpsProgramacionPageProps {
 
 export default async function DpsProgramacionPage({ searchParams }: DpsProgramacionPageProps = {}) {
   if (!isDreamTeamEnabled()) notFound()
+  await exigirAcceso('/dps/programacion')
 
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const hoy = hoyEnCaracas()

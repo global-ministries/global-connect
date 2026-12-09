@@ -6,6 +6,7 @@ import React from 'react'
 import { render, screen, within } from '@testing-library/react'
 
 import { HECHOS_VACIOS, type HechosInicio } from '@/lib/inicio/hechos'
+import { mapMiServicio } from '@/lib/platform/dream-team/mi-servicio'
 
 const cargarHechosInicio = jest.fn()
 const cargarGruposMiembro = jest.fn()
@@ -15,6 +16,7 @@ const cargarVisionGeneral = jest.fn()
 const cargarACargo = jest.fn()
 const cargarMisHijosDashboard = jest.fn()
 const cargarMisServiciosPanel = jest.fn()
+const cargarMiServicioDreamTeam = jest.fn()
 const cargarNotasLideres = jest.fn()
 const cargarTalleresAbiertos = jest.fn()
 const getUser = jest.fn()
@@ -45,6 +47,7 @@ jest.mock('@/lib/inicio/cargar-notas-lideres', () => ({ cargarNotasLideres: (...
 jest.mock('@/lib/inicio/cargar-talleres-abiertos', () => ({ cargarTalleresAbiertos: (...a: unknown[]) => cargarTalleresAbiertos(...a) }))
 jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosDashboard: () => cargarMisHijosDashboard() }))
 jest.mock('@/components/mis-servicios/cargar-mis-servicios', () => ({ cargarMisServiciosPanel: () => cargarMisServiciosPanel() }))
+jest.mock('@/components/mis-servicios/cargar-mi-servicio', () => ({ cargarMiServicioDreamTeam: (...a: unknown[]) => cargarMiServicioDreamTeam(...a) }))
 jest.mock('@/components/mis-servicios/tarjeta-mis-servicios', () => ({
   TarjetaMisServicios: ({ inicial }: { inicial: { porResponder: number } }) => <h2>Mis servicios · {inicial.porResponder}</h2>,
 }))
@@ -71,6 +74,7 @@ describe('PaginaInicio', () => {
     cargarACargo.mockResolvedValue([])
     cargarMisHijosDashboard.mockResolvedValue(null)
     cargarMisServiciosPanel.mockResolvedValue(null)
+    cargarMiServicioDreamTeam.mockResolvedValue([])
     cargarNotasLideres.mockResolvedValue([])
     cargarTalleresAbiertos.mockResolvedValue(null)
   })
@@ -124,12 +128,12 @@ describe('PaginaInicio', () => {
     expect(filas[0]).toHaveTextContent('Hombres +36')
   })
 
-  it('directora de etapa sin grupo propio no pide cumpleaños de grupos', async () => {
+  it('directora de etapa sin grupo propio también pide cumpleaños (grupos anteriores y etiquetas, S4)', async () => {
     cargarHechosInicio.mockResolvedValue(hechos({ etapasDirigidas: ['sl-1'] }))
 
     render(await PaginaInicio())
 
-    expect(cargarCumpleanosGrupos).not.toHaveBeenCalled()
+    expect(cargarCumpleanosGrupos).toHaveBeenCalledTimes(1)
   })
 
   it('admin: carga la visión del campus con sus grupos sin casa y los contextos', async () => {
@@ -179,7 +183,8 @@ describe('PaginaInicio', () => {
 
     const cumpleanos = screen.getByRole('region', { name: 'Próximos cumpleaños' })
     expect(within(cumpleanos).getByText('Ramón Pérez')).toBeInTheDocument()
-    expect(within(cumpleanos).getByText('Hombres +36')).toBeInTheDocument()
+    // Labelled by tipo, as the members' list (gdv-lider-miembro S4).
+    expect(within(cumpleanos).getByText('Grupo de Vida · Hombres +36')).toBeInTheDocument()
   })
 
   it('directora de etapa: carga las notas de líderes y los cumpleaños de su alcance (S11, S12)', async () => {
@@ -264,6 +269,58 @@ describe('PaginaInicio', () => {
     const ranura = container.querySelector('#mis-servicios') as HTMLElement
     expect(within(ranura).getByRole('heading', { level: 2, name: 'Mis servicios · 2' })).toBeInTheDocument()
     expect(container.querySelector('a[href="#mis-servicios"]')).not.toBeNull()
+  })
+
+  // odd/tasks/mi-servicio-dream-team.md, S3: «Tu equipo» next to the DPS card, only with an active servicio.
+  describe('«Tu equipo» (S3)', () => {
+    const SERVICIO_ACTIVO = { servicioId: '11111111-1111-4111-8111-111111111111', equipoId: '22222222-2222-4222-8222-222222222222', nivel: 'voluntario' }
+    const MI_SERVICIO = mapMiServicio([
+      {
+        servicio_id: SERVICIO_ACTIVO.servicioId,
+        equipo: { id: SERVICIO_ACTIVO.equipoId, nombre: 'Cámaras', ruta: ['Producción', 'Cámaras'] },
+        rol: { nombre: 'Operador de cámara', nivel: 'voluntario' },
+        turnos: [{ id: '33333333-3333-4333-8333-333333333333', nombre: 'Primer servicio', dia_semana: 0, hora: '09:00', tipo: 'semanal', frecuencia: 'semanal', fechas: [] }],
+        companeros: [{ persona_id: '44444444-4444-4444-8444-444444444444', nombre: 'Ana', apellido: 'Pérez', rol: 'Líder' }],
+      },
+    ])
+
+    it('un servidor ve su equipo, rol y próximas tres fechas en la ranura, junto a DPS', async () => {
+      cargarHechosInicio.mockResolvedValue(hechos({ serviciosActivos: [SERVICIO_ACTIVO] }))
+      cargarMisServiciosPanel.mockResolvedValue({ servicios: [{}], avisos: [], porResponder: 1, fechasBloqueadas: 0 })
+      cargarMiServicioDreamTeam.mockResolvedValue(MI_SERVICIO)
+
+      const { container } = render(await PaginaInicio())
+
+      expect(cargarMiServicioDreamTeam).toHaveBeenCalledWith(supabase)
+      const ranura = container.querySelector('#mis-servicios') as HTMLElement
+      expect(within(ranura).getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
+      const equipo = within(ranura).getByRole('region', { name: 'Tu equipo' })
+      expect(within(equipo).getByRole('article', { name: 'Cámaras' })).toHaveTextContent('Operador de cámara')
+      expect(within(equipo).getAllByRole('listitem')).toHaveLength(3)
+      expect(within(equipo).getByRole('link', { name: 'Ver mi servicio' })).toHaveAttribute('href', '/mis-servicios')
+      // The teammates stay on /mis-servicios.
+      expect(within(equipo).queryByText('Ana Pérez')).toBeNull()
+    })
+
+    it('sin servicio activo no la pide', async () => {
+      cargarHechosInicio.mockResolvedValue(hechos({}))
+
+      render(await PaginaInicio())
+
+      expect(cargarMiServicioDreamTeam).not.toHaveBeenCalled()
+      expect(screen.queryByRole('region', { name: 'Tu equipo' })).toBeNull()
+    })
+
+    it('si no carga, no hay tarjeta y la de DPS sigue', async () => {
+      cargarHechosInicio.mockResolvedValue(hechos({ serviciosActivos: [SERVICIO_ACTIVO] }))
+      cargarMisServiciosPanel.mockResolvedValue({ servicios: [{}], avisos: [], porResponder: 1, fechasBloqueadas: 0 })
+      cargarMiServicioDreamTeam.mockResolvedValue(null)
+
+      render(await PaginaInicio())
+
+      expect(screen.queryByRole('region', { name: 'Tu equipo' })).toBeNull()
+      expect(screen.getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
+    })
   })
 
   it('sin servicios ni avisos no muestra Mis servicios', async () => {

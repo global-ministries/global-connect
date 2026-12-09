@@ -6,6 +6,7 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 
 jest.mock('next/navigation', () => ({ redirect: jest.fn() }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['admin'], supportCapabilities: [] }) }))
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'auth-1' } } }) },

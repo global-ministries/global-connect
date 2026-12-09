@@ -17,7 +17,14 @@ jest.mock('next/navigation', () => ({ redirect: (to: string) => redirect(to) }))
 const createSupabaseServerClient = jest.fn()
 const getUserWithRoles = jest.fn()
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (client: unknown) => getUserWithRoles(client) }))
+// The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
+const exigirAcceso = jest.fn(async (ruta: string) => {
+  const sesion = await getUserWithRoles(null)
+  if (!sesion?.user) return redirect('/')
+  if (!permiteRuta(ruta, { roles: sesion.roles, supportCapabilities: [] })) return redirect('/dashboard?sin-acceso=1')
+  return { roles: sesion.roles, supportCapabilities: [], snapshot: { authUserId: sesion.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 const cargarVistaSegmentos = jest.fn()
 jest.mock('@/lib/platform/grupos-vida/segmentos-datos', () => ({
@@ -47,6 +54,7 @@ jest.mock('@/components/ui/desktop-header', () => ({
 }))
 
 import SegmentosPage from '@/app/(auth)/grupos-vida/segmentos/page'
+import { permiteRuta } from '@/lib/navegacion/registro'
 
 const FILA = {
   id: 's1',
@@ -86,9 +94,11 @@ describe('/grupos-vida/segmentos — access', () => {
     expect(cargarVistaSegmentos).not.toHaveBeenCalled()
   })
 
-  it.each([[['lider']], [['miembro']], [[]]])('sends the roles %j to /grupos-vida and loads nothing', async (roles) => {
+  // The one guard sends them to Inicio with the notice (odd/tasks/guardian-unico.md, S2, S3).
+  it.each([[['lider']], [['miembro']], [[]]])('sends the roles %j to Inicio with the notice and loads nothing', async (roles) => {
     conSesion(roles)
-    await expect(SegmentosPage()).rejects.toThrow('NEXT_REDIRECT:/grupos-vida')
+    await expect(SegmentosPage()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/grupos-vida/segmentos')
     expect(cargarVistaSegmentos).not.toHaveBeenCalled()
   })
 

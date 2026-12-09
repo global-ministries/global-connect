@@ -1,6 +1,6 @@
 /**
  * /ninos/etiquetas (odd/tasks/ninos-checkin-pco.md, T3b, S10, S6): the same
- * gate as Eventos and Salones (ninos_puede_configurar_algun_area, else 404);
+ * rule as Eventos and Salones (ninos.configurar, asked of exigirAcceso);
  * campuses where the caller configures some area; the stations of that
  * campus and its reprints of today, read as the user.
  */
@@ -22,14 +22,21 @@ jest.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND')
   },
 }))
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc, from }) }))
 jest.mock('@/components/ninos/etiquetas/etiquetas-client', () => ({ EtiquetasClient: () => null }))
 
-beforeEach(() => rpc.mockReset())
+beforeEach(() => {
+  rpc.mockReset()
+  exigirAcceso.mockReset().mockResolvedValue({ ninos: { puedeOperar: true, puedeVerSalon: true, puedeConfigurar: true } })
+})
 
-it('404 for whoever configures no Niños area', async () => {
-  rpc.mockResolvedValue({ data: false, error: null })
-  await expect(NinosEtiquetasPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
+it('asks exigirAcceso for its route and reads nothing when denied', async () => {
+  exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+  await expect(NinosEtiquetasPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+  expect(exigirAcceso).toHaveBeenCalledWith('/ninos/etiquetas')
+  expect(rpc).not.toHaveBeenCalled()
 })
 
 it('reads the stations and the reprints of today of the first allowed campus', async () => {

@@ -23,6 +23,9 @@ const redirect = jest.fn((to: string) => {
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
 
 const isDreamTeamEnabled = jest.fn(() => true)
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
+
 const requireDreamTeamSession = jest.fn()
 const hasDreamTeamReadCapability = jest.fn(() => true)
 const hasDreamTeamOrgManageCapability = jest.fn(() => true)
@@ -165,6 +168,7 @@ beforeEach(() => {
     servicio('s3', 'eq-a1', 'facilitador', 'p3', 'retirado'),
   ]
   isDreamTeamEnabled.mockReturnValue(true)
+  exigirAcceso.mockReset().mockResolvedValue({ roles: [] })
   requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer', capabilities: [] })
   hasDreamTeamReadCapability.mockReturnValue(true)
   hasDreamTeamOrgManageCapability.mockReturnValue(true)
@@ -173,17 +177,20 @@ beforeEach(() => {
 })
 
 describe('estructura page — authorization', () => {
-  it('404s when Dream Team is disabled, redirects anonymous callers, 404s without read capability', async () => {
+  it('404s when Dream Team is disabled, asks exigirAcceso for its route, redirects anonymous callers', async () => {
     isDreamTeamEnabled.mockReturnValue(false)
     await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(exigirAcceso).not.toHaveBeenCalled()
 
     isDreamTeamEnabled.mockReturnValue(true)
+    requireDreamTeamSession.mockClear()
+    exigirAcceso.mockRejectedValueOnce(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/admin/dream-team/estructura')
+    expect(requireDreamTeamSession).not.toHaveBeenCalled()
+
     requireDreamTeamSession.mockResolvedValue(null)
     await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
-
-    requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer', capabilities: [] })
-    hasDreamTeamReadCapability.mockReturnValue(false)
-    await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
   it('lets only org.manage edit the structure', async () => {
