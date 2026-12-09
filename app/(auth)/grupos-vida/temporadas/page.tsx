@@ -1,24 +1,19 @@
 import { Plus } from "lucide-react"
 import Link from "next/link"
-import { redirect } from "next/navigation"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
+import { permiteRuta } from "@/lib/navegacion/registro"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
 import TemporadasListClient from "@/components/temporadas/TemporadasList.client"
 
 import { PaginaSistema, BotonSistema } from "@/components/ui/sistema-diseno"
 
 export default async function Page() {
-  // Seguridad: verificar roles de liderazgo
+  // Admin, pastor y director general (la regla de la ruta en lib/navegacion/registro.ts)
+  const credenciales = await exigirAcceso("/grupos-vida/temporadas")
+  // Crear y editar los abre solo el admin (su regla en el registro), como createSeason.
+  const puedeCrear = permiteRuta("/grupos-vida/temporadas/crear", credenciales)
+  const puedeEditar = permiteRuta("/grupos-vida/temporadas/[id]/edit", credenciales)
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) {
-    redirect("/")
-  }
-  const rolesLiderazgo = ["admin", "pastor", "director-general", "director-etapa", "lider"]
-  const tieneAcceso = userData.roles.some(r => rolesLiderazgo.includes(r))
-  if (!tieneAcceso) {
-    redirect("/dashboard")
-  }
 
   // Obtener temporadas
   const { data: temporadas, error } = await supabase
@@ -30,24 +25,25 @@ export default async function Page() {
     console.error('Error al obtener temporadas:', error)
   }
 
-  const roles = userData.roles || []
-
   return (
     <PaginaSistema
       titulo="Temporadas"
       descripcion="Administra los períodos temporales de tu organización"
       acciones={
-        <Link href="/grupos-vida/temporadas/crear">
-          <BotonSistema variante="primario" tamaño="sm">
-            <Plus className="w-4 h-4 sm:mr-2" />
-            <span className="hidden sm:inline">Crear Temporada</span>
-          </BotonSistema>
-        </Link>
+        puedeCrear ? (
+          <Link href="/grupos-vida/temporadas/crear">
+            <BotonSistema variante="primario" tamaño="sm">
+              <Plus className="w-4 h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Crear Temporada</span>
+            </BotonSistema>
+          </Link>
+        ) : undefined
       }
     >
       <TemporadasListClient
         temporadas={temporadas || []}
-        userRoles={roles}
+        userRoles={credenciales.roles}
+        puedeEditar={puedeEditar}
       />
     </PaginaSistema>
   )

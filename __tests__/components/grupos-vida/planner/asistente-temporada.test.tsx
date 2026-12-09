@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event'
 import { AsistenteTemporada, type AsistenteTemporadaProps } from '@/components/grupos-vida/planner/asistente-temporada'
 import type { GrupoTablero, TemporadaPlanner, TemporadasPlanner } from '@/lib/platform/grupos-vida/planner'
 import { diagnosticarCierre } from '@/lib/platform/grupos-vida/planner/diagnostico'
+import { permiteRuta } from '@/lib/navegacion/registro'
 
 jest.mock('@/components/ui/desktop-header', () => ({
   DesktopHeader: ({ breadcrumbs }: { breadcrumbs?: React.ReactNode }) => <header>{breadcrumbs}</header>,
@@ -289,7 +290,14 @@ describe('paso 4 · create and open', () => {
 // ─── The pages (RSC) ───
 
 const getUserWithRoles = jest.fn()
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (c: unknown) => getUserWithRoles(c) }))
+// The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
+const exigirAcceso = jest.fn(async (ruta: string) => {
+  const sesion = await getUserWithRoles(null)
+  if (!sesion?.user) return redirect('/')
+  if (!permiteRuta(ruta, { roles: sesion.roles, supportCapabilities: [] })) return redirect('/dashboard?sin-acceso=1')
+  return { roles: sesion.roles, supportCapabilities: [], snapshot: { authUserId: sesion.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 const rpc = jest.fn()
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc: (...a: unknown[]) => rpc(...a), from: jest.fn() }) }))
 
@@ -305,10 +313,12 @@ describe('new-season page', () => {
     return NuevaTemporadaPage()
   }
 
-  it('sends a director de etapa to the board and other roles to the dashboard, without reading anything', async () => {
-    await expect(pagina(['director-etapa'])).rejects.toThrow('redirect:/grupos-vida/planificar')
-    await expect(pagina(['lider'])).rejects.toThrow('redirect:/dashboard')
+  // A director de etapa never sees the assistant (S18); the guard denies like any other role (guardian-unico S3).
+  it('sends a director de etapa and other roles to Inicio with the notice, without reading anything', async () => {
+    await expect(pagina(['director-etapa'])).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    await expect(pagina(['lider'])).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
     await expect(pagina(null)).rejects.toThrow(/^redirect:\/$/)
+    expect(exigirAcceso).toHaveBeenCalledWith('/grupos-vida/planificar/nueva')
     expect(rpc).not.toHaveBeenCalled()
   })
 
@@ -334,7 +344,8 @@ describe('closing diagnosis page', () => {
   }
 
   it('sends a role outside the planner to the dashboard', async () => {
-    await expect(pagina(['miembro'])).rejects.toThrow('redirect:/dashboard')
+    await expect(pagina(['miembro'])).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/grupos-vida/planificar/diagnostico')
   })
 
   it('shows the diagnosis of the season the current one closes, for a director de etapa too', async () => {

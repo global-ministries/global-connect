@@ -1,7 +1,9 @@
 /**
  * /grupos-vida/[id]/salud (RSC): member health is for director de etapa and
- * above. A leader, even one who may edit the group, gets "Sin permisos" and
- * nothing is fetched; a director who may edit the group gets the view.
+ * above, the registry rule the one guard applies (odd/tasks/guardian-unico.md,
+ * S2, S3). A leader, even one who may edit the group, goes back to Inicio with
+ * the notice and nothing is fetched; a director who may edit the group gets
+ * the view.
  */
 import React from 'react'
 import { render, screen } from '@testing-library/react'
@@ -10,7 +12,18 @@ const createSupabaseServerClient = jest.fn()
 const getUserWithRoles = jest.fn()
 const obtenerSaludMiembrosGrupo = jest.fn()
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (client: unknown) => getUserWithRoles(client) }))
+// The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
+const redirect = jest.fn((ruta: string) => {
+  throw new Error(`redirect:${ruta}`)
+})
+jest.mock('next/navigation', () => ({ redirect: (ruta: string) => redirect(ruta) }))
+const exigirAcceso = jest.fn(async (ruta: string) => {
+  const sesion = await getUserWithRoles(null)
+  if (!sesion?.user) return redirect('/')
+  if (!permiteRuta(ruta, { roles: sesion.roles, supportCapabilities: [] })) return redirect('/dashboard?sin-acceso=1')
+  return { roles: sesion.roles, supportCapabilities: [], snapshot: { authUserId: sesion.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/actions/asistencia-avanzada.actions', () => ({
   obtenerSaludMiembrosGrupo: (id: string) => obtenerSaludMiembrosGrupo(id),
 }))
@@ -32,6 +45,7 @@ jest.mock('@/components/ui/desktop-header', () => ({
 }))
 
 import SaludMiembrosPage from '@/app/(auth)/grupos-vida/[id]/salud/page'
+import { permiteRuta } from '@/lib/navegacion/registro'
 
 const authId = '11111111-1111-1111-1111-111111111111'
 const grupoId = '33333333-3333-3333-3333-333333333333'
@@ -60,13 +74,26 @@ beforeEach(() => {
   obtenerSaludMiembrosGrupo.mockResolvedValue({ success: true, data: [] })
 })
 
-it('shows "Sin permisos" to a leader and fetches nothing', async () => {
-  const cliente = await renderizar(['lider'])
+it('sends a leader back to Inicio with the notice and fetches nothing', async () => {
+  const cliente = sesion()
+  createSupabaseServerClient.mockResolvedValue(cliente)
+  getUserWithRoles.mockResolvedValue({ user: { id: authId }, roles: ['lider'] })
+
+  await expect(SaludMiembrosPage({ params: Promise.resolve({ id: grupoId }) })).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+  expect(exigirAcceso).toHaveBeenCalledWith('/grupos-vida/[id]/salud')
+  expect(obtenerSaludMiembrosGrupo).not.toHaveBeenCalled()
+  expect(cliente.rpc).not.toHaveBeenCalled()
+})
+
+it('shows "Sin permisos" to a director de etapa who may not edit the group', async () => {
+  const cliente = sesion()
+  cliente.rpc.mockImplementation(async (name: string) => ({ data: name === 'obtener_detalle_grupo' ? { nombre: 'Grupo Norte' } : false, error: null }))
+  createSupabaseServerClient.mockResolvedValue(cliente)
+  getUserWithRoles.mockResolvedValue({ user: { id: authId }, roles: ['director-etapa'] })
+  render(await SaludMiembrosPage({ params: Promise.resolve({ id: grupoId }) }))
 
   expect(screen.getByText('Sin permisos')).toBeInTheDocument()
   expect(screen.queryByTestId('vista-salud')).toBeNull()
-  expect(obtenerSaludMiembrosGrupo).not.toHaveBeenCalled()
-  expect(cliente.rpc).not.toHaveBeenCalled()
 })
 
 it('shows the health view to a director de etapa who may edit the group', async () => {

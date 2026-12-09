@@ -10208,6 +10208,7 @@ export type Database = {
           rol: string
         }[]
       }
+      dream_team_mi_servicio: { Args: never; Returns: Json }
       dream_team_nivel_desde_label: {
         Args: { p_label: string }
         Returns: string
@@ -10270,6 +10271,7 @@ export type Database = {
           nombre: string
         }[]
       }
+      dream_team_tiene_servicio: { Args: never; Returns: boolean }
       dream_team_turno_activo_en: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: boolean

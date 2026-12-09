@@ -29,6 +29,7 @@ const requireDreamTeamSession = jest.fn(async (options?: { includeRoles?: boolea
   ...mockSesion,
   globalRoles: options?.includeRoles ? mockSesion.globalRoles : [],
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: [] }) }))
 jest.mock('@/lib/platform/dream-team/route-access', () => ({
   isDreamTeamEnabled: () => true,
   requireDreamTeamSession: (options?: { includeRoles?: boolean }) => requireDreamTeamSession(options),

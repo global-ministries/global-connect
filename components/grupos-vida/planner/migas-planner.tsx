@@ -4,6 +4,10 @@
  * crumb). A page under a season (the publish review) passes `temporada`:
  * "… › Temporadas › 2026-II › Revisar y publicar". Server-safe. Planning
  * style (S25): 13px with `›` separators.
+ *
+ * Temporadas shows only when `verTemporadas`: the page passes whether the
+ * viewer opens /grupos-vida/temporadas (permiteRuta), which a director de
+ * etapa, who also plans, does not (odd/tasks/guardian-unico.md, S6).
  */
 import type { ReactElement } from 'react'
 import Link from 'next/link'
@@ -14,9 +18,11 @@ const CLASE_ENLACE =
 export function MigasPlanner({
   actual,
   temporada,
+  verTemporadas,
 }: {
   readonly actual: string
   readonly temporada?: { readonly nombre: string; readonly href: string }
+  readonly verTemporadas: boolean
 }): ReactElement {
   return (
     <nav aria-label="Ubicación">
@@ -26,14 +32,16 @@ export function MigasPlanner({
             Grupos de Vida
           </Link>
         </li>
-        <li className="flex min-w-0 items-center gap-0.5">
-          <span aria-hidden="true" className="px-0.5 text-muted-foreground">
-            ›
-          </span>
-          <Link href="/grupos-vida/temporadas" className={CLASE_ENLACE}>
-            Temporadas
-          </Link>
-        </li>
+        {verTemporadas && (
+          <li className="flex min-w-0 items-center gap-0.5">
+            <span aria-hidden="true" className="px-0.5 text-muted-foreground">
+              ›
+            </span>
+            <Link href="/grupos-vida/temporadas" className={CLASE_ENLACE}>
+              Temporadas
+            </Link>
+          </li>
+        )}
         {temporada && (
           <li className="flex min-w-0 items-center gap-0.5">
             <span aria-hidden="true" className="px-0.5 text-muted-foreground">

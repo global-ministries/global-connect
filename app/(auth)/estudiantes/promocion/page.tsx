@@ -17,8 +17,9 @@
  * lib/actions/estudiantes-promocion.actions.ts; the database checks it all
  * again. URL: `?campus&ambito&metrica&q`.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { aSubareas } from '@/lib/platform/estudiantes/grupos-datos'
 import {
@@ -42,11 +43,8 @@ export interface EstudiantesPromocionPageProps {
 }
 
 export default async function EstudiantesPromocionPage({ searchParams }: EstudiantesPromocionPageProps = {}) {
+  await exigirAcceso('/estudiantes/promocion')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const { data: filas, error } = await supabase.rpc('estudiantes_subareas_gestionables')
   if (error) console.error('[estudiantes/promocion] subareas_gestionables failed', error)

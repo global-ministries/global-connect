@@ -17,7 +17,7 @@ import {
   CLASE_CONTADOR_MENU,
   claseEntradaSidebar,
   claseSubEntradaSidebar,
-  etiquetaUrgentes,
+  etiquetaContador,
 } from '@/components/navegacion/estilos-navegacion'
 import { ID_PENDIENTES } from '@/components/ui/dream-team-menu-item'
 import { useUrgentesPendientes } from '@/hooks/useDreamTeamAcceso'
@@ -139,7 +139,7 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
   const pie = useMemo(() => secciones.find((grupo) => grupo.seccion === 'pie')?.entradas ?? [], [secciones])
   const grupos = useMemo(() => cuerpo.flatMap((grupo) => grupo.entradas).filter(esGrupo), [cuerpo])
   const idGrupoActual = grupos.find((entrada) => grupoContiene(pathname, entrada))?.id ?? null
-  // The urgentes of "Pendientes" (Dream Team), read once after mount when the entry shows.
+  // The count of "Pendientes" (Dream Team: urgentes + por activar), read once after mount when the entry shows.
   const urgentes = useUrgentesPendientes(grupos.some((entrada) => (entrada.children ?? []).some((hija) => hija.id === ID_PENDIENTES)))
 
   // On every navigation the group of the current page opens (closing the
@@ -251,7 +251,7 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
                 href={hija.href}
                 prefetch={false}
                 aria-current={activa ? 'page' : undefined}
-                aria-label={contador !== null ? etiquetaUrgentes(hija.label, contador) : undefined}
+                aria-label={contador !== null ? etiquetaContador(hija.label, contador) : undefined}
                 className={claseSubEntradaSidebar(activa)}
               >
                 <span className="min-w-0 flex-1 truncate">{hija.label}</span>

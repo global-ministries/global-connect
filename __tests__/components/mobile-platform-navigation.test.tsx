@@ -1,8 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 
 import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
+
+// The sample member belongs to a Grupo de Vida, so «Grupos de Vida» shows (odd/tasks/guardian-unico.md, S8).
+const conGrupo = (ui: ReactElement) => <GruposVidaAccesoProvider acceso={{ pertenece: true }}>{ui}</GruposVidaAccesoProvider>
 
 let currentRoles = ['miembro']
 let currentPlatformSession: PlatformSession | null = null
@@ -74,7 +79,7 @@ describe('phone platform navigation (tab bar and "Más")', () => {
       { key: 'dps.team.serve', experience: 'dps', scopeType: 'equipo', scopeId: 'musica', source: 'dream-team' },
     ])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
     const hoja = await abrirMas()
 
     expect(hoja.getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/users')
@@ -86,13 +91,13 @@ describe('phone platform navigation (tab bar and "Más")', () => {
     currentRoles = ['admin']
     currentPlatformSession = null
 
-    const { rerender } = render(<MenuInferiorMovil />)
+    const { rerender } = render(conGrupo(<MenuInferiorMovil />))
     await abrirMas()
     expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/users')
 
     currentLoading = true
     currentRoles = []
-    rerender(<MenuInferiorMovil />)
+    rerender(conGrupo(<MenuInferiorMovil />))
 
     expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/users')
   })
@@ -105,7 +110,7 @@ describe('phone platform navigation (tab bar and "Más")', () => {
       { experience: 'grupos_vida', scopeType: 'etapa', scopeId: 'adultos', label: 'Grupos de Vida — Adultos' },
     ])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
 
     // Talleres resolves with the platform items; the scoped Grupos de Vida item opens the Grupos tab's page.
     expect(await screen.findByLabelText('Navegar a Talleres')).toBeInTheDocument()
@@ -131,7 +136,7 @@ describe('phone platform navigation (tab bar and "Más")', () => {
       { experience: 'grupos_vida', scopeType: 'etapa', scopeId: 'adultos', label: 'Grupos de Vida — Adultos' },
     ])
 
-    render(<MenuInferiorMovil />)
+    render(conGrupo(<MenuInferiorMovil />))
     expect(await screen.findByLabelText('Navegar a Talleres — de-hombre-a-hombre')).toHaveAttribute('href', '/talleres/explorar')
     await abrirMas()
 

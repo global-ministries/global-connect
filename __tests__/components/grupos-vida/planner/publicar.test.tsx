@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event'
 
 import { PublicarTemporada, type PublicarTemporadaProps } from '@/components/grupos-vida/planner/publicar-temporada'
 import { claveBorrador, serializarBorrador } from '@/lib/platform/grupos-vida/planner/borrador'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import type { EstadoPublicacion, SegmentoPublicacion } from '@/lib/platform/grupos-vida/planner'
 
 jest.mock('@/components/ui/desktop-header', () => ({
@@ -286,7 +287,14 @@ const redirect = jest.fn((ruta: string) => {
 })
 jest.mock('next/navigation', () => ({ redirect: (ruta: string) => redirect(ruta), useRouter: () => ({ refresh: jest.fn() }) }))
 const getUserWithRoles = jest.fn()
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (c: unknown) => getUserWithRoles(c) }))
+// The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
+const exigirAcceso = jest.fn(async (ruta: string) => {
+  const sesion = await getUserWithRoles(null)
+  if (!sesion?.user) return redirect('/')
+  if (!permiteRuta(ruta, { roles: sesion.roles, supportCapabilities: [] })) return redirect('/dashboard?sin-acceso=1')
+  return { roles: sesion.roles, supportCapabilities: [], snapshot: { authUserId: sesion.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc: jest.fn(), from: jest.fn() }) }))
 const cargarPlanner = jest.fn()
 jest.mock('@/lib/platform/grupos-vida/planner/datos', () => ({
@@ -302,7 +310,8 @@ describe('publish page', () => {
   }
 
   it.each([['director-etapa'], ['lider'], ['miembro']])('sends a %s to the dashboard without reading anything', async (rol) => {
-    await expect(pagina([rol])).rejects.toThrow('redirect:/dashboard')
+    await expect(pagina([rol])).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/grupos-vida/planificar/publicar')
     expect(cargarPlanner).not.toHaveBeenCalled()
   })
 

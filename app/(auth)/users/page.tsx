@@ -6,6 +6,7 @@
  * (listar_usuarios_con_permisos_v2 decides the scope).
  */
 import { UsuariosClient } from '@/components/users/lista/usuarios-client'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { leerFiltrosDeUrl, type ParametrosDeUrl } from '@/lib/platform/usuarios/lista-vista'
 
 interface PaginaUsuariosProps {
@@ -13,6 +14,8 @@ interface PaginaUsuariosProps {
 }
 
 export default async function PaginaUsuarios({ searchParams }: PaginaUsuariosProps = {}) {
+  // Whoever sees Usuarios in the menu (guardian-unico S7; the registry rule of /users).
+  await exigirAcceso('/users')
   const parametros: ParametrosDeUrl = (await searchParams) ?? {}
   return <UsuariosClient filtrosIniciales={leerFiltrosDeUrl(parametros)} />
 }

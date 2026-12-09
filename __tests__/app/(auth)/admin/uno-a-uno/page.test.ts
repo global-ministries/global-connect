@@ -3,9 +3,12 @@
  *
  * /admin/uno-a-uno (odd/tasks/uno-a-uno.md, T13d-4, S13.16, S13.20): only an
  * administrator reaches it, the same rule the configuration RPCs enforce
- * (42501 for anyone else). A signed-out visitor goes to / and anyone
- * else gets a 404 before any configuration is read, like «Fusionar personas».
+ * (42501 for anyone else). The page asks exigirAcceso for its route (the
+ * registry rule, admin; odd/tasks/guardian-unico.md, S2) before any
+ * configuration is read, like «Fusionar personas».
  */
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: jest.fn() }))
 jest.mock('next/navigation', () => ({
   notFound: jest.fn(() => {
@@ -34,8 +37,6 @@ type Respuesta = { data: unknown; error: unknown }
 let rpc: jest.Mock
 
 function setup({
-  user = { id: 'auth-1' } as { id: string } | null,
-  roles = { data: ['admin'], error: null } as Respuesta,
   config = {
     data: { dias: 21, direcciones: [{ direccion_id: D1, direccion: 'Dirección de Conexión', dias: null }] },
     error: null,
@@ -52,17 +53,14 @@ function setup({
     error: null,
   } as Respuesta,
 } = {}) {
+  exigirAcceso.mockReset().mockResolvedValue({ roles: ['admin'] })
   const respuestas: Record<string, Respuesta> = {
-    obtener_roles_usuario: roles,
     uno_a_uno_config_leer: config,
     uno_a_uno_pastores: pastores,
     uno_a_uno_linea_pastor_leer: linea,
   }
   rpc = jest.fn((nombre: string) => Promise.resolve(respuestas[nombre] ?? { data: null, error: { message: 'inesperada' } }))
-  crearCliente.mockReset().mockResolvedValue({
-    auth: { getUser: jest.fn().mockResolvedValue({ data: { user } }) },
-    rpc,
-  })
+  crearCliente.mockReset().mockResolvedValue({ rpc })
 }
 
 /** Props of the first element of the given type in the rendered tree. */
@@ -91,25 +89,12 @@ function textoDe(nodo: unknown): string {
 const pagina = (pastor?: string) => ConfiguracionUnoAUnoPage({ searchParams: Promise.resolve(pastor ? { pastor } : {}) })
 
 describe('/admin/uno-a-uno — who reaches it', () => {
-  it('redirects a signed-out visitor to / without reading anything', async () => {
-    setup({ user: null })
-    await expect(pagina()).rejects.toThrow(/^NEXT_REDIRECT \/$/)
+  it('asks exigirAcceso for its route; a denial is the guard\'s redirect and no configuration RPC is called', async () => {
+    setup()
+    exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT /dashboard?sin-acceso=1'))
+    await expect(pagina()).rejects.toThrow('NEXT_REDIRECT /dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/admin/uno-a-uno')
     expect(rpc).not.toHaveBeenCalled()
-  })
-
-  it.each([[['pastor']], [['director-general']], [['lider']], [[]]])(
-    'is a 404 for roles %j, and no configuration RPC is called',
-    async (roles) => {
-      setup({ roles: { data: roles, error: null } })
-      await expect(pagina()).rejects.toThrow('NEXT_NOT_FOUND')
-      expect(rpc.mock.calls).toEqual([['obtener_roles_usuario', { p_auth_id: 'auth-1' }]])
-    },
-  )
-
-  it('is a 404 when the role check fails', async () => {
-    setup({ roles: { data: null, error: { message: 'boom' } } })
-    await expect(pagina()).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(rpc.mock.calls.map(([nombre]) => nombre)).toEqual(['obtener_roles_usuario'])
   })
 })
 

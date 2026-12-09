@@ -2,9 +2,11 @@
  * @jest-environment node
  *
  * GET /api/dream-team/pendientes (odd/tasks/dream-team-pendientes-director.md, T4):
- * the urgentes count of the menu badge, read by the client after mount so the
- * (auth) layout never waits for dream_team_pendientes_resumen(). Same gate as
- * the page; `urgentes: null` when the summary cannot be read.
+ * the count of the menu badge, read by the client after mount so the (auth)
+ * layout never waits for dream_team_pendientes_resumen(). Since
+ * odd/tasks/mi-servicio-dream-team.md S5 the count is urgentes + por activar,
+ * as Inicio's. Same gate as the page; `pendientes: null` when the summary
+ * cannot be read.
  */
 const isDreamTeamEnabled = jest.fn(() => true)
 const requireDreamTeamSession = jest.fn()
@@ -29,21 +31,21 @@ beforeEach(() => {
   requireDreamTeamSession.mockResolvedValue({ personaId: 'yo', globalRoles: [], capabilities: [] })
   hasDreamTeamPendientesAccess.mockReturnValue(true)
   puedeRegistrar = false
-  rpc.mockResolvedValue({ data: [{ urgentes: 9, personas_total: 3 }], error: null })
+  rpc.mockResolvedValue({ data: [{ urgentes: 9, por_activar: 4, sin_turno: 6, personas_total: 3 }], error: null })
 })
 
 describe('GET /api/dream-team/pendientes', () => {
-  it('answers the urgentes of the caller', async () => {
+  it('answers the urgentes + por activar of the caller (S5)', async () => {
     const res = await GET()
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ urgentes: 9 })
+    expect(await res.json()).toEqual({ pendientes: 13 })
     expect(rpc).toHaveBeenCalledWith('dream_team_pendientes_resumen', undefined)
     expect(res.headers.get('cache-control')).toBe('no-store')
   })
 
   it('answers null when the summary cannot be read', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'XX000' } })
-    expect(await (await GET()).json()).toEqual({ urgentes: null })
+    expect(await (await GET()).json()).toEqual({ pendientes: null })
   })
 
   it('is 404 with Dream Team off and 401 without a session', async () => {

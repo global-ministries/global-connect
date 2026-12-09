@@ -4,14 +4,14 @@
  * A printable poster with a QR code to the public pre-registration page
  * (/ninos/registro?campus=…), for the church entrance. Same gate as
  * check-in: ninos_puede_operar_algun_area() (anfitriones and configurers);
- * everyone else gets a 404. The QR is rendered on the server as SVG.
+ * everyone else goes back to Inicio (exigirAcceso, ninos.operar). The QR is rendered on the server as SVG.
  */
 import { headers } from 'next/headers'
-import { notFound } from 'next/navigation'
 
 import { BotonImprimir } from '@/components/ninos/boton-imprimir'
 import { ContenedorDashboard } from '@/components/ui/sistema-diseno'
 import { qrSvg, urlBaseCartel, urlRegistro } from '@/lib/platform/ninos/cartel'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 // Print only the poster: the app sidebar, header and bottom nav live in the
@@ -25,9 +25,8 @@ const ESTILO_IMPRESION = `@media print {
 export const metadata = { title: 'Cartel de registro — Niños' }
 
 export default async function NinosCartelPage() {
+  await exigirAcceso('/ninos/cartel')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_operar_algun_area')
-  if (!puede) notFound()
 
   const { data: salones } = await supabase.from('ninos_salones').select('campus_id').eq('activo', true).order('orden').limit(1)
   const h = await headers()

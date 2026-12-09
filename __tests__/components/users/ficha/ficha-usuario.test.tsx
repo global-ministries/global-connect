@@ -54,6 +54,7 @@ function renderizar(parcial: Partial<FichaUsuarioProps> = {}) {
     persona,
     resumen: { cuenta: 'si', campus: 'Barquisimeto', esDeMiGrupo: false, grupoActual: 'Mujeres de Fe' },
     puedeEditar: true,
+    puedeVerUsuarios: true,
     visor: { roles: ['admin'], usuarioId: 'u-1' },
     tabInicial: 'datos',
     asistencia: { desde: '2026-08-01', hasta: '2026-10-29', grupos: [] },

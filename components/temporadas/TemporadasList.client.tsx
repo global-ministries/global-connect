@@ -45,9 +45,12 @@ type Temporada = {
 export default function TemporadasListClient({
   temporadas,
   userRoles = [],
+  puedeEditar = false,
 }: {
   temporadas: Temporada[]
   userRoles?: string[]
+  /** Whether the person may open /grupos-vida/temporadas/[id]/edit (the page decides with its route rule). */
+  puedeEditar?: boolean
 }) {
   const router = useRouter()
   const toast = useNotificaciones()
@@ -209,11 +212,13 @@ export default function TemporadasListClient({
                         </BadgeSistema>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <Link href={`/grupos-vida/temporadas/${temporada.id}/edit`}>
-                          <BotonSistema variante="ghost" tamaño="sm">
-                            <Edit className="w-4 h-4" />
-                          </BotonSistema>
-                        </Link>
+                        {puedeEditar && (
+                          <Link href={`/grupos-vida/temporadas/${temporada.id}/edit`}>
+                            <BotonSistema variante="ghost" tamaño="sm">
+                              <Edit className="w-4 h-4" />
+                            </BotonSistema>
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -287,13 +292,15 @@ export default function TemporadasListClient({
                   </div>
                 </div>
 
-                <div className="ml-3">
-                  <Link href={`/grupos-vida/temporadas/${temporada.id}/edit`}>
-                    <BotonSistema variante="ghost" tamaño="sm">
-                      <Edit className="w-4 h-4" />
-                    </BotonSistema>
-                  </Link>
-                </div>
+                {puedeEditar && (
+                  <div className="ml-3">
+                    <Link href={`/grupos-vida/temporadas/${temporada.id}/edit`}>
+                      <BotonSistema variante="ghost" tamaño="sm">
+                        <Edit className="w-4 h-4" />
+                      </BotonSistema>
+                    </Link>
+                  </div>
+                )}
               </div>
             </TarjetaSistema>
           ))

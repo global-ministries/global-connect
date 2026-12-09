@@ -27,7 +27,7 @@
  * weeks ending today by default), `?tab&metrica&orden&q` (list) and
  * `?grupo` / `?persona` (the drawer that opens on load).
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { ReportesClient, type ContenidoReportes } from '@/components/estudiantes/reportes/reportes-client'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
@@ -50,6 +50,7 @@ import {
   type TarjetaAmbitoReporte,
 } from '@/lib/platform/estudiantes/reportes'
 import { leerReporteConexiones, type ReporteConexiones } from '@/lib/platform/estudiantes/conexiones'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Reportes — Estudiantes' }
@@ -66,11 +67,8 @@ export interface EstudiantesReportesPageProps {
 }
 
 export default async function EstudiantesReportesPage({ searchParams }: EstudiantesReportesPageProps = {}) {
+  await exigirAcceso('/estudiantes/reportes')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const [gestionables, misGrupos, parametros] = await Promise.all([
     supabase.rpc('estudiantes_subareas_gestionables'),

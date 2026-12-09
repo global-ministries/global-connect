@@ -26,9 +26,9 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   isDreamTeamEnabled,
   requireDreamTeamSession,
-  hasDreamTeamReadCapability,
   hasDreamTeamOrgManageCapability,
 } from '@/lib/platform/dream-team/route-access'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseDreamTeamRepository } from '@/lib/platform/dream-team/repository-supabase'
 import { construirArbol } from '@/lib/platform/dream-team/arbol'
 import {
@@ -54,14 +54,14 @@ interface EstructuraPageProps {
 
 export default async function DreamTeamEstructuraPage({ searchParams }: EstructuraPageProps) {
   if (!isDreamTeamEnabled()) notFound()
+  // Dream Team readers (the registry rule of its route, dreamTeam.lectura).
+  await exigirAcceso('/admin/dream-team/estructura')
 
   // With the system roles: an admin or a pastor reshapes every equipo even
   // without a Dream Team grant (equiposQueGestiona below, the same rule as
   // dream_team_gestiona_equipo).
   const session = await requireDreamTeamSession({ includeRoles: true })
   if (!session) redirect('/')
-
-  if (!hasDreamTeamReadCapability(session)) notFound()
 
   const supabase = await createSupabaseServerClient()
   const repo = createSupabaseDreamTeamRepository(supabase)

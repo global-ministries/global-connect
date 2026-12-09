@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
 
 /**
@@ -95,7 +96,12 @@ describe('«Talleres» in the sidebar without platform navigation', () => {
   it('places Talleres in the Ministerios list', () => {
     talleresEncendido()
 
-    render(<SidebarModerna />)
+    // A member of a group, so «Grupos de Vida» shows (odd/tasks/guardian-unico.md, S8).
+    render(
+      <GruposVidaAccesoProvider acceso={{ pertenece: true }}>
+        <SidebarModerna />
+      </GruposVidaAccesoProvider>,
+    )
 
     const ministerios = screen.getByRole('link', { name: 'Grupos de Vida' }).closest('ul')!
     expect(within(ministerios).getByRole('link', { name: 'Talleres' })).toBeInTheDocument()

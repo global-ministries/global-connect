@@ -1,36 +1,19 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 import GroupCreateForm from "@/components/forms/GroupCreateForm"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
 
-import { PaginaSistema, TarjetaSistema } from "@/components/ui/sistema-diseno"
+import { PaginaSistema } from "@/components/ui/sistema-diseno"
 
 export default async function CreateGroupPage() {
+  // Admin, pastor, director general y director de etapa (la regla de /grupos-vida/crear en lib/navegacion/registro.ts)
+  const { roles } = await exigirAcceso("/grupos-vida/crear")
   const supabase = await createSupabaseServerClient();
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) {
-    return null
-  }
-  const roles = userData.roles || []
   const esAdminOPastorODG = roles.some(r => ["admin", "pastor", "director-general"].includes(r))
   const esDirectorEtapa = roles.includes("director-etapa")
   const esSoloDirectorGeneral = roles.includes("director-general") && !roles.some(r => ["admin", "pastor"].includes(r))
   const esLider = roles.includes("lider") // excepción temporal
-
-  // Si no es admin/pastor/director-general ni director-etapa, redirigir a listado
-  if (!esAdminOPastorODG && !esDirectorEtapa) {
-    return (
-<PaginaSistema
-          titulo="Crear Grupo"
-          regreso={{ href: '/grupos-vida', texto: 'Volver a Grupos' }}
-        >
-          <TarjetaSistema>
-            <div className="text-sm text-danger-text">No Tienes permisos para crear grupos.</div>
-          </TarjetaSistema>
-        </PaginaSistema>
-)
-  }
 
   // Cargar temporadas activas y segmentos permitidos
   const [temporadasResult, segmentosResult] = await Promise.all([

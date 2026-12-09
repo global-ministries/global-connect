@@ -17,6 +17,7 @@
  */
 import { notFound, redirect } from 'next/navigation'
 
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { cargarListaLider } from '@/lib/platform/estudiantes/lista-servidor'
 import { ListaLiderClient } from '@/components/estudiantes/lista/lista-lider-client'
@@ -35,6 +36,7 @@ export interface ListaGrupoPageProps {
 }
 
 export default async function ListaGrupoPage({ params, searchParams }: ListaGrupoPageProps) {
+  await exigirAcceso('/estudiantes/grupos/[grupoId]')
   const { grupoId } = await params
   if (!UUID_RE.test(grupoId)) notFound()
 

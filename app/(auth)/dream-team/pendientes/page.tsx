@@ -10,16 +10,16 @@
  *
  * Who opens it: the Mi equipo authorities whose scope the RPC reads — a Dream
  * Team reader or an area coordinator (hasDreamTeamPendientesAccess) — and
- * whoever registers people (puedeRegistrarParaNavegacion, as the sidebar); a
- * Grupos de Vida director by role alone gets a 404, as everybody else. What
+ * whoever registers people (puedeRegistrarParaNavegacion, as the sidebar):
+ * dreamTeam.pendientes, through exigirAcceso. What
  * the viewer may do is Mi equipo's role (rolMiEquipo); the actions are the
  * existing routes, which check again.
  */
 import { notFound, redirect } from 'next/navigation'
 
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import {
-  hasDreamTeamPendientesAccess,
   hasDreamTeamWriteCapability,
   isDreamTeamEnabled,
   requireDreamTeamSession,
@@ -42,13 +42,13 @@ interface PendientesPageProps {
 
 export default async function DreamTeamPendientesPage({ searchParams }: PendientesPageProps) {
   if (!isDreamTeamEnabled()) notFound()
+  await exigirAcceso('/dream-team/pendientes')
 
   const session = await requireDreamTeamSession()
   if (!session) redirect('/')
 
   const supabase = await createSupabaseServerClient()
   const puedeRegistrar = await puedeRegistrarParaNavegacion(supabase, true)
-  if (!hasDreamTeamPendientesAccess(session) && !puedeRegistrar) notFound()
 
   const [resumen, filas, solicitudes] = await Promise.all([
     fetchResumenPendientes(supabase),
