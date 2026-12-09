@@ -13,6 +13,7 @@ import {
   filtrarVisibles,
   type CredencialesNavegacion,
   type EntradaNavegacion,
+  type HechosAcceso,
   type SubEntradaNavegacion,
 } from '@/lib/navegacion/registro'
 import { getTalleresFlags } from '@/lib/platform/talleres/flags'
@@ -32,7 +33,8 @@ export type EntradaMenu = Pick<
 >
 
 export interface FuentesNavegacion {
-  credenciales: CredencialesNavegacion
+  /** Roles and capabilities, and the server-fed facts the registry rules read (Grupos de Vida, S8 of odd/tasks/guardian-unico.md). */
+  credenciales: CredencialesNavegacion & Partial<HechosAcceso>
   dreamTeam: DreamTeamMenuItem | null
   ninos: NinosMenuItem | null
   /** The Estudiantes section (components/estudiantes/estudiantes-menu-item.ts); none when left out. */

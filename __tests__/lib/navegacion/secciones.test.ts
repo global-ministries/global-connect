@@ -98,7 +98,8 @@ describe('navigation sections', () => {
   })
 
   it('keeps the registry role rule: a member sees no Administración entry', () => {
-    const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['miembro'], supportCapabilities: [] })
+    // A member of a group: Grupos de Vida shows (guardian-unico S8).
+    const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['miembro'], supportCapabilities: [], gruposVida: { pertenece: true } })
     expect(agruparPorSeccion(visibles).map((grupo) => grupo.seccion)).toEqual(['general', 'ministerios', 'pie', 'cuenta'])
   })
 })

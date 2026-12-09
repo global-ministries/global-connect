@@ -7,6 +7,7 @@ import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
 import { NinosAccesoProvider } from '@/hooks/useNinosAcceso'
 import { UnoAUnoAccesoProvider } from '@/hooks/useUnoAUnoAcceso'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import type { AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
 
@@ -38,6 +39,8 @@ type Perfil = {
   unoAUno?: AccesoUnoAUno
   dreamTeam?: boolean
   platformNavigation?: boolean
+  /** Belongs or belonged to a Grupo de Vida (odd/tasks/guardian-unico.md, S8): a member sees «Grupos de Vida» only then. */
+  gruposVida?: boolean
 }
 
 let current: Perfil = { roles: ['miembro'] }
@@ -65,13 +68,13 @@ jest.mock('next-themes', () => ({ useTheme: () => ({ theme: 'light', setTheme: j
 const baseSession: PlatformSession = { personaId: 'persona-1', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: [] }
 
 const PERFILES: Record<string, Perfil> = {
-  miembro: { roles: ['miembro'] },
+  miembro: { roles: ['miembro'], gruposVida: true },
   lider: { roles: ['lider'] },
   'director-etapa': { roles: ['director-etapa'] },
   'director-general': { roles: ['director-general'] },
   pastor: { roles: ['pastor'] },
   admin: { roles: ['admin'] },
-  'staff-soporte': { roles: ['miembro'], supportCapabilities: ['support.view'] },
+  'staff-soporte': { roles: ['miembro'], supportCapabilities: ['support.view'], gruposVida: true },
   'director-general-soporte': { roles: ['director-general'], supportCapabilities: ['support.manage'] },
   'admin-dream-team-ninos': {
     roles: ['admin'],
@@ -226,7 +229,8 @@ const unicos = (hrefs: readonly string[]) => [...new Set(hrefs)].sort()
 
 function conProveedores(ui: ReactElement, perfil: Perfil): ReactElement {
   const conUnoAUno = perfil.unoAUno ? <UnoAUnoAccesoProvider acceso={perfil.unoAUno}>{ui}</UnoAUnoAccesoProvider> : ui
-  return perfil.ninos ? <NinosAccesoProvider puedeOperar puedeVerSalon puedeConfigurar>{conUnoAUno}</NinosAccesoProvider> : conUnoAUno
+  const conGrupos = perfil.gruposVida ? <GruposVidaAccesoProvider acceso={{ pertenece: true }}>{conUnoAUno}</GruposVidaAccesoProvider> : conUnoAUno
+  return perfil.ninos ? <NinosAccesoProvider puedeOperar puedeVerSalon puedeConfigurar>{conGrupos}</NinosAccesoProvider> : conGrupos
 }
 
 function hrefsDe(container: HTMLElement): string[] {

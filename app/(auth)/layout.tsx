@@ -11,6 +11,7 @@ import { NinosAccesoProvider } from "@/hooks/useNinosAcceso"
 import { EstudiantesAccesoProvider } from "@/hooks/useEstudiantesAcceso"
 import { DpsAccesoProvider } from "@/hooks/useDpsAcceso"
 import { UnoAUnoAccesoProvider } from "@/hooks/useUnoAUnoAcceso"
+import { GruposVidaAccesoProvider } from "@/hooks/useGruposVidaAcceso"
 import { resolverCredenciales } from "@/lib/navegacion/acceso"
 
 interface PropiedadesLayoutTablero {
@@ -57,7 +58,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
   // independent server reads, resolved together. The credentials — the
   // current-user snapshot (see lib/auth/currentUserSnapshot.ts) and the menu
   // facts the database decides (Niños, Estudiantes, Mis 1 a 1, DPS, who may
-  // register people in Dream Team) — are read once per request and are the
+  // register people in Dream Team, who belongs to a Grupo de Vida) — are read once per request and are the
   // same ones each page's exigirAcceso decides with, so the menu and the
   // pages never disagree and no RPC runs twice. Each fact fails closed.
   const [branding, credenciales] = await Promise.all([
@@ -81,6 +82,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
             <EstudiantesAccesoProvider acceso={estudiantesAcceso}>
             <DpsAccesoProvider acceso={dpsAcceso}>
             <UnoAUnoAccesoProvider acceso={unoAUnoAcceso}>
+            <GruposVidaAccesoProvider acceso={credenciales.gruposVida}>
             <CampusProvider>
               <div className="min-h-screen bg-[var(--surface-primary)]">
                 <HeaderMovil />
@@ -91,6 +93,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
                 <MenuInferiorMovil />
               </div>
             </CampusProvider>
+            </GruposVidaAccesoProvider>
             </UnoAUnoAccesoProvider>
             </DpsAccesoProvider>
             </EstudiantesAccesoProvider>
