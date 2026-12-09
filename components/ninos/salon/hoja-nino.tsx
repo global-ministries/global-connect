@@ -14,15 +14,22 @@
  * Custody (T2e, S9.2): an active restriction opens the sheet with «No
  * entregar a {persona} — {respaldo}» and its protocol.
  * Not here (other tasks): «Avisar al representante» (T4).
+ * Aquí, «Llamar al padre» (odd/tasks/mis-hijos-unificado.md T5, S6): for
+ * whoever sees the salón, a motivo and an optional note; an open call shows
+ * its state and «Cerrar llamado». Only for a child inside today
+ * (ninos_llamados_salon); the parent sees it in the app (no push yet).
  */
 import { useState } from 'react'
-import { ArrowLeftRight, ChevronDown, ChevronRight, LogOut } from 'lucide-react'
+import { ArrowLeftRight, BellRing, ChevronDown, ChevronRight, LogOut } from 'lucide-react'
 
+import { PastillaFiltro } from '@/components/ui/PastillasFiltro'
 import { DetalleResponsivo } from '@/components/ui/detalle-responsivo'
-import { BotonSistema } from '@/components/ui/sistema-diseno'
+import { BotonSistema, TextareaSistema } from '@/components/ui/sistema-diseno'
+import { cancelarLlamado, llamarPadre } from '@/lib/actions/ninos-llamados.actions'
 import type { Servicio } from '@/lib/platform/ninos/checkin'
 import type { RestriccionCustodia } from '@/lib/platform/ninos/custodia'
 import { horaEnCaracas } from '@/lib/platform/ninos/fecha'
+import { MOTIVOS_LLAMADO, NOTA_LLAMADO_MAX, textoMotivo, type LlamadoSalon, type MotivoLlamado } from '@/lib/platform/ninos/llamados'
 import { alertasDeLista, edadOGrado, type FilaLista } from '@/lib/platform/ninos/salon'
 import {
   destinosDelNino,
@@ -60,6 +67,8 @@ type Props = {
   readonly onRetirar: (fila: FilaLista) => void
   /** Active custody restrictions of the selected child (T2e). */
   readonly custodia?: readonly RestriccionCustodia[]
+  /** The selected child's check-in of today and its open call; none → no «Llamar al padre» (T5). */
+  readonly llamado?: LlamadoSalon
 }
 
 const nombreDe = (f: { nombre: string; apellido: string }) => `${f.nombre} ${f.apellido}`.trim()
@@ -109,7 +118,101 @@ function Accion({
   )
 }
 
-export function HojaNino({ seleccion, onCerrar, servicio, salonId, estado, puedeRetirar, onHecho, onRetirar, custodia = [] }: Props) {
+/** «Llamar al padre» of a child inside: the open call with «Cerrar llamado», or the motivo, the note and «Llamar». */
+function SeccionLlamado({
+  nombre,
+  llamado: { checkinId, llamado },
+  enviando,
+  onEnviando,
+  onHecho,
+}: {
+  nombre: string
+  llamado: LlamadoSalon
+  enviando: boolean
+  onEnviando: (v: boolean) => void
+  onHecho: (mensaje: string) => void
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const [motivo, setMotivo] = useState<MotivoLlamado | null>(null)
+  const [nota, setNota] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  async function llamar() {
+    if (!motivo) return
+    onEnviando(true)
+    setError(null)
+    const r = await llamarPadre({ checkinId, motivo, nota })
+    onEnviando(false)
+    if (!r.ok) {
+      setError(r.message)
+      return
+    }
+    onHecho(`Llamaste al padre de ${nombre}: lo verá en la app.`)
+  }
+
+  async function cerrarLlamado(id: string) {
+    onEnviando(true)
+    setError(null)
+    const r = await cancelarLlamado(id)
+    onEnviando(false)
+    if (!r.ok) {
+      setError(r.message)
+      return
+    }
+    onHecho(`Cerraste el llamado de ${nombre}.`)
+  }
+
+  const aviso = error && (
+    <p role="alert" className="text-sm font-medium text-danger-text">
+      {error}
+    </p>
+  )
+
+  if (llamado) {
+    return (
+      <section aria-label="Llamado al padre" className="grid gap-2 rounded-md border border-border p-3">
+        <p className="text-[15px] font-semibold text-foreground">
+          {llamado.atendidoAt
+            ? `Viene en camino · avisó a las ${horaEnCaracas(llamado.atendidoAt)}`
+            : `Esperando respuesta · llamaste a las ${horaEnCaracas(llamado.llamadoAt)}`}
+        </p>
+        <p className="break-words text-[13px] text-muted-foreground">{[textoMotivo(llamado.motivo), llamado.nota].filter(Boolean).join(' · ')}</p>
+        <BotonSistema type="button" variante="outline" className="w-full sm:w-auto" cargando={enviando} disabled={enviando} onClick={() => void cerrarLlamado(llamado.id)}>
+          Cerrar llamado
+        </BotonSistema>
+        {aviso}
+      </section>
+    )
+  }
+
+  return (
+    <section aria-label="Llamar al padre" className="grid gap-2">
+      <Accion
+        icono={BellRing}
+        titulo="Llamar al padre"
+        detalle="Lo ve en la app, con el motivo"
+        expandida={abierto}
+        onClick={() => setAbierto((v) => !v)}
+      />
+      {abierto && (
+        <div className="grid gap-3 pl-2">
+          <div role="group" aria-label="Motivo" className="flex flex-wrap gap-2">
+            {MOTIVOS_LLAMADO.map((m) => (
+              <PastillaFiltro key={m.valor} etiqueta={m.etiqueta} activa={motivo === m.valor} onClick={() => setMotivo(m.valor)} />
+            ))}
+          </div>
+          <TextareaSistema label="Nota (opcional)" filas={2} maxLength={NOTA_LLAMADO_MAX} value={nota} onChange={(e) => setNota(e.target.value)} />
+          <BotonSistema type="button" tamaño="lg" className="w-full" cargando={enviando} disabled={!motivo || enviando} onClick={() => void llamar()}>
+            Llamar
+          </BotonSistema>
+          {aviso}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function HojaNino({ seleccion, onCerrar, servicio, salonId, estado, puedeRetirar, onHecho, onRetirar, custodia = [], llamado }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [abreMover, setAbreMover] = useState(false)
@@ -223,6 +326,16 @@ export function HojaNino({ seleccion, onCerrar, servicio, salonId, estado, puede
                     </>
                   )}
                 </section>
+              )}
+              {llamado && (
+                <SeccionLlamado
+                  key={seleccion.fila.nino_id}
+                  nombre={nombreDe(seleccion.fila)}
+                  llamado={llamado}
+                  enviando={enviando}
+                  onEnviando={setEnviando}
+                  onHecho={onHecho}
+                />
               )}
             </>
           )}

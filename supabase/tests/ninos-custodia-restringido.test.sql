@@ -14,7 +14,7 @@
 --      ninos_custodia_de, ninos_buscar_codigo, ninos_retiros_recientes,
 --      ninos_buscar_familias and ninos_prechecks_pendientes; ninos_custodia_lista
 --      refuses them for that child only. For the restricted linked parent (a)
---      ninos_mis_prechecks leaves the child out; ninos_mis_hijos is unchanged.
+--      ninos_mis_prechecks and ninos_mis_hijos (20261208250000) leave the child out.
 --      The unrelated coordinator, anfitrión, líder and admin read exactly as
 --      before (an INACTIVE restriction naming the anfitrión hides nothing), and
 --      the restricted people still read their other children.
@@ -515,8 +515,8 @@ SELECT pg_temp.assert_eq('b: the restricted coordinator does not find K1 by code
 -- The parent side.
 SELECT pg_temp.as_persona(5);
 SELECT pg_temp.assert_eq('b: the restricted parent gets no pre-check state of K1', 'SELECT pg_temp.mis()', '-');
-SELECT pg_temp.assert_eq('b: … and Mis hijos is unchanged (the ficha is decided apart)',
-  $q$SELECT pg_temp.nombres(public.ninos_mis_hijos())$q$, 'K1,K3');
+SELECT pg_temp.assert_eq('b: … and Mis hijos leaves K1 out',
+  $q$SELECT pg_temp.nombres(public.ninos_mis_hijos())$q$, 'K3');
 SELECT pg_temp.as_persona(9);
 SELECT pg_temp.assert_eq('b: the parent of K2 gets K2''s pre-check state', 'SELECT pg_temp.mis()', 'K2:T2:pendiente');
 

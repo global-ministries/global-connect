@@ -8,6 +8,8 @@ type Respuesta = { data: unknown; error: { code?: string; message?: string } | n
 let respuestas: Record<string, Respuesta>
 const rpc = jest.fn((fn: string) => Promise.resolve(respuestas[fn] ?? { data: null, error: { code: '500', message: 'sin mock' } }))
 jest.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }))
+// The teen form calls server actions (next/cache); it has its own tests (registrar-adolescente-form.test.tsx).
+jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({ RegistrarAdolescenteForm: () => null }))
 jest.mock('@/lib/platform/ninos/fecha', () => ({
   ...jest.requireActual('@/lib/platform/ninos/fecha'),
   hoyEnCaracas: () => '2026-10-12',

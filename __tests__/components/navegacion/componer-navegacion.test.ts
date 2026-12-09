@@ -210,6 +210,7 @@ describe('the Estudiantes section (C4b)', () => {
       ['Mis grupos', '/estudiantes'],
       ['En vivo', '/estudiantes/vivo'],
       ['Grupos', '/estudiantes/grupos'],
+      ['Solicitudes de padres', '/estudiantes/solicitudes-padres'],
       ['Reportes', '/estudiantes/reportes'],
     ])
   })

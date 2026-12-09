@@ -3,7 +3,8 @@
  * S1, S3, S6–S8, S11–S16; design/home-por-rol/00). Pure: the facts are loaded
  * by cargarHechosInicio and the screen renders whatever this returns.
  *
- * Order: Pasar asistencia → Para responder → Mis servicios → Mis hijos → A tu cargo → Notas de
+ * Order: Pasar asistencia → Para responder → Mis servicios → Mis hijos (or the
+ * children question, odd/tasks/mis-hijos-unificado.md S1) → A tu cargo → Notas de
  * líderes → Grupo donde soy miembro → Próximos cumpleaños → Visión general →
  * Próximos pasos → Explorar. The notes go right after «A tu cargo»: they are
  * what the leaders under the person wrote. The birthdays go after the groups
@@ -43,13 +44,14 @@ export type PasoInicio = {
   destacado?: true
 }
 
-export type TileExplorar = 'talleres' | 'mis-hijos'
+export type TileExplorar = 'talleres'
 
 export type SeccionInicio =
   | { id: 'pasar-asistencia'; grupos: GrupoAsistencia[] }
   | { id: 'para-responder'; items: PendienteInicio[] }
   | { id: 'mis-servicios'; porConfirmar: number }
   | { id: 'mis-hijos'; cantidad: number }
+  | { id: 'pregunta-hijos' }
   | { id: 'a-cargo'; cargos: CargoInicio[] }
   | { id: 'notas-lideres' }
   | { id: 'grupo-miembro'; grupoId: string; nombre: string | null; soloLectura: boolean }
@@ -103,13 +105,11 @@ function pasos(h: HechosInicio, sirve: boolean, tieneCargo: boolean): PasoInicio
   return lista
 }
 
-// Only what the person can add (S15): Talleres for everyone, so the home is never empty (S16),
-// and registering children for an adult who has none yet (who has them sees «Mis hijos»).
+// Only what the person can add (S15): Talleres for everyone, so the home is never empty (S16).
+// Registering children is the children question's (mis-hijos-unificado S1), not a tile here.
 // Próximo Paso has its own card, Dream Team and Grupos de Vida have no page to join from.
-function explorar(h: HechosInicio): TileExplorar[] {
-  const tiles: TileExplorar[] = ['talleres']
-  if (h.esMayorDeEdad && h.hijos === 0) tiles.push('mis-hijos')
-  return tiles
+function explorar(): TileExplorar[] {
+  return ['talleres']
 }
 
 export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
@@ -132,6 +132,8 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
 
   if (sirve) secciones.push({ id: 'mis-servicios', porConfirmar: h.serviciosPorConfirmar })
   if (h.hijos > 0) secciones.push({ id: 'mis-hijos', cantidad: h.hijos })
+  // mis-hijos-unificado S1: an adult with no linked children asked once; it stays until answered.
+  else if (h.esMayorDeEdad && h.respuestaHijos === null) secciones.push({ id: 'pregunta-hijos' })
 
   const aCargo = cargos(h)
   if (aCargo.length > 0) secciones.push({ id: 'a-cargo', cargos: aCargo })
@@ -156,7 +158,7 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   const lista = pasos(h, sirve, aCargo.length > 0)
   if (lista.some((p) => !p.hecho)) secciones.push({ id: 'proximos-pasos', pasos: lista })
 
-  const tiles = explorar(h)
+  const tiles = explorar()
   if (tiles.length > 0) secciones.push({ id: 'explorar', tiles })
   return secciones
 }

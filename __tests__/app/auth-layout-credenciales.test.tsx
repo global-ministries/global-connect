@@ -34,6 +34,7 @@ jest.mock('@/hooks/useEstudiantesAcceso', () => ({ EstudiantesAccesoProvider: pr
 jest.mock('@/hooks/useDpsAcceso', () => ({ DpsAccesoProvider: proveedor('dps') }))
 jest.mock('@/hooks/useUnoAUnoAcceso', () => ({ UnoAUnoAccesoProvider: proveedor('unoAUno') }))
 jest.mock('@/hooks/useGruposVidaAcceso', () => ({ GruposVidaAccesoProvider: proveedor('gruposVida') }))
+jest.mock('@/hooks/useMisHijosAcceso', () => ({ MisHijosAccesoProvider: proveedor('misHijos') }))
 jest.mock('@/hooks/useCampus', () => ({ CampusProvider: proveedor('campus') }))
 jest.mock('@/components/ui/header-movil', () => ({ HeaderMovil: () => null }))
 jest.mock('@/components/ui/menu-inferior-movil', () => ({ MenuInferiorMovil: () => null }))
@@ -55,6 +56,7 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
     dps: { ver: true, planificar: false },
     dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true },
     gruposVida: { pertenece: true },
+    misHijos: true,
   })
 
   render((await LayoutTablero({ children: <p>contenido</p> })) as ReactElement)
@@ -68,6 +70,7 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
   expect(recibidos.dps).toEqual({ acceso: { ver: true, planificar: false } })
   expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true, tieneServicio: true })
   expect(recibidos.gruposVida).toEqual({ acceso: { pertenece: true } })
+  expect(recibidos.misHijos).toEqual({ tieneHijos: true })
 })
 
 it('an unresolved session leaves the client to load it (initial undefined)', async () => {
@@ -82,6 +85,7 @@ it('an unresolved session leaves the client to load it (initial undefined)', asy
     dps: { ver: false, planificar: false },
     dreamTeam: { habilitado: false, puedeRegistrar: false, tieneServicio: false },
     gruposVida: { pertenece: false },
+    misHijos: false,
   })
 
   render((await LayoutTablero({ children: <p>contenido</p> })) as ReactElement)

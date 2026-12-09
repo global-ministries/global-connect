@@ -1,6 +1,7 @@
 /**
  * «Explorar» (odd/tasks/home-por-rol.md S15): Talleres with the real number of
- * open enrollments, and «Inscribir a mis hijos» for an adult without children.
+ * open enrollments. «Inscribir a mis hijos» gave way to the children question
+ * (odd/tasks/mis-hijos-unificado.md S1, __tests__/components/inicio/pregunta-hijos.test.tsx).
  */
 import React from 'react'
 import { render, screen, within } from '@testing-library/react'
@@ -23,19 +24,6 @@ describe('SeccionExplorar · Talleres', () => {
     const talleres = within(explorar()).getByRole('link', { name: /Talleres/ })
     expect(talleres).toHaveAttribute('href', '/talleres/explorar')
     expect(talleres).toHaveTextContent(`Talleres${detalle}`)
-  })
-})
-
-describe('SeccionExplorar · Inscribir a mis hijos', () => {
-  it('lleva a la sección Mis hijos del perfil', () => {
-    render(<SeccionExplorar tiles={['talleres', 'mis-hijos']} ancha={false} talleresAbiertos={2} />)
-
-    const enlaces = within(explorar()).getAllByRole('link')
-    expect(enlaces.map((e) => e.textContent)).toEqual([
-      'Talleres2 con inscripción abierta',
-      'Inscribir a mis hijosRegístralos para el check-in del domingo',
-    ])
-    expect(enlaces[1]).toHaveAttribute('href', '/perfil#mis-hijos')
   })
 })
 

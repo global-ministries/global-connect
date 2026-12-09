@@ -3,7 +3,6 @@
  * Every link goes to a page that already exists; the home adds no new queue.
  */
 import {
-  Baby,
   CalendarCheck,
   ClipboardList,
   GraduationCap,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react'
 
 import type { TonoEstado } from '@/components/ui/punto-estado'
-import { DESTINO_MIS_HIJOS } from '@/lib/auth/destino-mis-hijos'
 import type { PasoInicio, TileExplorar, TipoPendiente } from '@/lib/inicio/decidir-secciones'
 
 export const RUTA_TALLERES = '/talleres/explorar'
@@ -77,7 +75,6 @@ export type TextoTile = { titulo: string; detalle: string; href: string; icono: 
 /** The Talleres detail is the live count when known (SeccionExplorar); this one is its fallback. */
 export const TILES: Record<TileExplorar, TextoTile> = {
   talleres: { titulo: 'Talleres', detalle: 'Ver talleres', href: RUTA_TALLERES, icono: GraduationCap },
-  'mis-hijos': { titulo: 'Inscribir a mis hijos', detalle: 'Regístralos para el check-in del domingo', href: DESTINO_MIS_HIJOS, icono: Baby },
 }
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']

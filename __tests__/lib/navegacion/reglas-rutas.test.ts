@@ -27,6 +27,7 @@ const sinHechos: CredencialesAcceso = {
   dps: { ver: false, planificar: false },
   dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: false },
   gruposVida: { pertenece: false },
+  misHijos: false,
 }
 
 const con = (cambios: Partial<CredencialesAcceso>): CredencialesAcceso => ({ ...sinHechos, ...cambios })
@@ -125,12 +126,25 @@ describe('permiteRegla', () => {
     expect(permite('/estudiantes/reportes', estudiantes({ vivo: true }))).toBe(true)
     expect(permite('/estudiantes/voluntarios', estudiantes({ voluntarios: true }))).toBe(true)
     expect(permite('/estudiantes/voluntarios', estudiantes({ gestiona: true }))).toBe(false)
+    // The director's inbox of parents' requests (odd/tasks/mis-hijos-unificado.md T2b, S3): Estudiantes management only.
+    expect(reglaDeRuta('/estudiantes/solicitudes-padres')?.id).toBe('estudiantes-grupos')
+    expect(permite('/estudiantes/solicitudes-padres', estudiantes({ gestiona: true }))).toBe(true)
+    expect(permite('/estudiantes/solicitudes-padres', estudiantes({ grupos: 1, lidera: true, vivo: true, reportes: true, voluntarios: true }))).toBe(false)
 
     expect(permite('/dps/plan', con({ dps: { ver: true, planificar: false } }))).toBe(true)
     expect(permite('/dps/configuracion', con({ dps: { ver: true, planificar: false } }))).toBe(false)
     expect(permite('/dps/asistencia', con({ dps: { ver: true, planificar: false } }))).toBe(false)
     expect(permite('/dps/asistencia', con({ dps: { ver: true, planificar: false }, platformSession: sesion(['dream_team.coordinate']) }))).toBe(true)
 
+  })
+
+  // odd/tasks/mis-hijos-unificado.md S2, S3: the Mis hijos tab lives in /perfil, open with or without children;
+  // the parents' requests inbox is Estudiantes management, never a group leader's.
+  it('Mis hijos: /perfil stays open; the inbox is estudiantes-grupos and refuses a leader', () => {
+    expect(permite('/perfil', con({ misHijos: false }))).toBe(true)
+    expect(permite('/perfil', con({ misHijos: true }))).toBe(true)
+    expect(reglaDeRuta('/estudiantes/solicitudes-padres')?.id).toBe('estudiantes-grupos')
+    expect(permite('/estudiantes/solicitudes-padres', con({ estudiantes: { ...sinHechos.estudiantes, grupos: 1 } }))).toBe(false)
   })
 
   it('Mis 1 a 1, Reportes and Pendientes de talleres are open to any session: their RPC and RLS decide what shows (guardian-unico L5)', () => {

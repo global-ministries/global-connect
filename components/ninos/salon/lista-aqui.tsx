@@ -7,12 +7,17 @@
  * diaper, food, photos, habits) in words, since the volunteer must read them
  * without opening anything. With the salón data the name is a button that
  * covers the row and opens the child sheet; the custody chip stays above it.
+ * The caller's own child carries «Tu hijo está en este salón»
+ * (odd/tasks/mis-hijos-unificado.md T4, S7), and a child whose parent was
+ * called carries «Llamado: <motivo>» or, once answered, «Viene en camino» (T5, S6).
  */
 import { ChevronRight } from 'lucide-react'
 
 import { AvatarIniciales } from '@/components/grupos-vida/planner/avatar-iniciales'
+import { BadgeSistema } from '@/components/ui/sistema-diseno'
 import type { RestriccionCustodia } from '@/lib/platform/ninos/custodia'
 import { horaEnCaracas } from '@/lib/platform/ninos/fecha'
+import { textoMotivo, type LlamadosSalon } from '@/lib/platform/ninos/llamados'
 import { alertasDeLista, edadOGrado, type FilaLista } from '@/lib/platform/ninos/salon'
 import { cn } from '@/lib/utils'
 
@@ -26,11 +31,15 @@ type Props = {
   readonly custodia: Readonly<Record<string, readonly RestriccionCustodia[]>>
   /** Opens the child sheet; null without the salón data (no sheet). */
   readonly onAbrir: ((fila: FilaLista) => void) | null
+  /** The caller's own children here (ninos_mis_hijos_en_salon). */
+  readonly misHijos?: ReadonlySet<string>
+  /** Today's open calls to the parents, by child (ninos_llamados_salon). */
+  readonly llamados?: LlamadosSalon
 }
 
 const Mono = ({ children }: { readonly children: string }) => <span className="font-mono tabular-nums tracking-[-0.02em]">{children}</span>
 
-export function ListaAqui({ filas, fecha, custodia, onAbrir }: Props) {
+export function ListaAqui({ filas, fecha, custodia, onAbrir, misHijos, llamados }: Props) {
   return (
     <ul aria-label="Niños presentes" className="divide-y divide-border/60 overflow-hidden rounded-md border border-border bg-card">
       {filas.map((f) => {
@@ -38,6 +47,8 @@ export function ListaAqui({ filas, fecha, custodia, onAbrir }: Props) {
         const alertas = alertasDeLista(f)
         const restricciones = custodia[f.nino_id] ?? []
         const edad = edadOGrado(f, fecha)
+        const esMio = misHijos?.has(f.nino_id) ?? false
+        const llamado = llamados?.[f.nino_id]?.llamado ?? null
         return (
           <li
             key={f.nino_id}
@@ -66,8 +77,23 @@ export function ListaAqui({ filas, fecha, custodia, onAbrir }: Props) {
               <p className="text-[13px] text-muted-foreground">
                 {edad && <>{edad} · </>}código <Mono>{f.codigo}</Mono> · desde <Mono>{horaEnCaracas(f.entrada_at)}</Mono>
               </p>
-              {(alertas.length > 0 || f.habitos || restricciones.length > 0) && (
+              {(esMio || llamado || alertas.length > 0 || f.habitos || restricciones.length > 0) && (
                 <div className="relative z-10 mt-1.5 flex flex-wrap gap-1.5">
+                  {llamado &&
+                    (llamado.atendidoAt ? (
+                      <BadgeSistema variante="success" tamaño="sm">
+                        Viene en camino
+                      </BadgeSistema>
+                    ) : (
+                      <BadgeSistema variante="warning" tamaño="sm">
+                        Llamado: {textoMotivo(llamado.motivo)}
+                      </BadgeSistema>
+                    ))}
+                  {esMio && (
+                    <BadgeSistema variante="info" tamaño="sm">
+                      Tu hijo está en este salón
+                    </BadgeSistema>
+                  )}
                   <ChipCustodia restricciones={restricciones} />
                   {alertas.map((a) => (
                     <AlertaBadge key={a.texto} alerta={a} />

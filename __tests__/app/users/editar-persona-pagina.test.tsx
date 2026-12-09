@@ -41,8 +41,20 @@ jest.mock('@/components/users/editar/formulario-editar-persona', () => ({
   ),
 }))
 jest.mock('@/components/ui/desktop-header', () => ({ DesktopHeader: ({ breadcrumbs }: { breadcrumbs?: React.ReactNode }) => <header>{breadcrumbs}</header> }))
-jest.mock('@/components/perfil/mis-hijos', () => ({ MisHijos: () => <section aria-label="Mis hijos" /> }))
-jest.mock('@/components/users/familia/mi-familia', () => ({ MiFamilia: () => <section aria-label="Mi familia" /> }))
+const misHijos = jest.fn()
+jest.mock('@/components/perfil/mis-hijos', () => ({
+  MisHijos: (props: Record<string, unknown>) => {
+    misHijos(props)
+    return <section aria-label="Mis hijos" />
+  },
+}))
+const miFamilia = jest.fn()
+jest.mock('@/components/users/familia/mi-familia', () => ({
+  MiFamilia: (props: Record<string, unknown>) => {
+    miFamilia(props)
+    return <section aria-label="Mi familia" />
+  },
+}))
 
 import EditUserPage from '@/app/(auth)/users/[id]/edit/page'
 import PerfilPage from '@/app/(auth)/perfil/page'
@@ -111,6 +123,94 @@ describe('/perfil "Mis datos" (decision 11)', () => {
     expect(screen.getByRole('form', { name: 'Formulario' })).toHaveTextContent('u-1 perfil')
     expect(await screen.findByText('Mi perfil')).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()
+  })
+})
+
+// odd/tasks/mis-hijos-unificado.md T2, S2: the «Mis hijos» tab only with linked children (Niños or
+// Estudiantes) or after answering «Sí» (to register them); Mi familia offers «Registrar un hijo».
+describe('/perfil «Mis hijos» tab (mis-hijos-unificado S2)', () => {
+  const respuestas = (r: Record<string, unknown>) =>
+    rpc.mockImplementation(async (nombre: string) => (nombre in r ? r[nombre] : { data: [], error: null }))
+  const hijo = (en_ninos: boolean, en_estudiantes: boolean) => ({ id: 'h-1', nombre: 'Sofía', apellido: 'Pérez', en_ninos, en_estudiantes })
+
+  // L13: after «No», Mi familia asks «¿Quieres registrar a un hijo?» before answering «Sí» ('confirmar').
+  it.each([
+    ['sin responder', { respuesta: null, hijos: [] }, 'responder'],
+    ['respondió «No»', { respuesta: 'no', hijos: [] }, 'confirmar'],
+    ['con un hijo que no asiste a Niños ni Estudiantes', { respuesta: null, hijos: [hijo(false, false)] }, 'responder'],
+  ])('a un adulto %s no le muestra la pestaña; Mi familia abre el registro respondiendo «Sí»', async (_caso, resumen, registrarHijo) => {
+    respuestas({ mis_hijos_resumen: { data: resumen, error: null } })
+    render(await PerfilPage())
+    expect(screen.getByRole('tab', { name: 'Mi familia' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Mis hijos' })).not.toBeInTheDocument()
+    expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo }))
+  })
+
+  it.each([
+    ['respondió «Sí»', { respuesta: 'si', hijos: [] }],
+    ['tiene un hijo en Estudiantes', { respuesta: null, hijos: [hijo(false, true)] }],
+    ['tiene un hijo en Niños', { respuesta: 'no', hijos: [hijo(true, false)] }],
+  ])('a un adulto que %s le muestra la pestaña; Mi familia la abre', async (_caso, resumen) => {
+    respuestas({ mis_hijos_resumen: { data: resumen, error: null } })
+    render(await PerfilPage())
     expect(screen.getByRole('tab', { name: 'Mis hijos' })).toBeInTheDocument()
+    expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo: 'pestana' }))
+  })
+
+  it('si el resumen falla, los hijos de Niños ya registrados mantienen la pestaña', async () => {
+    respuestas({
+      mis_hijos_resumen: { data: null, error: { code: '42883', message: 'no existe' } },
+      ninos_mis_hijos: { data: [{ id: 'n-1', nombre: 'Sofía', apellido: 'Pérez' }], error: null },
+    })
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(await PerfilPage())
+    expect(screen.getByRole('tab', { name: 'Mis hijos' })).toBeInTheDocument()
+    consola.mockRestore()
+  })
+
+  // T4 (S4, S5): the active visit and «Su grupo» of each teen reach the tab.
+  it('pasa la visita activa y el grupo de cada adolescente a la pestaña', async () => {
+    respuestas({
+      mis_hijos_resumen: { data: { respuesta: null, hijos: [hijo(false, true), { ...hijo(true, false), id: 'k-1', nombre: 'Luis' }] }, error: null },
+      mis_hijos_visita_activa: {
+        data: [{ nino_id: 'k-1', nombre: 'Luis', salon: 'Preescolar II', entrada_at: '2026-12-06T13:05:00Z', estado: 'en_salon', codigo: '7301' }],
+        error: null,
+      },
+      mis_hijos_estudiante: { data: { grupos: [] }, error: null },
+    })
+    render(await PerfilPage())
+    expect(rpc).toHaveBeenCalledWith('mis_hijos_estudiante', { p_hijo: 'h-1' })
+    expect(rpc).not.toHaveBeenCalledWith('mis_hijos_estudiante', { p_hijo: 'k-1' })
+    expect(misHijos).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        visitas: [expect.objectContaining({ ninoId: 'k-1', codigo: '7301' })],
+        estudiantes: [{ hijo: { id: 'h-1', nombre: 'Sofía', apellido: 'Pérez' }, grupos: [] }],
+      }),
+    )
+  })
+
+  // T5 (S6): the open calls of the salón reach the tab.
+  it('pasa los llamados del salón a la pestaña', async () => {
+    respuestas({
+      mis_hijos_resumen: { data: { respuesta: null, hijos: [{ ...hijo(true, false), id: 'k-1', nombre: 'Luis' }] }, error: null },
+      mis_llamados: {
+        data: [{ llamado_id: 'l-1', nino_id: 'k-1', nombre: 'Luis', salon: 'Preescolar II', motivo: 'panal', nota: null, created_at: '2026-12-09T13:05:00Z', atendido_at: null }],
+        error: null,
+      },
+    })
+    render(await PerfilPage())
+    expect(rpc).toHaveBeenCalledWith('mis_llamados')
+    expect(misHijos).toHaveBeenLastCalledWith(expect.objectContaining({ llamados: [expect.objectContaining({ id: 'l-1', salon: 'Preescolar II' })] }))
+  })
+
+  it('a un menor no le muestra la pestaña ni «Registrar un hijo», y no lee sus hijos', async () => {
+    cargarUsuarioEditable.mockResolvedValue({ usuario: { ...USUARIO, fecha_nacimiento: '2015-01-01' }, error: null })
+    respuestas({ mis_hijos_resumen: { data: { respuesta: 'si', hijos: [hijo(true, false)] }, error: null } })
+    render(await PerfilPage())
+    expect(screen.queryByRole('tab', { name: 'Mis hijos' })).not.toBeInTheDocument()
+    expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo: null }))
+    expect(rpc).not.toHaveBeenCalledWith('mis_hijos_resumen')
+    expect(rpc).not.toHaveBeenCalledWith('mis_hijos_visita_activa')
+    expect(rpc).not.toHaveBeenCalledWith('mis_llamados')
   })
 })

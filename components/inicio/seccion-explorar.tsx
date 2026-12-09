@@ -1,8 +1,9 @@
 /**
  * «Explorar» (design/home-por-rol; odd/tasks/home-por-rol.md S15): only what
  * the person can still add. Talleres for everyone, with how many have open
- * enrollment for them; «Inscribir a mis hijos» for an adult without children
- * registered. Always last; the tiles come from decidirSecciones.
+ * enrollment for them (registering children is the children question,
+ * odd/tasks/mis-hijos-unificado.md S1). Always last; the tiles come from
+ * decidirSecciones.
  */
 import type { ReactElement, ReactNode } from 'react'
 import Link from 'next/link'

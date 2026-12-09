@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  Baby,
   BarChart3,
   Calendar,
   CalendarClock,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react'
 
 import type { NinosAcceso } from '@/hooks/useNinosAcceso'
+import { DESTINO_MIS_HIJOS } from '@/lib/auth/destino-mis-hijos'
 import { canAccess } from '@/lib/navigation/canAccess'
 import { tieneRolDireccionGruposVida, tieneRolLiderazgoGruposVida, type AccesoGruposVida } from '@/lib/navegacion/grupos-vida'
 import type { SeccionNavegacion } from '@/lib/navegacion/secciones'
@@ -82,6 +84,7 @@ export type ClaveAcceso =
   | 'gruposVida.ver'
   | 'gruposVida.lidera'
   | 'gruposVida.misSolicitudes'
+  | 'misHijos'
 
 /** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
 export interface ReglaAcceso {
@@ -133,6 +136,8 @@ export interface HechosAcceso {
   dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean }
   /** Whether the person belongs or belonged to a group (guardian-unico S8) and leads one now (gdv-lider-miembro S1); lib/navegacion/grupos-vida.ts. */
   gruposVida: AccesoGruposVida
+  /** Linked children who attend Niños or Estudiantes (mis_hijos_resumen; odd/tasks/mis-hijos-unificado.md S2). */
+  misHijos: boolean
 }
 
 export type CredencialesAcceso = CredencialesNavegacion & HechosAcceso
@@ -147,6 +152,9 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
   // The person's own Dream Team service (odd/tasks/mi-servicio-dream-team.md, S4): shown only with an
   // active servicio; the page itself stays in RUTAS_ABIERTAS (it shows only the caller's own data).
   { id: 'mi-servicio', label: 'Mi servicio', icon: HandHeart, href: '/mis-servicios', seccion: 'general', acceso: ['dreamTeam.miServicio'] },
+  // Only with linked children in Niños or Estudiantes (odd/tasks/mis-hijos-unificado.md S2); the page is
+  // Mi perfil's «Mis hijos» tab, open to any session, so the entry protects no route of its own.
+  { id: 'mis-hijos', label: 'Mis hijos', icon: Baby, href: DESTINO_MIS_HIJOS, seccion: 'general', acceso: ['misHijos'] },
   {
     id: 'usuarios',
     label: 'Usuarios',
@@ -322,7 +330,9 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
 
   // Estudiantes (lib/platform/estudiantes/acceso.ts).
   { id: 'estudiantes-mi-grupo', rutas: ['/estudiantes', '/estudiantes/grupos/[grupoId]'], acceso: ['estudiantes.miGrupo', 'estudiantes.grupos'] },
-  { id: 'estudiantes-grupos', rutas: ['/estudiantes/grupos', '/estudiantes/promocion'], acceso: ['estudiantes.grupos'] },
+  // Management (level 3 somewhere): Grupos, Promover temporada and the director's inbox of parents' requests
+  // (odd/tasks/mis-hijos-unificado.md S3; the page narrows it to who decides some request).
+  { id: 'estudiantes-grupos', rutas: ['/estudiantes/grupos', '/estudiantes/promocion', '/estudiantes/solicitudes-padres'], acceso: ['estudiantes.grupos'] },
   { id: 'estudiantes-vivo', rutas: ['/estudiantes/vivo'], acceso: ['estudiantes.vivo'] },
   { id: 'estudiantes-reportes', rutas: ['/estudiantes/reportes'], acceso: ['estudiantes.reportes'] },
   { id: 'estudiantes-voluntarios', rutas: ['/estudiantes/voluntarios'], acceso: ['estudiantes.voluntarios'] },
@@ -432,6 +442,7 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   // (admin, pastor and director general have Solicitudes).
   'gruposVida.misSolicitudes': (h) =>
     (h.gruposVida?.lidera === true || (h.roles ?? []).includes('director-etapa')) && !(h.roles ?? []).some((rol) => ROLES_DIRECCION.includes(rol)),
+  misHijos: (h) => h.misHijos === true,
 }
 
 /** Whether the credentials pass the rule: its roles and capabilities (canAccess) and, if any, one of its named facts. */

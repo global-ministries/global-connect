@@ -58,7 +58,15 @@ const TABLAS = {
 const RPCS = {
   es_admin_o_pastor: ok(false),
   contar_solicitudes_pendientes: ok(2),
-  ninos_mis_hijos: ok([{ id: 'n-1', nombre: 'Sofía' }, { id: 'n-2', nombre: 'Mateo' }]),
+  // mis-hijos-unificado T2: the unified summary; only children in Niños or Estudiantes count (L3).
+  mis_hijos_resumen: ok({
+    respuesta: null,
+    hijos: [
+      { id: 'n-1', nombre: 'Sofía', en_ninos: true, en_estudiantes: false },
+      { id: 'n-2', nombre: 'Mateo', en_ninos: false, en_estudiantes: true },
+      { id: 'n-3', nombre: 'Ana', en_ninos: false, en_estudiantes: false },
+    ],
+  }),
   hizo_proximo_paso: ok(true),
 }
 
@@ -101,6 +109,7 @@ describe('cargarHechosInicio', () => {
         { servicioId: 's-2', equipoId: 'eq-host', nivel: null },
       ],
       hijos: 2,
+      respuestaHijos: null,
       perfilCompleto: true,
       hizoProximoPaso: true,
       pendientes: { ...HECHOS_VACIOS.pendientes, solicitudesGrupo: 2, casasPorRevisar: 3, gruposSinCasa: 1 },
@@ -115,7 +124,7 @@ describe('cargarHechosInicio', () => {
     const cliente = preparar({
       tablas: { grupo_miembros: fallo('permission denied') },
       rpcs: {
-        ninos_mis_hijos: () => {
+        mis_hijos_resumen: () => {
           throw new Error('timeout')
         },
         hizo_proximo_paso: fallo('function hizo_proximo_paso does not exist'),
@@ -127,6 +136,7 @@ describe('cargarHechosInicio', () => {
 
     expect(hechos.grupos).toEqual([])
     expect(hechos.hijos).toBe(0)
+    expect(hechos.respuestaHijos).toBeUndefined()
     expect(hechos.hizoProximoPaso).toBeNull()
     expect(hechos.pendientes.casasPorRevisar).toBe(0)
     expect(hechos.etapasDirigidas).toEqual(['sl-1'])
@@ -169,7 +179,16 @@ describe('cargarHechosInicio', () => {
     const cliente = preparar({ usuario: ok({ id: 'u-1', telefono: '0414', fecha_nacimiento: '2015-01-01' }) })
     const hechos = await cargar(cliente)
     expect(hechos.hijos).toBe(0)
-    expect(cliente.rpc).not.toHaveBeenCalledWith('ninos_mis_hijos')
+    expect(hechos.respuestaHijos).toBeUndefined()
+    expect(cliente.rpc).not.toHaveBeenCalledWith('mis_hijos_resumen')
+  })
+
+  it('lee la respuesta guardada; un 42501 deja la respuesta desconocida, sin hijos', async () => {
+    await expect(cargar(preparar({ rpcs: { mis_hijos_resumen: ok({ respuesta: 'no', hijos: [] }) } }))).resolves.toMatchObject({ hijos: 0, respuestaHijos: 'no' })
+    const sinAutoridad = await cargar(preparar({ rpcs: { mis_hijos_resumen: { data: null, error: { code: '42501', message: 'sin_autoridad' } } } }))
+    expect(sinAutoridad.hijos).toBe(0)
+    expect(sinAutoridad.respuestaHijos).toBeUndefined()
+    expect(consoleError).not.toHaveBeenCalled()
   })
 
   it('una fecha de nacimiento desconocida cuenta como adulto, como la tarjeta Mis hijos', async () => {

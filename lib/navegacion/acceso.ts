@@ -6,7 +6,7 @@
  * capabilities, platform session; lib/auth/currentUserSnapshot.ts) and the
  * facts the database decides through RPCs (Niños, Estudiantes, Mis 1 a 1, DPS,
  * who may register people in Dream Team, who has an active Dream Team
- * servicio) and whether the person belongs or
+ * servicio, Mis hijos) and whether the person belongs or
  * belonged to a Grupo de Vida (S8) and leads one (odd/tasks/gdv-lider-miembro.md, S1). The (auth) layout hands them to the
  * menu providers and exigirAcceso decides each page with the registry rule of
  * its route (lib/navegacion/registro.ts), so the two never disagree.
@@ -32,6 +32,7 @@ import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { puedeRegistrarParaNavegacion } from '@/lib/platform/dream-team/ficha-persona'
 import { conVoluntarios, parsearAccesoEstudiantes, SIN_ACCESO_ESTUDIANTES, type AccesoEstudiantes } from '@/lib/platform/estudiantes/acceso'
 import { createSupabaseServerClientOrNull } from '@/lib/supabase/server'
+import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 import { parsearAccesoUnoAUno, SIN_ACCESO_UNO_A_UNO, type AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 
 /** Where a denied page sends the person: Inicio, which shows "No tienes acceso a esa sección" once (S3). */
@@ -95,6 +96,13 @@ async function resolverEstudiantes(supabase: Cliente | null): Promise<AccesoEstu
   }
 }
 
+// Mis hijos (odd/tasks/mis-hijos-unificado.md S2): a linked child in Niños or Estudiantes. A minor (42501) or a
+// failure is no: leerResumenMisHijos never throws.
+async function resolverMisHijos(supabase: Cliente | null): Promise<boolean> {
+  if (!supabase) return false
+  return hijosVinculados(await leerResumenMisHijos(supabase)).length > 0
+}
+
 // Mi servicio (odd/tasks/mi-servicio-dream-team.md, S4): an active Dream Team servicio of their own. Fails closed.
 async function resolverTieneServicio(supabase: Cliente | null, habilitado: boolean): Promise<boolean> {
   if (!supabase || !habilitado) return false
@@ -143,7 +151,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
   // The layout renders for every page, so a client that cannot be built degrades to no facts instead of throwing.
   const supabase = await createSupabaseServerClientOrNull()
   const dreamTeamHabilitado = isDreamTeamEnabled()
-  const [snapshot, ninos, estudiantes, unoAUno, dps, puedeRegistrar, tieneServicio] = await Promise.all([
+  const [snapshot, ninos, estudiantes, unoAUno, dps, puedeRegistrar, tieneServicio, misHijos] = await Promise.all([
     resolveCurrentUserSnapshot(supabase ?? undefined),
     resolverNinos(supabase),
     resolverEstudiantes(supabase),
@@ -152,6 +160,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     // Mi equipo for a volunteer coordinator or an area director who may register people; fails closed.
     puedeRegistrarParaNavegacion(supabase, dreamTeamHabilitado),
     resolverTieneServicio(supabase, dreamTeamHabilitado),
+    resolverMisHijos(supabase),
   ])
   // Needs the person's id from the snapshot, so it follows the reads above.
   const gruposVida = await resolverGruposVida(snapshot)
@@ -166,6 +175,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     dps,
     dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar, tieneServicio },
     gruposVida,
+    misHijos,
   }
 })
 

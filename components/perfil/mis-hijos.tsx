@@ -11,10 +11,16 @@
  * children are theirs. A likely duplicate waits as a pending request until
  * the check-in table confirms it. "Voy en camino" (P2) tells the table the
  * family is on its way while a service of today is in its window.
+ * "Registrar un adolescente" (odd/tasks/mis-hijos-unificado.md T2b, S3) asks
+ * the dirección de Estudiantes to register a teen, in its own panel.
+ * T4: today's active visit with the pickup code (S5) on top, and «Su grupo»
+ * for each teen (S4), both read on the server.
+ * T5 (S6): the salón's open calls with «Voy en camino», first of all.
  */
 import { useState } from 'react'
-import { Clock, Plus, RefreshCw } from 'lucide-react'
+import { Clock, GraduationCap, Plus, RefreshCw } from 'lucide-react'
 
+import { RegistrarAdolescenteForm } from '@/components/estudiantes/registro-padre/registrar-adolescente-form'
 import { EditarNinoForm, type PayloadEdicionNino } from '@/components/ninos/editar-nino-form'
 import { PanelLateralNinos } from '@/components/ninos/panel-lateral'
 import { BotonSistema, TextoSistema, TituloSistema } from '@/components/ui/sistema-diseno'
@@ -25,11 +31,17 @@ import {
   type NombreHijo,
   type ResultadoRegistro,
 } from '@/lib/platform/ninos/mis-hijos-registrar'
+import type { MiLlamado } from '@/lib/platform/ninos/llamados'
+import type { EstudianteHijo } from '@/lib/platform/ninos/mis-hijos-estudiante'
+import type { VisitaActiva } from '@/lib/platform/ninos/mis-hijos-visita'
 import type { MisPrechecks } from '@/lib/platform/ninos/precheck'
 import { createClient } from '@/lib/supabase/client'
 
+import { LlamadosHijos } from './llamados-hijos'
+import { TarjetaEstudianteHijo } from './mis-hijos-estudiante'
 import { RegistrarMisHijosForm } from './mis-hijos-registrar'
 import { TarjetaMiHijo } from './mis-hijos-tarjeta'
+import { VisitaActivaHijos } from './visita-activa'
 import { VoyEnCamino } from './voy-en-camino'
 
 /**
@@ -45,15 +57,29 @@ type Props = {
   pendientes?: NombreHijo[]
   /** Today's services in their window and my notices (ninos_mis_prechecks). */
   prechecks?: MisPrechecks
+  /** My children inside a salón right now, with the pickup code (mis_hijos_visita_activa). */
+  visitas?: VisitaActiva[]
+  /** «Su grupo» of each teen in Estudiantes (mis_hijos_estudiante). */
+  estudiantes?: EstudianteHijo[]
+  /** The salón's open calls about my children (mis_llamados). */
+  llamados?: MiLlamado[]
 }
 
 const SIN_PRECHECKS: MisPrechecks = { servicios: [], avisos: [] }
 
-export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [], prechecks = SIN_PRECHECKS }: Props) {
+export function MisHijos({
+  hijos: iniciales,
+  pendientes: pendientesIniciales = [],
+  prechecks = SIN_PRECHECKS,
+  visitas = [],
+  estudiantes = [],
+  llamados = [],
+}: Props) {
   const [hijos, setHijos] = useState(iniciales)
   const [pendientes, setPendientes] = useState(pendientesIniciales)
   const [editando, setEditando] = useState<MiHijo | null>(null)
   const [registrando, setRegistrando] = useState(false)
+  const [registrandoAdolescente, setRegistrandoAdolescente] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [recargando, setRecargando] = useState(false)
 
@@ -124,6 +150,8 @@ export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [
           Mantén sus datos al día: el equipo de Niños los usa el domingo al recibirlos.
         </TextoSistema>
       </div>
+      {(hijos.length > 0 || llamados.length > 0) && <LlamadosHijos inicial={llamados} />}
+      {(hijos.length > 0 || visitas.length > 0) && <VisitaActivaHijos inicial={visitas} />}
       {hijos.length > 0 && <VoyEnCamino hijos={hijos} prechecks={prechecks} />}
       {aviso && !aviso.desactualizado && aviso.texto && (
         <p role="status" className="rounded-xl border border-green-500/20 bg-green-500/10 p-3 text-sm text-green-700 dark:text-green-400">
@@ -186,18 +214,32 @@ export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [
           </ul>
         </div>
       )}
-      <BotonSistema
-        type="button"
-        variante="outline"
-        icono={Plus}
-        className="w-full sm:w-auto"
-        onClick={() => {
-          setAviso(null)
-          setRegistrando(true)
-        }}
-      >
-        Agregar a mis hijos
-      </BotonSistema>
+      {estudiantes.length > 0 && (
+        <ul aria-label="Estudiantes" className="grid gap-3 sm:grid-cols-2">
+          {estudiantes.map((e) => (
+            <li key={e.hijo.id}>
+              <TarjetaEstudianteHijo estudiante={e} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <BotonSistema
+          type="button"
+          variante="outline"
+          icono={Plus}
+          className="w-full sm:w-auto"
+          onClick={() => {
+            setAviso(null)
+            setRegistrando(true)
+          }}
+        >
+          Agregar a mis hijos
+        </BotonSistema>
+        <BotonSistema type="button" variante="outline" icono={GraduationCap} className="w-full sm:w-auto" onClick={() => setRegistrandoAdolescente(true)}>
+          Registrar un adolescente
+        </BotonSistema>
+      </div>
       <TextoSistema variante="sutil" tamaño="sm">
         ¿Tu hijo ya está registrado con otro representante? El domingo, pide en la mesa de check-in de Niños que lo vinculen a tu cuenta.
       </TextoSistema>
@@ -209,6 +251,17 @@ export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [
         onCerrar={() => setRegistrando(false)}
       >
         {registrando && <RegistrarMisHijosForm onRegistrado={(r) => void registrado(r)} onCancelar={() => setRegistrando(false)} />}
+      </PanelLateralNinos>
+
+      <PanelLateralNinos
+        abierto={registrandoAdolescente}
+        titulo="Registrar un adolescente"
+        descripcion="Para Estudiantes. Lo aprueba la dirección de Estudiantes."
+        onCerrar={() => setRegistrandoAdolescente(false)}
+      >
+        {registrandoAdolescente && (
+          <RegistrarAdolescenteForm onCancelar={() => setRegistrandoAdolescente(false)} onCerrar={() => setRegistrandoAdolescente(false)} />
+        )}
       </PanelLateralNinos>
 
       <PanelLateralNinos

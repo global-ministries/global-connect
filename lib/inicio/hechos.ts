@@ -5,6 +5,8 @@
  * their children. Admin and pastor are the only global roles read.
  */
 
+import type { RespuestaHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
+
 export type RolEnGrupo = 'Líder' | 'Colíder' | 'Miembro'
 
 /** One active row of grupo_miembros. */
@@ -48,7 +50,10 @@ export type HechosInicio = {
   convocadoEnDps: boolean
   /** DPS services waiting for an answer; filled when feat/dps-avisos is merged (S2). */
   serviciosPorConfirmar: number
+  /** Linked children who attend Niños or Estudiantes (mis_hijos_resumen, odd/tasks/mis-hijos-unificado.md L3). */
   hijos: number
+  /** The answer to «¿Tienes hijos?» (S1): null = not answered; undefined = unknown (a minor, or the read failed). */
+  respuestaHijos: RespuestaHijos | null | undefined
   /** Adult by birth date, as the Mis hijos card (esMayorDeEdad); unknown counts as adult. */
   esMayorDeEdad: boolean
   /** Phone and birth date are filled. */
@@ -69,6 +74,7 @@ export const HECHOS_VACIOS: HechosInicio = {
   convocadoEnDps: false,
   serviciosPorConfirmar: 0,
   hijos: 0,
+  respuestaHijos: undefined,
   esMayorDeEdad: true,
   perfilCompleto: true,
   hizoProximoPaso: null,

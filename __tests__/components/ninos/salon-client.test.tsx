@@ -142,3 +142,28 @@ describe('SalonClient · voluntarios de hoy', () => {
     await waitFor(() => expect(screen.getByTestId('encabezado-salon')).toHaveTextContent('1/18 niños · 2 voluntarios'))
   })
 })
+
+// odd/tasks/mis-hijos-unificado.md T4, S7: a volunteer who is also a parent sees «Tu hijo está en este salón»
+// on their own child only (ninos_mis_hijos_en_salon returns nothing about other children).
+describe('SalonClient · Tu hijo está en este salón', () => {
+  it('marks only the caller\'s own child', async () => {
+    rpc.mockImplementation((nombre: string) => {
+      if (nombre === 'ninos_lista_salon') return Promise.resolve({ data: [nino(1), nino(2)], error: null })
+      if (nombre === 'ninos_mis_hijos_en_salon') return Promise.resolve({ data: [{ nino_id: 'n2' }], error: null })
+      return Promise.resolve({ data: null, error: { message: 'sin datos' } })
+    })
+    renderSalon()
+    const fila = await screen.findByTestId('fila-n2')
+    expect(rpc).toHaveBeenCalledWith('ninos_mis_hijos_en_salon', { p_salon: 's1', p_fecha: '2026-11-08' })
+    await waitFor(() => expect(within(fila).getByText('Tu hijo está en este salón')).toBeInTheDocument())
+    expect(within(screen.getByTestId('fila-n1')).queryByText('Tu hijo está en este salón')).not.toBeInTheDocument()
+  })
+
+  it('without the signal the rows are as before', async () => {
+    responder([nino(1)], voluntarios())
+    renderSalon()
+    const fila = await screen.findByTestId('fila-n1')
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('ninos_mis_hijos_en_salon', expect.anything()))
+    expect(within(fila).queryByText('Tu hijo está en este salón')).not.toBeInTheDocument()
+  })
+})

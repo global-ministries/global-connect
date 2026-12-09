@@ -84,6 +84,7 @@ describe('navigation sections', () => {
     expect(seccionDe).toEqual({
       dashboard: 'general',
       'mi-servicio': 'general',
+      'mis-hijos': 'general',
       usuarios: 'administracion',
       'fusionar-personas': 'administracion',
       'configuracion-uno-a-uno': 'administracion',

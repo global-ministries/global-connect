@@ -12,7 +12,7 @@ import type { MisPrechecks } from '@/lib/platform/ninos/precheck'
 jest.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc: jest.fn() }) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: jest.fn() }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: jest.fn() }))
-jest.mock('@/lib/platform/ninos/fecha', () => ({ hoyEnCaracas: () => '2026-10-11' }))
+jest.mock('@/lib/platform/ninos/fecha', () => ({ ...jest.requireActual('@/lib/platform/ninos/fecha'), hoyEnCaracas: () => '2026-10-11' }))
 
 const createServer = jest.requireMock('@/lib/supabase/server').createSupabaseServerClient as jest.Mock
 const createAdmin = jest.requireMock('@/lib/supabase/admin').createSupabaseAdminClient as jest.Mock
@@ -44,6 +44,24 @@ describe('TarjetaMisHijosDashboard', () => {
     expect(screen.queryByRole('button', { name: 'Voy en camino' })).not.toBeInTheDocument()
   })
 
+  it('shows the active visit with the pickup code (mis-hijos-unificado T4, S5)', () => {
+    const visita = { ninoId: 'h1', nombre: 'Luis', salon: 'Preescolar II', entradaAt: '2026-10-11T13:05:00Z', estado: 'en_salon', codigo: '7301' }
+    render(<TarjetaMisHijosDashboard hijos={hijos} prechecks={sinVentana} visitas={[visita]} />)
+    expect(screen.getByRole('region', { name: 'Luis está en Preescolar II' })).toBeInTheDocument()
+    expect(screen.getByTestId('codigo-retiro-h1')).toHaveTextContent('7301')
+  })
+
+  it('puts the salón\'s call first, with «Voy en camino» (mis-hijos-unificado T5, S6)', () => {
+    const llamado = {
+      id: 'l-1', ninoId: 'h1', nombre: 'Luis', salon: 'Preescolar II', motivo: 'panal', nota: null,
+      creadoAt: '2026-10-11T13:05:00Z', atendidoAt: null,
+    }
+    render(<TarjetaMisHijosDashboard hijos={hijos} prechecks={sinVentana} llamados={[llamado]} />)
+    const tarjeta = screen.getByRole('region', { name: 'Te llaman del salón Preescolar II: Cambio de pañal' })
+    expect(tarjeta).toHaveTextContent('Por Luis')
+    expect(screen.getByRole('button', { name: 'Voy en camino' })).toBeInTheDocument()
+  })
+
   it('offers Voy en camino during a precheck window', () => {
     render(<TarjetaMisHijosDashboard hijos={hijos} prechecks={enVentana} />)
     expect(screen.getByRole('button', { name: 'Voy en camino' })).toBeInTheDocument()
@@ -58,10 +76,18 @@ describe('cargarMisHijosDashboard', () => {
     hijosData = filasHijos as unknown,
     hijosError = null as unknown,
     prechecksData = { servicios: [{ turno_id: 't1', nombre: 'Primer servicio', hora: '09:00:00', campus: 'Centro' }], avisos: [] } as unknown,
+    visitasData = [] as unknown,
+    llamadosData = [] as unknown,
   } = {}) {
     const rpc = jest.fn((nombre: string) =>
       Promise.resolve(
-        nombre === 'ninos_mis_hijos' ? { data: hijosData, error: hijosError } : { data: prechecksData, error: null },
+        nombre === 'ninos_mis_hijos'
+          ? { data: hijosData, error: hijosError }
+          : nombre === 'mis_hijos_visita_activa'
+            ? { data: visitasData, error: null }
+            : nombre === 'mis_llamados'
+              ? { data: llamadosData, error: null }
+              : { data: prechecksData, error: null },
       ),
     )
     createServer.mockResolvedValue({ auth: { getUser: jest.fn().mockResolvedValue({ data: { user }, error: null }) }, rpc })
@@ -82,6 +108,24 @@ describe('cargarMisHijosDashboard', () => {
     expect(rpc).toHaveBeenCalledWith('ninos_mis_prechecks')
     expect(datos?.hijos.map((h) => h.id)).toEqual(['h1', 'h2'])
     expect(datos?.prechecks.servicios).toHaveLength(1)
+  })
+
+  it('loads the active visits with the pickup code (T4, S5)', async () => {
+    const { rpc } = setup({
+      visitasData: [{ nino_id: 'h1', nombre: 'Luis', salon: 'Preescolar II', entrada_at: '2026-10-11T13:05:00Z', estado: 'en_salon', codigo: '7301' }],
+    })
+    const datos = await cargarMisHijosDashboard()
+    expect(rpc).toHaveBeenCalledWith('mis_hijos_visita_activa')
+    expect(datos?.visitas.map((v) => v.codigo)).toEqual(['7301'])
+  })
+
+  it('loads the open calls of the salón (T5, S6)', async () => {
+    const { rpc } = setup({
+      llamadosData: [{ llamado_id: 'l-1', nino_id: 'h1', nombre: 'Luis', salon: 'Preescolar II', motivo: 'panal', nota: null, created_at: '2026-10-11T13:05:00Z', atendido_at: null }],
+    })
+    const datos = await cargarMisHijosDashboard()
+    expect(rpc).toHaveBeenCalledWith('mis_llamados')
+    expect(datos?.llamados.map((l) => l.id)).toEqual(['l-1'])
   })
 
   it('never shows it to a minor', async () => {

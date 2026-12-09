@@ -10,6 +10,16 @@ jest.mock('@/lib/platform/ninos/fecha', () => ({
   hoyEnCaracas: () => '2026-10-10',
 }))
 
+// The teen form has its own tests (registrar-adolescente-form.test.tsx); here only where it opens.
+jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({
+  RegistrarAdolescenteForm: ({ onCancelar, onCerrar }: { onCancelar?: () => void; onCerrar?: () => void }) => (
+    <form aria-label="Datos del adolescente">
+      <button type="button" onClick={onCancelar}>Cancelar</button>
+      <button type="button" onClick={onCerrar}>Listo</button>
+    </form>
+  ),
+}))
+
 const fetchMock = jest.fn()
 global.fetch = fetchMock as unknown as typeof fetch
 
@@ -122,5 +132,55 @@ describe('MisHijos', () => {
   it('tells a parent how to add a missing child', () => {
     render(<MisHijos hijos={parseMisHijos([luis])} />)
     expect(screen.getByText(/pide en la mesa de check-in de Niños/)).toBeInTheDocument()
+  })
+
+  it('«Registrar un adolescente» sits next to «Agregar a mis hijos» and opens the Estudiantes request in a panel (T2b, S3)', async () => {
+    render(<MisHijos hijos={[]} />)
+    expect(screen.getByRole('button', { name: 'Agregar a mis hijos' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Datos del adolescente' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar un adolescente' }))
+    const panel = await screen.findByRole('dialog', { name: 'Registrar un adolescente' })
+    expect(panel).toHaveTextContent('Para Estudiantes. Lo aprueba la dirección de Estudiantes.')
+    expect(within(panel).getByRole('form', { name: 'Datos del adolescente' })).toBeInTheDocument()
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Listo' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar un adolescente' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar un adolescente' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Registrar un adolescente' })).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar un adolescente' })).toBeNull())
+  })
+
+  // odd/tasks/mis-hijos-unificado.md T4: the active visit (S5) and the teen's group (S4).
+  it('shows the active visit with the pickup code, and «Su grupo» for each teen', () => {
+    render(
+      <MisHijos
+        hijos={parseMisHijos([luis])}
+        visitas={[{ ninoId: 'h1', nombre: 'Luis', salon: 'Preescolar II', entradaAt: '2026-10-11T13:05:00Z', estado: 'en_salon', codigo: '7301' }]}
+        estudiantes={[{ hijo: { id: 't-1', nombre: 'Sofía', apellido: 'Pérez' }, grupos: [] }]}
+      />,
+    )
+    expect(screen.getByRole('region', { name: 'Luis está en Preescolar II' })).toBeInTheDocument()
+    expect(screen.getByTestId('codigo-retiro-h1')).toHaveTextContent('7301')
+    expect(within(screen.getByRole('region', { name: 'Sofía Pérez' })).getByText('Su grupo')).toBeInTheDocument()
+  })
+
+  // T5 (S6): the salón's call, with «Voy en camino».
+  it('shows the salón\'s call with «Voy en camino»', () => {
+    render(
+      <MisHijos
+        hijos={parseMisHijos([luis])}
+        llamados={[{ id: 'l-1', ninoId: 'h1', nombre: 'Luis', salon: 'Preescolar II', motivo: 'recoger', nota: null, creadoAt: '2026-10-11T13:05:00Z', atendidoAt: null }]}
+      />,
+    )
+    expect(screen.getByRole('region', { name: 'Te llaman del salón Preescolar II: Pasar a buscarlo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Voy en camino' })).toBeInTheDocument()
+  })
+
+  it('without a visit or teens nothing of that shows', () => {
+    render(<MisHijos hijos={parseMisHijos([luis])} />)
+    expect(screen.queryByText(/Código de retiro/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Su grupo')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Te llaman/)).not.toBeInTheDocument()
   })
 })

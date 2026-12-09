@@ -3,6 +3,7 @@
  * built like Niños from the server-fed facts of hooks/useEstudiantesAcceso.
  */
 import React, { type ReactNode } from 'react'
+import { Inbox } from 'lucide-react'
 import { renderHook } from '@testing-library/react'
 
 import {
@@ -22,7 +23,7 @@ describe('buildEstudiantesMenuItem', () => {
   it('opens on its first entry and carries an icon per entry', () => {
     const item = buildEstudiantesMenuItem(getEstudiantesNavItems({ grupos: 0, lidera: false, vivo: true, gestiona: true }))
     expect(item).toMatchObject({ id: 'estudiantes', label: 'Estudiantes', href: '/estudiantes/vivo' })
-    expect(item?.children.map((hija) => hija.id)).toEqual(['estudiantes-vivo', 'estudiantes-grupos', 'estudiantes-reportes'])
+    expect(item?.children.map((hija) => hija.id)).toEqual(['estudiantes-vivo', 'estudiantes-grupos', 'estudiantes-solicitudes-padres', 'estudiantes-reportes'])
     expect(item?.icon).toBeDefined()
     expect(item?.children.every((hija) => hija.icon !== undefined)).toBe(true)
   })
@@ -45,10 +46,20 @@ describe('the Reportes entry (C6d3)', () => {
     const item = buildEstudiantesMenuItem(getEstudiantesNavItems({ grupos: 0, lidera: false, vivo: false, gestiona: true }))
     expect(item?.children.map((hija) => [hija.id, hija.label, hija.href])).toEqual([
       ['estudiantes-grupos', 'Grupos', '/estudiantes/grupos'],
+      ['estudiantes-solicitudes-padres', 'Solicitudes de padres', '/estudiantes/solicitudes-padres'],
       ['estudiantes-reportes', 'Reportes', '/estudiantes/reportes'],
     ])
-    expect(item?.children[1].icon).toBeDefined()
-    expect(item?.children[1].icon).not.toBe(item?.children[0].icon)
+    expect(item?.children[2].icon).toBeDefined()
+    expect(item?.children[2].icon).not.toBe(item?.children[0].icon)
+  })
+})
+
+describe('the Solicitudes de padres entry (mis-hijos-unificado T2b)', () => {
+  it('has the Inbox icon, after Grupos', () => {
+    const item = buildEstudiantesMenuItem(getEstudiantesNavItems({ grupos: 0, lidera: false, vivo: false, gestiona: true }))
+    const hija = item?.children[1]
+    expect(hija).toMatchObject({ id: 'estudiantes-solicitudes-padres', label: 'Solicitudes de padres', href: '/estudiantes/solicitudes-padres' })
+    expect(hija?.icon).toBe(Inbox)
   })
 })
 
