@@ -1,6 +1,8 @@
 /**
- * "Pendientes" in the menu with the urgentes count (odd/tasks/dream-team-pendientes-director.md,
- * T4, S2, S6; artboards design/pendientes-director/01 and 02): a desktop
+ * "Pendientes" in the menu with its count (odd/tasks/dream-team-pendientes-director.md,
+ * T4, S2, S6; artboards design/pendientes-director/01 and 02; since
+ * odd/tasks/mi-servicio-dream-team.md S5 the count is urgentes + por activar,
+ * the number of Inicio): a desktop
  * sidebar entry under Dream Team and, on phones, a tab for whoever has team
  * authority. The count is read once on the client after mount
  * (GET /api/dream-team/pendientes), never blocking the layout, only for the
@@ -14,7 +16,8 @@ import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 
 import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
-import { DreamTeamAccesoProvider } from '@/hooks/useDreamTeamAcceso'
+import { DreamTeamAccesoProvider, useFijarPendientesMenu } from '@/hooks/useDreamTeamAcceso'
+import { mapResumenPendientes, type ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
 import type { PlatformSession } from '@/lib/platform/session/types'
 
 let currentPathname = '/dashboard'
@@ -82,17 +85,17 @@ afterAll(() => {
 })
 
 describe('sidebar — Pendientes under Dream Team', () => {
-  it('links Pendientes and shows the urgentes once they arrive', async () => {
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 9 }))
+  it('links Pendientes and shows the count once it arrives', async () => {
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 9 }))
     render(conProveedor(<SidebarModerna />))
     expect(screen.getByRole('link', { name: 'Pendientes' })).toHaveAttribute('href', '/dream-team/pendientes')
-    expect(await screen.findByRole('link', { name: 'Pendientes, 9 urgentes' })).toHaveTextContent('Pendientes9')
+    expect(await screen.findByRole('link', { name: 'Pendientes, 9 por atender' })).toHaveTextContent('Pendientes9')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('/api/dream-team/pendientes', expect.objectContaining({ cache: 'no-store' }))
   })
 
   it('hides the count at 0', async () => {
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 0 }))
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 0 }))
     render(conProveedor(<SidebarModerna />))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     await new Promise((r) => setTimeout(r, 0))
@@ -109,10 +112,29 @@ describe('sidebar — Pendientes under Dream Team', () => {
 
   it('gives a coordinator Mi equipo and Pendientes', async () => {
     currentSession = coordinador
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 2 }))
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 2 }))
     render(conProveedor(<SidebarModerna />))
     expect(screen.getByRole('link', { name: 'Mi equipo' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Pendientes, 2 urgentes' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Pendientes, 2 por atender' })).toBeInTheDocument()
+  })
+
+  // The Pendientes page and the Mi equipo strip hand the menu the summary they read: the same sum (S5).
+  it('takes the count of a summary a page already read: urgentes + por activar, without asking', async () => {
+    const resumen = mapResumenPendientes([{ urgentes: 2, por_activar: 5, sin_turno: 8 }])
+    function Pagina({ resumen }: { resumen: ResumenPendientes | null }) {
+      useFijarPendientesMenu(resumen)
+      return null
+    }
+    render(
+      conProveedor(
+        <>
+          <Pagina resumen={resumen} />
+          <SidebarModerna />
+        </>,
+      ),
+    )
+    expect(await screen.findByRole('link', { name: 'Pendientes, 7 por atender' })).toHaveTextContent('Pendientes7')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('gives a Grupos de Vida director (role only) no Pendientes and asks for nothing', async () => {
@@ -128,9 +150,9 @@ describe('sidebar — Pendientes under Dream Team', () => {
 
 describe('phone tab bar — the Pendientes tab', () => {
   it('takes the fourth tab for a director, with the count', async () => {
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 9 }))
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 9 }))
     render(conProveedor(<MenuInferiorMovil />))
-    const pestana = await screen.findByRole('link', { name: 'Navegar a Pendientes, 9 urgentes' })
+    const pestana = await screen.findByRole('link', { name: 'Navegar a Pendientes, 9 por atender' })
     expect(pestana).toHaveAttribute('href', '/dream-team/pendientes')
     expect(pestana).toHaveTextContent('Pendientes9')
     const barra = screen.getByRole('navigation', { name: 'Navegación inferior' })
@@ -143,7 +165,7 @@ describe('phone tab bar — the Pendientes tab', () => {
   })
 
   it('hides the count at 0', async () => {
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 0 }))
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 0 }))
     render(conProveedor(<MenuInferiorMovil />))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     await new Promise((r) => setTimeout(r, 0))
@@ -152,7 +174,7 @@ describe('phone tab bar — the Pendientes tab', () => {
 
   it('marks only Pendientes as current on its page, not Equipo', async () => {
     currentPathname = '/dream-team/pendientes'
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 0 }))
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 0 }))
     render(conProveedor(<MenuInferiorMovil />))
     expect(screen.getByRole('link', { name: 'Navegar a Pendientes' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Navegar a Dream Team' })).not.toHaveAttribute('aria-current')
@@ -161,7 +183,7 @@ describe('phone tab bar — the Pendientes tab', () => {
 
   it('keeps Equipo current on Mi equipo', async () => {
     currentPathname = '/dream-team/mi-equipo'
-    fetchMock.mockReturnValue(respuesta(200, { urgentes: 0 }))
+    fetchMock.mockReturnValue(respuesta(200, { pendientes: 0 }))
     render(conProveedor(<MenuInferiorMovil />))
     expect(screen.getByRole('link', { name: 'Navegar a Dream Team' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Navegar a Pendientes' })).not.toHaveAttribute('aria-current')

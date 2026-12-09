@@ -6,6 +6,7 @@ import {
   CalendarRange,
   ClipboardList,
   GitMerge,
+  HandHeart,
   HelpCircle,
   Home,
   House,
@@ -74,6 +75,7 @@ export type ClaveAcceso =
   | 'dreamTeam.lectura'
   | 'dreamTeam.miEquipo'
   | 'dreamTeam.pendientes'
+  | 'dreamTeam.miServicio'
   | 'dps.ver'
   | 'dps.planificar'
   | 'dps.asistencia'
@@ -125,7 +127,8 @@ export interface HechosAcceso {
   estudiantes: AccesoEstudiantes
   unoAUno: AccesoUnoAUno
   dps: DpsAcceso
-  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean }
+  /** `tieneServicio`: an active servicio of their own (dream_team_tiene_servicio; odd/tasks/mi-servicio-dream-team.md, S4). */
+  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean }
   /** Whether the person belongs or belonged to a group (lib/navegacion/grupos-vida.ts, guardian-unico S8). */
   gruposVida: AccesoGruposVida
 }
@@ -139,6 +142,9 @@ const ROLES_ADMIN_PASTOR = ['admin', 'pastor']
 export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
   // "Inicio" since the app shell (S9.1); the id and the route stay 'dashboard'.
   { id: 'dashboard', label: 'Inicio', icon: Home, href: '/dashboard', seccion: 'general' },
+  // The person's own Dream Team service (odd/tasks/mi-servicio-dream-team.md, S4): shown only with an
+  // active servicio; the page itself stays in RUTAS_ABIERTAS (it shows only the caller's own data).
+  { id: 'mi-servicio', label: 'Mi servicio', icon: HandHeart, href: '/mis-servicios', seccion: 'general', acceso: ['dreamTeam.miServicio'] },
   {
     id: 'usuarios',
     label: 'Usuarios',
@@ -326,7 +332,9 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
  * specific rule says otherwise (/ayuda/admin is the support queue). Talleres
  * is for every signed-in person (its pages check each taller; its Reportes and
  * Pendientes show only what RLS returns), and the old /admin/talleres links
- * only forward there; Mis servicios shows the person's own services; Mis 1 a 1
+ * only forward there; Mis servicios shows the person's own services (DPS and
+ * Dream Team, whoever has none gets its empty state; the «Mi servicio» menu
+ * entry is what needs dreamTeam.miServicio); Mis 1 a 1
  * shows what uno_a_uno_acceso and the 1:1 RPCs return (a member with a leader
  * but no 1:1 yet included; guardian-unico L5); the design-system showcase is a
  * 404 in production.
@@ -407,6 +415,7 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   'dreamTeam.pendientes': (h) =>
     h.dreamTeam?.habilitado === true &&
     ((!!h.platformSession && hasDreamTeamPendientesAccess(h.platformSession)) || h.dreamTeam.puedeRegistrar),
+  'dreamTeam.miServicio': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.tieneServicio === true,
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),

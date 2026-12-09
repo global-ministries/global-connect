@@ -24,7 +24,7 @@ const sinHechos: CredencialesAcceso = {
   estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false },
   unoAUno: { lidera: false, supervisa: false, participa: false },
   dps: { ver: false, planificar: false },
-  dreamTeam: { habilitado: true, puedeRegistrar: false },
+  dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: false },
   gruposVida: { pertenece: false },
 }
 
@@ -74,6 +74,10 @@ describe('route matching', () => {
     ['/grupos-vida', 'grupos-vida'],
     ['/grupos-vida/[id]', 'gv-grupo'],
     ['/grupos-vida/g-1', 'gv-grupo'],
+    // Mi servicio (odd/tasks/mi-servicio-dream-team.md, S4): the person's own data, open as before; DPS pages unchanged.
+    ['/mis-servicios', 'abierta'],
+    ['/mis-servicios/[planId]', 'abierta'],
+    ['/mis-servicios/fechas', 'abierta'],
   ])('%s → %s', (ruta, id) => {
     expect(reglaDeRuta(ruta)?.id).toBe(id)
   })
@@ -88,6 +92,7 @@ describe('every visible menu entry opens (S6)', () => {
   const perfiles: [string, CredencialesAcceso][] = [
     ['miembro', con({ roles: ['miembro'] })],
     ['miembro con grupo', con({ roles: ['miembro'], gruposVida: { pertenece: true } })],
+    ['servidor de Dream Team', con({ roles: ['miembro'], dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: true } })],
     ['lider', con({ roles: ['lider'] })],
     ['director-etapa', con({ roles: ['director-etapa'] })],
     ['director-general', con({ roles: ['director-general'] })],
@@ -103,6 +108,16 @@ describe('every visible menu entry opens (S6)', () => {
     ])
     expect(hrefs.length).toBeGreaterThan(0)
     expect(hrefs.filter((href) => !permiteRuta(href, credenciales))).toEqual([])
+  })
+})
+
+describe('Mi servicio (odd/tasks/mi-servicio-dream-team.md, S4)', () => {
+  it('the menu links it only with an active servicio, and the page opens for any session', () => {
+    const visibles = (credenciales: CredencialesAcceso) => filtrarVisibles(ENTRADAS_NAVEGACION, credenciales).map((entrada) => entrada.href)
+    const servidor = con({ roles: ['miembro'], dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: true } })
+    expect(visibles(servidor)).toContain('/mis-servicios')
+    expect(visibles(con({ roles: ['admin'] }))).not.toContain('/mis-servicios')
+    expect(permiteRuta('/mis-servicios', con({ roles: ['miembro'] }))).toBe(true)
   })
 })
 

@@ -5,7 +5,8 @@
  * menu and the pages decide with: the session snapshot (roles, support
  * capabilities, platform session; lib/auth/currentUserSnapshot.ts) and the
  * facts the database decides through RPCs (Niños, Estudiantes, Mis 1 a 1, DPS,
- * who may register people in Dream Team) and whether the person belongs or
+ * who may register people in Dream Team, who has an active Dream Team
+ * servicio) and whether the person belongs or
  * belonged to a Grupo de Vida (S8). The (auth) layout hands them to the
  * menu providers and exigirAcceso decides each page with the registry rule of
  * its route (lib/navegacion/registro.ts), so the two never disagree.
@@ -93,6 +94,16 @@ async function resolverEstudiantes(supabase: Cliente | null): Promise<AccesoEstu
   }
 }
 
+// Mi servicio (odd/tasks/mi-servicio-dream-team.md, S4): an active Dream Team servicio of their own. Fails closed.
+async function resolverTieneServicio(supabase: Cliente | null, habilitado: boolean): Promise<boolean> {
+  if (!supabase || !habilitado) return false
+  try {
+    return (await supabase.rpc('dream_team_tiene_servicio')).data === true
+  } catch {
+    return false
+  }
+}
+
 /**
  * The person's own groups, current and past (S8), read once per request for
  * the credentials and the /grupos-vida page. RLS returns a person their own
@@ -129,7 +140,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
   // The layout renders for every page, so a client that cannot be built degrades to no facts instead of throwing.
   const supabase = await createSupabaseServerClientOrNull()
   const dreamTeamHabilitado = isDreamTeamEnabled()
-  const [snapshot, ninos, estudiantes, unoAUno, dps, puedeRegistrar] = await Promise.all([
+  const [snapshot, ninos, estudiantes, unoAUno, dps, puedeRegistrar, tieneServicio] = await Promise.all([
     resolveCurrentUserSnapshot(supabase ?? undefined),
     resolverNinos(supabase),
     resolverEstudiantes(supabase),
@@ -137,6 +148,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     resolverDpsAcceso(supabase, dreamTeamHabilitado),
     // Mi equipo for a volunteer coordinator or an area director who may register people; fails closed.
     puedeRegistrarParaNavegacion(supabase, dreamTeamHabilitado),
+    resolverTieneServicio(supabase, dreamTeamHabilitado),
   ])
   // Needs the person's id from the snapshot, so it follows the reads above.
   const gruposVida = await resolverGruposVida(snapshot)
@@ -149,7 +161,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     estudiantes,
     unoAUno,
     dps,
-    dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar },
+    dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar, tieneServicio },
     gruposVida,
   }
 })

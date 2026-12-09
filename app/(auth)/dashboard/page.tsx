@@ -16,6 +16,11 @@
  * «Explorar» (S15): only when present, the talleres with open enrollment for
  * the person (cargarTalleresAbiertos); unknown says «Ver talleres».
  *
+ * «Tu equipo» (odd/tasks/mi-servicio-dream-team.md S3): only for who has an
+ * active Dream Team servicio, their equipo, rol and next 3 dates
+ * (dream_team_mi_servicio) next to the DPS card in the «Mis servicios» slot;
+ * no card when it cannot be read.
+ *
  * A page that denied the person sends them here with `?sin-acceso=1`
  * (exigirAcceso, odd/tasks/guardian-unico.md S3): Inicio shows the notice once.
  */
@@ -24,8 +29,10 @@ import { redirect } from 'next/navigation'
 import { TarjetaMisHijosDashboard } from '@/components/dashboard/TarjetaMisHijosDashboard'
 import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
+import { cargarMiServicioDreamTeam } from '@/components/mis-servicios/cargar-mi-servicio'
 import { cargarMisServiciosPanel } from '@/components/mis-servicios/cargar-mis-servicios'
 import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-servicios'
+import { TarjetaTuEquipo } from '@/components/mis-servicios/tu-equipo'
 import { AvisoSinAcceso } from '@/components/navegacion/aviso-sin-acceso'
 import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
@@ -108,7 +115,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
       : Promise.resolve(null)
   // The tablero has birthdays only for who leads or oversees, and they all have a cargo or the campus view.
   const tableroPromesa = aCargo || conVision ? cargarTablero() : Promise.resolve(null)
-  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos] = await Promise.all([
+  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo] = await Promise.all([
     usuarioId && grupos.length > 0
       ? cargarGruposMiembro(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Record<string, DatosGrupoMiembro>>({}),
@@ -124,6 +131,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
       : Promise.resolve<Cumpleanos[]>([]),
     proximoPasoPromesa,
     conExplorar ? cargarTalleresAbiertos(supabase, { hizoProximoPaso: hechos.hizoProximoPaso }) : Promise.resolve(null),
+    hechos.serviciosActivos.length > 0 ? cargarMiServicioDreamTeam(supabase) : Promise.resolve(null),
   ])
   // A leader who is also a member elsewhere sees both groups in one list, each person once (S14a).
   const cumpleanos = conCumpleanos ? unirCumpleanos(cumpleanosDelTablero(tablero, grupoCumpleanos), cumpleanosGrupos) : []
@@ -136,7 +144,12 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         hoy={hoy}
         secciones={secciones}
         gruposMiembro={gruposMiembro}
-        misServicios={misServicios && <TarjetaMisServicios inicial={misServicios} hoy={hoy} />}
+        misServicios={
+          <>
+            {misServicios && <TarjetaMisServicios inicial={misServicios} hoy={hoy} />}
+            {tuEquipo && <TarjetaTuEquipo servicios={tuEquipo} hoy={hoy} fechas={3} enlace />}
+          </>
+        }
         misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} />}
         aCargo={cargos}
         visionGeneral={visionGeneral}

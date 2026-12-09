@@ -53,7 +53,7 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
     estudiantes: { grupos: 1, lidera: true, vivo: false, gestiona: false },
     unoAUno: { lidera: true, supervisa: false, participa: false },
     dps: { ver: true, planificar: false },
-    dreamTeam: { habilitado: true, puedeRegistrar: true },
+    dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true },
     gruposVida: { pertenece: true },
   })
 
@@ -66,7 +66,7 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
   expect(recibidos.estudiantes).toEqual({ acceso: { grupos: 1, lidera: true, vivo: false, gestiona: false } })
   expect(recibidos.unoAUno).toEqual({ acceso: { lidera: true, supervisa: false, participa: false } })
   expect(recibidos.dps).toEqual({ acceso: { ver: true, planificar: false } })
-  expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true })
+  expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true, tieneServicio: true })
   expect(recibidos.gruposVida).toEqual({ acceso: { pertenece: true } })
 })
 
@@ -80,7 +80,7 @@ it('an unresolved session leaves the client to load it (initial undefined)', asy
     estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false },
     unoAUno: { lidera: false, supervisa: false, participa: false },
     dps: { ver: false, planificar: false },
-    dreamTeam: { habilitado: false, puedeRegistrar: false },
+    dreamTeam: { habilitado: false, puedeRegistrar: false, tieneServicio: false },
     gruposVida: { pertenece: false },
   })
 

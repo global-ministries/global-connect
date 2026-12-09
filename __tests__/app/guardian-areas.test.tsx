@@ -105,6 +105,7 @@ import DpsConfiguracionPage from '@/app/(auth)/dps/configuracion/page'
 import DpsMatrizPage from '@/app/(auth)/dps/matriz/page'
 import DpsPlanPage from '@/app/(auth)/dps/plan/page'
 import DpsProgramacionPage from '@/app/(auth)/dps/programacion/page'
+import MisServiciosPage from '@/app/(auth)/mis-servicios/page'
 import FechasBloqueadasPage from '@/app/(auth)/mis-servicios/fechas/page'
 import MiServicioPage from '@/app/(auth)/mis-servicios/[planId]/page'
 import SupportAdminPage from '@/app/(auth)/ayuda/admin/page'
@@ -155,6 +156,8 @@ const PAGINAS: readonly [string, () => Promise<unknown>][] = [
   ['/dps/matriz', abrir(DpsMatrizPage)],
   ['/dps/plan', abrir(DpsPlanPage)],
   ['/dps/programacion', abrir(DpsProgramacionPage)],
+  // Open to any session (the person's own data, odd/tasks/mi-servicio-dream-team.md S4); the guard still asks for the session.
+  ['/mis-servicios', abrir(MisServiciosPage)],
   ['/mis-servicios/fechas', abrir(FechasBloqueadasPage)],
   ['/mis-servicios/[planId]', abrir(MiServicioPage)],
   ['/ayuda/admin', abrir(SupportAdminPage)],
@@ -178,6 +181,7 @@ const CON_BANDERA = new Set([
   '/dps/matriz',
   '/dps/plan',
   '/dps/programacion',
+  '/mis-servicios',
   '/mis-servicios/fechas',
   '/mis-servicios/[planId]',
 ])

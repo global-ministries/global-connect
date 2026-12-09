@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { contarPendientes, type ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
+
 /**
  * Dream Team access facts the client cannot derive from the session alone.
  *
@@ -12,15 +14,23 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
  * (puedeRegistrarParaNavegacion), and provides it here. Outside the provider
  * it is false.
  *
- * The "Pendientes" urgentes count (odd/tasks/dream-team-pendientes-director.md,
- * T4) of the menu badge: read ONCE on the client, after mount, from GET
- * /api/dream-team/pendientes, and only when a menu that shows Pendientes asks
- * for it (useUrgentesPendientes), so the layout never waits for it. `null`
- * until it arrives and on any error. The Pendientes page and the Mi equipo
- * strip hand it the fresh count they already read (useFijarUrgentesPendientes).
+ * `tieneServicio`: whether the user has an active servicio of their own
+ * (dream_team_tiene_servicio, odd/tasks/mi-servicio-dream-team.md S4), the
+ * credential of the «Mi servicio» menu entry; computed by the same layout read
+ * (resolverCredenciales). Outside the provider it is false.
+ *
+ * The "Pendientes" count (odd/tasks/dream-team-pendientes-director.md, T4) of
+ * the menu badge: urgentes + por activar (contarPendientes,
+ * odd/tasks/mi-servicio-dream-team.md S5), the number Inicio shows. Read ONCE
+ * on the client, after mount, from GET /api/dream-team/pendientes, and only
+ * when a menu that shows Pendientes asks for it (useUrgentesPendientes), so the
+ * layout never waits for it. `null` until it arrives and on any error. The
+ * Pendientes page and the Mi equipo strip hand it the summary they already
+ * read (useFijarPendientesMenu).
  */
 interface DreamTeamAcceso {
   readonly puedeRegistrar: boolean
+  readonly tieneServicio: boolean
   readonly urgentes: number | null
   readonly cargarUrgentes: () => void
   readonly fijarUrgentes: (urgentes: number | null) => void
@@ -29,6 +39,7 @@ interface DreamTeamAcceso {
 const sinEfecto = (): void => undefined
 const DreamTeamAccesoContext = createContext<DreamTeamAcceso>({
   puedeRegistrar: false,
+  tieneServicio: false,
   urgentes: null,
   cargarUrgentes: sinEfecto,
   fijarUrgentes: sinEfecto,
@@ -40,8 +51,8 @@ async function leerUrgentes(): Promise<number | null> {
   try {
     const res = await fetch(URL_URGENTES, { cache: 'no-store' })
     if (!res.ok) return null
-    const { urgentes } = (await res.json()) as { urgentes?: unknown }
-    return typeof urgentes === 'number' && Number.isInteger(urgentes) && urgentes >= 0 ? urgentes : null
+    const { pendientes } = (await res.json()) as { pendientes?: unknown }
+    return typeof pendientes === 'number' && Number.isInteger(pendientes) && pendientes >= 0 ? pendientes : null
   } catch {
     return null
   }
@@ -49,9 +60,11 @@ async function leerUrgentes(): Promise<number | null> {
 
 export function DreamTeamAccesoProvider({
   puedeRegistrar,
+  tieneServicio = false,
   children,
 }: {
   readonly puedeRegistrar: boolean
+  readonly tieneServicio?: boolean
   readonly children: ReactNode
 }) {
   const [urgentes, setUrgentes] = useState<number | null>(null)
@@ -78,15 +91,15 @@ export function DreamTeamAccesoProvider({
   }, [])
 
   const valor = useMemo(
-    () => ({ puedeRegistrar, urgentes, cargarUrgentes, fijarUrgentes }),
-    [puedeRegistrar, urgentes, cargarUrgentes, fijarUrgentes],
+    () => ({ puedeRegistrar, tieneServicio, urgentes, cargarUrgentes, fijarUrgentes }),
+    [puedeRegistrar, tieneServicio, urgentes, cargarUrgentes, fijarUrgentes],
   )
   return <DreamTeamAccesoContext.Provider value={valor}>{children}</DreamTeamAccesoContext.Provider>
 }
 
 export const useDreamTeamAcceso = (): DreamTeamAcceso => useContext(DreamTeamAccesoContext)
 
-/** The urgentes of the badge; asks for them once when `activo` (the viewer sees Pendientes). */
+/** The count of the badge; asks for it once when `activo` (the viewer sees Pendientes). */
 export function useUrgentesPendientes(activo: boolean): number | null {
   const { urgentes, cargarUrgentes } = useDreamTeamAcceso()
   useEffect(() => {
@@ -95,10 +108,11 @@ export function useUrgentesPendientes(activo: boolean): number | null {
   return activo ? urgentes : null
 }
 
-/** Hands the badge the count a page already read (`null`: leave it as it is). */
-export function useFijarUrgentesPendientes(urgentes: number | null): void {
+/** Hands the badge the count of a summary a page already read (`null`: leave it as it is). */
+export function useFijarPendientesMenu(resumen: ResumenPendientes | null): void {
   const { fijarUrgentes } = useDreamTeamAcceso()
+  const cuenta = resumen ? contarPendientes(resumen) : null
   useEffect(() => {
-    fijarUrgentes(urgentes)
-  }, [urgentes, fijarUrgentes])
+    fijarUrgentes(cuenta)
+  }, [cuenta, fijarUrgentes])
 }

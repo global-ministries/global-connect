@@ -58,7 +58,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
   // independent server reads, resolved together. The credentials — the
   // current-user snapshot (see lib/auth/currentUserSnapshot.ts) and the menu
   // facts the database decides (Niños, Estudiantes, Mis 1 a 1, DPS, who may
-  // register people in Dream Team, who belongs to a Grupo de Vida) — are read once per request and are the
+  // register people in Dream Team, who has a Dream Team servicio, who belongs to a Grupo de Vida) — are read once per request and are the
   // same ones each page's exigirAcceso decides with, so the menu and the
   // pages never disagree and no RPC runs twice. Each fact fails closed.
   const [branding, credenciales] = await Promise.all([
@@ -76,7 +76,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
           to `undefined` here reproduces the pre-snapshot behaviour:
           loading starts true and the client fetch runs as a normal load. */}
       <CurrentUserProvider initial={initialCurrentUser ?? undefined}>
-        <DreamTeamAccesoProvider puedeRegistrar={credenciales.dreamTeam.puedeRegistrar}>
+        <DreamTeamAccesoProvider puedeRegistrar={credenciales.dreamTeam.puedeRegistrar} tieneServicio={credenciales.dreamTeam.tieneServicio}>
           <NinosAccesoProvider puedeOperar={ninosAcceso.puedeOperar} puedeVerSalon={ninosAcceso.puedeVerSalon}
             puedeConfigurar={ninosAcceso.puedeConfigurar} puedeMarcarVoluntarios={ninosAcceso.puedeMarcarVoluntarios}>
             <EstudiantesAccesoProvider acceso={estudiantesAcceso}>

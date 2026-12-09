@@ -31,7 +31,7 @@ describe('navigation registry', () => {
   it('lists the entries of the requested sections in registry order', () => {
     expect(entradasDeSecciones('pie', 'cuenta').map((e) => e.href)).toEqual(['/actualizaciones', '/ayuda', '/perfil'])
     expect(entradasDeSecciones('general', 'ministerios', 'dream-team', 'administracion').map((e) => e.href)).toEqual([
-      '/dashboard', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/ayuda/admin',
+      '/dashboard', '/mis-servicios', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/ayuda/admin',
     ])
   })
 
@@ -115,6 +115,23 @@ describe('navigation registry', () => {
       for (const rol of ['admin', 'pastor', 'director-general']) {
         expect(gruposVida({ roles: [rol], supportCapabilities: [] }).map((e) => e.id)).toEqual(['grupos-vida'])
       }
+    })
+  })
+
+  // odd/tasks/mi-servicio-dream-team.md, S4.
+  describe('«Mi servicio» for whoever has an active Dream Team servicio', () => {
+    const miServicio = (credenciales: Parameters<typeof filtrarVisibles>[1]) =>
+      filtrarVisibles(ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'mi-servicio'), credenciales)
+    const dreamTeam = (tieneServicio: boolean) => ({ habilitado: true, puedeRegistrar: false, tieneServicio })
+
+    it('links /mis-servicios in the general section', () => {
+      expect(ENTRADAS_NAVEGACION.find((e) => e.id === 'mi-servicio')).toMatchObject({ label: 'Mi servicio', href: '/mis-servicios', seccion: 'general' })
+    })
+
+    it('shown only with the credential, whatever the role', () => {
+      expect(miServicio({ roles: ['miembro'], supportCapabilities: [], dreamTeam: dreamTeam(true) }).map((e) => e.id)).toEqual(['mi-servicio'])
+      expect(miServicio({ roles: ['miembro'], supportCapabilities: [], dreamTeam: dreamTeam(false) })).toEqual([])
+      expect(miServicio({ roles: ['admin'], supportCapabilities: [] })).toEqual([])
     })
   })
 
