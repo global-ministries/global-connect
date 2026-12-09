@@ -5,7 +5,9 @@
  * menu and the pages decide with: the session snapshot (roles, support
  * capabilities, platform session; lib/auth/currentUserSnapshot.ts) and the
  * facts the database decides through RPCs (Niños, Estudiantes, Mis 1 a 1, DPS,
- * who may register people in Dream Team, Mis hijos). The (auth) layout hands them to the
+ * who may register people in Dream Team, who has an active Dream Team
+ * servicio, Mis hijos) and whether the person belongs or
+ * belonged to a Grupo de Vida (S8) and leads one (odd/tasks/gdv-lider-miembro.md, S1). The (auth) layout hands them to the
  * menu providers and exigirAcceso decides each page with the registry rule of
  * its route (lib/navegacion/registro.ts), so the two never disagree.
  *
@@ -15,8 +17,17 @@ import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
 import { resolveCurrentUserSnapshot, type CurrentUserSnapshot } from '@/lib/auth/currentUserSnapshot'
+import {
+  aMisGruposVida,
+  esLiderDeGrupoActual,
+  SIN_ACCESO_GRUPOS_VIDA,
+  tieneRolDireccionGruposVida,
+  type AccesoGruposVida,
+  type MiGrupoVida,
+} from '@/lib/navegacion/grupos-vida'
 import { permiteRegla, reglaDeRuta, type CredencialesAcceso } from '@/lib/navegacion/registro'
 import { resolverDpsAcceso } from '@/lib/platform/dps/acceso'
+import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { puedeRegistrarParaNavegacion } from '@/lib/platform/dream-team/ficha-persona'
 import { conVoluntarios, parsearAccesoEstudiantes, SIN_ACCESO_ESTUDIANTES, type AccesoEstudiantes } from '@/lib/platform/estudiantes/acceso'
@@ -92,12 +103,55 @@ async function resolverMisHijos(supabase: Cliente | null): Promise<boolean> {
   return hijosVinculados(await leerResumenMisHijos(supabase)).length > 0
 }
 
+// Mi servicio (odd/tasks/mi-servicio-dream-team.md, S4): an active Dream Team servicio of their own. Fails closed.
+async function resolverTieneServicio(supabase: Cliente | null, habilitado: boolean): Promise<boolean> {
+  if (!supabase || !habilitado) return false
+  try {
+    return (await supabase.rpc('dream_team_tiene_servicio')).data === true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The person's own groups, current and past (S8), read once per request for
+ * the credentials and the /grupos-vida page. RLS returns a person their own
+ * grupo_miembros rows and those groups (puede_ver_grupo: any row of theirs,
+ * whatever its dates); aMisGruposVida drops deleted groups and splits current
+ * from past. Fails closed: no rows.
+ */
+export const cargarMisGruposVida = cache(async (usuarioId: string): Promise<MiGrupoVida[]> => {
+  try {
+    const supabase = await createSupabaseServerClientOrNull()
+    if (!supabase) return []
+    const { data, error } = await supabase
+      .from('grupo_miembros')
+      .select(
+        'rol, estado, fecha_asignacion, fecha_salida, grupo:grupos!grupo_miembros_grupo_id_fkey(id, nombre, activo, eliminado, temporada:temporadas!grupos_temporada_id_fkey(nombre, fecha_inicio, fecha_fin))',
+      )
+      .eq('usuario_id', usuarioId)
+    if (error) return []
+    return aMisGruposVida(data, hoyEnCaracas())
+  } catch {
+    return []
+  }
+})
+
+// Grupos de Vida (S8; gdv-lider-miembro S1): only read for whoever has no direction role, whose role already
+// opens the list and makes them a real leader. A bare `lider` role is read too: only an active Líder row leads.
+async function resolverGruposVida(snapshot: CurrentUserSnapshot | null): Promise<AccesoGruposVida> {
+  const usuarioId = snapshot?.usuario?.id
+  if (!usuarioId || tieneRolDireccionGruposVida(snapshot.roles)) return SIN_ACCESO_GRUPOS_VIDA
+  const grupos = await cargarMisGruposVida(usuarioId)
+  return { pertenece: grupos.length > 0, lidera: esLiderDeGrupoActual(grupos) }
+}
+
 /** The request's credentials, read once however many callers (the layout, the page) ask. */
 export const resolverCredenciales = cache(async (): Promise<CredencialesServidor> => {
   // The layout renders for every page, so a client that cannot be built degrades to no facts instead of throwing.
   const supabase = await createSupabaseServerClientOrNull()
   const dreamTeamHabilitado = isDreamTeamEnabled()
-  const [snapshot, ninos, estudiantes, unoAUno, dps, puedeRegistrar, misHijos] = await Promise.all([
+  const [snapshot, ninos, estudiantes, unoAUno, dps, puedeRegistrar, tieneServicio, misHijos] = await Promise.all([
     resolveCurrentUserSnapshot(supabase ?? undefined),
     resolverNinos(supabase),
     resolverEstudiantes(supabase),
@@ -105,8 +159,11 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     resolverDpsAcceso(supabase, dreamTeamHabilitado),
     // Mi equipo for a volunteer coordinator or an area director who may register people; fails closed.
     puedeRegistrarParaNavegacion(supabase, dreamTeamHabilitado),
+    resolverTieneServicio(supabase, dreamTeamHabilitado),
     resolverMisHijos(supabase),
   ])
+  // Needs the person's id from the snapshot, so it follows the reads above.
+  const gruposVida = await resolverGruposVida(snapshot)
   return {
     snapshot,
     roles: snapshot?.roles ?? [],
@@ -116,7 +173,8 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     estudiantes,
     unoAUno,
     dps,
-    dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar },
+    dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar, tieneServicio },
+    gruposVida,
     misHijos,
   }
 })

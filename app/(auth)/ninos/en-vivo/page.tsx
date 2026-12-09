@@ -4,7 +4,8 @@
  * every salón of a campus during a service, for coordinación / dirección.
  *
  * Same gate as /ninos/eventos, /ninos/salones and /ninos/etiquetas:
- * ninos_puede_configurar_algun_area, else 404 (anfitriones do not see it).
+ * ninos_puede_configurar_algun_area (exigirAcceso, ninos.configurar), else
+ * back to Inicio (anfitriones do not see it).
  * Campuses: those with active salones where the caller configures some area.
  * The service is picked like the desk (cargarTurnosDelServicio +
  * resolverServicio). Reads, as the user: ninos_en_vivo (which checks the
@@ -12,7 +13,6 @@
  * the printers without connection. Query: ?campus=&turno=&fecha=. These RPCs
  * are not in database.types.ts yet: untyped client.
  */
-import { notFound } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { EnVivoClient } from '@/components/ninos/en-vivo/en-vivo-client'
@@ -22,6 +22,7 @@ import { consultarPermiso } from '@/lib/platform/ninos/eventos'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { leerEstaciones } from '@/lib/platform/ninos/impresion-vista'
 import { cargarTurnosDelServicio } from '@/lib/platform/ninos/turnos-servicio'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'En vivo — Niños' }
@@ -31,9 +32,8 @@ type Props = {
 }
 
 export default async function NinosEnVivoPage({ searchParams }: Props) {
+  await exigirAcceso('/ninos/en-vivo')
   const supabase = await createSupabaseServerClient()
-  const { data: puede } = await supabase.rpc('ninos_puede_configurar_algun_area')
-  if (puede !== true) notFound()
 
   const cliente = supabase as unknown as SupabaseClient
   const [query, { data: activos }] = await Promise.all([

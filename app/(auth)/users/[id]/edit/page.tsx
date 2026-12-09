@@ -11,9 +11,12 @@ import { redirect } from 'next/navigation'
 
 import { FormularioEditarPersona } from '@/components/users/editar/formulario-editar-persona'
 import { MigasEditar } from '@/components/users/editar/migas-editar'
+import { regresoFicha } from '@/components/users/ficha/regreso-ficha'
 import { BotonSistema, PaginaSistema, TituloSistema } from '@/components/ui/sistema-diseno'
 import { obtenerSugerenciasDireccionFamiliar } from '@/lib/actions/direccion-familiar.actions'
 import { cargarCatalogosEdicion, cargarIdentidadEdicion, cargarUsuarioEditable } from '@/lib/platform/usuarios/editar-carga'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -22,6 +25,10 @@ interface Props {
 }
 
 export default async function EditUserPage({ params }: Props) {
+  // Any session (the welcome flow, Mi familia); puede_editar_usuario decides this person below.
+  const credenciales = await exigirAcceso('/users/[id]/edit')
+  // A member edits from Mi familia but cannot open the Usuarios list (guardian-unico S7): back links follow.
+  const puedeVerUsuarios = permiteRuta('/users', credenciales)
   const { id } = await params
 
   // Verificar permisos antes de mostrar el formulario
@@ -43,8 +50,10 @@ export default async function EditUserPage({ params }: Props) {
   const { usuario, error } = await cargarUsuarioEditable(supabase, { columna: 'id', valor: id })
 
   if (!usuario) {
+    const regreso = regresoFicha(puedeVerUsuarios)
+    const volver = `Volver a ${regreso.etiqueta}`
     return (
-      <PaginaSistema regreso={{ href: '/users', texto: 'Volver a Usuarios' }}>
+      <PaginaSistema regreso={{ href: regreso.href, texto: volver }}>
         <div className="flex min-h-[50vh] items-center justify-center">
           <div className="text-center">
             <AlertTriangle className="mx-auto mb-4 size-12 text-danger" aria-hidden="true" />
@@ -52,7 +61,7 @@ export default async function EditUserPage({ params }: Props) {
             <p className="mb-4 text-muted-foreground">No se pudo cargar la información del usuario con ID: {id}</p>
             <p className="mb-4 text-sm text-muted-foreground">Error: {error || 'Usuario no encontrado en la base de datos'}</p>
             <BotonSistema asChild variante="primario">
-              <Link href="/users">Volver a Usuarios</Link>
+              <Link href={regreso.href}>{volver}</Link>
             </BotonSistema>
           </div>
         </div>
@@ -67,7 +76,7 @@ export default async function EditUserPage({ params }: Props) {
   ])
 
   return (
-    <PaginaSistema breadcrumbs={<MigasEditar usuarioId={id} nombre={`${usuario.nombre} ${usuario.apellido}`.trim()} />}>
+    <PaginaSistema breadcrumbs={<MigasEditar usuarioId={id} nombre={`${usuario.nombre} ${usuario.apellido}`.trim()} puedeVerUsuarios={puedeVerUsuarios} />}>
       <FormularioEditarPersona
         usuario={usuario}
         identidad={identidad}

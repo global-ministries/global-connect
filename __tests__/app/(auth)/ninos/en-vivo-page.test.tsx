@@ -1,7 +1,7 @@
 /**
- * /ninos/en-vivo (odd/tasks/ninos-checkin-pco.md, T5c, S11): the gate of
- * Eventos, Salones and Etiquetas (ninos_puede_configurar_algun_area, else
- * 404); campuses where the caller configures some area; the service picked
+ * /ninos/en-vivo (odd/tasks/ninos-checkin-pco.md, T5c, S11): the rule of
+ * Eventos, Salones and Etiquetas (ninos.configurar, asked of exigirAcceso;
+ * odd/tasks/guardian-unico.md, S2); campuses where the caller configures some area; the service picked
  * like the desk; ninos_en_vivo and the print stations of that campus.
  */
 import type { ReactElement } from 'react'
@@ -17,12 +17,14 @@ const from = jest.fn((tabla: string) => {
   return q
 })
 const cargarTurnos = jest.fn()
+const exigirAcceso = jest.fn()
 
 jest.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND')
   },
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc, from }) }))
 jest.mock('@/lib/platform/ninos/turnos-servicio', () => ({ cargarTurnosDelServicio: (...a: unknown[]) => cargarTurnos(...a) }))
 jest.mock('@/components/ninos/en-vivo/en-vivo-client', () => ({ EnVivoClient: () => null }))
@@ -34,6 +36,7 @@ const TURNOS = [
 
 beforeEach(() => {
   rpc.mockReset()
+  exigirAcceso.mockReset().mockResolvedValue({ ninos: { puedeOperar: true, puedeVerSalon: true, puedeConfigurar: true } })
   cargarTurnos.mockReset().mockResolvedValue({ turnos: TURNOS, fecha: '2026-12-06' })
 })
 
@@ -45,9 +48,11 @@ function permisos(extra: (nombre: string, args: Record<string, unknown>) => unkn
   })
 }
 
-it('404 for whoever configures no Niños area (anfitriones included)', async () => {
-  rpc.mockResolvedValue({ data: false, error: null })
-  await expect(NinosEnVivoPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
+it('asks exigirAcceso for its route and reads nothing when denied (anfitriones included)', async () => {
+  exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+  await expect(NinosEnVivoPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+  expect(exigirAcceso).toHaveBeenCalledWith('/ninos/en-vivo')
+  expect(rpc).not.toHaveBeenCalled()
 })
 
 it('reads ninos_en_vivo for the allowed campus and the service of the URL, and its stations', async () => {

@@ -10,19 +10,26 @@ import type { ReactElement } from 'react'
 import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
 import { BotonSistema, PaginaSistema, SkeletonSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
 
+import { regresoFicha } from './regreso-ficha'
+
 export function ErrorFicha({
   motivo,
   mensaje,
   reintentarHref,
+  puedeVerUsuarios,
 }: {
   readonly motivo: 'sin-permiso' | 'no-encontrado' | 'error'
   readonly mensaje: string
   readonly reintentarHref: string
+  /** Whether the viewer may open /users; otherwise back to Mi perfil (guardian-unico S7). */
+  readonly puedeVerUsuarios: boolean
 }): ReactElement {
+  const regreso = regresoFicha(puedeVerUsuarios)
+  const volver = `Volver a ${regreso.etiqueta}`
   const icono = motivo === 'sin-permiso' ? Lock : motivo === 'no-encontrado' ? UserX : AlertTriangle
   const titulo = motivo === 'sin-permiso' ? 'Sin permiso' : motivo === 'no-encontrado' ? 'Usuario no encontrado' : 'Error al cargar datos'
   return (
-    <PaginaSistema regreso={{ href: '/users', texto: 'Volver a Usuarios' }}>
+    <PaginaSistema regreso={{ href: regreso.href, texto: volver }}>
       <EstadoVacioSistema
         icono={icono}
         titulo={titulo}
@@ -35,7 +42,7 @@ export function ErrorFicha({
               </BotonSistema>
             )}
             <BotonSistema asChild variante="outline">
-              <Link href="/users">Volver a Usuarios</Link>
+              <Link href={regreso.href}>{volver}</Link>
             </BotonSistema>
           </div>
         }

@@ -26,10 +26,10 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   isDreamTeamEnabled,
   requireDreamTeamSession,
-  hasDreamTeamMiEquipoAccess,
   hasDreamTeamPendientesAccess,
   hasDreamTeamWriteCapability,
 } from '@/lib/platform/dream-team/route-access'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseDreamTeamRepository } from '@/lib/platform/dream-team/repository-supabase'
 import { fetchEquiposRegistrables, fetchFichasEditables, puedeRegistrarPersonaNueva } from '@/lib/platform/dream-team/ficha-persona'
 import { fetchEquiposCambioArea, fetchSolicitudesCambioArea } from '@/lib/platform/dream-team/cambiar-area'
@@ -62,6 +62,8 @@ interface MiEquipoPageProps {
 
 export default async function DreamTeamMiEquipoPage({ searchParams }: MiEquipoPageProps) {
   if (!isDreamTeamEnabled()) notFound()
+  // Mi equipo access or somewhere to register people (dreamTeam.miEquipo).
+  await exigirAcceso('/dream-team/mi-equipo')
 
   // Roles are asked for here only: a Grupos de Vida director (system role, no
   // Dream Team capability) opens this page too, and so does an area or sub-area
@@ -80,7 +82,6 @@ export default async function DreamTeamMiEquipoPage({ searchParams }: MiEquipoPa
   // odd/tasks/dream-team-directores-fichas.md). Fails closed.
   const equiposRegistrables = await fetchEquiposRegistrables(supabase)
   const puedeRegistrar = await puedeRegistrarPersonaNueva(rpcDeCliente(supabase), equiposRegistrables)
-  if (!hasDreamTeamMiEquipoAccess(session) && !puedeRegistrar) notFound()
 
   const repo = createSupabaseDreamTeamRepository(supabase)
 

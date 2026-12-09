@@ -1,12 +1,14 @@
 
 import { redirect } from "next/navigation"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import UserCreateForm from "@/components/forms/UserCreateForm"
 
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 
 export default async function CreateUserPage() {
-  // Verificar permisos antes de mostrar el formulario
+  // The menu's Usuarios rule (guardian-unico S7), then puede_crear_usuario as before
+  await exigirAcceso('/users/create')
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {

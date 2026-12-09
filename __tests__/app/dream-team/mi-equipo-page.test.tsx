@@ -18,6 +18,9 @@ const redirect = jest.fn((to: string) => {
 })
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
 
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
+
 const isDreamTeamEnabled = jest.fn(() => true)
 const requireDreamTeamSession = jest.fn()
 const hasDreamTeamMiEquipoAccess = jest.fn(() => true)
@@ -169,6 +172,7 @@ beforeEach(() => {
   mockFichasEditables = []
   mockPuedeRegistrar = false
   isDreamTeamEnabled.mockReturnValue(true)
+  exigirAcceso.mockReset().mockResolvedValue({ roles: [] })
   requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer' })
   hasDreamTeamMiEquipoAccess.mockReturnValue(true)
   hasDreamTeamWriteCapability.mockReturnValue(true)
@@ -179,17 +183,20 @@ beforeEach(() => {
 })
 
 describe('mi-equipo page — authorization', () => {
-  it('404s when Dream Team is disabled, redirects anonymous callers, 404s without Mi equipo access (capability or Grupos de Vida director role)', async () => {
+  it('404s when Dream Team is disabled, asks exigirAcceso for its route (Mi equipo access or registering), redirects anonymous callers', async () => {
     isDreamTeamEnabled.mockReturnValue(false)
     await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(exigirAcceso).not.toHaveBeenCalled()
 
     isDreamTeamEnabled.mockReturnValue(true)
+    requireDreamTeamSession.mockClear()
+    exigirAcceso.mockRejectedValueOnce(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/dream-team/mi-equipo')
+    expect(requireDreamTeamSession).not.toHaveBeenCalled()
+
     requireDreamTeamSession.mockResolvedValue(null)
     await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
-
-    requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer' })
-    hasDreamTeamMiEquipoAccess.mockReturnValue(false)
-    await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 })
 
@@ -201,12 +208,6 @@ describe('mi-equipo page — the volunteer coordinator (T7/T11)', () => {
     const props = await renderizar()
     // Registering without the write capability is the coordinador (rolMiEquipo).
     expect(props.rol).toBe('coordinador')
-  })
-
-  it('still 404s without access when the registrables lookup answers nothing', async () => {
-    hasDreamTeamMiEquipoAccess.mockReturnValue(false)
-    mockRegistrables = []
-    await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
   it('marks the ficha editable only for servicios in a registrable equipo', async () => {
@@ -445,9 +446,9 @@ describe('mi-equipo page — phone and account of each person', () => {
   it('does not look contacts up for an anonymous or unauthorized caller', async () => {
     requireDreamTeamSession.mockResolvedValue(null)
     await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
-    hasDreamTeamMiEquipoAccess.mockReturnValue(false)
     requireDreamTeamSession.mockResolvedValue({ personaId: 'viewer' })
-    await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
+    exigirAcceso.mockRejectedValueOnce(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
     expect(fetchContactosPersonas).not.toHaveBeenCalled()
   })
 })
@@ -517,12 +518,5 @@ describe('mi-equipo page — the area director from the database (S5 of dream-te
     mockRegistrables = []
     mockPuedeRegistrar = true
     expect((await renderizar()).rol).toBe('director')
-  })
-
-  it('stays closed when the boolean RPC fails', async () => {
-    hasDreamTeamMiEquipoAccess.mockReturnValue(false)
-    mockRegistrables = []
-    mockPuedeRegistrar = null
-    await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 })

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 
 import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import { NinosAccesoProvider } from '@/hooks/useNinosAcceso'
 
 /**
@@ -16,16 +17,19 @@ jest.mock('@/hooks/useCurrentUser', () => ({
   }),
 }))
 
+// The sample member belongs to a Grupo de Vida, so «Grupos de Vida» shows (odd/tasks/guardian-unico.md, S8).
 function renderBarra(acceso: { puedeOperar?: boolean; puedeVerSalon?: boolean } | null) {
   return render(
-    acceso ? (
-      <NinosAccesoProvider puedeOperar={acceso.puedeOperar ?? false} puedeVerSalon={acceso.puedeVerSalon ?? false}
-        puedeConfigurar={false} puedeMarcarVoluntarios={false}>
+    <GruposVidaAccesoProvider acceso={{ pertenece: true }}>
+      {acceso ? (
+        <NinosAccesoProvider puedeOperar={acceso.puedeOperar ?? false} puedeVerSalon={acceso.puedeVerSalon ?? false}
+          puedeConfigurar={false} puedeMarcarVoluntarios={false}>
+          <MenuInferiorMovil />
+        </NinosAccesoProvider>
+      ) : (
         <MenuInferiorMovil />
-      </NinosAccesoProvider>
-    ) : (
-      <MenuInferiorMovil />
-    ),
+      )}
+    </GruposVidaAccesoProvider>,
   )
 }
 

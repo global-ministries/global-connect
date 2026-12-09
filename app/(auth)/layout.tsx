@@ -11,6 +11,7 @@ import { NinosAccesoProvider } from "@/hooks/useNinosAcceso"
 import { EstudiantesAccesoProvider } from "@/hooks/useEstudiantesAcceso"
 import { DpsAccesoProvider } from "@/hooks/useDpsAcceso"
 import { UnoAUnoAccesoProvider } from "@/hooks/useUnoAUnoAcceso"
+import { GruposVidaAccesoProvider } from "@/hooks/useGruposVidaAcceso"
 import { MisHijosAccesoProvider } from "@/hooks/useMisHijosAcceso"
 import { resolverCredenciales } from "@/lib/navegacion/acceso"
 
@@ -58,7 +59,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
   // independent server reads, resolved together. The credentials — the
   // current-user snapshot (see lib/auth/currentUserSnapshot.ts) and the menu
   // facts the database decides (Niños, Estudiantes, Mis 1 a 1, DPS, who may
-  // register people in Dream Team) — are read once per request and are the
+  // register people in Dream Team, who has a Dream Team servicio, who belongs to a Grupo de Vida, who has linked children) — are read once per request and are the
   // same ones each page's exigirAcceso decides with, so the menu and the
   // pages never disagree and no RPC runs twice. Each fact fails closed.
   const [branding, credenciales] = await Promise.all([
@@ -76,12 +77,13 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
           to `undefined` here reproduces the pre-snapshot behaviour:
           loading starts true and the client fetch runs as a normal load. */}
       <CurrentUserProvider initial={initialCurrentUser ?? undefined}>
-        <DreamTeamAccesoProvider puedeRegistrar={credenciales.dreamTeam.puedeRegistrar}>
+        <DreamTeamAccesoProvider puedeRegistrar={credenciales.dreamTeam.puedeRegistrar} tieneServicio={credenciales.dreamTeam.tieneServicio}>
           <NinosAccesoProvider puedeOperar={ninosAcceso.puedeOperar} puedeVerSalon={ninosAcceso.puedeVerSalon}
             puedeConfigurar={ninosAcceso.puedeConfigurar} puedeMarcarVoluntarios={ninosAcceso.puedeMarcarVoluntarios}>
             <EstudiantesAccesoProvider acceso={estudiantesAcceso}>
             <DpsAccesoProvider acceso={dpsAcceso}>
             <UnoAUnoAccesoProvider acceso={unoAUnoAcceso}>
+            <GruposVidaAccesoProvider acceso={credenciales.gruposVida}>
             <MisHijosAccesoProvider tieneHijos={credenciales.misHijos}>
             <CampusProvider>
               <div className="min-h-screen bg-[var(--surface-primary)]">
@@ -94,6 +96,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
               </div>
             </CampusProvider>
             </MisHijosAccesoProvider>
+            </GruposVidaAccesoProvider>
             </UnoAUnoAccesoProvider>
             </DpsAccesoProvider>
             </EstudiantesAccesoProvider>

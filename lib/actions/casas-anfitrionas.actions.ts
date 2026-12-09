@@ -194,6 +194,8 @@ interface CasaAnfitrionaListItem {
     latitud: number | null;
     longitud: number | null;
   } | null;
+  /** Barrio from casas_zona: known even when the direcciones policy hides the street. */
+  zona: string | null;
 }
 
 /** Datos para el mapa de grupos de vida (columnas de v_mapa_grupos_vida) */
@@ -1298,7 +1300,15 @@ export async function listarCasasAnfitrionas(filtros?: {
   const { data, error: queryError } = await query;
 
   if (queryError) return { success: false, error: queryError.message };
-  return { success: true, data };
+  if (!data || data.length === 0) return { success: true, data: [] };
+
+  // The street is private (direcciones policy); the barrio comes from casas_zona.
+  const { data: zonas } = await supabase.rpc("casas_zona", { p_casa_ids: data.map((casa) => casa.id) });
+  const barrioPorCasa = new Map((Array.isArray(zonas) ? zonas : []).map((zona) => [zona.id, zona.barrio]));
+  return {
+    success: true,
+    data: data.map((casa) => ({ ...casa, zona: barrioPorCasa.get(casa.id) ?? null })),
+  };
 }
 
 export async function cambiarEstadoCasaAnfitriona(

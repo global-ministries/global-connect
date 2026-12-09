@@ -67,25 +67,25 @@ describe('cargarNotasLideres', () => {
 describe('cumpleanosDelTablero', () => {
   const fila = (id: string, nombre: string, proximo: string) => ({ id, nombre_completo: nombre, foto_url: null, fecha_nacimiento: '1990-01-01', proximo })
 
-  it('líder: los de su grupo, con el grupo como contexto', () => {
+  it('líder: los de su grupo, con el grupo como contexto y la etiqueta Grupo de Vida', () => {
     const tablero = { rol: 'lider', widgets: { proximos_cumpleanos_grupo: [fila('u-2', 'Luis Torres', '2026-11-12'), fila('u-1', 'Ramón Pérez', '2026-11-10')] } }
 
     expect(cumpleanosDelTablero(tablero, 'Hombres +36')).toEqual([
-      { id: 'u-1', nombre: 'Ramón Pérez', fecha: '2026-11-10', contexto: 'Hombres +36' },
-      { id: 'u-2', nombre: 'Luis Torres', fecha: '2026-11-12', contexto: 'Hombres +36' },
+      { id: 'u-1', nombre: 'Ramón Pérez', fecha: '2026-11-10', contexto: 'Hombres +36', tipo: 'grupo_vida', actual: true },
+      { id: 'u-2', nombre: 'Luis Torres', fecha: '2026-11-12', contexto: 'Hombres +36', tipo: 'grupo_vida', actual: true },
     ])
   })
 
   it('directora de etapa: los de su alcance', () => {
     const tablero = { rol: 'director-etapa', widgets: { proximos_cumpleanos_alcance: [fila('u-1', 'Gladys Piña', '2026-11-11')], proximos_cumpleanos: [fila('u-9', 'Otra', '2026-11-11')] } }
 
-    expect(cumpleanosDelTablero(tablero, 'No se usa')).toEqual([{ id: 'u-1', nombre: 'Gladys Piña', fecha: '2026-11-11', contexto: null }])
+    expect(cumpleanosDelTablero(tablero, 'No se usa')).toEqual([{ id: 'u-1', nombre: 'Gladys Piña', fecha: '2026-11-11', contexto: null, tipo: null, actual: true }])
   })
 
   it.each(['director-general', 'admin', 'pastor'])('%s: proximos_cumpleanos', (rol) => {
     const tablero = { rol, widgets: { proximos_cumpleanos: [fila('u-1', 'Ana Pérez', '2026-11-20T00:00:00')] } }
 
-    expect(cumpleanosDelTablero(tablero, null)).toEqual([{ id: 'u-1', nombre: 'Ana Pérez', fecha: '2026-11-20', contexto: null }])
+    expect(cumpleanosDelTablero(tablero, null)).toEqual([{ id: 'u-1', nombre: 'Ana Pérez', fecha: '2026-11-20', contexto: null, tipo: null, actual: true }])
   })
 
   it('sin tablero, con otro rol o con filas incompletas no hay cumpleaños', () => {

@@ -223,6 +223,13 @@ async function llamar(supabase: { rpc?: unknown }, fn: string, args?: Record<str
   }
 }
 
+/**
+ * The number of "Pendientes" (odd/tasks/mi-servicio-dream-team.md, S5): the
+ * urgentes plus the people por activar. One sum for Inicio
+ * (pendientes.dreamTeam) and the menu badge; Próximo Paso has its own count.
+ */
+export const contarPendientes = (resumen: ResumenPendientes): number => resumen.urgentes + resumen.porActivar
+
 /** The caller's summary; `null` when the read fails. */
 export async function fetchResumenPendientes(supabase: { rpc?: unknown }): Promise<ResumenPendientes | null> {
   return mapResumenPendientes(await llamar(supabase, 'dream_team_pendientes_resumen'))

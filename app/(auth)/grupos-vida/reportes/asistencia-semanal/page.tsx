@@ -1,3 +1,4 @@
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 
@@ -9,9 +10,10 @@ type PageProps = {
 }
 
 export default async function ReporteSemanalPage({ searchParams }: PageProps) {
+  // Director de etapa and above (the registry rule of /grupos-vida/reportes; lib/navegacion/registro.ts).
+  await exigirAcceso('/grupos-vida/reportes/asistencia-semanal')
   const supabase = await createSupabaseServerClient()
 
-  // Verificar autenticación
   const {
     data: { user },
     error: authError

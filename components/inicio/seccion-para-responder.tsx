@@ -12,7 +12,7 @@ import type { PendienteInicio } from '@/lib/inicio/decidir-secciones'
 import { cn } from '@/lib/utils'
 
 import { CLASE_LINEA_FILA, CLASE_LISTA_INSET, Cuenta, EncabezadoSeccion, IconoTile } from './partes-inicio'
-import { PENDIENTES } from './textos-inicio'
+import { PENDIENTES, rutaAsistenciaGrupo } from './textos-inicio'
 
 const pendientes = (n: number) => `, ${n} ${n === 1 ? 'pendiente' : 'pendientes'}`
 
@@ -31,12 +31,13 @@ export function SeccionParaResponder({ items, className }: { readonly items: Pen
           'md:grid md:grid-cols-[repeat(auto-fill,minmax(250px,1fr))] md:gap-3 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent',
         )}
       >
-        {items.map(({ tipo, cantidad }) => {
+        {items.map(({ tipo, cantidad, grupoId }) => {
           const t = PENDIENTES[tipo]
           return (
             <li key={tipo} className={cn(CLASE_LINEA_FILA, 'md:before:hidden')}>
               <Link
-                href={t.href}
+                // The overdue reports of the one group the person leads go to its attendance (gdv-lider-miembro S2).
+                href={grupoId ? rutaAsistenciaGrupo(grupoId) : t.href}
                 className={cn(
                   'focus-ring flex min-h-16 min-w-0 items-center gap-3 px-3.5 py-2.5 text-left touch-manipulation transition-colors active:bg-accent',
                   // From md a card: tile · status · count on top, the text, then the action.

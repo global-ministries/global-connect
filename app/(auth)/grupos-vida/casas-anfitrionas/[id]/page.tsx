@@ -1,3 +1,4 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { extraerRelacion } from "@/lib/supabase/helpers";
@@ -26,6 +27,8 @@ interface PageProps {
 }
 
 export default async function DetalleCasaAnfitrionaPage({ params }: PageProps) {
+    // Any session; puede_ver_casa_anfitriona decides below (lib/navegacion/registro.ts).
+    await exigirAcceso("/grupos-vida/casas-anfitrionas/[id]");
     const { id } = await params;
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -41,8 +44,20 @@ export default async function DetalleCasaAnfitrionaPage({ params }: PageProps) {
         .select(`
       *,
       usuarios!casas_anfitrionas_usuario_id_fkey ( id, nombre, apellido, email, telefono, foto_perfil_url ),
-      co_anfitrion:usuarios!casas_anfitrionas_co_anfitrion_id_fkey ( id, nombre, apellido, foto_perfil_url ),
-      direcciones!casas_anfitrionas_direccion_id_fkey (
+      co_anfitrion:usuarios!casas_anfitrionas_co_anfitrion_id_fkey ( id, nombre, apellido, foto_perfil_url )
+    `)
+        .eq("id", id)
+        .single();
+
+    if (!casa) notFound();
+
+    // The street comes from the session: the direcciones policy gives it only to
+    // the casa's group, its leaders and the direction (puede_ver_direccion_casa).
+    // Everybody else sees the barrio from casas_zona.
+    const { data: direccionVisible } = casa.direccion_id
+        ? await supabase
+            .from("direcciones")
+            .select(`
         calle, barrio, codigo_postal, referencia, latitud, longitud,
         parroquias!direcciones_parroquia_id_fkey (
           nombre,
@@ -51,12 +66,14 @@ export default async function DetalleCasaAnfitrionaPage({ params }: PageProps) {
             estados!municipios_estado_id_fkey ( nombre )
           )
         )
-      )
-    `)
-        .eq("id", id)
-        .single();
-
-    if (!casa) notFound();
+      `)
+            .eq("id", casa.direccion_id)
+            .maybeSingle()
+        : { data: null };
+    const { data: zona } = direccionVisible
+        ? { data: null }
+        : await supabase.rpc("casas_zona", { p_casa_ids: [id] });
+    const barrioZona = zona?.[0]?.barrio ?? null;
 
     const permisosCasa = await obtenerPermisosCasaAnfitrionaUI(supabase, user.id, id);
 
@@ -81,7 +98,7 @@ export default async function DetalleCasaAnfitrionaPage({ params }: PageProps) {
             nombre: string;
             municipios: { nombre: string; estados: { nombre: string } };
         } | null;
-    }>(casa.direcciones);
+    }>(direccionVisible);
 
     const coAnfitrion = extraerRelacion<{
         id: string; nombre: string; apellido: string;
@@ -154,8 +171,9 @@ export default async function DetalleCasaAnfitrionaPage({ params }: PageProps) {
                                 </TituloSistema>
                                 <div className="pl-6 space-y-1">
                                     <TextoSistema className="font-medium">
-                                        {direccion?.calle ?? "Sin dirección"}
-                                        {direccion?.barrio && `, ${direccion.barrio}`}
+                                        {direccion
+                                            ? `${direccion.calle}${direccion.barrio ? `, ${direccion.barrio}` : ""}`
+                                            : barrioZona ?? "Sin dirección"}
                                     </TextoSistema>
                                     {direccion?.referencia && (
                                         <TextoSistema variante="muted" tamaño="sm">

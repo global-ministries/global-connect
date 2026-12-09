@@ -18,9 +18,14 @@ jest.mock('@/lib/supabase/admin', () => ({
   }),
 }))
 let roles = ['admin']
-jest.mock('@/lib/getUserWithRoles', () => ({
-  getUserWithRoles: async () => ({ user: { id: 'auth-1' }, roles, platformSession: { personaId: 'u-1' } }),
+// The one guard (lib/navegacion/acceso.ts) lets any session open a ficha and hands the page the credentials.
+const exigirAcceso = jest.fn(async (_ruta: string) => ({
+  roles,
+  supportCapabilities: [],
+  platformSession: { personaId: 'u-1' },
+  snapshot: { authUserId: 'auth-1' },
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 const cargarFicha = jest.fn()
 jest.mock('@/lib/platform/usuarios/ficha-persona', () => ({ cargarFichaPersona: (...a: unknown[]) => cargarFicha(...a) }))
 const cargarAsistencia = jest.fn()
@@ -82,7 +87,19 @@ describe('/users/[id] page', () => {
   it('renders the error state when the ficha cannot load', async () => {
     cargarFicha.mockResolvedValue({ ok: false, motivo: 'sin-permiso', mensaje: 'No tienes permiso para ver esta ficha.' })
     const p = await props()
-    expect(p).toMatchObject({ motivo: 'sin-permiso', reintentarHref: '/users/u-2' })
+    expect(p).toMatchObject({ motivo: 'sin-permiso', reintentarHref: '/users/u-2', puedeVerUsuarios: true })
+  })
+
+  // guardian-unico S7: the back links lead to Usuarios only for whoever may open the list.
+  it.each([
+    ['admin', true],
+    ['lider', true],
+    ['miembro', false],
+  ])('tells the ficha and its error state whether %s may open Usuarios', async (rol, puede) => {
+    roles = [rol]
+    expect((await props()).puedeVerUsuarios).toBe(puede)
+    cargarFicha.mockResolvedValue({ ok: false, motivo: 'sin-permiso', mensaje: 'No tienes permiso para ver esta ficha.' })
+    expect((await props()).puedeVerUsuarios).toBe(puede)
   })
 })
 

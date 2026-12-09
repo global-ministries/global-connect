@@ -41,7 +41,7 @@ import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
 import { TabsContent, TabsList, TabsSistema, TabsTrigger } from '@/components/ui/TabsSistema'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
 import { useCampus } from '@/hooks/useCampus'
-import { useFijarUrgentesPendientes } from '@/hooks/useDreamTeamAcceso'
+import { useFijarPendientesMenu } from '@/hooks/useDreamTeamAcceso'
 import { AsignadorServicioDialog } from '@/components/dream-team/asignador-servicio-dialog'
 import { FranjaPendientes } from '@/components/dream-team/pendientes/franja-pendientes'
 import { SolicitudesCambioArea } from '@/components/dream-team/solicitudes-cambio-area'
@@ -134,7 +134,7 @@ function MiEquipoVistaDireccion({
   resumenPendientes = null,
 }: MiEquipoClientProps & { readonly vista: VistaDireccion }): ReactElement {
   const router = useRouter()
-  useFijarUrgentesPendientes(resumenPendientes?.urgentes ?? null)
+  useFijarPendientesMenu(resumenPendientes)
   const pathname = usePathname() ?? ''
   const toast = useNotificaciones()
   // The campus selected in the app header (read only); `null` = every campus.

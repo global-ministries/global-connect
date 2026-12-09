@@ -8,6 +8,8 @@ import { render, screen } from '@testing-library/react'
 jest.mock('@/components/ui/desktop-header', () => ({
   DesktopHeader: ({ titulo }: { titulo?: string }) => <h1>{titulo}</h1>,
 }))
+// Whoever oversees leaders passes the one guard (lib/navegacion/acceso.ts); the route and the denial: notas-lideres-guardian.test.tsx.
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['director-etapa'], supportCapabilities: [] }) }))
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },

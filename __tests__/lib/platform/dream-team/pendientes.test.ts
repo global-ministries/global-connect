@@ -5,6 +5,7 @@
  */
 import {
   TIPOS_PENDIENTE,
+  contarPendientes,
   esTipoPendiente,
   fetchPendientes,
   fetchResumenPendientes,
@@ -231,5 +232,14 @@ describe('reads', () => {
     expect(await fetchPendientes(lanza)).toEqual([])
     expect(await fetchResumenPendientes({})).toBeNull()
     expect(await fetchPendientes({})).toEqual([])
+  })
+})
+
+// odd/tasks/mi-servicio-dream-team.md, S5: the one number of Inicio and the menu.
+describe('contarPendientes', () => {
+  it('is urgentes + por activar, nothing else (Próximo Paso has its own count)', () => {
+    const resumen = mapResumenPendientes([RESUMEN])!
+    expect(contarPendientes(resumen)).toBe(7)
+    expect(contarPendientes({ ...resumen, urgentes: 0, porActivar: 0, sinTurno: 9, fichasIncompletas: 4 })).toBe(0)
   })
 })

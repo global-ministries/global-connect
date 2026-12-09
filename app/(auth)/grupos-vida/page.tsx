@@ -1,8 +1,10 @@
 import { Upload } from "lucide-react"
 import Link from "next/link"
-import { redirect } from "next/navigation"
+import { cargarMisGruposVida, exigirAcceso } from "@/lib/navegacion/acceso"
+import { lideraGrupoActual, tieneRolLiderazgoGruposVida } from "@/lib/navegacion/grupos-vida"
+import { MisGruposVida } from "@/components/grupos-vida/mis-grupos/mis-grupos-vida"
+import { cargarGruposAnteriores } from "@/components/grupos-vida/mis-grupos/cargar-grupos-anteriores"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
 import GruposListClient from "@/components/grupos/GruposList.client"
 
 import { PaginaSistema, BotonSistema } from '@/components/ui/sistema-diseno'
@@ -11,13 +13,28 @@ import { obtenerConfiguracionGrupos } from "@/lib/actions/configuracion-grupos-v
 // (El color por segmento ahora se maneja dentro del componente cliente)
 
 export default async function Page({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
-  // Seguridad: verificar roles de liderazgo
-  const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) {
-    redirect("/")
+  // Acceso: quien lidera o dirige, o pertenece o perteneció a un grupo (la regla de /grupos-vida en
+  // lib/navegacion/registro.ts, guardian-unico S8); la RPC limitará visibilidad según permisos
+  const credenciales = await exigirAcceso("/grupos-vida")
+
+  // S8: quien no lidera ni dirige ve su grupo actual y su historia, sin gestión. Un Colíder de un
+  // grupo actual conserva la lista de hoy (solo lectura).
+  if (!tieneRolLiderazgoGruposVida(credenciales.roles)) {
+    const usuarioId = credenciales.snapshot?.usuario?.id
+    const misGrupos = usuarioId ? await cargarMisGruposVida(usuarioId) : []
+    if (!lideraGrupoActual(misGrupos)) {
+      // What became of each past group (gdv-lider-miembro S4): read only when there is one.
+      const anteriores = misGrupos.some((grupo) => !grupo.actual)
+        ? await cargarGruposAnteriores(await createSupabaseServerClient())
+        : []
+      return (
+        <PaginaSistema titulo="Grupos de Vida" descripcion="Tu grupo y los grupos en los que has estado">
+          <MisGruposVida grupos={misGrupos} anteriores={anteriores} />
+        </PaginaSistema>
+      )
+    }
   }
-  // Acceso: cualquier usuario autenticado puede entrar; la RPC limitará visibilidad según permisos
+  const supabase = await createSupabaseServerClient()
 
   // Resolver searchParams (puede venir como Promise según tipos de Next)
   const sp: Record<string, string | string[] | undefined> = searchParams
@@ -51,7 +68,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     supabase.from("parroquias").select("id, nombre, municipio_id").order("nombre"),
   ])
   // Los líderes NO pueden ver grupos futuros, solo directores y roles superiores
-  const esSuperior = userData.roles.some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
+  const esSuperior = credenciales.roles.some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
   
   try {
     const [actResp, pasResp, miosResp, futResp] = await Promise.all([
@@ -126,7 +143,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     const totalMios = gruposMios?.[0]?.total_count ? Number(gruposMios[0].total_count) : 0
     const totalFuturos = gruposFuturos?.[0]?.total_count ? Number(gruposFuturos[0].total_count) : 0
 
-    const roles = userData.roles || []
+    const roles = credenciales.roles
     const canCreateSuperior = roles.some(r => ["admin", "pastor", "director-general", "director-etapa"].includes(r))
     // Solo permitir creación si la configuración global lo habilita
     const configRes = await obtenerConfiguracionGrupos()

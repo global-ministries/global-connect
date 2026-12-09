@@ -46,11 +46,14 @@ import { CabeceraFicha, EnlaceCorregir } from './cabecera-ficha'
 import { PestanaAsistencia } from './pestana-asistencia'
 import { PestanaCuenta, PestanaFamilia } from './pestanas-cuenta'
 import { PestanaDatos, PestanaGrupos, PestanaServicio } from './pestanas-datos'
+import { regresoFicha, type RegresoFicha } from './regreso-ficha'
 
 export interface FichaUsuarioProps {
   readonly persona: PersonaFicha
   readonly resumen: ResumenFicha
   readonly puedeEditar: boolean
+  /** Whether the viewer may open /users; otherwise the back links lead to Mi perfil (guardian-unico S7). */
+  readonly puedeVerUsuarios: boolean
   readonly visor: VisorUsuarios
   readonly tabInicial: TabFicha
   /** The range's attendance; null when the viewer may not see it. */
@@ -63,7 +66,8 @@ export interface FichaUsuarioProps {
 }
 
 export function FichaUsuario(props: FichaUsuarioProps): ReactElement {
-  const { persona, resumen, puedeEditar, visor, asistencia, grupos, servicios, authIdPersona } = props
+  const { persona, resumen, puedeEditar, puedeVerUsuarios, visor, asistencia, grupos, servicios, authIdPersona } = props
+  const regreso = regresoFicha(puedeVerUsuarios)
   const router = useRouter()
   const pathname = usePathname()
   const notificar = useNotificaciones()
@@ -139,7 +143,7 @@ export function FichaUsuario(props: FichaUsuarioProps): ReactElement {
   const nombre = `${persona.nombre} ${persona.apellido}`.trim()
   return (
     <PaginaSistema
-      breadcrumbs={<MigasFicha nombre={nombre} />}
+      breadcrumbs={<MigasFicha nombre={nombre} regreso={regreso} />}
       acciones={
         puedeEditar ? (
           <BotonSistema asChild variante="primario" tamaño="sm" icono={Pencil}>
@@ -152,6 +156,7 @@ export function FichaUsuario(props: FichaUsuarioProps): ReactElement {
       <CabeceraFicha
         persona={persona}
         resumen={resumen}
+        regreso={regreso}
         cuenta={cuenta}
         acciones={acciones}
         avisos={avisos}
@@ -229,14 +234,14 @@ export function FichaUsuario(props: FichaUsuarioProps): ReactElement {
   )
 }
 
-/** "Usuarios / Ana Pérez" in the desktop header. */
-function MigasFicha({ nombre }: { readonly nombre: string }): ReactElement {
+/** "Usuarios / Ana Pérez" ("Mi perfil / Ana Pérez" without Usuarios) in the desktop header. */
+function MigasFicha({ nombre, regreso }: { readonly nombre: string; readonly regreso: RegresoFicha }): ReactElement {
   return (
     <nav aria-label="Ubicación">
       <ol className="flex min-w-0 items-center gap-0.5 text-sm">
         <li>
-          <Link href="/users" className="focus-ring rounded-md px-2 py-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:min-h-11">
-            Usuarios
+          <Link href={regreso.href} className="focus-ring rounded-md px-2 py-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:min-h-11">
+            {regreso.etiqueta}
           </Link>
         </li>
         <li className="flex min-w-0 items-center gap-0.5">

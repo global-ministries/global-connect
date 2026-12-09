@@ -5,8 +5,10 @@ const adminFrom = jest.fn()
 const obtenerCasasRevisionPendiente = jest.fn()
 const obtenerGruposSinCasaAnfitriona = jest.fn()
 const cargarPendientesCargo = jest.fn()
+const resolverCredenciales = jest.fn()
 
 jest.mock('@/lib/inicio/cargar-pendientes', () => ({ cargarPendientesCargo: (...a: unknown[]) => cargarPendientesCargo(...a) }))
+jest.mock('@/lib/navegacion/acceso', () => ({ resolverCredenciales: () => resolverCredenciales() }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({ from: adminFrom }) }))
 jest.mock('@/lib/actions/casas-anfitrionas.actions', () => ({
   obtenerCasasRevisionPendiente: () => obtenerCasasRevisionPendiente(),
@@ -84,6 +86,7 @@ describe('cargarHechosInicio', () => {
     obtenerCasasRevisionPendiente.mockResolvedValue({ success: true, data: [{}, {}, {}] })
     obtenerGruposSinCasaAnfitriona.mockResolvedValue({ success: true, data: [{}] })
     cargarPendientesCargo.mockResolvedValue({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 })
+    resolverCredenciales.mockResolvedValue({ dreamTeam: { habilitado: true, puedeRegistrar: false } })
   })
 
   afterEach(() => consoleError.mockRestore())
@@ -248,6 +251,68 @@ describe('cargarHechosInicio', () => {
       expect(hechos.pendientes.ticketsAbiertos).toBe(0)
       expect(hechos.pendientes.solicitudesGrupo).toBe(2)
       expect(consoleError).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // odd/tasks/mi-servicio-dream-team.md, S5: urgentes + por activar of dream_team_pendientes_resumen.
+  describe('pendientes de Dream Team (S5)', () => {
+    const flagOriginal = process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED
+    const SIN_CARGOS = { grupo_miembros: ok([]), segmento_lideres: ok([]), director_general_segmentos: ok([]) }
+    const RESUMEN = ok([{ urgentes: 3, por_activar: 4, sin_turno: 9, fichas_incompletas: 2 }])
+    const servicio = (nivel: string) => ok([{ id: 's-1', equipo_id: 'eq-host', rol: { nivel } }])
+    const pidioResumen = (cliente: ReturnType<typeof clienteSesion>) =>
+      cliente.rpc.mock.calls.some(([nombre]) => nombre === 'dream_team_pendientes_resumen')
+
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED = 'true'
+    })
+    afterAll(() => {
+      if (flagOriginal === undefined) delete process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED
+      else process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED = flagOriginal
+    })
+
+    it('quien tiene un área a cargo cuenta urgentes + por activar', async () => {
+      const cliente = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('coordinador') }, rpcs: { dream_team_pendientes_resumen: RESUMEN } })
+
+      const hechos = await cargar(cliente)
+
+      expect(hechos.pendientes.dreamTeam).toBe(7)
+      expect(pidioResumen(cliente)).toBe(true)
+      expect(resolverCredenciales).not.toHaveBeenCalled()
+    })
+
+    it('quien registra personas sin área a cargo también lo cuenta', async () => {
+      resolverCredenciales.mockResolvedValue({ dreamTeam: { habilitado: true, puedeRegistrar: true } })
+      const cliente = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('voluntario') }, rpcs: { dream_team_pendientes_resumen: RESUMEN } })
+
+      expect((await cargar(cliente)).pendientes.dreamTeam).toBe(7)
+    })
+
+    it('un servidor sin área a cargo ni registro no lo pide', async () => {
+      const cliente = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('voluntario') }, rpcs: { dream_team_pendientes_resumen: RESUMEN } })
+
+      expect((await cargar(cliente)).pendientes.dreamTeam).toBe(0)
+      expect(pidioResumen(cliente)).toBe(false)
+    })
+
+    it('si el resumen o las credenciales fallan queda en 0 sin romper lo demás', async () => {
+      const cliente = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('director') }, rpcs: { dream_team_pendientes_resumen: fallo('permission denied') } })
+      const hechos = await cargar(cliente)
+      expect(hechos.pendientes.dreamTeam).toBe(0)
+      expect(hechos.pendientes.solicitudesGrupo).toBe(2)
+
+      resolverCredenciales.mockRejectedValue(new Error('caído'))
+      const otro = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('voluntario') }, rpcs: { dream_team_pendientes_resumen: RESUMEN } })
+      expect((await cargar(otro)).pendientes.dreamTeam).toBe(0)
+      expect(pidioResumen(otro)).toBe(false)
+    })
+
+    it('con Dream Team apagado no lo pide', async () => {
+      delete process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED
+      const cliente = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('director') }, rpcs: { dream_team_pendientes_resumen: RESUMEN } })
+
+      expect((await cargar(cliente)).pendientes.dreamTeam).toBe(0)
+      expect(pidioResumen(cliente)).toBe(false)
     })
   })
 

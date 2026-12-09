@@ -28,9 +28,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   isDreamTeamEnabled,
   requireDreamTeamSession,
-  hasDreamTeamReadCapability,
   hasDreamTeamWriteCapability,
 } from "@/lib/platform/dream-team/route-access";
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseDreamTeamRepository } from "@/lib/platform/dream-team/repository-supabase";
 import { construirArbol } from "@/lib/platform/dream-team/arbol";
 import {
@@ -88,11 +88,11 @@ export default async function DreamTeamServidoresPage({
   searchParams,
 }: DreamTeamServidoresPageProps = {}) {
   if (!isDreamTeamEnabled()) notFound();
+  // Dream Team readers (the registry rule of its route, dreamTeam.lectura).
+  await exigirAcceso("/admin/dream-team/servidores");
 
   const session = await requireDreamTeamSession();
   if (!session) redirect("/");
-
-  if (!hasDreamTeamReadCapability(session)) notFound();
 
   const supabase = await createSupabaseServerClient();
   const repo = createSupabaseDreamTeamRepository(supabase);

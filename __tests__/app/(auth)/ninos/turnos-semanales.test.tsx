@@ -43,6 +43,9 @@ jest.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND')
   },
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({
+  exigirAcceso: async () => ({ ninos: { puedeOperar: true, puedeVerSalon: true, puedeConfigurar: true, puedeMarcarVoluntarios: true } }),
+}))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc, from }) }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ContenedorDashboard: ({ children }: { children: ReactNode }) => <div>{children}</div>,

@@ -47,7 +47,7 @@ export interface DreamTeamMenuItem {
 /** The Dream Team root page: the Equipo tab, listing every Dream Team page the user can open. */
 export const RAIZ_DREAM_TEAM = '/dream-team'
 
-/** The "Pendientes" page (odd/tasks/dream-team-pendientes-director.md, T4): its menu entry carries the urgentes count. */
+/** The "Pendientes" page (odd/tasks/dream-team-pendientes-director.md, T4): its menu entry carries its count (urgentes + por activar, odd/tasks/mi-servicio-dream-team.md S5). */
 export const ID_PENDIENTES = 'dt-pendientes'
 
 // Icons and descriptions for the Dream Team children (see lib/platform/dream-team/navigation.ts

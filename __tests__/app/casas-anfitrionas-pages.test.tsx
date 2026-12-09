@@ -24,6 +24,9 @@ const notFound = jest.fn(() => {
 
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => createSupabaseAdminClient() }))
+// The one guard (lib/navegacion/acceso.ts) lets these callers in; each page's route and denial are pinned in
+// __tests__/app/grupos-vida/guardian-grupos-vida.test.tsx, the rules in __tests__/lib/navegacion/reglas-rutas.test.ts.
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['director-etapa'], supportCapabilities: [] }) }))
 jest.mock('next/navigation', () => ({
   notFound: () => notFound(),
   redirect: (path: string) => redirect(path),
@@ -186,6 +189,75 @@ describe('casas anfitrionas App Router permission wiring', () => {
     expect(screen.queryByRole('link', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument()
+  })
+
+  // T5 (odd/tasks/gdv-lider-miembro.md, S5, L7): the street of a casa comes from the session (direcciones
+  // policy); whoever may not read it sees the barrio from casas_zona.
+  it('lists the street only for casas whose address the session reads and the barrio of the others from casas_zona', async () => {
+    const casasQuery = createCasasListQuery([
+      createListedCasa({ id: casaId, nombre_lugar: 'Casa de Ana', direccion_id: 'dir-ana', direcciones: { calle: 'Calle Ana 1', barrio: 'Chacao' } }),
+      createListedCasa({ id: otherCasaId, nombre_lugar: 'Casa de Beto', direccion_id: 'dir-beto', direcciones: { calle: 'Calle Beto 2', barrio: 'Las Mercedes' } }),
+    ])
+    const serverClient = createServerClient({
+      visibleCasaIds: [casaId, otherCasaId],
+      direccionesVisibles: [{ id: 'dir-ana', calle: 'Calle Ana 1', barrio: 'Chacao' }],
+      zonas: [
+        { id: casaId, nombre_lugar: 'Casa de Ana', barrio: 'Chacao', capacidad: 12 },
+        { id: otherCasaId, nombre_lugar: 'Casa de Beto', barrio: 'Las Mercedes', capacidad: 8 },
+      ],
+    })
+    createSupabaseServerClient.mockResolvedValue(serverClient)
+    createSupabaseAdminClient.mockReturnValue(createAdminClient({ casasListQuery: casasQuery }))
+    const { default: CasasAnfitrionasPage } = await import('@/app/(auth)/grupos-vida/casas-anfitrionas/page')
+
+    render(await CasasAnfitrionasPage())
+
+    expect(serverClient.direccionesQuery.in).toHaveBeenCalledWith('id', ['dir-ana', 'dir-beto'])
+    expect(serverClient.rpc).toHaveBeenCalledWith('casas_zona', { p_casa_ids: [casaId, otherCasaId] })
+    expect(screen.getAllByText(/Calle Ana 1/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Las Mercedes/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Calle Beto 2/)).not.toBeInTheDocument()
+  })
+
+  it('shows the casa detail with its barrio from casas_zona and no street when the session may not read the address', async () => {
+    const serverClient = createServerClient({ zonas: [{ id: casaId, nombre_lugar: 'Casa de Ana', barrio: 'Chacao', capacidad: 10 }] })
+    createSupabaseServerClient.mockResolvedValue(serverClient)
+    createSupabaseAdminClient.mockReturnValue(createAdminClient({
+      casaDetail: { direccion_id: 'dir-ana', direcciones: { calle: 'Calle Ana 1', barrio: 'Chacao', referencia: 'Portón azul' } },
+    }))
+    const { default: DetalleCasaAnfitrionaPage } = await import('@/app/(auth)/grupos-vida/casas-anfitrionas/[id]/page')
+
+    render(await DetalleCasaAnfitrionaPage({ params: Promise.resolve({ id: casaId }) }))
+
+    expect(serverClient.direccionesQuery.eq).toHaveBeenCalledWith('id', 'dir-ana')
+    expect(serverClient.rpc).toHaveBeenCalledWith('casas_zona', { p_casa_ids: [casaId] })
+    expect(screen.getByText('Chacao')).toBeInTheDocument()
+    expect(screen.queryByText(/Calle Ana 1/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Portón azul/)).not.toBeInTheDocument()
+  })
+
+  it('shows the casa detail street and reference when the session reads the address', async () => {
+    const serverClient = createServerClient({
+      direccionesVisibles: [{ id: 'dir-ana', calle: 'Calle Ana 1', barrio: 'Chacao', referencia: 'Portón azul', parroquias: null }],
+    })
+    createSupabaseServerClient.mockResolvedValue(serverClient)
+    createSupabaseAdminClient.mockReturnValue(createAdminClient({ casaDetail: { direccion_id: 'dir-ana' } }))
+    const { default: DetalleCasaAnfitrionaPage } = await import('@/app/(auth)/grupos-vida/casas-anfitrionas/[id]/page')
+
+    render(await DetalleCasaAnfitrionaPage({ params: Promise.resolve({ id: casaId }) }))
+
+    expect(screen.getByText('Calle Ana 1, Chacao')).toBeInTheDocument()
+    expect(screen.getByText('Ref: Portón azul')).toBeInTheDocument()
+    expect(serverClient.rpc).not.toHaveBeenCalledWith('casas_zona', expect.anything())
+  })
+
+  it('shows the zone of each Casa in the assignment options', async () => {
+    mockListarCasasAnfitrionas.mockResolvedValue({ success: true, data: [{ ...createCandidateCasa(), zona: 'Chacao' }] })
+    const { default: AsignarCasaAnfitrionaPage } = await import('@/app/(auth)/grupos-vida/casas-anfitrionas/asignar/page')
+
+    render(await AsignarCasaAnfitrionaPage())
+
+    expect(screen.getByRole('option', { name: 'Casa de Ana — Ana Pérez · Chacao · Capacidad 12' })).toBeInTheDocument()
   })
 
   it('lets the new page render from backend create permissions without preloading assignable users', async () => {
@@ -889,6 +961,31 @@ function createPendingReviewOption() {
   }
 }
 
+function createListedCasa(fields: { id: string; nombre_lugar: string; direccion_id: string; direcciones: unknown }) {
+  return {
+    ...fields,
+    capacidad_maxima: null,
+    activa: true,
+    aprobada: true,
+    fotos_urls: [],
+    creado_en: '2026-06-17T00:00:00.000Z',
+    usuario_id: allowedUserId,
+    usuarios: null,
+  }
+}
+
+type DireccionVisible = { id: string; calle: string; barrio: string | null; referencia?: string | null; parroquias?: null }
+
+function createDireccionesQuery(rows: DireccionVisible[]) {
+  return {
+    select: jest.fn().mockReturnThis(),
+    in: jest.fn().mockResolvedValue({ data: rows, error: null }),
+    eq: jest.fn((_column: string, value: string) => ({
+      maybeSingle: jest.fn().mockResolvedValue({ data: rows.find((row) => row.id === value) ?? null, error: null }),
+    })),
+  }
+}
+
 function createServerClient(overrides: {
   assignableUserIds?: string[]
   canApprove?: boolean
@@ -896,13 +993,18 @@ function createServerClient(overrides: {
   canCreateOwn?: boolean
   canEdit?: boolean
   canViewDetail?: boolean
+  direccionesVisibles?: DireccionVisible[]
   visibleCasaIds?: string[]
+  zonas?: Array<{ id: string; nombre_lugar: string; barrio: string | null; capacidad: number | null }>
 } = {}) {
+  const direccionesQuery = createDireccionesQuery(overrides.direccionesVisibles ?? [])
   return {
     auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: authId } }, error: null }) },
-    from: jest.fn((table: string) => createServerTableQuery(table)),
+    direccionesQuery,
+    from: jest.fn((table: string) => (table === 'direcciones' ? direccionesQuery : createServerTableQuery(table))),
     rpc: jest.fn((name: string, args: Record<string, unknown>) => {
       if (name === 'obtener_casas_visibles_ids') return Promise.resolve({ data: overrides.visibleCasaIds ?? [], error: null })
+      if (name === 'casas_zona') return Promise.resolve({ data: overrides.zonas ?? [], error: null })
       if (name === 'puede_crear_casa_anfitriona_para') {
         return Promise.resolve({ data: overrides.assignableUserIds?.includes(String(args.p_usuario_id)) ?? false, error: null })
       }
@@ -927,6 +1029,7 @@ function createServerClient(overrides: {
 }
 
 function createAdminClient(overrides: {
+  casaDetail?: Record<string, unknown>
   casasListQuery?: ReturnType<typeof createCasasListQuery>
   existingCasas?: Array<{ id?: string | null; usuario_id: string | null; co_anfitrion_id: string | null }>
   users?: Array<{ id: string; nombre: string; apellido: string }>
@@ -938,7 +1041,7 @@ function createAdminClient(overrides: {
       if (table === 'casas_anfitrionas') {
         casasAnfitrionasCalls += 1
         if (overrides.existingCasas && casasAnfitrionasCalls > 1) return createExistingCasasQuery(overrides.existingCasas)
-        return overrides.casasListQuery ?? createCasasDetailQuery()
+        return overrides.casasListQuery ?? createCasasDetailQuery(overrides.casaDetail)
       }
       if (table === 'grupos') return createGruposQuery()
       if (table === 'relaciones_usuarios') return createRelacionesQuery()
@@ -967,7 +1070,7 @@ function createCasasListQuery(rows: unknown[]) {
   }
 }
 
-function createCasasDetailQuery() {
+function createCasasDetailQuery(fields: Record<string, unknown> = {}) {
   return {
     select: jest.fn().mockReturnThis(),
     eq: jest.fn().mockReturnThis(),
@@ -985,6 +1088,7 @@ function createCasasDetailQuery() {
         notas_publicas: null,
         usuarios: { id: authId, nombre: 'Ana', apellido: 'Pérez', email: null, telefono: null, foto_perfil_url: null },
         co_anfitrion: null,
+        ...fields,
       },
       error: null,
     }),

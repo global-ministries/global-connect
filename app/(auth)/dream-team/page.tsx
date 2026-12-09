@@ -5,18 +5,13 @@
  * open (components/navegacion/accesos-seccion.tsx, from the same navigation
  * entries as the sidebar).
  *
- * Same guard as /dream-team/mi-equipo: whoever opens no Dream Team page —
- * no Mi equipo access and nowhere to register people — gets a 404.
+ * Same rule as /dream-team/mi-equipo (dreamTeam.miEquipo, through
+ * exigirAcceso): Mi equipo access or somewhere to register people.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
-import { createSupabaseServerClient } from '@/lib/supabase/server'
-import {
-  hasDreamTeamMiEquipoAccess,
-  isDreamTeamEnabled,
-  requireDreamTeamSession,
-} from '@/lib/platform/dream-team/route-access'
-import { puedeRegistrarParaNavegacion } from '@/lib/platform/dream-team/ficha-persona'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { AccesosSeccion } from '@/components/navegacion/accesos-seccion'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 
@@ -24,17 +19,7 @@ export const metadata = { title: 'Dream Team' }
 
 export default async function DreamTeamPage() {
   if (!isDreamTeamEnabled()) notFound()
-
-  // Roles too: a Grupos de Vida director opens Mi equipo by system role.
-  const session = await requireDreamTeamSession({ includeRoles: true })
-  if (!session) redirect('/')
-
-  // The volunteer coordinator (or an area director) opens Mi equipo by
-  // registering somewhere, the same flag as the sidebar (fails closed).
-  if (!hasDreamTeamMiEquipoAccess(session)) {
-    const supabase = await createSupabaseServerClient()
-    if (!(await puedeRegistrarParaNavegacion(supabase, true))) notFound()
-  }
+  await exigirAcceso('/dream-team')
 
   return (
     <PaginaSistema titulo="Dream Team">

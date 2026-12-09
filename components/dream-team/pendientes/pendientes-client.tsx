@@ -30,7 +30,7 @@ import { MetricasAtencion } from '@/components/ui/metricas-atencion'
 import { GrupoPastillas, PastillaFiltro } from '@/components/ui/PastillasFiltro'
 import { TituloGrande } from '@/components/ui/barra-navegacion-movil'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
-import { useFijarUrgentesPendientes } from '@/hooks/useDreamTeamAcceso'
+import { useFijarPendientesMenu } from '@/hooks/useDreamTeamAcceso'
 import { AsignadorServicioDialog, type NodoPlano } from '@/components/dream-team/asignador-servicio-dialog'
 import { AvanceEtapaControl } from '@/components/dream-team/avance-etapa-control'
 import { EditarFichaPanel } from '@/components/dream-team/servidores/editar-ficha-panel'
@@ -159,7 +159,7 @@ export function PendientesClient({
   const router = useRouter()
   const pathname = usePathname() ?? RUTA_PENDIENTES
   const toast = useNotificaciones()
-  useFijarUrgentesPendientes(resumen?.urgentes ?? null)
+  useFijarPendientesMenu(resumen)
 
   const [grupo, setGrupo] = useState<GrupoFiltro | null>(grupoInicial)
   const [accion, setAccion] = useState<Accion>(null)

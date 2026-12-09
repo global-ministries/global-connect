@@ -6,8 +6,8 @@
  * S13.20). Admin only — the same rule the RPCs enforce
  * (20261201110000_uno_a_uno_configuracion.sql: uno_a_uno_config_guardar,
  * uno_a_uno_pastores and the line functions refuse anyone else with 42501).
- * Anyone else gets a 404 before any configuration is read; a signed-out
- * visitor goes to / (the guard of /admin/personas/fusionar).
+ * The page asks exigirAcceso (the registry rule of its route, admin) before
+ * any configuration is read.
  *
  * ?pastor=<id> chooses whose line is shown (the first pastor otherwise);
  * the client components reload the route after each change.
@@ -15,13 +15,11 @@
  * Linked from the Administración section of the navigation («Configuración
  * de 1 a 1», admin only).
  */
-import { notFound, redirect } from 'next/navigation'
-
 import { AvisoFormulario } from '@/components/forms/aviso-formulario'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 import { FrecuenciaUnoAUno } from '@/components/uno-a-uno/configuracion/frecuencia-uno-a-uno'
 import { LineaPastor } from '@/components/uno-a-uno/configuracion/linea-pastor'
-import { normalizeLegacyRoles } from '@/lib/auth/platformSessionReadOnly'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   parsearConfiguracion,
@@ -37,14 +35,8 @@ interface ConfiguracionUnoAUnoPageProps {
 }
 
 export default async function ConfiguracionUnoAUnoPage({ searchParams }: ConfiguracionUnoAUnoPageProps) {
+  await exigirAcceso('/admin/uno-a-uno')
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
-
-  const { data: roles, error } = await supabase.rpc('obtener_roles_usuario', { p_auth_id: user.id })
-  if (error || !normalizeLegacyRoles(roles).includes('admin')) notFound()
 
   const [config, pastoresLeidos] = await Promise.all([
     supabase.rpc('uno_a_uno_config_leer'),

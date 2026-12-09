@@ -111,6 +111,8 @@ export interface AsistenteTemporadaProps {
   readonly capacidades: TemporadasPlanner
   /** Today in the church's time zone, 'YYYY-MM-DD' (the suggestion of a cohort without seasons). */
   readonly hoy: string
+  /** Whether the breadcrumb links Temporadas: the page passes whether the viewer opens it (MigasPlanner). */
+  readonly verTemporadas?: boolean
 }
 
 /** A radio choice card: the pill pressed look (brand border + brand tint); dashed when disabled. */
@@ -185,7 +187,7 @@ function Paso({ titulo, descripcion, children, pie }: { readonly titulo: string;
   )
 }
 
-export function AsistenteTemporada({ capacidades, hoy }: AsistenteTemporadaProps): ReactElement {
+export function AsistenteTemporada({ capacidades, hoy, verTemporadas = false }: AsistenteTemporadaProps): ReactElement {
   const router = useRouter()
   const { temporadas, segmentos } = capacidades
   const sugerencia = useMemo(() => sugerirSiguienteTemporada(temporadas, hoy), [temporadas, hoy])
@@ -541,7 +543,7 @@ export function AsistenteTemporada({ capacidades, hoy }: AsistenteTemporadaProps
 
   return (
     <MarcoPlanner
-      migas={<MigasPlanner actual="Nueva temporada" />}
+      migas={<MigasPlanner actual="Nueva temporada" verTemporadas={verTemporadas} />}
       acciones={
         <BotonSistema asChild variante="ghost" tamaño="sm">
           <Link href={RUTA_PLANIFICAR}>Salir sin crear</Link>

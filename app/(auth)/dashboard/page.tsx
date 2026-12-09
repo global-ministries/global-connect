@@ -26,6 +26,11 @@
  * service. The tablero stays for Grupos de Vida and Dream Team cargos: the
  * Estudiantes blocks bring their own counts.
  *
+ * «Tu equipo» (odd/tasks/mi-servicio-dream-team.md S3): only for who has an
+ * active Dream Team servicio, their equipo, rol and next 3 dates
+ * (dream_team_mi_servicio) next to the DPS card in the «Mis servicios» slot;
+ * no card when it cannot be read.
+ *
  * A page that denied the person sends them here with `?sin-acceso=1`
  * (exigirAcceso, odd/tasks/guardian-unico.md S3): Inicio shows the notice once.
  */
@@ -35,8 +40,10 @@ import { TarjetaMisHijosDashboard } from '@/components/dashboard/TarjetaMisHijos
 import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import { PreguntaHijos } from '@/components/inicio/pregunta-hijos'
+import { cargarMiServicioDreamTeam } from '@/components/mis-servicios/cargar-mi-servicio'
 import { cargarMisServiciosPanel } from '@/components/mis-servicios/cargar-mis-servicios'
 import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-servicios'
+import { TarjetaTuEquipo } from '@/components/mis-servicios/tu-equipo'
 import { AvisoSinAcceso } from '@/components/navegacion/aviso-sin-acceso'
 import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
@@ -125,7 +132,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea') ?? false
   const tableroPromesa = cargoTablero || conVision ? cargarTablero() : Promise.resolve(null)
   const ninosHoy = hechos.ninosHoy
-  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos] = await Promise.all([
+  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo] = await Promise.all([
     usuarioId && grupos.length > 0
       ? cargarGruposMiembro(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Record<string, DatosGrupoMiembro>>({}),
@@ -136,11 +143,12 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
     tableroPromesa,
     misHijosPromesa,
     conNotas ? cargarNotasLideres(supabase, user.id) : Promise.resolve<NotaLider[]>([]),
-    usuarioId && conCumpleanos && grupos.length > 0
+    usuarioId && conCumpleanos
       ? cargarCumpleanosGrupos(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Cumpleanos[]>([]),
     proximoPasoPromesa,
     conExplorar ? cargarTalleresAbiertos(supabase, { hizoProximoPaso: hechos.hizoProximoPaso }) : Promise.resolve(null),
+    hechos.serviciosActivos.length > 0 ? cargarMiServicioDreamTeam(supabase) : Promise.resolve(null),
   ])
   // A leader who is also a member elsewhere sees both groups in one list, each person once (S14a).
   const cumpleanos = conCumpleanos ? unirCumpleanos(cumpleanosDelTablero(tablero, grupoCumpleanos), cumpleanosGrupos) : []
@@ -154,9 +162,12 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         secciones={secciones}
         gruposMiembro={gruposMiembro}
         misServicios={
-          (misServicios || ninosHoy.length > 0) && (
-            <TarjetaMisServicios inicial={misServicios ?? { servicios: [], avisos: [], porResponder: 0, fechasBloqueadas: 0 }} hoy={hoy} ninosHoy={ninosHoy} />
-          )
+          <>
+            {(misServicios || ninosHoy.length > 0) && (
+              <TarjetaMisServicios inicial={misServicios ?? { servicios: [], avisos: [], porResponder: 0, fechasBloqueadas: 0 }} hoy={hoy} ninosHoy={ninosHoy} />
+            )}
+            {tuEquipo && <TarjetaTuEquipo servicios={tuEquipo} hoy={hoy} fechas={3} enlace />}
+          </>
         }
         misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} visitas={misHijos.visitas} llamados={misHijos.llamados} />}
         preguntaHijos={<PreguntaHijos />}

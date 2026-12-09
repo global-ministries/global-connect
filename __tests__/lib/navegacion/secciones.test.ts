@@ -24,6 +24,7 @@ const e = (id: string, seccion: SeccionNavegacion, extra: Partial<Entrada> = {})
 
 const INICIO = e('dashboard', 'general', { label: 'Inicio', href: '/dashboard' })
 const UNO_A_UNO = e('mis-uno-a-uno', 'general', { label: 'Mis 1 a 1' })
+const MI_SERVICIO = e('mi-servicio', 'general', { label: 'Mi servicio', href: '/mis-servicios' })
 const USUARIOS = e('usuarios', 'administracion', { label: 'Usuarios', href: '/users' })
 const GRUPOS = e('grupos-vida', 'ministerios', {
   label: 'Grupos de Vida', labelMovil: 'Grupos', href: '/grupos-vida',
@@ -82,6 +83,7 @@ describe('navigation sections', () => {
     const seccionDe = Object.fromEntries(ENTRADAS_NAVEGACION.map((entrada) => [entrada.id, entrada.seccion]))
     expect(seccionDe).toEqual({
       dashboard: 'general',
+      'mi-servicio': 'general',
       'mis-hijos': 'general',
       usuarios: 'administracion',
       'fusionar-personas': 'administracion',
@@ -99,7 +101,8 @@ describe('navigation sections', () => {
   })
 
   it('keeps the registry role rule: a member sees no Administración entry', () => {
-    const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['miembro'], supportCapabilities: [] })
+    // A member of a group: Grupos de Vida shows (guardian-unico S8).
+    const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['miembro'], supportCapabilities: [], gruposVida: { pertenece: true } })
     expect(agruparPorSeccion(visibles).map((grupo) => grupo.seccion)).toEqual(['general', 'ministerios', 'pie', 'cuenta'])
   })
 })
@@ -110,6 +113,14 @@ describe('bottom tab bar', () => {
   it('takes Inicio, Grupos, Niños and Equipo when all are allowed (admin)', () => {
     expect(pestanas([INICIO, UNO_A_UNO, USUARIOS, GRUPOS, DREAM_TEAM, NINOS, TALLERES, CONFIG, ACTUALIZACIONES, AYUDA, PERFIL]))
       .toEqual(['Inicio', 'Grupos', 'Niños', 'Equipo'])
+  })
+
+  // odd/tasks/mi-servicio-dream-team.md, S4: after Inicio and Grupos, before Niños.
+  it('puts Mi servicio after Inicio and Grupos and before Niños', () => {
+    expect(pestanas([INICIO, UNO_A_UNO, MI_SERVICIO, USUARIOS, GRUPOS, DREAM_TEAM, NINOS, TALLERES, AYUDA, PERFIL]))
+      .toEqual(['Inicio', 'Grupos', 'Mi servicio', 'Niños'])
+    expect(pestanas([INICIO, MI_SERVICIO, DREAM_TEAM, NINOS, AYUDA])).toEqual(['Inicio', 'Mi servicio', 'Niños', 'Equipo'])
+    expect(pestanas([INICIO, MI_SERVICIO, GRUPOS, DREAM_TEAM, AYUDA])).toEqual(['Inicio', 'Grupos', 'Mi servicio', 'Equipo'])
   })
 
   it('fills with Talleres after Equipo when there is no Niños', () => {
@@ -194,6 +205,17 @@ describe('"Más" sheet contents', () => {
 })
 
 describe('"Más" sub-page blocks (S10)', () => {
+  // Mi servicio may push Equipo out of the tabs (S4 of odd/tasks/mi-servicio-dream-team.md): its pages then get a block.
+  it('gives Dream Team a block when Equipo is not a tab, and none when it is', () => {
+    const sinEquipo = [INICIO, MI_SERVICIO, GRUPOS, NINOS, DREAM_TEAM, AYUDA]
+    expect(bloques(contenidoMas(sinEquipo, pestanasBarraInferior(sinEquipo)))).toEqual([
+      ['grupos-vida', ['/grupos-vida/mapa']],
+      ['dream-team', ['/dream-team/mi-equipo', '/admin/dream-team/servidores']],
+    ])
+    const conEquipo = [INICIO, GRUPOS, DREAM_TEAM, AYUDA]
+    expect(bloques(contenidoMas(conEquipo, pestanasBarraInferior(conEquipo)))).toEqual([['grupos-vida', ['/grupos-vida/mapa']]])
+  })
+
   it('gives Grupos de Vida a block with its sub-pages even though Grupos is a tab', () => {
     const entradas = [INICIO, GRUPOS, AYUDA]
     const mas = contenidoMas(entradas, pestanasBarraInferior(entradas))
@@ -225,7 +247,7 @@ describe('"Más" sub-page blocks (S10)', () => {
     expect(mas.secciones).toEqual([])
   })
 
-  it('gives no block to Dream Team, nor to Niños and Talleres when they are tabs', () => {
+  it('gives no block to Dream Team, Niños and Talleres when they are tabs', () => {
     const talleres = { ...TALLERES, children: TALLERES_PAGINAS }
     const conNinos = [INICIO, GRUPOS, DREAM_TEAM, NINOS, AYUDA]
     expect(bloques(contenidoMas(conNinos, pestanasBarraInferior(conNinos)))).toEqual([['grupos-vida', ['/grupos-vida/mapa']]])
@@ -233,9 +255,6 @@ describe('"Más" sub-page blocks (S10)', () => {
     const conTalleres = [INICIO, GRUPOS, talleres, AYUDA]
     expect(ids(pestanasBarraInferior(conTalleres))).toContain(talleres.id)
     expect(bloques(contenidoMas(conTalleres, pestanasBarraInferior(conTalleres)))).toEqual([['grupos-vida', ['/grupos-vida/mapa']]])
-
-    const sinPestanas = [DREAM_TEAM]
-    expect(contenidoMas(sinPestanas, []).subpaginas).toEqual([])
   })
 
   it('gives Niños and Talleres a block when they are not tabs', () => {

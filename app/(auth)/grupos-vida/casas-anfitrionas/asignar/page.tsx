@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation"
 import Link from "next/link"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 
 import { PaginaSistema, TarjetaSistema, TextoSistema, TituloSistema } from "@/components/ui/sistema-diseno"
 import { extraerRelacion } from "@/lib/supabase/helpers"
@@ -30,9 +29,8 @@ type AssignmentPageProps = {
 
 export default async function AsignarCasaAnfitrionaPage({ searchParams }: AssignmentPageProps = {}) {
   const requestedGroupId = getRequestedGroupId(searchParams ? await searchParams : undefined)
-  const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/")
+  // Director de etapa and above, and the líder; the actions scope the groups and casas (lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/casas-anfitrionas/asignar")
 
   const [groupsResult, casasResult] = await Promise.allSettled([
     obtenerGruposSinCasaAnfitriona({ scope: "active", includeLeaders: true }),
@@ -166,6 +164,7 @@ function toCasaOption(casa: {
   nombre_lugar: string
   capacidad_maxima: number | null
   usuarios: unknown
+  zona?: string | null
 }): AssignmentCasaOption {
   const host = extraerRelacion<{ nombre: string; apellido: string }>(casa.usuarios)
   const hostName = host ? `${host.nombre} ${host.apellido}`.trim() : "Anfitrión no registrado"
@@ -174,6 +173,7 @@ function toCasaOption(casa: {
   return {
     id: casa.id,
     name: casa.nombre_lugar,
-    details: `${hostName} · ${capacity}`,
+    // The zone (barrio), never the street: the street is private to the casa's group.
+    details: [hostName, casa.zona, capacity].filter(Boolean).join(" · "),
   }
 }

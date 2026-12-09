@@ -27,6 +27,9 @@ jest.mock("next/navigation", () => ({
   redirect: (to: string) => redirect(to),
 }));
 
+const exigirAcceso = jest.fn();
+jest.mock("@/lib/navegacion/acceso", () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }));
+
 const isDreamTeamEnabled = jest.fn(() => true);
 const requireDreamTeamSession = jest.fn();
 const hasDreamTeamReadCapability = jest.fn(() => true);
@@ -208,6 +211,7 @@ beforeEach(() => {
   notFound.mockClear();
   redirect.mockClear();
   isDreamTeamEnabled.mockReturnValue(true);
+  exigirAcceso.mockReset().mockResolvedValue({ roles: [] });
   hasDreamTeamReadCapability.mockReturnValue(true);
   hasDreamTeamWriteCapability.mockReturnValue(true);
   requireDreamTeamSession.mockResolvedValue({ personaId: "me" });
@@ -238,13 +242,16 @@ beforeEach(() => {
 });
 
 describe("authorization", () => {
-  it("404s when Dream Team is off or the session cannot read it, and redirects without a session", async () => {
+  it("404s when Dream Team is off, asks exigirAcceso for its route, and redirects without a session", async () => {
     isDreamTeamEnabled.mockReturnValue(false);
     await expect(renderizar()).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(exigirAcceso).not.toHaveBeenCalled();
     isDreamTeamEnabled.mockReturnValue(true);
-    hasDreamTeamReadCapability.mockReturnValue(false);
-    await expect(renderizar()).rejects.toThrow("NEXT_NOT_FOUND");
-    hasDreamTeamReadCapability.mockReturnValue(true);
+    requireDreamTeamSession.mockClear();
+    exigirAcceso.mockRejectedValueOnce(new Error("NEXT_REDIRECT:/dashboard?sin-acceso=1"));
+    await expect(renderizar()).rejects.toThrow("NEXT_REDIRECT:/dashboard?sin-acceso=1");
+    expect(exigirAcceso).toHaveBeenCalledWith("/admin/dream-team/servidores");
+    expect(requireDreamTeamSession).not.toHaveBeenCalled();
     requireDreamTeamSession.mockResolvedValue(null);
     await expect(renderizar()).rejects.toThrow(/^NEXT_REDIRECT:\/$/);
   });
