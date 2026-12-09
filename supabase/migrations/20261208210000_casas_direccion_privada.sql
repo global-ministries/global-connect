@@ -23,7 +23,11 @@
 --       - a current member of a group that meets there: grupo_miembros row
 --         with fecha_salida IS NULL and COALESCE(estado, 'activo') = 'activo',
 --         or a current Líder row (fecha_salida IS NULL), in a group with
---         activo true, eliminado false and casa_anfitriona_id = the casa;
+--         activo true, eliminado false and casa_anfitriona_id = the casa,
+--         whose temporada is current (estado_temporal 'actual', the rule of
+--         20261208170000_gdv_ex_miembro_resumen.sql: fecha_inicio <=
+--         CURRENT_DATE AND fecha_fin >= CURRENT_DATE); a member of a group
+--         whose temporada ended does not read the street;
 --       - a director with scope over such a group: director general with the
 --         role and gdv_dg_ve_grupo (the single DG rule), or director de etapa
 --         with the role and assigned to the group (director_etapa_grupos ->
@@ -118,11 +122,15 @@ BEGIN
        AND g.activo = true
        AND g.eliminado = false
        AND (
-         EXISTS (SELECT 1 FROM public.grupo_miembros gm
-                  WHERE gm.grupo_id = g.id
-                    AND gm.usuario_id = v_me
-                    AND gm.fecha_salida IS NULL
-                    AND (COALESCE(gm.estado, 'activo') = 'activo' OR gm.rol = 'Líder'))
+         (EXISTS (SELECT 1 FROM public.temporadas t
+                   WHERE t.id = g.temporada_id
+                     AND t.fecha_inicio <= CURRENT_DATE
+                     AND t.fecha_fin >= CURRENT_DATE)
+          AND EXISTS (SELECT 1 FROM public.grupo_miembros gm
+                       WHERE gm.grupo_id = g.id
+                         AND gm.usuario_id = v_me
+                         AND gm.fecha_salida IS NULL
+                         AND (COALESCE(gm.estado, 'activo') = 'activo' OR gm.rol = 'Líder')))
          OR (v_es_dg AND public.gdv_dg_ve_grupo(v_me, g.id))
          OR (v_es_de AND EXISTS (
                SELECT 1 FROM public.director_etapa_grupos deg
@@ -141,7 +149,7 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.puede_ver_direccion_casa(uuid) IS
-  'Whether the session person may see the street and coordinates of a casa anfitriona: admin, pastor, owner, co-host, current members and Líder of an active group meeting there, the directors over that group, and whoever may edit the casa.';
+  'Whether the session person may see the street and coordinates of a casa anfitriona: admin, pastor, owner, co-host, current members and Líder of an active group of the current temporada meeting there, the directors over that group, and whoever may edit the casa.';
 
 REVOKE ALL ON FUNCTION public.puede_ver_direccion_casa(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.puede_ver_direccion_casa(uuid) TO authenticated;

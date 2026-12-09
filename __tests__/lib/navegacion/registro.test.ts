@@ -1,4 +1,10 @@
 import {
+  esLiderDeGrupoActual,
+  SIN_ACCESO_GRUPOS_VIDA,
+  tieneRolDireccionGruposVida,
+  type MiGrupoVida,
+} from '@/lib/navegacion/grupos-vida'
+import {
   ENTRADAS_NAVEGACION,
   entradasDeSecciones,
   esEntradaActiva,
@@ -168,6 +174,42 @@ describe('navigation registry', () => {
       const ids = hijas({ roles: ['director-etapa', 'director-general'], supportCapabilities: [], gruposVida: lidera }).map(([id]) => id)
       expect(ids).toContain('gv-solicitudes')
       expect(ids).not.toContain('gv-mis-solicitudes')
+    })
+
+    // The S1 table, with gruposVida built as resolverGruposVida does: a direction role is not read from the rows.
+    describe('S1 table', () => {
+      const grupo = (rol: string): MiGrupoVida => ({
+        id: 'g-1', nombre: 'G1', rol, temporada: 'T', temporadaInicio: null, temporadaFin: null, desde: null, hasta: null, actual: true,
+      })
+      const credenciales = (roles: string[], grupos: MiGrupoVida[]) => ({
+        roles,
+        supportCapabilities: [],
+        gruposVida: tieneRolDireccionGruposVida(roles)
+          ? SIN_ACCESO_GRUPOS_VIDA
+          : { pertenece: grupos.length > 0, lidera: esLiderDeGrupoActual(grupos) },
+      })
+      const SOLICITUDES = 'gv-solicitudes'
+
+      it.each([
+        ['Líder of a current group', ['lider'], [grupo('Líder')], { casas: true, solicitudes: false, misSolicitudes: true }],
+        ['Colíder of a current group', ['miembro'], [grupo('Colíder')], { casas: false, solicitudes: false, misSolicitudes: false }],
+        ['bare lider role without a Líder row', ['lider'], [], { casas: false, solicitudes: false, misSolicitudes: false }],
+        ['director-etapa', ['director-etapa'], [], { casas: true, solicitudes: false, misSolicitudes: true }],
+        ['director-general', ['director-general'], [], { casas: true, solicitudes: true, misSolicitudes: false }],
+        ['admin', ['admin'], [grupo('Líder')], { casas: true, solicitudes: true, misSolicitudes: false }],
+      ])('%s', (_caso, roles, grupos, esperado) => {
+        const visibles = hijas(credenciales(roles, grupos))
+        const ids = visibles.map(([id]) => id)
+        expect({
+          casas: ids.includes(CASAS[0]),
+          solicitudes: ids.includes(SOLICITUDES),
+          misSolicitudes: ids.includes(MIS_SOLICITUDES[0]),
+        }).toEqual(esperado)
+        if (esperado.casas) expect(visibles).toContainEqual(CASAS)
+        if (esperado.misSolicitudes) expect(visibles).toContainEqual(MIS_SOLICITUDES)
+        expect(ids.includes(SOLICITUDES) && ids.includes(MIS_SOLICITUDES[0])).toBe(false)
+        expect(new Set(ids).size).toBe(ids.length)
+      })
     })
 
     it('Mis solicitudes goes right after Solicitudes', () => {

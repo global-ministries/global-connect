@@ -120,15 +120,17 @@ function aLugares(data: unknown, hoy: string): Map<string, Lugar> {
     if (!grupoId) continue
     const lat = numero(f.latitud)
     const lng = numero(f.longitud)
+    // 0,0 is not a place (as puntoDelMapa in GrupoDetailClient): no map, the link goes by the address.
+    const coordenadas = lat !== null && lng !== null && !(lat === 0 && lng === 0) ? { lat, lng } : null
     const lugar = [texto(f.calle), texto(f.barrio)].filter(Boolean).join(', ') || null
-    const consulta = lat !== null && lng !== null ? `${lat},${lng}` : lugar
+    const consulta = coordenadas ? `${coordenadas.lat},${coordenadas.lng}` : lugar
     const dia = texto(f.dia_reunion)
     const fecha = dia ? proximoDia(hoy, dia) : null
     lugares.set(grupoId, {
       casa: texto(f.casa_nombre),
       lugar,
       referencia: texto(f.referencia),
-      coordenadas: lat !== null && lng !== null ? { lat, lng } : null,
+      coordenadas,
       comoLlegar: consulta ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(consulta)}` : null,
       reunionHabitual: fecha ? { fecha, hora: hora(f.hora_reunion) } : null,
     })

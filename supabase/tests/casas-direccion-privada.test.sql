@@ -15,7 +15,9 @@
 --      The address of C2 (G2 meets there) is read by G2's Miembro and Líder
 --      and its owner, not by G1's Miembro nor G1's director de etapa. The
 --      address of C3, where only an inactive group G4 meets, is not read by
---      G4's Miembro; its owner reads it.
+--      G4's Miembro; its owner reads it. The address of C1 is not read by M6,
+--      current Miembro of G6 (activo, meets at C1) whose temporada T2 ended.
+--   g. obtener_detalle_grupo(M6, G6) answers with direccion null.
 --   b. A person's own address and family address: the person reads both, a
 --      person with no link reads neither (unchanged).
 --   c. casas_zona(ids) gives name, barrio and capacity of the casas the
@@ -54,9 +56,13 @@
 --   11 EXL Líder of G1 who left        12 LIDX Líder of G2
 --   13 DE2 director de etapa of S1 assigned to G3 only
 --   14 NADA no link        15 OW2 owner of C2      16 OW3 owner of C3
+--   17 M6 current Miembro of G6
 -- Groups of segment S1 in a running temporada: G1 meets at C1 and also has
 -- its own direccion_anfitrion_id (di 4); G2 meets at C2; G3 has no casa; G4
 -- is inactive and meets at C3; G5 has no casa and its own address (di 5).
+-- G6 is activo, meets at C1 and has its own direccion_anfitrion_id (di 6, as
+-- upsertDireccion creates it), in temporada T2 (2000-01-01..2001-01-01), which
+-- ended.
 
 BEGIN;
 
@@ -126,7 +132,7 @@ RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(t.tag || ':' || pg_temp.ve(t.n, p_d), ' ' ORDER BY t.n)
     FROM (VALUES (1, 'ADM'), (2, 'PA'), (3, 'OWN'), (4, 'COH'), (5, 'MIE'), (6, 'LID'), (7, 'DE'),
                  (8, 'OTR'), (9, 'EXM'), (10, 'INA'), (11, 'EXL'), (12, 'LIDX'), (13, 'DE2'),
-                 (14, 'NADA'), (15, 'OW2'), (16, 'OW3')) AS t(n, tag)
+                 (14, 'NADA'), (15, 'OW2'), (16, 'OW3'), (17, 'M6')) AS t(n, tag)
    WHERE t.n = ANY (p_people);
 $$;
 
@@ -175,6 +181,28 @@ EXCEPTION
 END;
 $$;
 
+-- The type of the 'direccion' key of obtener_detalle_grupo for person p_n and
+-- group Gg as authenticated ('no answer' when the function returns null).
+CREATE OR REPLACE FUNCTION pg_temp.detalle_direccion(p_n int, p_g int)
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE
+  -- Resolved before SET LOCAL ROLE: authenticated has no USAGE on pg_temp.
+  v_auth uuid := pg_temp.id('au', p_n);
+  v_grupo uuid := pg_temp.id('gr', p_g);
+  v_res jsonb;
+BEGIN
+  PERFORM pg_temp.como(p_n);
+  SET LOCAL ROLE authenticated;
+  v_res := public.obtener_detalle_grupo(v_auth, v_grupo);
+  RESET ROLE;
+  RETURN CASE WHEN v_res IS NULL THEN 'no answer' ELSE jsonb_typeof(v_res -> 'direccion') END;
+EXCEPTION
+  WHEN OTHERS THEN
+    RESET ROLE;
+    RETURN 'error ' || SQLSTATE;
+END;
+$$;
+
 -- casas_map_user_can_view_group for person p_n and group Gg, as the connection
 -- role with p_n's session claims.
 CREATE OR REPLACE FUNCTION pg_temp.mapa(p_n int, p_g int)
@@ -193,7 +221,7 @@ $$;
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'zz-cz-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 16) AS n;
+  FROM generate_series(1, 17) AS n;
 
 INSERT INTO public.direcciones (id, calle, barrio, referencia, latitud, longitud) VALUES
   (pg_temp.id('di', 1), 'ZZ Cz Calle 1', 'ZZ Cz Barrio 1', 'ZZ Cz portón 1', 10.1, -66.1),
@@ -201,6 +229,7 @@ INSERT INTO public.direcciones (id, calle, barrio, referencia, latitud, longitud
   (pg_temp.id('di', 3), 'ZZ Cz Calle 3', 'ZZ Cz Barrio 3', NULL, 10.3, -66.3),
   (pg_temp.id('di', 4), 'ZZ Cz Calle grupo 1', 'ZZ Cz Barrio grupo 1', NULL, NULL, NULL),
   (pg_temp.id('di', 5), 'ZZ Cz Calle grupo 5', 'ZZ Cz Barrio grupo 5', NULL, NULL, NULL),
+  (pg_temp.id('di', 6), 'ZZ Cz Calle grupo 6', 'ZZ Cz Barrio grupo 6', NULL, NULL, NULL),
   (pg_temp.id('di', 20), 'ZZ Cz Calle MIE', 'ZZ Cz Barrio MIE', NULL, NULL, NULL),
   (pg_temp.id('di', 21), 'ZZ Cz Calle familia', 'ZZ Cz Barrio familia', NULL, NULL, NULL);
 INSERT INTO public.familias (id, nombre, direccion_id) VALUES
@@ -211,7 +240,7 @@ SELECT pg_temp.id('us', p.n), pg_temp.id('au', p.n), 'ZZ Cz', p.tag, 'zz-cz-' ||
        CASE WHEN p.n = 5 THEN pg_temp.id('di', 20) END, CASE WHEN p.n = 5 THEN pg_temp.id('fa', 1) END
   FROM (VALUES (1, 'ADM'), (2, 'PA'), (3, 'OWN'), (4, 'COH'), (5, 'MIE'), (6, 'LID'), (7, 'DE'),
                (8, 'OTR'), (9, 'EXM'), (10, 'INA'), (11, 'EXL'), (12, 'LIDX'), (13, 'DE2'),
-               (14, 'NADA'), (15, 'OW2'), (16, 'OW3')) AS p(n, tag);
+               (14, 'NADA'), (15, 'OW2'), (16, 'OW3'), (17, 'M6')) AS p(n, tag);
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.id('us', 1), rs.id FROM public.roles_sistema rs WHERE rs.nombre_interno = 'admin';
@@ -220,7 +249,8 @@ SELECT pg_temp.id('us', 2), rs.id FROM public.roles_sistema rs WHERE rs.nombre_i
 
 INSERT INTO public.segmentos (id, nombre) VALUES (pg_temp.id('sg', 1), 'ZZ Cz Segmento');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
-  (pg_temp.id('te', 1), 'ZZ Cz Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
+  (pg_temp.id('te', 1), 'ZZ Cz Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa'),
+  (pg_temp.id('te', 2), 'ZZ Cz Temporada pasada', DATE '2000-01-01', DATE '2001-01-01', false, 'finalizada');
 
 INSERT INTO public.casas_anfitrionas (id, usuario_id, co_anfitrion_id, nombre_lugar, direccion_id, capacidad_maxima, activa, aprobada) VALUES
   (pg_temp.id('ca', 1), pg_temp.id('us', 3), pg_temp.id('us', 4), 'ZZ Cz Casa 1', pg_temp.id('di', 1), 12, true, true),
@@ -238,7 +268,9 @@ INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado
   (pg_temp.id('gr', 4), 'ZZ Cz G4', pg_temp.id('te', 1), pg_temp.id('sg', 1), false, 'aprobado', false,
    pg_temp.id('ca', 3), NULL, 'Viernes', '19:30'),
   (pg_temp.id('gr', 5), 'ZZ Cz G5', pg_temp.id('te', 1), pg_temp.id('sg', 1), true, 'aprobado', false,
-   NULL, pg_temp.id('di', 5), 'Sábado', '10:00');
+   NULL, pg_temp.id('di', 5), 'Sábado', '10:00'),
+  (pg_temp.id('gr', 6), 'ZZ Cz G6', pg_temp.id('te', 2), pg_temp.id('sg', 1), true, 'aprobado', false,
+   pg_temp.id('ca', 1), pg_temp.id('di', 6), 'Lunes', '19:30');
 
 -- Directores de etapa of S1 (the phase-1 trigger gives director-etapa): DE
 -- assigned to G1, DE2 to G3 only.
@@ -260,7 +292,8 @@ SELECT pg_temp.id('gr', m.g), pg_temp.id('us', m.u), m.rol::public.enum_rol_grup
                (2, 8, 'Miembro', 'activo', NULL),
                (2, 12, 'Líder', 'activo', NULL),
                (4, 5, 'Miembro', 'activo', NULL),
-               (5, 5, 'Miembro', 'activo', NULL)) AS m(g, u, rol, estado, salida);
+               (5, 5, 'Miembro', 'activo', NULL),
+               (6, 17, 'Miembro', 'activo', NULL)) AS m(g, u, rol, estado, salida);
 
 SELECT pg_temp.assert_eq('fixture: system roles of the people with one',
   $q$SELECT string_agg(u.apellido || ':' || r.roles, ' ' ORDER BY u.apellido COLLATE "C")
@@ -285,6 +318,9 @@ SELECT pg_temp.assert_eq('a3: C2 is read by G2 Miembro, G2 Líder and its owner,
 SELECT pg_temp.assert_eq('a4: C3 (only an inactive group meets there) is read by its owner, not by that group''s Miembro',
   $q$SELECT pg_temp.matriz(3, ARRAY[5, 16])$q$,
   'MIE:0 OW3:1');
+SELECT pg_temp.assert_eq('a5: C1 is not read by the current Miembro of an active group meeting there whose temporada ended',
+  $q$SELECT pg_temp.matriz(1, ARRAY[17])$q$,
+  'M6:0');
 
 -- ── b. own and family addresses ──────────────────────────────────────
 
@@ -317,6 +353,12 @@ SELECT pg_temp.assert_eq('d1: G1 with the address of C1, G5 with its own address
 SELECT pg_temp.assert_eq('e1: current Miembro yes, inactive Miembro no, former Miembro no',
   $q$SELECT pg_temp.mapa(5, 1) || ' ' || pg_temp.mapa(10, 1) || ' ' || pg_temp.mapa(9, 1)$q$,
   'true false false');
+
+-- ── g. the group detail of an ended temporada ──────────────────────────
+
+SELECT pg_temp.assert_eq('g1: obtener_detalle_grupo(M6, G6) has direccion null',
+  $q$SELECT pg_temp.detalle_direccion(17, 6)$q$,
+  'null');
 
 -- ── f. catalog ───────────────────────────────────────────────────────
 

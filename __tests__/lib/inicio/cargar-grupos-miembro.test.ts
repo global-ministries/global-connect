@@ -138,6 +138,29 @@ describe('cargarGruposMiembro', () => {
     })
   })
 
+  it('0,0 no es un lugar: sin coordenadas ni mapa, «Cómo llegar» por la dirección y conserva casa y lugar', async () => {
+    const reuniones = ok([{ ...REUNION, latitud: 0, longitud: 0 }])
+
+    const datos = await cargar(cliente({ reuniones }))
+
+    expect(datos['g-1']).toMatchObject({
+      casa: 'Casa de los Hernández',
+      lugar: 'Calle 5, El Pedregal',
+      referencia: 'Portón azul',
+      coordenadas: null,
+      comoLlegar: 'https://www.google.com/maps/search/?api=1&query=Calle%205%2C%20El%20Pedregal',
+    })
+    expect(datos['g-1'].comoLlegar).not.toContain('0%2C0')
+  })
+
+  it('0,0 sin dirección no deja casa sin «Cómo llegar» a 0,0', async () => {
+    const reuniones = ok([{ ...REUNION, calle: null, barrio: null, latitud: 0, longitud: 0 }])
+
+    await expect(cargar(cliente({ reuniones }))).resolves.toMatchObject({
+      'g-1': { casa: 'Casa de los Hernández', lugar: null, coordenadas: null, comoLlegar: null },
+    })
+  })
+
   it('un grupo que la próxima reunión no devuelve (ex miembro, grupo terminado) queda sin casa, dirección ni mapa aunque el detalle la traiga', async () => {
     const datos = await cargar(cliente({ reuniones: ok([]), proximos: ok([]) }))
 
