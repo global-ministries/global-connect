@@ -5,6 +5,7 @@ import { HECHOS_VACIOS, type HechosInicio, type PendientesInicio } from '@/lib/i
 // design/home-por-rol/_generar.mjs; their design keys map to section ids below.
 
 const CLAVE: Record<string, SeccionInicio['id']> = {
+  a: 'pasar-asistencia',
   '1': 'para-responder',
   '2': 'mis-servicios',
   '3': 'mis-hijos',
@@ -66,6 +67,47 @@ describe('decidirSecciones · para responder (S1)', () => {
     expect(seccion(h, 'para-responder')?.items.map((i) => i.tipo)).toEqual([
       'reportes-sin-cargar', 'solicitudes-grupo', 'casas-por-revisar', 'grupos-sin-casa', 'dream-team', 'tickets',
     ])
+  })
+})
+
+// odd/tasks/gdv-lider-miembro.md, S2: what a leader uses most every week, always at the top.
+describe('decidirSecciones · pasar asistencia (gdv-lider-miembro S2)', () => {
+  const lider = (grupoId: string, nombre: string | null) => ({ grupoId, nombre, rol: 'Líder' as const })
+
+  it('el Líder de un grupo lo tiene primero, con su grupo', () => {
+    const h = hechos({ grupos: [lider('g-1', 'Hombres +36')], pendientes: { solicitudesGrupo: 2 }, hijos: 1 })
+    expect(ids(h)[0]).toBe('pasar-asistencia')
+    expect(seccion(h, 'pasar-asistencia')).toEqual({ id: 'pasar-asistencia', grupos: [{ grupoId: 'g-1', nombre: 'Hombres +36' }] })
+  })
+
+  it('con varios grupos, uno por grupo y en su orden', () => {
+    const h = hechos({ grupos: [lider('g-1', 'A'), { grupoId: 'g-2', nombre: 'B', rol: 'Miembro' }, lider('g-3', null)] })
+    expect(seccion(h, 'pasar-asistencia')?.grupos).toEqual([{ grupoId: 'g-1', nombre: 'A' }, { grupoId: 'g-3', nombre: null }])
+  })
+
+  it('siempre está aunque no deba reportes', () => {
+    expect(ids(hechos({ grupos: [lider('g-1', 'A')] }))).toContain('pasar-asistencia')
+  })
+
+  it('no lo tienen el Colíder, el Miembro ni quien solo dirige', () => {
+    expect(ids(hechos({ grupos: [{ grupoId: 'g-1', nombre: 'G', rol: 'Colíder' }] }))).not.toContain('pasar-asistencia')
+    expect(ids(hechos({ grupos: [{ grupoId: 'g-1', nombre: 'G', rol: 'Miembro' }] }))).not.toContain('pasar-asistencia')
+    expect(ids(hechos({ etapasDirigidas: ['sl-1'], segmentosDirigidos: ['seg-1'], esAdminOPastor: true }))).not.toContain('pasar-asistencia')
+  })
+
+  it('los reportes sin cargar apuntan al grupo cuando lidera uno solo', () => {
+    const uno = hechos({ grupos: [lider('g-1', 'A'), { grupoId: 'g-2', nombre: 'B', rol: 'Miembro' }], pendientes: { reportesSinCargar: 1, solicitudesGrupo: 2 } })
+    expect(seccion(uno, 'para-responder')?.items).toEqual([
+      { tipo: 'reportes-sin-cargar', cantidad: 1, grupoId: 'g-1' },
+      { tipo: 'solicitudes-grupo', cantidad: 2 },
+    ])
+  })
+
+  it('con varios grupos o ninguno, los reportes sin cargar no apuntan a un grupo', () => {
+    const varios = hechos({ grupos: [lider('g-1', 'A'), lider('g-2', 'B')], pendientes: { reportesSinCargar: 2 } })
+    expect(seccion(varios, 'para-responder')?.items).toEqual([{ tipo: 'reportes-sin-cargar', cantidad: 2 }])
+    const director = hechos({ etapasDirigidas: ['sl-1'], pendientes: { reportesSinCargar: 4 } })
+    expect(seccion(director, 'para-responder')?.items).toEqual([{ tipo: 'reportes-sin-cargar', cantidad: 4 }])
   })
 })
 
@@ -162,7 +204,7 @@ describe('decidirSecciones · grupo donde soy miembro (S6)', () => {
 
   it('un líder que es miembro de otro grupo ve las dos tarjetas', () => {
     const h = hechos({ grupos: [{ grupoId: 'g-1', nombre: 'Hombres', rol: 'Líder' }, { grupoId: 'g-2', nombre: 'Matrimonios', rol: 'Miembro' }] })
-    expect(ids(h)).toEqual(['a-cargo', 'grupo-miembro', 'cumpleanos', 'explorar'])
+    expect(ids(h)).toEqual(['pasar-asistencia', 'a-cargo', 'grupo-miembro', 'cumpleanos', 'explorar'])
     expect(seccion(h, 'grupo-miembro')?.grupoId).toBe('g-2')
   })
 
@@ -344,7 +386,7 @@ describe('decidirSecciones · próximos cumpleaños (S12)', () => {
   it('van después de los grupos y antes de Visión general', () => {
     expect(ids(hechos({ esAdminOPastor: true }))).toEqual(['notas-lideres', 'cumpleanos', 'vision-general', 'explorar'])
     const lider = hechos({ grupos: [{ grupoId: 'g-1', nombre: 'A', rol: 'Líder' }, { grupoId: 'g-2', nombre: 'B', rol: 'Miembro' }] })
-    expect(ids(lider)).toEqual(['a-cargo', 'grupo-miembro', 'cumpleanos', 'explorar'])
+    expect(ids(lider)).toEqual(['pasar-asistencia', 'a-cargo', 'grupo-miembro', 'cumpleanos', 'explorar'])
   })
 })
 
@@ -361,7 +403,7 @@ const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
     serviciosActivos: [servicio('voluntario', 'eq-bienvenida')], serviciosPorConfirmar: 1,
     grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Líder' }, { grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }],
     pendientes: { reportesSinCargar: 1, solicitudesGrupo: 2 },
-  }), ['1', '2', '4', '4b', 'c', 'x'], ['talleres', 'mis-hijos']],
+  }), ['a', '1', '2', '4', '4b', 'c', 'x'], ['talleres', 'mis-hijos']],
   ['06 Directora de área', hechos({
     serviciosActivos: [servicio('director', 'eq-ninos')], hijos: 1, pendientes: { dreamTeam: 16 },
   }), ['1', '2', '3', '4', 'x'], ['talleres']],

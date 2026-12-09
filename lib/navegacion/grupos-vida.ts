@@ -8,15 +8,25 @@
  * the server (cargarMisGruposVida, lib/navegacion/acceso.ts).
  */
 
-/** Who leads or directs Grupos de Vida by role: they keep the list page and its entry whatever groups they are in. */
-export const ROLES_LIDERAZGO_GRUPOS_VIDA = ['admin', 'pastor', 'director-general', 'director-etapa', 'lider']
+/** Who directs Grupos de Vida by role: a real leader whatever groups they are in (odd/tasks/gdv-lider-miembro.md, S1). */
+export const ROLES_DIRECCION_GRUPOS_VIDA = ['admin', 'pastor', 'director-general', 'director-etapa']
 
-/** The fact the menu and the guard read: the person has a grupo_miembros row in a group not deleted, current or past. */
+/** Who leads or directs Grupos de Vida by role: they keep the list page and its entry whatever groups they are in. */
+export const ROLES_LIDERAZGO_GRUPOS_VIDA = [...ROLES_DIRECCION_GRUPOS_VIDA, 'lider']
+
+/** The facts the menu and the guard read from the person's own grupo_miembros rows. */
 export interface AccesoGruposVida {
+  /** A row in a group not deleted, current or past. */
   pertenece: boolean
+  /**
+   * Líder of a current group (esLiderDeGrupoActual; the Colíder stays
+   * read-only): with a direction role, a real leader (gdv-lider-miembro S1).
+   * Absent reads as no.
+   */
+  lidera?: boolean
 }
 
-export const SIN_ACCESO_GRUPOS_VIDA: AccesoGruposVida = { pertenece: false }
+export const SIN_ACCESO_GRUPOS_VIDA: AccesoGruposVida = { pertenece: false, lidera: false }
 
 /** One of the person's groups as their page lists it. Dates are YYYY-MM-DD. */
 export interface MiGrupoVida {
@@ -39,9 +49,18 @@ export function tieneRolLiderazgoGruposVida(roles: readonly string[]): boolean {
   return roles.some((rol) => ROLES_LIDERAZGO_GRUPOS_VIDA.includes(rol))
 }
 
+export function tieneRolDireccionGruposVida(roles: readonly string[]): boolean {
+  return roles.some((rol) => ROLES_DIRECCION_GRUPOS_VIDA.includes(rol))
+}
+
 /** Líder or Colíder of a current group: keeps today's list (a Colíder reads it). */
 export function lideraGrupoActual(grupos: readonly MiGrupoVida[]): boolean {
   return grupos.some((grupo) => grupo.actual && (grupo.rol === 'Líder' || grupo.rol === 'Colíder'))
+}
+
+/** Líder of a current group, a real leader (gdv-lider-miembro S1); the Colíder stays read-only (decision D1). */
+export function esLiderDeGrupoActual(grupos: readonly MiGrupoVida[]): boolean {
+  return grupos.some((grupo) => grupo.actual && grupo.rol === 'Líder')
 }
 
 type Registro = Record<string, unknown>

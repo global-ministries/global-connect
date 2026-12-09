@@ -6,10 +6,11 @@ import { SIN_ACCESO_GRUPOS_VIDA, type AccesoGruposVida } from '@/lib/navegacion/
 
 /**
  * Whether the user belongs or belonged to a Grupo de Vida
- * (odd/tasks/guardian-unico.md, S8). The (auth) layout computes it once,
+ * (odd/tasks/guardian-unico.md, S8) and leads one now
+ * (odd/tasks/gdv-lider-miembro.md, S1). The (auth) layout computes it once,
  * server-side (resolverCredenciales), and provides it here so the menu shows
- * "Grupos de Vida" to a member with a group. Outside the provider it is false
- * (fails closed).
+ * "Grupos de Vida" to a member with a group and "Casas Anfitrionas" and
+ * "Mis solicitudes" to a leader. Outside the provider it is false (fails closed).
  */
 const GruposVidaAccesoContext = createContext<AccesoGruposVida>(SIN_ACCESO_GRUPOS_VIDA)
 

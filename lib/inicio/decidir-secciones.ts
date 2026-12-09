@@ -3,12 +3,13 @@
  * S1, S3, S6–S8, S11–S16; design/home-por-rol/00). Pure: the facts are loaded
  * by cargarHechosInicio and the screen renders whatever this returns.
  *
- * Order: Para responder → Mis servicios → Mis hijos → A tu cargo → Notas de
+ * Order: Pasar asistencia → Para responder → Mis servicios → Mis hijos → A tu cargo → Notas de
  * líderes → Grupo donde soy miembro → Próximos cumpleaños → Visión general →
  * Próximos pasos → Explorar. The notes go right after «A tu cargo»: they are
  * what the leaders under the person wrote. The birthdays go after the groups
  * and before the campus numbers: a birthday is today or this week, the
- * campus trend can wait.
+ * campus trend can wait. «Pasar asistencia» is what a leader uses most every
+ * week (odd/tasks/gdv-lider-miembro.md, S2): fixed at the top, always.
  */
 import { tieneAreaACargo, type HechosInicio, type PendientesInicio } from './hechos'
 
@@ -24,7 +25,11 @@ export type TipoPendiente =
   /** Jump to «Mis servicios»; never shows the section on its own. */
   | 'servicios-por-confirmar'
 
-export type PendienteInicio = { tipo: TipoPendiente; cantidad: number }
+/** `grupoId`: the one group the overdue reports are of, when the person leads only one (gdv-lider-miembro S2). */
+export type PendienteInicio = { tipo: TipoPendiente; cantidad: number; grupoId?: string }
+
+/** A group the person leads, for its attendance shortcut. */
+export type GrupoAsistencia = { grupoId: string; nombre: string | null }
 
 export type CargoInicio =
   | { tipo: 'grupo-lider'; grupoId: string; nombre: string | null }
@@ -41,6 +46,7 @@ export type PasoInicio = {
 export type TileExplorar = 'talleres' | 'mis-hijos'
 
 export type SeccionInicio =
+  | { id: 'pasar-asistencia'; grupos: GrupoAsistencia[] }
   | { id: 'para-responder'; items: PendienteInicio[] }
   | { id: 'mis-servicios'; porConfirmar: number }
   | { id: 'mis-hijos'; cantidad: number }
@@ -110,8 +116,14 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   const secciones: SeccionInicio[] = []
   const sirve = h.serviciosActivos.length > 0 || h.convocadoEnDps
 
+  // As «A tu cargo», only the Líder (S6): one shortcut per group they lead.
+  const lidera = h.grupos.filter((g) => g.rol === 'Líder').map(({ grupoId, nombre }): GrupoAsistencia => ({ grupoId, nombre }))
+  if (lidera.length > 0) secciones.push({ id: 'pasar-asistencia', grupos: lidera })
+
+  // The overdue reports are of the groups they lead (cargarPendientesCargo): with only one, that group.
+  const grupoReportes = lidera.length === 1 ? { grupoId: lidera[0].grupoId } : {}
   const pendientes = ORDEN_PENDIENTES.filter(([clave]) => h.pendientes[clave] > 0).map(
-    ([clave, tipo]): PendienteInicio => ({ tipo, cantidad: h.pendientes[clave] }),
+    ([clave, tipo]): PendienteInicio => ({ tipo, cantidad: h.pendientes[clave], ...(tipo === 'reportes-sin-cargar' ? grupoReportes : {}) }),
   )
   if (pendientes.length > 0) {
     if (h.serviciosPorConfirmar > 0) pendientes.push({ tipo: 'servicios-por-confirmar', cantidad: h.serviciosPorConfirmar })

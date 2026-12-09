@@ -3,7 +3,7 @@
  * grupo_miembros rows split into the current groups and the earlier ones,
  * their history.
  */
-import { aMisGruposVida, lideraGrupoActual, tieneRolLiderazgoGruposVida } from '@/lib/navegacion/grupos-vida'
+import { aMisGruposVida, esLiderDeGrupoActual, lideraGrupoActual, tieneRolLiderazgoGruposVida } from '@/lib/navegacion/grupos-vida'
 
 const HOY = '2026-12-08'
 
@@ -99,5 +99,23 @@ describe('tieneRolLiderazgoGruposVida', () => {
   it('a member does not', () => {
     expect(tieneRolLiderazgoGruposVida(['miembro'])).toBe(false)
     expect(tieneRolLiderazgoGruposVida([])).toBe(false)
+  })
+})
+
+// odd/tasks/gdv-lider-miembro.md, S1 and decision D1: only the Líder of a current group leads; the Colíder stays read-only.
+describe('esLiderDeGrupoActual', () => {
+  const grupo = (rol: string, actual = true) => ({ ...aMisGruposVida([fila({ rol })], HOY)[0], actual })
+
+  it('the Líder of a current group', () => {
+    expect(esLiderDeGrupoActual([grupo('Miembro'), grupo('Líder')])).toBe(true)
+  })
+
+  it('not the Colíder nor the Miembro, nor the Líder of a past group', () => {
+    expect(esLiderDeGrupoActual([grupo('Colíder'), grupo('Miembro'), grupo('Líder', false)])).toBe(false)
+    expect(esLiderDeGrupoActual([])).toBe(false)
+  })
+
+  it('lideraGrupoActual keeps the Colíder (the list page reads it)', () => {
+    expect(lideraGrupoActual([grupo('Colíder')])).toBe(true)
   })
 })

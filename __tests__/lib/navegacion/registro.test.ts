@@ -118,6 +118,64 @@ describe('navigation registry', () => {
     })
   })
 
+  // odd/tasks/gdv-lider-miembro.md, S1: a real leader is a direction role or an active Líder row.
+  describe('«Casas Anfitrionas» and «Mis solicitudes» for a real leader (gruposVida.lidera)', () => {
+    const gruposVida = ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'grupos-vida')
+    const hijas = (credenciales: Parameters<typeof filtrarVisibles>[1]) =>
+      (filtrarVisibles(gruposVida, credenciales)[0]?.children ?? []).map((h) => [h.id, h.label, h.href])
+    const CASAS = ['gv-casas', 'Casas Anfitrionas', '/grupos-vida/casas-anfitrionas']
+    const MIS_SOLICITUDES = ['gv-mis-solicitudes', 'Mis solicitudes', '/grupos-vida/solicitudes/mis-solicitudes']
+    const lidera = { pertenece: true, lidera: true }
+
+    it('a líder with an active Líder row sees the list of casas and their own requests', () => {
+      expect(hijas({ roles: ['lider'], supportCapabilities: [], gruposVida: lidera })).toEqual([CASAS, MIS_SOLICITUDES])
+    })
+
+    it('the row decides, not the role: a member who leads a group sees them too', () => {
+      expect(hijas({ roles: ['miembro'], supportCapabilities: [], gruposVida: lidera })).toEqual([CASAS, MIS_SOLICITUDES])
+    })
+
+    it('a bare lider role without an active Líder row does not count', () => {
+      expect(hijas({ roles: ['lider'], supportCapabilities: [], gruposVida: { pertenece: true, lidera: false } })).toEqual([])
+      expect(hijas({ roles: ['lider'], supportCapabilities: [] })).toEqual([])
+    })
+
+    it.each(['admin', 'pastor', 'director-general'])(
+      '%s sees Casas Anfitrionas and Solicitudes by role and never Mis solicitudes, with or without a group',
+      (rol) => {
+        for (const credenciales of [{ roles: [rol], supportCapabilities: [] }, { roles: [rol], supportCapabilities: [], gruposVida: lidera }]) {
+          const visibles = hijas(credenciales)
+          expect(visibles).toContainEqual(CASAS)
+          expect(visibles.map(([id]) => id)).toContain('gv-solicitudes')
+          expect(visibles.map(([id]) => id)).not.toContain('gv-mis-solicitudes')
+          const nombres = visibles.map(([, label]) => label)
+          expect(new Set(nombres).size).toBe(nombres.length)
+        }
+      },
+    )
+
+    // A director de etapa creates requests and follows them, but cannot approve them.
+    it('director-etapa sees Casas Anfitrionas and Mis solicitudes, never Solicitudes, with or without a group', () => {
+      for (const credenciales of [{ roles: ['director-etapa'], supportCapabilities: [] }, { roles: ['director-etapa'], supportCapabilities: [], gruposVida: lidera }]) {
+        const visibles = hijas(credenciales)
+        expect(visibles).toContainEqual(CASAS)
+        expect(visibles).toContainEqual(MIS_SOLICITUDES)
+        expect(visibles.map(([id]) => id)).not.toContain('gv-solicitudes')
+      }
+    })
+
+    it('a director general who is also director de etapa sees Solicitudes only', () => {
+      const ids = hijas({ roles: ['director-etapa', 'director-general'], supportCapabilities: [], gruposVida: lidera }).map(([id]) => id)
+      expect(ids).toContain('gv-solicitudes')
+      expect(ids).not.toContain('gv-mis-solicitudes')
+    })
+
+    it('Mis solicitudes goes right after Solicitudes', () => {
+      const ids = (gruposVida[0].children ?? []).map((h) => h.id)
+      expect(ids.indexOf('gv-mis-solicitudes')).toBe(ids.indexOf('gv-solicitudes') + 1)
+    })
+  })
+
   // odd/tasks/mi-servicio-dream-team.md, S4.
   describe('«Mi servicio» for whoever has an active Dream Team servicio', () => {
     const miServicio = (credenciales: Parameters<typeof filtrarVisibles>[1]) =>

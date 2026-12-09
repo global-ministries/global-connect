@@ -36,6 +36,7 @@ jest.mock('react', () => {
 })
 
 import { cargarMisGruposVida, exigirAcceso, resolverCredenciales } from '@/lib/navegacion/acceso'
+import { ENTRADAS_NAVEGACION, filtrarVisibles } from '@/lib/navegacion/registro'
 
 const reiniciarPeticion = () => {
   ;(resolverCredenciales as unknown as { reiniciar: () => void }).reiniciar()
@@ -254,36 +255,36 @@ describe('resolverCredenciales: Grupos de Vida for members (S8)', () => {
 
     const credenciales = await resolverCredenciales()
 
-    expect(credenciales.gruposVida).toEqual({ pertenece: true })
+    expect(credenciales.gruposVida).toEqual({ pertenece: true, lidera: false })
     expect(from).toHaveBeenCalledWith('grupo_miembros')
     expect(eq).toHaveBeenCalledWith('usuario_id', 'u-1')
   })
 
   it('a past group only (inactive group, ended temporada or a leaving date) also counts', async () => {
     eq.mockResolvedValue({ data: [fila({ activo: false }), fila({ id: 'g-2' }, { fecha_salida: '2025-06-01' })], error: null })
-    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true, lidera: false })
   })
 
   it('no row, or only deleted groups: does not belong; the list is denied and one group\'s page is not', async () => {
     eq.mockResolvedValue({ data: [fila({ eliminado: true })], error: null })
 
-    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false })
     await expect(exigirAcceso('/grupos-vida')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
     await expect(exigirAcceso('/grupos-vida/[id]')).resolves.toBeTruthy()
   })
 
   it('a member with a group opens the list', async () => {
     eq.mockResolvedValue({ data: [fila({})], error: null })
-    await expect(exigirAcceso('/grupos-vida')).resolves.toEqual(expect.objectContaining({ gruposVida: { pertenece: true } }))
+    await expect(exigirAcceso('/grupos-vida')).resolves.toEqual(expect.objectContaining({ gruposVida: { pertenece: true, lidera: false } }))
   })
 
   it('fails closed when the rows cannot be read', async () => {
     eq.mockResolvedValue({ data: null, error: { message: 'caída' } })
-    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false })
   })
 
-  it('a leading role opens the list without the query (the role decides)', async () => {
-    resolveCurrentUserSnapshot.mockResolvedValue({ ...snapshot(['lider']), usuario: { id: 'u-1' } })
+  it.each(['admin', 'pastor', 'director-general', 'director-etapa'])('%s opens the list without the query (the role decides)', async (rol) => {
+    resolveCurrentUserSnapshot.mockResolvedValue({ ...snapshot([rol]), usuario: { id: 'u-1' } })
 
     await expect(exigirAcceso('/grupos-vida')).resolves.toBeTruthy()
     expect(from).not.toHaveBeenCalled()
@@ -295,5 +296,63 @@ describe('resolverCredenciales: Grupos de Vida for members (S8)', () => {
     await Promise.all([resolverCredenciales(), cargarMisGruposVida('u-1')])
 
     expect(from).toHaveBeenCalledTimes(1)
+  })
+})
+
+// odd/tasks/gdv-lider-miembro.md, S1: a real leader is a direction role or an active Líder row (lideraGrupoActual).
+describe('resolverCredenciales: who leads a Grupo de Vida (S1)', () => {
+  const conUsuario = (roles: string[]) => ({ ...snapshot(roles), usuario: { id: 'u-1' } })
+  const fila = (rol: string, cambios: Record<string, unknown> = {}, grupo: Record<string, unknown> = {}) => ({
+    rol,
+    estado: 'activo',
+    fecha_asignacion: '2025-02-01',
+    fecha_salida: null,
+    ...cambios,
+    grupo: { id: 'g-1', nombre: 'Jóvenes', activo: true, eliminado: false, temporada: null, ...grupo },
+  })
+
+  it('a lider role with an active Líder row leads', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['lider']))
+    eq.mockResolvedValue({ data: [fila('Líder')], error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true, lidera: true })
+    expect(eq).toHaveBeenCalledWith('usuario_id', 'u-1')
+  })
+
+  it('a member with an active Líder row leads too: the row decides, not the role', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['miembro']))
+    eq.mockResolvedValue({ data: [fila('Líder')], error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true, lidera: true })
+  })
+
+  it('a bare lider role does not lead: no row, a Miembro row or a Líder row that ended', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['lider']))
+    for (const data of [[], [fila('Miembro')], [fila('Líder', { fecha_salida: '2025-06-01' })], [fila('Líder', {}, { activo: false })]]) {
+      reiniciarPeticion()
+      eq.mockResolvedValue({ data, error: null })
+      expect((await resolverCredenciales()).gruposVida.lidera).toBe(false)
+    }
+  })
+
+  it('fails closed when the rows cannot be read', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['lider']))
+    eq.mockResolvedValue({ data: null, error: { message: 'caída' } })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false })
+  })
+
+  // Decision D1: the Colíder stays read-only.
+  it.each([['lider'], ['miembro']])('an active Colíder (%s role) does not lead: no Casas Anfitrionas nor Mis solicitudes', async (rol) => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario([rol]))
+    eq.mockResolvedValue({ data: [fila('Colíder')], error: null })
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.gruposVida).toEqual({ pertenece: true, lidera: false })
+    const [gruposVida] = filtrarVisibles(ENTRADAS_NAVEGACION.filter((e) => e.id === 'grupos-vida'), credenciales)
+    const ids = (gruposVida?.children ?? []).map((h) => h.id)
+    expect(ids).not.toContain('gv-casas')
+    expect(ids).not.toContain('gv-mis-solicitudes')
   })
 })
