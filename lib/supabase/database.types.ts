@@ -2849,6 +2849,112 @@ export type Database = {
           },
         ]
       }
+      estudiantes_solicitudes_registro: {
+        Row: {
+          ambito_id: string
+          anio: number
+          apellido: string
+          campus_id: string
+          cedula: string | null
+          created_at: string
+          decidido_at: string | null
+          decidido_por: string | null
+          estado: string
+          fecha_nacimiento: string
+          genero: string
+          id: string
+          motivo: string | null
+          nombre: string
+          persona_id: string | null
+          solicitante_id: string
+          telefono: string | null
+          tipo_relacion: string
+        }
+        Insert: {
+          ambito_id: string
+          anio: number
+          apellido: string
+          campus_id: string
+          cedula?: string | null
+          created_at?: string
+          decidido_at?: string | null
+          decidido_por?: string | null
+          estado?: string
+          fecha_nacimiento: string
+          genero: string
+          id?: string
+          motivo?: string | null
+          nombre: string
+          persona_id?: string | null
+          solicitante_id: string
+          telefono?: string | null
+          tipo_relacion: string
+        }
+        Update: {
+          ambito_id?: string
+          anio?: number
+          apellido?: string
+          campus_id?: string
+          cedula?: string | null
+          created_at?: string
+          decidido_at?: string | null
+          decidido_por?: string | null
+          estado?: string
+          fecha_nacimiento?: string
+          genero?: string
+          id?: string
+          motivo?: string | null
+          nombre?: string
+          persona_id?: string | null
+          solicitante_id?: string
+          telefono?: string | null
+          tipo_relacion?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_ambito_id_fkey"
+            columns: ["ambito_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_campus_id_anio_ambito_id_fkey"
+            columns: ["campus_id", "anio", "ambito_id"]
+            isOneToOne: false
+            referencedRelation: "estudiantes_escala"
+            referencedColumns: ["campus_id", "numero", "ambito_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       estudiantes_voluntarios_roster_servicios: {
         Row: {
           ambito_id: string
@@ -10582,6 +10688,32 @@ export type Database = {
         Returns: Json
       }
       estudiantes_puede_marcar_voluntarios: { Args: never; Returns: boolean }
+      estudiantes_registro_padre_autoridad: {
+        Args: { p_ambito_id: string; p_campus_id: string }
+        Returns: boolean
+      }
+      estudiantes_registro_padre_coincidencias: {
+        Args: { p_solicitud_id: string }
+        Returns: string[]
+      }
+      estudiantes_registro_padre_decidir: {
+        Args: {
+          p_aprobar: boolean
+          p_existente?: string
+          p_grupo?: string
+          p_motivo?: string
+          p_solicitud: string
+        }
+        Returns: Json
+      }
+      estudiantes_registro_padre_pendientes: {
+        Args: { p_campus?: string }
+        Returns: Json
+      }
+      estudiantes_registro_padre_solicitar: {
+        Args: { p_campus?: string; p_datos: Json }
+        Returns: Json
+      }
       estudiantes_reporte_asistencia: {
         Args: {
           p_ambito_id: string
