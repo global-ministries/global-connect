@@ -9,6 +9,9 @@
  * - "En vivo" → /estudiantes/vivo: live view of some Transit / Inside Out
  *   ámbito (sub-área level >= 2).
  * - "Grupos" → /estudiantes/grupos: group management (level 3 somewhere).
+ * - "Solicitudes de padres" → /estudiantes/solicitudes-padres: the director's
+ *   inbox of teens registered by their parents (odd/tasks/mis-hijos-unificado.md
+ *   S3), for the same management fact; the page narrows it to who decides.
  * - "Reportes" → /estudiantes/reportes (C6d3, S19): level >= 2 on some
  *   sub-área of any ámbito, The Living Room included — the `reportes` fact
  *   (20261102160500_estudiantes_acceso_reportes.sql). `vivo` and `gestiona`
@@ -62,7 +65,13 @@ export function conVoluntarios(
 }
 
 export interface EntradaMenuEstudiantes {
-  readonly id: 'estudiantes-mi-grupo' | 'estudiantes-vivo' | 'estudiantes-grupos' | 'estudiantes-reportes' | 'estudiantes-voluntarios'
+  readonly id:
+    | 'estudiantes-mi-grupo'
+    | 'estudiantes-vivo'
+    | 'estudiantes-grupos'
+    | 'estudiantes-solicitudes-padres'
+    | 'estudiantes-reportes'
+    | 'estudiantes-voluntarios'
   readonly label: string
   readonly href: string
 }
@@ -73,7 +82,10 @@ export function entradasMenuEstudiantes(acceso: AccesoEstudiantes): EntradaMenuE
     entradas.push({ id: 'estudiantes-mi-grupo', label: acceso.grupos > 1 ? 'Mis grupos' : 'Mi grupo', href: '/estudiantes' })
   }
   if (acceso.vivo) entradas.push({ id: 'estudiantes-vivo', label: 'En vivo', href: '/estudiantes/vivo' })
-  if (acceso.gestiona) entradas.push({ id: 'estudiantes-grupos', label: 'Grupos', href: '/estudiantes/grupos' })
+  if (acceso.gestiona) {
+    entradas.push({ id: 'estudiantes-grupos', label: 'Grupos', href: '/estudiantes/grupos' })
+    entradas.push({ id: 'estudiantes-solicitudes-padres', label: 'Solicitudes de padres', href: '/estudiantes/solicitudes-padres' })
+  }
   if (acceso.reportes || acceso.vivo || acceso.gestiona) entradas.push({ id: 'estudiantes-reportes', label: 'Reportes', href: '/estudiantes/reportes' })
   if (acceso.voluntarios) entradas.push({ id: 'estudiantes-voluntarios', label: 'Voluntarios', href: '/estudiantes/voluntarios' })
   return entradas

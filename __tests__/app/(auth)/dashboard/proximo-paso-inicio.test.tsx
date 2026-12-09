@@ -30,6 +30,7 @@ jest.mock('@/lib/inicio/cargar-a-cargo', () => ({ ...jest.requireActual('@/lib/i
 jest.mock('@/app/(auth)/dashboard/tablero', () => ({ cargarTablero: async () => null, cargarVisionGeneral: async () => null }))
 jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosDashboard: async () => null }))
 jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
+jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({ RegistrarAdolescenteForm: () => null }))
 jest.mock('@/components/mis-servicios/cargar-mis-servicios', () => ({ cargarMisServiciosPanel: async () => null }))
 jest.mock('@/lib/platform/ninos/fecha', () => ({ hoyEnCaracas: () => '2026-11-11' }))
 jest.mock('@/lib/platform/talleres/flags', () => ({ isTalleresEnabled: () => isTalleresEnabled() }))

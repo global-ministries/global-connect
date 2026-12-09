@@ -119,6 +119,10 @@ describe('permiteRegla', () => {
     expect(permite('/estudiantes/reportes', estudiantes({ vivo: true }))).toBe(true)
     expect(permite('/estudiantes/voluntarios', estudiantes({ voluntarios: true }))).toBe(true)
     expect(permite('/estudiantes/voluntarios', estudiantes({ gestiona: true }))).toBe(false)
+    // The director's inbox of parents' requests (odd/tasks/mis-hijos-unificado.md T2b, S3): Estudiantes management only.
+    expect(reglaDeRuta('/estudiantes/solicitudes-padres')?.id).toBe('estudiantes-grupos')
+    expect(permite('/estudiantes/solicitudes-padres', estudiantes({ gestiona: true }))).toBe(true)
+    expect(permite('/estudiantes/solicitudes-padres', estudiantes({ grupos: 1, lidera: true, vivo: true, reportes: true, voluntarios: true }))).toBe(false)
 
     expect(permite('/dps/plan', con({ dps: { ver: true, planificar: false } }))).toBe(true)
     expect(permite('/dps/configuracion', con({ dps: { ver: true, planificar: false } }))).toBe(false)

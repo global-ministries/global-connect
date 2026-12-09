@@ -9,8 +9,9 @@
  * a group leader, a director de grupo of one sub-área only — gets the app's
  * not-found state. The client island
  * (components/estudiantes/solicitudes-padres/solicitudes-padres-client.tsx)
- * decides through lib/actions/estudiantes-registro-padre.actions.ts. No menu
- * entry yet.
+ * decides through lib/actions/estudiantes-registro-padre.actions.ts. Menu:
+ * «Solicitudes de padres» under Estudiantes for whoever manages it
+ * (lib/platform/estudiantes/acceso.ts), the same fact as the route rule.
  */
 import { notFound } from 'next/navigation'
 

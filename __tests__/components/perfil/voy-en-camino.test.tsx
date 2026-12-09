@@ -6,6 +6,8 @@ import type { MisPrechecks } from '@/lib/platform/ninos/precheck'
 
 const rpc = jest.fn()
 jest.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }))
+// The teen form calls server actions (next/cache); it has its own tests (registrar-adolescente-form.test.tsx).
+jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({ RegistrarAdolescenteForm: () => null }))
 
 beforeEach(() => rpc.mockReset())
 

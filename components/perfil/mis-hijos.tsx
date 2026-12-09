@@ -11,10 +11,13 @@
  * children are theirs. A likely duplicate waits as a pending request until
  * the check-in table confirms it. "Voy en camino" (P2) tells the table the
  * family is on its way while a service of today is in its window.
+ * "Registrar un adolescente" (odd/tasks/mis-hijos-unificado.md T2b, S3) asks
+ * the dirección de Estudiantes to register a teen, in its own panel.
  */
 import { useState } from 'react'
-import { Clock, Plus, RefreshCw } from 'lucide-react'
+import { Clock, GraduationCap, Plus, RefreshCw } from 'lucide-react'
 
+import { RegistrarAdolescenteForm } from '@/components/estudiantes/registro-padre/registrar-adolescente-form'
 import { EditarNinoForm, type PayloadEdicionNino } from '@/components/ninos/editar-nino-form'
 import { PanelLateralNinos } from '@/components/ninos/panel-lateral'
 import { BotonSistema, TextoSistema, TituloSistema } from '@/components/ui/sistema-diseno'
@@ -54,6 +57,7 @@ export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [
   const [pendientes, setPendientes] = useState(pendientesIniciales)
   const [editando, setEditando] = useState<MiHijo | null>(null)
   const [registrando, setRegistrando] = useState(false)
+  const [registrandoAdolescente, setRegistrandoAdolescente] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [recargando, setRecargando] = useState(false)
 
@@ -186,18 +190,23 @@ export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [
           </ul>
         </div>
       )}
-      <BotonSistema
-        type="button"
-        variante="outline"
-        icono={Plus}
-        className="w-full sm:w-auto"
-        onClick={() => {
-          setAviso(null)
-          setRegistrando(true)
-        }}
-      >
-        Agregar a mis hijos
-      </BotonSistema>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <BotonSistema
+          type="button"
+          variante="outline"
+          icono={Plus}
+          className="w-full sm:w-auto"
+          onClick={() => {
+            setAviso(null)
+            setRegistrando(true)
+          }}
+        >
+          Agregar a mis hijos
+        </BotonSistema>
+        <BotonSistema type="button" variante="outline" icono={GraduationCap} className="w-full sm:w-auto" onClick={() => setRegistrandoAdolescente(true)}>
+          Registrar un adolescente
+        </BotonSistema>
+      </div>
       <TextoSistema variante="sutil" tamaño="sm">
         ¿Tu hijo ya está registrado con otro representante? El domingo, pide en la mesa de check-in de Niños que lo vinculen a tu cuenta.
       </TextoSistema>
@@ -209,6 +218,17 @@ export function MisHijos({ hijos: iniciales, pendientes: pendientesIniciales = [
         onCerrar={() => setRegistrando(false)}
       >
         {registrando && <RegistrarMisHijosForm onRegistrado={(r) => void registrado(r)} onCancelar={() => setRegistrando(false)} />}
+      </PanelLateralNinos>
+
+      <PanelLateralNinos
+        abierto={registrandoAdolescente}
+        titulo="Registrar un adolescente"
+        descripcion="Para Estudiantes. Lo aprueba la dirección de Estudiantes."
+        onCerrar={() => setRegistrandoAdolescente(false)}
+      >
+        {registrandoAdolescente && (
+          <RegistrarAdolescenteForm onCancelar={() => setRegistrandoAdolescente(false)} onCerrar={() => setRegistrandoAdolescente(false)} />
+        )}
       </PanelLateralNinos>
 
       <PanelLateralNinos

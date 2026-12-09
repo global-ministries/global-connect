@@ -32,6 +32,11 @@ describe('access rule coverage of app/(auth) (S9)', () => {
     const sinRegla = paginas.map(rutaDePagina).filter((ruta) => reglaDeRuta(ruta) === null)
     expect(sinRegla).toEqual([])
   })
+
+  it('the parents\' requests inbox has the Estudiantes management rule, not Mi grupo\'s (mis-hijos-unificado T2b)', () => {
+    expect(paginas.map(rutaDePagina)).toContain('/estudiantes/solicitudes-padres')
+    expect(reglaDeRuta('/estudiantes/solicitudes-padres')).toMatchObject({ id: 'estudiantes-grupos', acceso: ['estudiantes.grupos'] })
+  })
 })
 
 describe('no /login under app/(auth) (S4)', () => {

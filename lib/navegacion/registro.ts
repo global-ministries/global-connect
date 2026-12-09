@@ -301,7 +301,9 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
 
   // Estudiantes (lib/platform/estudiantes/acceso.ts).
   { id: 'estudiantes-mi-grupo', rutas: ['/estudiantes', '/estudiantes/grupos/[grupoId]'], acceso: ['estudiantes.miGrupo', 'estudiantes.grupos'] },
-  { id: 'estudiantes-grupos', rutas: ['/estudiantes/grupos', '/estudiantes/promocion'], acceso: ['estudiantes.grupos'] },
+  // Management (level 3 somewhere): Grupos, Promover temporada and the director's inbox of parents' requests
+  // (odd/tasks/mis-hijos-unificado.md S3; the page narrows it to who decides some request).
+  { id: 'estudiantes-grupos', rutas: ['/estudiantes/grupos', '/estudiantes/promocion', '/estudiantes/solicitudes-padres'], acceso: ['estudiantes.grupos'] },
   { id: 'estudiantes-vivo', rutas: ['/estudiantes/vivo'], acceso: ['estudiantes.vivo'] },
   { id: 'estudiantes-reportes', rutas: ['/estudiantes/reportes'], acceso: ['estudiantes.reportes'] },
   { id: 'estudiantes-voluntarios', rutas: ['/estudiantes/voluntarios'], acceso: ['estudiantes.voluntarios'] },

@@ -1,9 +1,14 @@
 'use server'
 
 /**
- * Estudiantes — server actions of the director's inbox
- * /estudiantes/solicitudes-padres (odd/tasks/mis-hijos-unificado.md, T3, S3,
- * L5): read the teen registration requests of parents and decide one.
+ * Estudiantes — server actions of the teen registration by a parent
+ * (odd/tasks/mis-hijos-unificado.md, T3, T2b, S3, L5, L9): the parent's form
+ * (components/estudiantes/registro-padre/) reads their campuses with the
+ * school years of each and files the request; the director's inbox
+ * /estudiantes/solicitudes-padres reads the pending requests and decides one.
+ *
+ * The parent's answer is the same whether the teen already exists or not
+ * (L5): only ok, never the request id or a match.
  *
  * Gate: an authenticated session only. Who decides (level 3 on every
  * small-group sub-área of the request's ámbito in its campus), the matches and
@@ -179,6 +184,152 @@ function leerSolicitud(valor: unknown): SolicitudPadre | null {
     coincidencias: lista(valor.coincidencias, leerCoincidencia),
   }
 }
+
+// ── The parent's side (T2b) ──────────────────────────────────────────
+
+type CodigoSolicitar =
+  | 'sin_autoridad'
+  | 'datos_invalidos'
+  | 'nombre_y_apellido_requeridos'
+  | 'genero_requerido'
+  | 'fecha_nacimiento_requerida'
+  | 'edad_fuera_de_rango'
+  | 'texto_muy_largo'
+  | 'tipo_relacion_invalida'
+  | 'campus_requerido'
+  | 'campus_invalido'
+  | 'anio_invalido'
+  | 'solicitud_duplicada'
+
+export type ResultadoSolicitarAdolescente =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string; readonly codigo: CodigoSolicitar | null }
+
+/** A school year of the campus scale (estudiantes_escala_campus): «1er año» … «6to año». */
+export interface GradoEstudiantes {
+  readonly numero: number
+  readonly etiqueta: string
+}
+
+export interface CampusRegistroAdolescente {
+  readonly id: string
+  readonly nombre: string
+  readonly principal: boolean
+  readonly grados: readonly GradoEstudiantes[]
+}
+
+export interface SolicitudAdolescente {
+  readonly campusId: string
+  readonly anio: number
+  readonly nombre: string
+  readonly apellido: string
+  readonly genero: string
+  /** YYYY-MM-DD. */
+  readonly fechaNacimiento: string
+  readonly telefono?: string
+  readonly cedula?: string
+  readonly tipo: string
+}
+
+const SIN_CARGAR_GRADOS = 'No pudimos cargar los años escolares. Cierra y vuelve a intentar.'
+const SIN_ENVIAR = 'No pudimos enviar la solicitud. Inténtalo de nuevo.'
+/** The longest text of the request (estudiantes_registro_padre_solicitar). */
+const MAX_TEXTO = 80
+const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const MENSAJES_SOLICITAR: Record<CodigoSolicitar, string> = {
+  sin_autoridad: 'Solo un adulto con cuenta puede registrar a su hijo en Estudiantes.',
+  datos_invalidos: 'Revisa los datos e inténtalo de nuevo.',
+  nombre_y_apellido_requeridos: 'Escribe el nombre y el apellido de tu hijo.',
+  genero_requerido: 'Elige el género de tu hijo.',
+  fecha_nacimiento_requerida: 'Escribe la fecha de nacimiento de tu hijo.',
+  edad_fuera_de_rango: 'Estudiantes recibe adolescentes de 11 a 17 años. Revisa la fecha de nacimiento.',
+  texto_muy_largo: `Cada dato puede tener hasta ${MAX_TEXTO} caracteres.`,
+  tipo_relacion_invalida: 'Elige si eres su padre o madre, o su tutor.',
+  campus_requerido: 'Elige el campus al que asiste tu hijo.',
+  campus_invalido: 'Ese campus no está en tu cuenta. Recarga la página.',
+  anio_invalido: 'Elige el año escolar de tu hijo.',
+  solicitud_duplicada: 'Ya enviaste una solicitud para este hijo; la dirección de Estudiantes la revisará.',
+}
+
+const falloSolicitar = (codigo: CodigoSolicitar): ResultadoSolicitarAdolescente => ({ ok: false, message: MENSAJES_SOLICITAR[codigo], codigo })
+
+function leerGrado(valor: unknown): GradoEstudiantes | null {
+  if (!esObjeto(valor) || typeof valor.numero !== 'number' || texto(valor.etiqueta) === null) return null
+  return { numero: valor.numero, etiqueta: texto(valor.etiqueta)! }
+}
+
+/**
+ * My campuses (usuario_campus, the ones estudiantes_registro_padre_solicitar
+ * accepts) with the school years of each, principal first; a campus without a
+ * scale has no Estudiantes and is left out.
+ */
+export async function opcionesRegistroAdolescente(): Promise<
+  { readonly ok: true; readonly data: CampusRegistroAdolescente[] } | { readonly ok: false; readonly message: string }
+> {
+  const cliente = await clienteConSesion()
+  if (!cliente) return { ok: false, message: SIN_SESION }
+  const sinCargar = { ok: false, message: SIN_CARGAR_GRADOS } as const
+
+  const { data: yo, error: errorYo } = await cliente.rpc('get_my_internal_id')
+  if (errorYo || !esUuid(yo)) return sinCargar
+  // usuario_campus RLS lets an admin read every row: filter by me.
+  const { data: filas, error } = await cliente.from('usuario_campus').select('es_campus_principal, campus:campus_id(id, nombre)').eq('usuario_id', yo)
+  if (error || !Array.isArray(filas)) return sinCargar
+
+  const campus = (filas as unknown[]).flatMap((fila) => {
+    if (!esObjeto(fila) || !esObjeto(fila.campus) || !esUuid(fila.campus.id) || texto(fila.campus.nombre) === null) return []
+    return [{ id: fila.campus.id, nombre: texto(fila.campus.nombre)!, principal: fila.es_campus_principal === true }]
+  })
+  const escalas = await Promise.all(campus.map((c) => cliente.rpc('estudiantes_escala_campus', { p_campus_id: c.id })))
+  if (escalas.some((e) => e.error || !Array.isArray(e.data))) return sinCargar
+
+  const data = campus
+    .map((c, i) => ({ ...c, grados: lista(escalas[i].data, leerGrado).sort((a, b) => a.numero - b.numero) }))
+    .filter((c) => c.grados.length > 0)
+    .sort((a, b) => Number(b.principal) - Number(a.principal) || a.nombre.localeCompare(b.nombre, 'es'))
+  return { ok: true, data }
+}
+
+/** Files the request for the director de Estudiantes; the answer never says whether the teen exists (L5). */
+export async function solicitarRegistroAdolescente(input: SolicitudAdolescente): Promise<ResultadoSolicitarAdolescente> {
+  const cliente = await clienteConSesion()
+  if (!cliente) return { ok: false, message: SIN_SESION, codigo: null }
+
+  const limpio = (valor: unknown) => (typeof valor === 'string' ? valor.trim() : '')
+  const nombre = limpio(input?.nombre)
+  const apellido = limpio(input?.apellido)
+  const telefono = limpio(input?.telefono)
+  const cedula = limpio(input?.cedula)
+  if (!esUuid(input?.campusId)) return falloSolicitar('campus_requerido')
+  if (!Number.isInteger(input.anio) || input.anio < 1) return falloSolicitar('anio_invalido')
+  if (!nombre || !apellido) return falloSolicitar('nombre_y_apellido_requeridos')
+  if (input.genero !== 'Masculino' && input.genero !== 'Femenino') return falloSolicitar('genero_requerido')
+  if (typeof input.fechaNacimiento !== 'string' || !FECHA_RE.test(input.fechaNacimiento)) return falloSolicitar('fecha_nacimiento_requerida')
+  if (input.tipo !== 'padre' && input.tipo !== 'tutor') return falloSolicitar('tipo_relacion_invalida')
+  if ([nombre, apellido, telefono, cedula].some((t) => t.length > MAX_TEXTO)) return falloSolicitar('texto_muy_largo')
+
+  const { error } = await cliente.rpc('estudiantes_registro_padre_solicitar', {
+    p_datos: {
+      nombre,
+      apellido,
+      genero: input.genero,
+      fecha_nacimiento: input.fechaNacimiento,
+      anio: input.anio,
+      tipo: input.tipo,
+      ...(telefono ? { telefono } : {}),
+      ...(cedula ? { cedula } : {}),
+    },
+    p_campus: input.campusId,
+  })
+  if (error) {
+    const mensaje = error.message
+    return mensaje && mensaje in MENSAJES_SOLICITAR ? falloSolicitar(mensaje as CodigoSolicitar) : { ok: false, message: SIN_ENVIAR, codigo: null }
+  }
+  return { ok: true }
+}
+
+// ── The director's inbox (T3) ────────────────────────────────────────
 
 /** The pending requests the caller decides, oldest first. */
 export async function listarSolicitudesPadres(): Promise<ResultadoSolicitudesPadres<SolicitudPadre[]>> {

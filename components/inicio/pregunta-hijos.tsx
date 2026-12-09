@@ -8,7 +8,13 @@
  * 1. «¿Tienes hijos que asisten a Niños o Estudiantes?» → No: stores 'no' and
  *    ends on «Listo, no volveremos a preguntarte»; Sí: stores 'si' and asks
  * 2. where they attend → 3. Niños: the existing registration in Mis hijos;
- *    Estudiantes: its registration comes next (T3; T2b wires it here).
+ *    Estudiantes: the teen registration by the parent right in the card
+ *    (RegistrarAdolescenteForm, T2b, S3); Los dos: the teen first (3 of 4),
+ *    then «Seguir con Niños» (4 of 4).
+ *
+ * Niños is described by age (EDAD_MAXIMA_NINOS_ANOS); Estudiantes by school
+ * year (L9), from the first year of its scale (estudiantes_escala: «1er año»
+ * … «6to año» of bachillerato).
  *
  * There is no «más tarde», close or skip: until the person answers, the home
  * keeps showing it (decidirSecciones). Only the answer is stored
@@ -19,6 +25,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
+import { RegistrarAdolescenteForm } from '@/components/estudiantes/registro-padre/registrar-adolescente-form'
 import { BotonSistema } from '@/components/ui/sistema-diseno'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
 import { responderPreguntaHijos } from '@/lib/actions/mis-hijos.actions'
@@ -29,27 +36,26 @@ import { cn } from '@/lib/utils'
 
 import { EncabezadoSeccion } from './partes-inicio'
 
-type Paso = 'pregunta' | 'donde' | 'ninos' | 'estudiantes' | 'ambos' | 'listo'
+type Paso = 'pregunta' | 'donde' | 'ninos' | 'estudiantes' | 'listo'
 
-const TOTAL_PASOS = 3
-const NUMERO_PASO: Record<Paso, number> = { pregunta: 1, donde: 2, ninos: 3, estudiantes: 3, ambos: 3, listo: 3 }
+// Los dos adds a card: the teen first, then Niños.
+const NUMERO_PASO: Record<Paso, number> = { pregunta: 1, donde: 2, estudiantes: 3, ninos: 3, listo: 3 }
 
-// Niños receives children under EDAD_MAXIMA_NINOS_ANOS (ninos_edad_maxima_anos); Estudiantes, from there on.
+// Niños receives children under EDAD_MAXIMA_NINOS_ANOS (ninos_edad_maxima_anos); Estudiantes goes by school year (L9).
 const EDAD_NINOS = `Menores de ${EDAD_MAXIMA_NINOS_ANOS} años`
-const EDAD_ESTUDIANTES = `De ${EDAD_MAXIMA_NINOS_ANOS} años en adelante`
-const AVISO_ESTUDIANTES = 'El registro de tus hijos de Estudiantes viene a continuación: lo harás desde Mis hijos y lo aprueba el director de Estudiantes.'
+const GRADO_ESTUDIANTES = 'De 1er año de bachillerato en adelante'
 
-function Progreso({ paso }: { readonly paso: number }): ReactElement {
+function Progreso({ paso, total }: { readonly paso: number; readonly total: number }): ReactElement {
   return (
     <div
       role="progressbar"
       aria-valuemin={1}
-      aria-valuemax={TOTAL_PASOS}
+      aria-valuemax={total}
       aria-valuenow={paso}
-      aria-label={`Paso ${paso} de ${TOTAL_PASOS}`}
-      className="grid grid-cols-3 gap-1"
+      aria-label={`Paso ${paso} de ${total}`}
+      className={cn('grid gap-1', total === 4 ? 'grid-cols-4' : 'grid-cols-3')}
     >
-      {Array.from({ length: TOTAL_PASOS }, (_, i) => (
+      {Array.from({ length: total }, (_, i) => (
         <span key={i} aria-hidden="true" className={cn('h-1 rounded-full transition-colors', i < paso ? 'bg-brand' : 'bg-muted')} />
       ))}
     </div>
@@ -77,6 +83,7 @@ export function PreguntaHijos({ className }: { readonly className?: string }): R
   const router = useRouter()
   const toast = useNotificaciones()
   const [paso, setPaso] = useState<Paso>('pregunta')
+  const [ambos, setAmbos] = useState(false)
   const [guardando, setGuardando] = useState<RespuestaHijos | null>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
   const pasoMostrado = useRef(paso)
@@ -113,7 +120,7 @@ export function PreguntaHijos({ className }: { readonly className?: string }): R
           {encabezado('¿Tienes hijos que asisten a Niños o Estudiantes?')}
           <ul className="text-sm text-muted-foreground">
             <li>Niños: {EDAD_NINOS.toLowerCase()}</li>
-            <li>Estudiantes: {EDAD_ESTUDIANTES.toLowerCase()}</li>
+            <li>Estudiantes: {GRADO_ESTUDIANTES.toLowerCase()}</li>
           </ul>
           <div className="grid grid-cols-2 gap-2.5">
             <BotonSistema type="button" tamaño="lg" cargando={guardando === 'si'} disabled={guardando !== null} onClick={() => void responder('si')}>
@@ -133,19 +140,23 @@ export function PreguntaHijos({ className }: { readonly className?: string }): R
           <p className="text-sm text-muted-foreground">Elige dónde están tus hijos para registrarlos.</p>
           <div className="grid gap-2.5">
             <Opcion titulo="Niños" detalle={EDAD_NINOS} onClick={() => setPaso('ninos')} />
-            <Opcion titulo="Estudiantes" detalle={EDAD_ESTUDIANTES} onClick={() => setPaso('estudiantes')} />
-            <Opcion titulo="Los dos" onClick={() => setPaso('ambos')} />
+            <Opcion titulo="Estudiantes" detalle={GRADO_ESTUDIANTES} onClick={() => setPaso('estudiantes')} />
+            <Opcion
+              titulo="Los dos"
+              onClick={() => {
+                setAmbos(true)
+                setPaso('estudiantes')
+              }}
+            />
           </div>
         </>
       )
       break
     case 'ninos':
-    case 'ambos':
       contenido = (
         <>
           {encabezado('Registra a tus hijos de Niños')}
           <p className="text-sm text-muted-foreground">Regístralos desde casa en Mis hijos: el domingo solo confirmas en la mesa de Niños.</p>
-          {paso === 'ambos' && <p className="text-sm text-muted-foreground">{AVISO_ESTUDIANTES}</p>}
           <EnlaceMisHijos>Registrar a mis hijos</EnlaceMisHijos>
         </>
       )
@@ -153,9 +164,15 @@ export function PreguntaHijos({ className }: { readonly className?: string }): R
     case 'estudiantes':
       contenido = (
         <>
-          {encabezado('El registro de Estudiantes viene a continuación')}
-          <p className="text-sm text-muted-foreground">Podrás registrar a tus hijos de Estudiantes desde Mis hijos; su registro lo aprueba el director de Estudiantes.</p>
-          <EnlaceMisHijos>Ir a Mis hijos</EnlaceMisHijos>
+          {encabezado('Registra a tu hijo de Estudiantes')}
+          <p className="text-sm text-muted-foreground">Lo aprueba la dirección de Estudiantes. Si tienes más de uno, al enviar puedes registrar otro.</p>
+          {/* Alone, «Listo» closes the onboarding; with Los dos, «Seguir con Niños» goes on. */}
+          <RegistrarAdolescenteForm onCerrar={ambos ? undefined : () => router.refresh()} />
+          {ambos && (
+            <BotonSistema type="button" variante="outline" tamaño="lg" className="w-full sm:w-auto" onClick={() => setPaso('ninos')}>
+              Seguir con Niños
+            </BotonSistema>
+          )}
         </>
       )
       break
@@ -176,7 +193,7 @@ export function PreguntaHijos({ className }: { readonly className?: string }): R
     <section aria-labelledby="inicio-pregunta-hijos" className={className}>
       <EncabezadoSeccion id="inicio-pregunta-hijos" titulo="Mis hijos" />
       <article className="grid gap-3 rounded-2xl bg-brand-tint p-4 ring-[1.5px] ring-inset ring-brand">
-        <Progreso paso={NUMERO_PASO[paso]} />
+        <Progreso paso={ambos && paso === 'ninos' ? 4 : NUMERO_PASO[paso]} total={ambos ? 4 : 3} />
         {contenido}
       </article>
     </section>
