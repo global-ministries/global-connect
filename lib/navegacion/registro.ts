@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  Baby,
   BarChart3,
   Calendar,
   CalendarClock,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react'
 
 import type { NinosAcceso } from '@/hooks/useNinosAcceso'
+import { DESTINO_MIS_HIJOS } from '@/lib/auth/destino-mis-hijos'
 import { canAccess } from '@/lib/navigation/canAccess'
 import type { SeccionNavegacion } from '@/lib/navegacion/secciones'
 import {
@@ -78,6 +80,7 @@ export type ClaveAcceso =
   | 'dps.planificar'
   | 'dps.asistencia'
   | 'talleres.metricas'
+  | 'misHijos'
 
 /** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
 export interface ReglaAcceso {
@@ -126,6 +129,8 @@ export interface HechosAcceso {
   unoAUno: AccesoUnoAUno
   dps: DpsAcceso
   dreamTeam: { habilitado: boolean; puedeRegistrar: boolean }
+  /** Linked children who attend Niños or Estudiantes (mis_hijos_resumen; odd/tasks/mis-hijos-unificado.md S2). */
+  misHijos: boolean
 }
 
 export type CredencialesAcceso = CredencialesNavegacion & HechosAcceso
@@ -137,6 +142,9 @@ const ROLES_ADMIN_PASTOR = ['admin', 'pastor']
 export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
   // "Inicio" since the app shell (S9.1); the id and the route stay 'dashboard'.
   { id: 'dashboard', label: 'Inicio', icon: Home, href: '/dashboard', seccion: 'general' },
+  // Only with linked children in Niños or Estudiantes (odd/tasks/mis-hijos-unificado.md S2); the page is
+  // Mi perfil's «Mis hijos» tab, open to any session, so the entry protects no route of its own.
+  { id: 'mis-hijos', label: 'Mis hijos', icon: Baby, href: DESTINO_MIS_HIJOS, seccion: 'general', acceso: ['misHijos'] },
   {
     id: 'usuarios',
     label: 'Usuarios',
@@ -397,6 +405,7 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<HechosAcceso>) => boolean> 
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
   'talleres.metricas': (h) => !!h.platformSession?.capabilities.some((c) => c.key === 'talleres_crecimiento.metrics.read'),
+  misHijos: (h) => h.misHijos === true,
 }
 
 /** Whether the credentials pass the rule: its roles and capabilities (canAccess) and, if any, one of its named facts. */

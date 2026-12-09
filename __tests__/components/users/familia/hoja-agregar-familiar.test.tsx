@@ -14,6 +14,7 @@ jest.mock('@/lib/actions/familia.actions', () => ({
   buscarFamiliar: jest.fn(), verificarFamiliar: jest.fn(), solicitarFamiliar: jest.fn(), solicitarFamiliarSinCuenta: jest.fn(),
   responderSolicitud: jest.fn(), cancelarSolicitud: jest.fn(), quitarFamiliar: jest.fn(),
 }))
+jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
 
 import { MiFamilia } from '@/components/users/familia/mi-familia'
 import { buscarFamiliar, solicitarFamiliar, solicitarFamiliarSinCuenta, verificarFamiliar } from '@/lib/actions/familia.actions'

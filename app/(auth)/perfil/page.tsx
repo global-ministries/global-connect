@@ -2,9 +2,11 @@
  * /perfil — Mi perfil. "Mis datos" is Editar persona in `esPerfil` mode (S14
  * decision 11 of odd/tasks/sistema-diseno-v2.md): the same sections and save
  * bar, no Usuarios breadcrumbs, saving stays here with a toast, Cancelar
- * discards in place. "Mis hijos" is unchanged (odd/tasks/ninos-roles-ui.md F3).
- * "Mi familia" (S15) sits between them; the identity (photo, name, rol,
- * campus, cuenta) is above the tabs, as in the ficha.
+ * discards in place. "Mis hijos" (odd/tasks/ninos-roles-ui.md F3) shows only
+ * with linked children in Niños or Estudiantes, or after answering «Sí» to the
+ * children question, to register them (odd/tasks/mis-hijos-unificado.md S2).
+ * "Mi familia" (S15) sits between them and offers «Registrar un hijo»; the
+ * identity (photo, name, rol, campus, cuenta) is above the tabs, as in the ficha.
  */
 import { AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
@@ -19,6 +21,7 @@ import { BotonSistema, PaginaSistema, TituloSistema } from '@/components/ui/sist
 import { obtenerSugerenciasDireccionFamiliar } from '@/lib/actions/direccion-familiar.actions'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { esMayorDeEdad, parseMisHijos } from '@/lib/platform/ninos/mis-hijos'
+import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 import { parsePendientesMisHijos } from '@/lib/platform/ninos/mis-hijos-registrar'
 import { parseMisPrechecks } from '@/lib/platform/ninos/precheck'
 import { cargarCatalogosEdicion, cargarIdentidadEdicion, cargarUsuarioEditable } from '@/lib/platform/usuarios/editar-carga'
@@ -72,7 +75,7 @@ export default async function PerfilPage() {
   const conMisHijos = esMayorDeEdad(usuario.fecha_nacimiento, hoyEnCaracas())
   const sinDatos = Promise.resolve({ data: null })
   // Mi familia (S15) is read with the session client too: the actor is auth.uid().
-  const [{ ocupaciones, profesiones, catalogos }, identidad, { sugerencias }, { data: misHijosData }, { data: pendientesData }, { data: prechecksData }, { data: familiaData }] =
+  const [{ ocupaciones, profesiones, catalogos }, identidad, { sugerencias }, { data: misHijosData }, { data: pendientesData }, { data: prechecksData }, { data: familiaData }, resumenHijos] =
     await Promise.all([
       cargarCatalogosEdicion(adminSupabase),
       cargarIdentidadEdicion(supabase, { usuarioId: usuario.id, authId: user.id }),
@@ -81,8 +84,14 @@ export default async function PerfilPage() {
       conMisHijos ? supabase.rpc('ninos_mis_hijos_pendientes') : sinDatos,
       conMisHijos ? supabase.rpc('ninos_mis_prechecks') : sinDatos,
       supabase.rpc('familia_mis_solicitudes'),
+      conMisHijos ? leerResumenMisHijos(supabase) : Promise.resolve(null),
     ])
   const familia = parseMiFamilia(familiaData)
+  const hijosNinos = parseMisHijos(misHijosData)
+  // The tab (S2): linked children in Niños or Estudiantes, or «Sí» to register them. Niños children already
+  // read keep it when the summary fails, so a failed read never hides a parent's children.
+  const conPestanaHijos =
+    conMisHijos && (hijosVinculados(resumenHijos).length > 0 || resumenHijos?.respuesta === 'si' || hijosNinos.length > 0)
 
   return (
     <PaginaSistema breadcrumbs={<MigasPerfil />}>
@@ -94,10 +103,16 @@ export default async function PerfilPage() {
         identidad={identidad}
         esPerfil
       />
-      {/* "Mis datos", "Mi familia" and "Mis hijos" tabs (F3, S15). Mis hijos is shown to every adult
-          account: a parent without children registers them there (M5). */}
+      {/* "Mis datos", "Mi familia" and "Mis hijos" tabs (F3, S15). Mis hijos only with children or after «Sí»;
+          an adult without it gets there from Mi familia's «Registrar un hijo», which answers «Sí» first. */}
       <PerfilPestanas
-        familia={<MiFamilia familia={familia} campus={identidad?.campus ?? null} />}
+        familia={
+          <MiFamilia
+            familia={familia}
+            campus={identidad?.campus ?? null}
+            registrarHijo={conPestanaHijos ? 'pestana' : conMisHijos ? 'responder' : null}
+          />
+        }
         cuentaFamilia={{ confirmados: familia?.familiares.length ?? 0, nuevas: familia?.recibidas.length ?? 0 }}
         datos={
           <FormularioEditarPersona
@@ -111,8 +126,8 @@ export default async function PerfilPage() {
           />
         }
         hijos={
-          conMisHijos ? (
-            <MisHijos hijos={parseMisHijos(misHijosData)} pendientes={parsePendientesMisHijos(pendientesData)} prechecks={parseMisPrechecks(prechecksData)} />
+          conPestanaHijos ? (
+            <MisHijos hijos={hijosNinos} pendientes={parsePendientesMisHijos(pendientesData)} prechecks={parseMisPrechecks(prechecksData)} />
           ) : null
         }
       />

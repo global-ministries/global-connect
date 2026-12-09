@@ -11,7 +11,8 @@
  * opens Mis hijos; switching tabs rewrites the hash without a navigation. All
  * panels stay mounted, so switching never drops unsaved changes in the form.
  * Without Mi familia and Mis hijos there are no tabs; Mis hijos is missing for
- * an account under 18 (G8).
+ * an account under 18 (G8) and for an adult without children who has not
+ * answered «Sí» (odd/tasks/mis-hijos-unificado.md S2).
  */
 import { useEffect, useState, type ReactNode } from 'react'
 

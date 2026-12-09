@@ -18,7 +18,8 @@
  */
 import { obtenerCasasRevisionPendiente, obtenerGruposSinCasaAnfitriona } from '@/lib/actions/casas-anfitrionas.actions'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
-import { esMayorDeEdad, parseMisHijos } from '@/lib/platform/ninos/mis-hijos'
+import { esMayorDeEdad } from '@/lib/platform/ninos/mis-hijos'
+import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 import { SUPPORT_CAPABILITIES } from '@/lib/support/capabilities'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import type { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -122,7 +123,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
   const mayorDeEdad = esMayorDeEdad(fechaNacimiento, hoyEnCaracas())
   const rpcHizoProximoPaso = supabase.rpc.bind(supabase) as unknown as RpcHizoProximoPaso
 
-  const [esAdminOPastor, grupos, etapasDirigidas, segmentosDirigidos, serviciosActivos, hijos, hizoProximoPaso, solicitudesGrupo, casasPorRevisar, gruposSinCasa, tickets] =
+  const [esAdminOPastor, grupos, etapasDirigidas, segmentosDirigidos, serviciosActivos, resumenHijos, hizoProximoPaso, solicitudesGrupo, casasPorRevisar, gruposSinCasa, tickets] =
     await Promise.all([
       intentar('es_admin_o_pastor', async () => (await datos(supabase.rpc('es_admin_o_pastor', { p_auth_id: authId }))) === true, false),
       intentar(
@@ -163,10 +164,9 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
           ),
         [],
       ),
-      // A minor never gets «Mis hijos» (R3b, as the dashboard card).
-      mayorDeEdad
-        ? intentar('ninos_mis_hijos', async () => parseMisHijos(await datos(supabase.rpc('ninos_mis_hijos'))).length, 0)
-        : Promise.resolve(0),
+      // A minor never gets «Mis hijos» nor the children question (R3b; the RPC refuses them too).
+      // Niños and Estudiantes together (odd/tasks/mis-hijos-unificado.md T2); a failure is nothing to show.
+      mayorDeEdad ? intentar('mis_hijos_resumen', () => leerResumenMisHijos(supabase), null) : Promise.resolve(null),
       intentar<boolean | null>(
         'hizo_proximo_paso',
         async () => {
@@ -218,7 +218,8 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     etapasDirigidas,
     segmentosDirigidos,
     serviciosActivos,
-    hijos,
+    hijos: hijosVinculados(resumenHijos).length,
+    respuestaHijos: resumenHijos?.respuesta,
     esMayorDeEdad: mayorDeEdad,
     perfilCompleto: texto(usuario.telefono) !== null && fechaNacimiento !== null,
     hizoProximoPaso,

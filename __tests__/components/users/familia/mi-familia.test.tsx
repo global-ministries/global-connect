@@ -16,9 +16,11 @@ jest.mock('@/lib/actions/familia.actions', () => ({
   buscarFamiliar: jest.fn(), verificarFamiliar: jest.fn(), solicitarFamiliar: jest.fn(), solicitarFamiliarSinCuenta: jest.fn(),
   responderSolicitud: jest.fn(), cancelarSolicitud: jest.fn(), quitarFamiliar: jest.fn(),
 }))
+jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
 
 import { MiFamilia } from '@/components/users/familia/mi-familia'
 import { cancelarSolicitud, quitarFamiliar, responderSolicitud } from '@/lib/actions/familia.actions'
+import { responderPreguntaHijos } from '@/lib/actions/mis-hijos.actions'
 import type { Familiar, MiFamilia as Datos } from '@/lib/platform/usuarios/familia-vista'
 
 const VACIA: Datos = { familiares: [], enviadas: [], recibidas: [] }
@@ -123,6 +125,49 @@ describe('MiFamilia', () => {
     await userEvent.click(within(tarjeta).getByRole('button', { name: 'Cancelar la solicitud a Luis Barrios R.' }))
     await userEvent.click(within(screen.getByRole('alertdialog', { name: 'Cancelar solicitud' })).getByRole('button', { name: 'Cancelar solicitud' }))
     expect(cancelarSolicitud).toHaveBeenCalledWith('s1')
+  })
+
+  // odd/tasks/mis-hijos-unificado.md S2: «Registrar un hijo», for adults (the page decides who).
+  describe('Registrar un hijo', () => {
+    it('opens the Mis hijos tab when the person already has it, without answering again', async () => {
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="pestana" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      expect(window.location.hash).toBe('#mis-hijos')
+      expect(responderPreguntaHijos).not.toHaveBeenCalled()
+    })
+
+    it('answers «Sí» first when the tab is not there yet, then refreshes and opens it', async () => {
+      jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: true, respuesta: 'si' })
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="responder" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      expect(responderPreguntaHijos).toHaveBeenCalledWith('si')
+      expect(refresh).toHaveBeenCalled()
+      expect(window.location.hash).toBe('#mis-hijos')
+    })
+
+    it('every other way to Mis hijos (the privacy note) also answers «Sí» first when there is no tab', async () => {
+      jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: true, respuesta: 'si' })
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="responder" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Mis hijos' }))
+      expect(responderPreguntaHijos).toHaveBeenCalledWith('si')
+      expect(window.location.hash).toBe('#mis-hijos')
+    })
+
+    it('stays and says why when the answer could not be saved', async () => {
+      jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: false, message: 'No pudimos guardar tu respuesta. Inténtalo de nuevo.' })
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="responder" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      expect(fallo).toHaveBeenCalledWith('No pudimos guardar tu respuesta. Inténtalo de nuevo.')
+      expect(refresh).not.toHaveBeenCalled()
+      expect(window.location.hash).toBe('')
+    })
+
+    it('is not offered without registrarHijo (a minor)', () => {
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo={null} />)
+      expect(screen.queryByRole('button', { name: 'Registrar un hijo' })).not.toBeInTheDocument()
+      render(<MiFamilia familia={VACIA} campus={null} />)
+      expect(screen.queryByRole('button', { name: 'Registrar un hijo' })).not.toBeInTheDocument()
+    })
   })
 
   it('says so when the family could not be read', () => {

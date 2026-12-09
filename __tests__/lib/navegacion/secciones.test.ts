@@ -82,6 +82,7 @@ describe('navigation sections', () => {
     const seccionDe = Object.fromEntries(ENTRADAS_NAVEGACION.map((entrada) => [entrada.id, entrada.seccion]))
     expect(seccionDe).toEqual({
       dashboard: 'general',
+      'mis-hijos': 'general',
       usuarios: 'administracion',
       'fusionar-personas': 'administracion',
       'configuracion-uno-a-uno': 'administracion',

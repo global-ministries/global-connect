@@ -8,8 +8,12 @@
  * "Agregar familiar" sits on the card from md and is the FAB on phones.
  * Every change goes through lib/actions/familia.actions.ts and refreshes the
  * page, so the lists and the tab count come from the server.
+ *
+ * «Registrar un hijo» (odd/tasks/mis-hijos-unificado.md S2), for adults: it
+ * opens the Mis hijos tab. The tab shows only with children or after «Sí», so
+ * without it every way to Mis hijos here answers «Sí» first.
  */
-import { ShieldCheck, UserPlus, Users } from 'lucide-react'
+import { Baby, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactElement } from 'react'
 
@@ -19,6 +23,7 @@ import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
 import { BotonSistema } from '@/components/ui/sistema-diseno'
 import { useNotificaciones } from '@/hooks/use-notificaciones'
 import { cancelarSolicitud, quitarFamiliar, responderSolicitud, type ResultadoFamilia } from '@/lib/actions/familia.actions'
+import { responderPreguntaHijos } from '@/lib/actions/mis-hijos.actions'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { nombreCompleto, type MiFamilia as DatosMiFamilia, type SolicitudRecibida } from '@/lib/platform/usuarios/familia-vista'
 
@@ -37,15 +42,21 @@ export interface MiFamiliaProps {
   readonly familia: DatosMiFamilia | null
   /** The caller's main campus, for the search label. */
   readonly campus: string | null
+  /**
+   * «Registrar un hijo»: 'pestana' opens the Mis hijos tab, 'responder' answers «Sí» first (no tab yet);
+   * null or absent (a minor) hides it.
+   */
+  readonly registrarHijo?: 'pestana' | 'responder' | null
 }
 
-export function MiFamilia({ familia, campus }: MiFamiliaProps): ReactElement {
+export function MiFamilia({ familia, campus, registrarHijo = null }: MiFamiliaProps): ReactElement {
   const router = useRouter()
   const toast = useNotificaciones()
   const [abierto, setAbierto] = useState(false)
   const [confirmacion, setConfirmacion] = useState<ConfirmacionFamilia | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [respondiendo, setRespondiendo] = useState<string | null>(null)
+  const [registrando, setRegistrando] = useState(false)
   const h = useHojaFamiliar((aviso: AvisoEnviado) => {
     setAbierto(false)
     toast.success(`${aviso.titulo.replace(/\.$/, '')}. ${aviso.texto}`)
@@ -57,8 +68,18 @@ export function MiFamilia({ familia, campus }: MiFamiliaProps): ReactElement {
     setAbierto(true)
   }
 
-  const irAMisHijos = () => {
+  const irAMisHijos = async () => {
     setAbierto(false)
+    if (registrarHijo === 'responder') {
+      setRegistrando(true)
+      const r = await responderPreguntaHijos('si')
+      setRegistrando(false)
+      if (!r.ok) {
+        toast.error(r.message)
+        return
+      }
+      router.refresh()
+    }
     window.location.hash = HASH_MIS_HIJOS
   }
 
@@ -127,7 +148,7 @@ export function MiFamilia({ familia, campus }: MiFamiliaProps): ReactElement {
               <FilaFamiliar
                 key={f.relacionId}
                 familiar={f}
-                onVerMisHijos={irAMisHijos}
+                onVerMisHijos={() => void irAMisHijos()}
                 onQuitar={(x) =>
                   confirmarCon(
                     { titulo: 'Quitar de tu familia', texto: `¿Quitar a ${nombreCompleto(x)} de tu familia? Su ficha se mantiene; solo se borra el vínculo.`, accion: 'Quitar' },
@@ -150,6 +171,11 @@ export function MiFamilia({ familia, campus }: MiFamiliaProps): ReactElement {
             }
             accion={recibidas.length === 0 ? <BotonSistema type="button" icono={UserPlus} onClick={abrirHoja}>Agregar familiar</BotonSistema> : undefined}
           />
+        )}
+        {registrarHijo && (
+          <BotonSistema type="button" variante="outline" icono={Baby} cargando={registrando} onClick={() => void irAMisHijos()} className="w-full sm:w-auto sm:justify-self-start">
+            Registrar un hijo
+          </BotonSistema>
         )}
       </TarjetaFicha>
 
@@ -180,7 +206,7 @@ export function MiFamilia({ familia, campus }: MiFamiliaProps): ReactElement {
           <p className="font-semibold">Nadie entra a tu familia sin confirmar</p>
           <p className="mt-0.5 text-muted-foreground">
             Quien agregas ve solo tu nombre y la relación. Los hijos menores de 13 años van en{' '}
-            <button type="button" onClick={irAMisHijos} className="focus-ring font-semibold text-foreground underline underline-offset-2">
+            <button type="button" onClick={() => void irAMisHijos()} className="focus-ring font-semibold text-foreground underline underline-offset-2">
               Mis hijos
             </button>
             , con sus datos de Niños.
@@ -189,7 +215,7 @@ export function MiFamilia({ familia, campus }: MiFamiliaProps): ReactElement {
       </AvisoFormulario>
 
       <BotonFlotante onClick={abrirHoja} icono={UserPlus} label="Agregar familiar" />
-      <HojaAgregarFamiliar abierto={abierto} onCambioAbierto={setAbierto} h={h} campus={campus} hoy={hoyEnCaracas()} onIrAMisHijos={irAMisHijos} />
+      <HojaAgregarFamiliar abierto={abierto} onCambioAbierto={setAbierto} h={h} campus={campus} hoy={hoyEnCaracas()} onIrAMisHijos={() => void irAMisHijos()} />
       <DialogoConfirmar confirmacion={confirmacion} ocupado={ocupado} onCerrar={() => setConfirmacion(null)} />
     </div>
   )

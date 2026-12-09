@@ -8,7 +8,8 @@
  * Server-safe. The page loads the data: «A tu cargo» gets one entry per
  * cargo (null where it did not load, T4), «Visión general» the campus
  * numbers, «Notas de líderes» and «Próximos cumpleaños» their lists (T7,
- * hidden when empty); «Mis hijos» and «Mis servicios» arrive as nodes.
+ * hidden when empty); «Mis hijos», the children question
+ * (odd/tasks/mis-hijos-unificado.md S1) and «Mis servicios» arrive as nodes.
  */
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 
@@ -38,6 +39,8 @@ export type PantallaInicioProps = {
   /** «Mis servicios» of feat/dps-avisos (S2); empty until it is merged. */
   readonly misServicios?: ReactNode
   readonly misHijos?: ReactNode
+  /** The children question (PreguntaHijos) for the «pregunta-hijos» section. */
+  readonly preguntaHijos?: ReactNode
   /** One entry per cargo of the «a-cargo» section, in its order; null where it did not load. */
   readonly aCargo?: readonly (DatosCargo | null)[]
   readonly visionGeneral?: DatosVisionGeneral | null
@@ -60,7 +63,7 @@ const CLASE_ANCHO: Record<Ancho, string> = {
 }
 
 // Sections that fit half a desktop row; the rest always take the whole row.
-const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'notas-lideres', 'grupo-miembro', 'cumpleanos', 'proximos-pasos', 'explorar'])
+const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'grupo-miembro', 'cumpleanos', 'proximos-pasos', 'explorar'])
 
 /** Pairs consecutive narrow sections (7 + 5); a narrow section alone takes the row. */
 function anchos(secciones: SeccionInicio[]): Ancho[] {
@@ -84,6 +87,7 @@ export function PantallaInicio({
   gruposMiembro = {},
   misServicios,
   misHijos,
+  preguntaHijos,
   aCargo = [],
   visionGeneral,
   notasLideres = [],
@@ -97,6 +101,7 @@ export function PantallaInicio({
   const visibles = secciones.filter(
     (s) =>
       (s.id !== 'mis-hijos' || misHijos) &&
+      (s.id !== 'pregunta-hijos' || preguntaHijos) &&
       (s.id !== 'a-cargo' || conCargos) &&
       (s.id !== 'vision-general' || visionGeneral) &&
       (s.id !== 'notas-lideres' || notasLideres.length > 0) &&
@@ -125,6 +130,12 @@ export function PantallaInicio({
             return (
               <div key={s.id} className={clase}>
                 {misHijos}
+              </div>
+            )
+          case 'pregunta-hijos':
+            return (
+              <div key={s.id} className={clase}>
+                {preguntaHijos}
               </div>
             )
           case 'a-cargo':

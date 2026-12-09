@@ -31,7 +31,7 @@ describe('navigation registry', () => {
   it('lists the entries of the requested sections in registry order', () => {
     expect(entradasDeSecciones('pie', 'cuenta').map((e) => e.href)).toEqual(['/actualizaciones', '/ayuda', '/perfil'])
     expect(entradasDeSecciones('general', 'ministerios', 'dream-team', 'administracion').map((e) => e.href)).toEqual([
-      '/dashboard', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/ayuda/admin',
+      '/dashboard', '/perfil#mis-hijos', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/ayuda/admin',
     ])
   })
 
@@ -61,6 +61,16 @@ describe('navigation registry', () => {
     expect(ve(['director-etapa'])).toBe(false)
     expect(ve(['lider'])).toBe(false)
     expect(ve([])).toBe(false)
+  })
+
+  // odd/tasks/mis-hijos-unificado.md S2: only with linked children (Niños or Estudiantes); the page is /perfil.
+  it('shows «Mis hijos» in General only with the misHijos fact, whatever the role', () => {
+    const entrada = ENTRADAS_NAVEGACION.filter((e) => e.id === 'mis-hijos')
+    expect(entrada.map((e) => [e.label, e.href, e.seccion])).toEqual([['Mis hijos', '/perfil#mis-hijos', 'general']])
+    const ve = (credenciales: Parameters<typeof filtrarVisibles>[1]) => filtrarVisibles(entrada, credenciales).length === 1
+    expect(ve({ roles: [], supportCapabilities: [], misHijos: true })).toBe(true)
+    expect(ve({ roles: ['miembro'], supportCapabilities: [], misHijos: false })).toBe(false)
+    expect(ve({ roles: ['admin'], supportCapabilities: ['support.manage'] })).toBe(false)
   })
 
   it('drops the children a role cannot see', () => {

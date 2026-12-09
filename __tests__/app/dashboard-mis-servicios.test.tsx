@@ -28,6 +28,7 @@ jest.mock('@/lib/inicio/cargar-hechos', () => ({
   cargarHechosInicio: async () => ({ ...jest.requireActual('@/lib/inicio/hechos').HECHOS_VACIOS, usuarioId: 'u-1', perfilCompleto: true, hizoProximoPaso: true }),
 }))
 jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosDashboard: async () => null }))
+jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
 jest.mock('next/navigation', () => ({ redirect: jest.fn(), useRouter: () => ({ refresh: jest.fn() }) }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ...jest.requireActual('@/components/ui/sistema-diseno'),

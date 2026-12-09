@@ -11,6 +11,7 @@ import { NinosAccesoProvider } from "@/hooks/useNinosAcceso"
 import { EstudiantesAccesoProvider } from "@/hooks/useEstudiantesAcceso"
 import { DpsAccesoProvider } from "@/hooks/useDpsAcceso"
 import { UnoAUnoAccesoProvider } from "@/hooks/useUnoAUnoAcceso"
+import { MisHijosAccesoProvider } from "@/hooks/useMisHijosAcceso"
 import { resolverCredenciales } from "@/lib/navegacion/acceso"
 
 interface PropiedadesLayoutTablero {
@@ -81,6 +82,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
             <EstudiantesAccesoProvider acceso={estudiantesAcceso}>
             <DpsAccesoProvider acceso={dpsAcceso}>
             <UnoAUnoAccesoProvider acceso={unoAUnoAcceso}>
+            <MisHijosAccesoProvider tieneHijos={credenciales.misHijos}>
             <CampusProvider>
               <div className="min-h-screen bg-[var(--surface-primary)]">
                 <HeaderMovil />
@@ -91,6 +93,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
                 <MenuInferiorMovil />
               </div>
             </CampusProvider>
+            </MisHijosAccesoProvider>
             </UnoAUnoAccesoProvider>
             </DpsAccesoProvider>
             </EstudiantesAccesoProvider>

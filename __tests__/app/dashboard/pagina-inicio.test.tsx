@@ -49,6 +49,7 @@ jest.mock('@/components/mis-servicios/tarjeta-mis-servicios', () => ({
   TarjetaMisServicios: ({ inicial }: { inicial: { porResponder: number } }) => <h2>Mis servicios · {inicial.porResponder}</h2>,
 }))
 jest.mock('@/components/dashboard/TarjetaMisHijosDashboard', () => ({ TarjetaMisHijosDashboard: () => <h2>Mis hijos</h2> }))
+jest.mock('@/components/inicio/pregunta-hijos', () => ({ PreguntaHijos: () => <h2>Pregunta de hijos</h2> }))
 jest.mock('@/components/navegacion/aviso-sin-acceso', () => ({ AvisoSinAcceso: () => <p data-testid="aviso-sin-acceso" /> }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ...jest.requireActual('@/components/ui/sistema-diseno'),
@@ -240,6 +241,18 @@ describe('PaginaInicio', () => {
     render(await PaginaInicio())
 
     expect(screen.getByRole('heading', { level: 2, name: 'Mis hijos' })).toBeInTheDocument()
+  })
+
+  // odd/tasks/mis-hijos-unificado.md S1: the children question until the adult answers.
+  it('sin hijos y sin responder muestra la pregunta de hijos; tras responder, no', async () => {
+    cargarHechosInicio.mockResolvedValue(hechos({ respuestaHijos: null, hijos: 0 }))
+    const { unmount } = render(await PaginaInicio())
+    expect(screen.getByRole('heading', { level: 2, name: 'Pregunta de hijos' })).toBeInTheDocument()
+    unmount()
+
+    cargarHechosInicio.mockResolvedValue(hechos({ respuestaHijos: 'no', hijos: 0 }))
+    render(await PaginaInicio())
+    expect(screen.queryByRole('heading', { level: 2, name: 'Pregunta de hijos' })).toBeNull()
   })
 
   it('convocado en DPS: muestra Mis servicios en su lugar y lo suma a Para responder (S2)', async () => {

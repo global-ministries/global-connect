@@ -55,6 +55,11 @@ const RESPUESTAS: Record<string, { data: unknown; error: unknown }> = {
   uno_a_uno_acceso: { data: { lidera: true, supervisa: false, participa: false }, error: null },
   dps_puede_ver: { data: true, error: null },
   dps_puede_planificar: { data: false, error: null },
+  // odd/tasks/mis-hijos-unificado.md S2: one linked child in Estudiantes, one in neither.
+  mis_hijos_resumen: {
+    data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: false, en_estudiantes: true }, { id: 'h-2', en_ninos: false, en_estudiantes: false }] },
+    error: null,
+  },
 }
 
 beforeEach(() => {
@@ -87,6 +92,7 @@ describe('resolverCredenciales', () => {
         unoAUno: { lidera: true, supervisa: false, participa: false },
         dps: { ver: true, planificar: false },
         dreamTeam: { habilitado: true, puedeRegistrar: true },
+        misHijos: true,
       }),
     )
     expect(credenciales.snapshot).toEqual(snapshot(['lider'], ['support.view']))
@@ -110,6 +116,19 @@ describe('resolverCredenciales', () => {
     expect(credenciales.estudiantes).toEqual({ grupos: 0, lidera: false, vivo: false, gestiona: false })
     expect(credenciales.unoAUno).toEqual({ lidera: false, supervisa: false, participa: false })
     expect(credenciales.dps).toEqual({ ver: false, planificar: false })
+    expect(credenciales.misHijos).toBe(false)
+  })
+
+  it('«Mis hijos» needs a linked child in Niños or Estudiantes; a 42501 (minor) is no', async () => {
+    const con = async (resumen: { data: unknown; error: unknown }) => {
+      reiniciarPeticion()
+      rpc.mockImplementation(async (nombre: string) => (nombre === 'mis_hijos_resumen' ? resumen : RESPUESTAS[nombre] ?? { data: null, error: null }))
+      return (await resolverCredenciales()).misHijos
+    }
+    await expect(con({ data: { respuesta: 'si', hijos: [] }, error: null })).resolves.toBe(false)
+    await expect(con({ data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: false, en_estudiantes: false }] }, error: null })).resolves.toBe(false)
+    await expect(con({ data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: true, en_estudiantes: false }] }, error: null })).resolves.toBe(true)
+    await expect(con({ data: null, error: { code: '42501', message: 'sin_autoridad' } })).resolves.toBe(false)
   })
 })
 

@@ -104,6 +104,32 @@ describe('decidirSecciones · mis hijos (S1)', () => {
   })
 })
 
+// odd/tasks/mis-hijos-unificado.md S1: an adult with no linked children (Niños or Estudiantes)
+// answers once; the question stays until answered and never comes back after «No» or children.
+describe('decidirSecciones · pregunta de hijos (mis-hijos-unificado S1)', () => {
+  it('aparece al adulto sin hijos vinculados que no ha respondido, donde iría Mis hijos', () => {
+    const h = hechos({ respuestaHijos: null, hijos: 0, serviciosActivos: [servicio()], grupos: [{ grupoId: 'g-1', nombre: 'G', rol: 'Líder' }] })
+    expect(seccion(h, 'pregunta-hijos')).toEqual({ id: 'pregunta-hijos' })
+    expect(ids(h)).toEqual(['mis-servicios', 'pregunta-hijos', 'a-cargo', 'cumpleanos', 'explorar'])
+  })
+
+  it('no aparece después de responder «No» ni «Sí»', () => {
+    expect(ids(hechos({ respuestaHijos: 'no', hijos: 0 }))).not.toContain('pregunta-hijos')
+    expect(ids(hechos({ respuestaHijos: 'si', hijos: 0 }))).not.toContain('pregunta-hijos')
+  })
+
+  it('no aparece con hijos vinculados: tiene Mis hijos', () => {
+    const h = hechos({ respuestaHijos: null, hijos: 1 })
+    expect(ids(h)).not.toContain('pregunta-hijos')
+    expect(ids(h)).toContain('mis-hijos')
+  })
+
+  it('no aparece a un menor ni cuando no se pudo saber la respuesta', () => {
+    expect(ids(hechos({ respuestaHijos: null, hijos: 0, esMayorDeEdad: false }))).not.toContain('pregunta-hijos')
+    expect(ids(hechos({ respuestaHijos: undefined, hijos: 0 }))).not.toContain('pregunta-hijos')
+  })
+})
+
 describe('decidirSecciones · a cargo (S6, S7, S8)', () => {
   it('el Líder de un grupo lo tiene a cargo', () => {
     expect(seccion(hechos({ grupos: [{ grupoId: 'g-1', nombre: 'Hombres +36', rol: 'Líder' }] }), 'a-cargo')?.cargos).toEqual([
@@ -251,17 +277,19 @@ describe('decidirSecciones · explorar (S15)', () => {
     expect(lista.at(-1)).toBe('explorar')
   })
 
-  it('Talleres para todos; «Inscribir a mis hijos» al adulto sin hijos registrados', () => {
-    expect(seccion(hechos({ hizoProximoPaso: false }), 'explorar')?.tiles).toEqual(['talleres', 'mis-hijos'])
-    expect(seccion(hechos({ esMayorDeEdad: true, hijos: 0 }), 'explorar')?.tiles).toEqual(['talleres', 'mis-hijos'])
-  })
-
-  it('quien ya tiene hijos registrados no ve «Inscribir a mis hijos»: tiene la tarjeta Mis hijos', () => {
-    expect(seccion(hechos({ hijos: 2 }), 'explorar')?.tiles).toEqual(['talleres'])
-  })
-
-  it('un menor no ve «Inscribir a mis hijos»', () => {
-    expect(seccion(hechos({ esMayorDeEdad: false, hijos: 0 }), 'explorar')?.tiles).toEqual(['talleres'])
+  // mis-hijos-unificado S1: the children question replaces «Inscribir a mis hijos»; after «No» nothing about children shows.
+  it('solo Talleres: nadie ve «Inscribir a mis hijos»', () => {
+    for (const h of [
+      hechos({ hizoProximoPaso: false }),
+      hechos({ esMayorDeEdad: true, hijos: 0 }),
+      hechos({ respuestaHijos: null, hijos: 0 }),
+      hechos({ respuestaHijos: 'no', hijos: 0 }),
+      hechos({ respuestaHijos: 'si', hijos: 0 }),
+      hechos({ hijos: 2 }),
+      hechos({ esMayorDeEdad: false, hijos: 0 }),
+    ]) {
+      expect(seccion(h, 'explorar')?.tiles).toEqual(['talleres'])
+    }
   })
 
   it('nunca ofrece Próximo Paso, Dream Team, Grupos de Vida ni Niños', () => {
@@ -350,33 +378,33 @@ describe('decidirSecciones · próximos cumpleaños (S12)', () => {
 
 // Facts of each design profile (design/home-por-rol/_generar.mjs, PERFILES).
 const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
-  ['01 Miembro nuevo', hechos({ hizoProximoPaso: false, perfilCompleto: false }), ['6', 'x'], ['talleres', 'mis-hijos']],
-  ['02 Asiste pero no sirve', hechos({ hizoProximoPaso: false, grupos: [{ grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }] }), ['4b', 'c', '6', 'x'], ['talleres', 'mis-hijos']],
+  ['01 Miembro nuevo', hechos({ hizoProximoPaso: false, perfilCompleto: false }), ['6', 'x'], ['talleres']],
+  ['02 Asiste pero no sirve', hechos({ hizoProximoPaso: false, grupos: [{ grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }] }), ['4b', 'c', '6', 'x'], ['talleres']],
   ['03 Padre o madre', hechos({ hizoProximoPaso: false, hijos: 2 }), ['3', '6', 'x'], ['talleres']],
   ['04 Servidor con servicio por confirmar', hechos({
     serviciosActivos: [servicio('voluntario', 'eq-prod')], serviciosPorConfirmar: 1,
     grupos: [{ grupoId: 'g-jp', nombre: 'Jóvenes profesionales · Centro', rol: 'Miembro' }],
-  }), ['2', '4b', 'c', 'x'], ['talleres', 'mis-hijos']],
+  }), ['2', '4b', 'c', 'x'], ['talleres']],
   ['05 Líder de grupo que además sirve', hechos({
     serviciosActivos: [servicio('voluntario', 'eq-bienvenida')], serviciosPorConfirmar: 1,
     grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Líder' }, { grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }],
     pendientes: { reportesSinCargar: 1, solicitudesGrupo: 2 },
-  }), ['1', '2', '4', '4b', 'c', 'x'], ['talleres', 'mis-hijos']],
+  }), ['1', '2', '4', '4b', 'c', 'x'], ['talleres']],
   ['06 Directora de área', hechos({
     serviciosActivos: [servicio('director', 'eq-ninos')], hijos: 1, pendientes: { dreamTeam: 16 },
   }), ['1', '2', '3', '4', 'x'], ['talleres']],
   ['07 Admin o pastor', hechos({
     esAdminOPastor: true, pendientes: { casasPorRevisar: 3, solicitudesGrupo: 5, reportesSinCargar: 11, ticketsAbiertos: 2 },
-  }), ['1', 'n', 'c', '5', 'x'], ['talleres', 'mis-hijos']],
+  }), ['1', 'n', 'c', '5', 'x'], ['talleres']],
   // Hizo Próximo Paso and has the profile complete: without «Servir en Dream Team» (S13) nothing is pending.
-  ['08 Colíder de grupo', hechos({ grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Colíder' }] }), ['4b', 'c', 'x'], ['talleres', 'mis-hijos']],
+  ['08 Colíder de grupo', hechos({ grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Colíder' }] }), ['4b', 'c', 'x'], ['talleres']],
   ['09 Directora de etapa', hechos({
     etapasDirigidas: ['sl-mujeres36'], pendientes: { reportesSinCargar: 4, solicitudesGrupo: 2, gruposSinCasa: 1 },
-  }), ['1', '4', 'n', 'c', 'x'], ['talleres', 'mis-hijos']],
+  }), ['1', '4', 'n', 'c', 'x'], ['talleres']],
   ['10 Director general', hechos({
     segmentosDirigidos: ['seg-matrimonios'], grupos: [{ grupoId: 'g-ros', nombre: 'Matrimonios +36 · La Rosaleda', rol: 'Miembro' }],
     pendientes: { solicitudesGrupo: 5, casasPorRevisar: 2, reportesSinCargar: 7 },
-  }), ['1', '4', 'n', '4b', 'c', 'x'], ['talleres', 'mis-hijos']],
+  }), ['1', '4', 'n', '4b', 'c', 'x'], ['talleres']],
 ]
 
 describe('decidirSecciones · perfiles del diseño', () => {

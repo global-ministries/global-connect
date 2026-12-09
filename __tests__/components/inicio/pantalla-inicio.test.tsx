@@ -126,6 +126,21 @@ describe('PantallaInicio', () => {
     expect(within(pendientes).getByRole('link', { name: /Tickets de soporte/ })).toHaveAttribute('href', '/ayuda/admin?estado=abiertos')
   })
 
+  // odd/tasks/mis-hijos-unificado.md S1: the children question, where «Mis hijos» would go.
+  it('el adulto sin hijos que no ha respondido ve la pregunta de hijos', () => {
+    const pregunta = <h2>Pregunta de hijos</h2>
+    render(<PantallaInicio nombre="Ana" hoy="2026-11-09" secciones={decidirSecciones(hechos({ respuestaHijos: null, hijos: 0, hizoProximoPaso: true }))} preguntaHijos={pregunta} />)
+
+    expect(titulosSecciones()).toEqual(['Pregunta de hijos', 'Explorar'])
+  })
+
+  it('después de responder «No» no aparece nada de hijos', () => {
+    render(<PantallaInicio nombre="Ana" hoy="2026-11-09" secciones={decidirSecciones(hechos({ respuestaHijos: 'no', hijos: 0, hizoProximoPaso: true }))} preguntaHijos={<h2>Pregunta de hijos</h2>} />)
+
+    expect(titulosSecciones()).toEqual(['Explorar'])
+    expect(screen.queryByText(/hijos/i)).toBeNull()
+  })
+
   it('una sección sin contenido no se muestra', () => {
     render(<PantallaInicio nombre="Ana" hoy="2026-11-09" secciones={[{ id: 'mis-hijos', cantidad: 1 }, { id: 'explorar', tiles: ['talleres'] }]} />)
 

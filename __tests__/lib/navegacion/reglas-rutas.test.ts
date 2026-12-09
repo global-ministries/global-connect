@@ -22,6 +22,7 @@ const sinHechos: CredencialesAcceso = {
   unoAUno: { lidera: false, supervisa: false, participa: false },
   dps: { ver: false, planificar: false },
   dreamTeam: { habilitado: true, puedeRegistrar: false },
+  misHijos: false,
 }
 
 const con = (cambios: Partial<CredencialesAcceso>): CredencialesAcceso => ({ ...sinHechos, ...cambios })

@@ -12,25 +12,28 @@ import { useTalleresMenuItem } from '@/components/ui/talleres-menu-item'
 import { useUnoAUnoMenuItem } from '@/components/uno-a-uno/uno-a-uno-menu-item'
 import { useCachedAccessCredentials } from '@/hooks/useCachedAccessCredentials'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
-import type { CredencialesNavegacion } from '@/lib/navegacion/registro'
+import { useMisHijosAcceso } from '@/hooks/useMisHijosAcceso'
+import type { CredencialesNavegacion, HechosAcceso } from '@/lib/navegacion/registro'
 
 export type { EntradaMenu }
 export { esEntradaTalleres } from '@/components/ui/talleres-menu-item'
 
 /**
  * The signed-in user's roles and support capabilities, keeping the last known
- * set while the session reloads (hooks/useCachedAccessCredentials).
+ * set while the session reloads (hooks/useCachedAccessCredentials), plus the
+ * server-fed Mis hijos fact (hooks/useMisHijosAcceso) the registry entry reads.
  */
-export function useCredencialesNavegacion(): CredencialesNavegacion {
+export function useCredencialesNavegacion(): CredencialesNavegacion & Pick<HechosAcceso, 'misHijos'> {
   const { usuario, roles, supportCapabilities = [], loading } = useCurrentUser()
   const rolesEfectivos = useCachedAccessCredentials({ values: roles, loading, isSignedIn: !!usuario })
   const capacidadesEfectivas = useCachedAccessCredentials({ values: supportCapabilities, loading, isSignedIn: !!usuario })
   // Keyed on the contents, not the array identity: callers may hand a fresh
   // array on every render (the `= []` default above does), and the entry lists
   // derived from these credentials feed effects that set state.
-  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}`
+  const misHijos = useMisHijosAcceso()
+  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}`
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the contents change (see above)
-  return useMemo(() => ({ roles: rolesEfectivos, supportCapabilities: capacidadesEfectivas }), [clave])
+  return useMemo(() => ({ roles: rolesEfectivos, supportCapabilities: capacidadesEfectivas, misHijos }), [clave])
 }
 
 /**

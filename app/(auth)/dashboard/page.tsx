@@ -13,6 +13,9 @@
  * open ediciones and the own inscripción are read with the person's client
  * and the live card takes the highlight's place; a failed read keeps it.
  *
+ * The children question (odd/tasks/mis-hijos-unificado.md S1) shows where
+ * decidirSecciones puts it; it loads nothing of its own.
+ *
  * «Explorar» (S15): only when present, the talleres with open enrollment for
  * the person (cargarTalleresAbiertos); unknown says «Ver talleres».
  *
@@ -24,6 +27,7 @@ import { redirect } from 'next/navigation'
 import { TarjetaMisHijosDashboard } from '@/components/dashboard/TarjetaMisHijosDashboard'
 import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
+import { PreguntaHijos } from '@/components/inicio/pregunta-hijos'
 import { cargarMisServiciosPanel } from '@/components/mis-servicios/cargar-mis-servicios'
 import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-servicios'
 import { AvisoSinAcceso } from '@/components/navegacion/aviso-sin-acceso'
@@ -138,6 +142,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         gruposMiembro={gruposMiembro}
         misServicios={misServicios && <TarjetaMisServicios inicial={misServicios} hoy={hoy} />}
         misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} />}
+        preguntaHijos={<PreguntaHijos />}
         aCargo={cargos}
         visionGeneral={visionGeneral}
         notasLideres={notasLideres}
