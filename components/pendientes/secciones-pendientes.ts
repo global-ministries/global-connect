@@ -9,8 +9,6 @@
  */
 import { permiteRegla, type ClaveAcceso, type CredencialesNavegacion, type HechosAcceso } from '@/lib/navegacion/registro'
 
-export const RUTA_PENDIENTES = '/pendientes'
-
 export type IdSeccionPendientes = 'dream-team' | 'talleres'
 
 export interface SeccionPendientes {

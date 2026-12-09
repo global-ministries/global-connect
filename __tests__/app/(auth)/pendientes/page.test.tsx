@@ -3,8 +3,8 @@
  *
  * The unified Pendientes (odd/tasks/talleres-rol.md, S5, T5): /pendientes opens
  * the first section the viewer may see, each section keeps its own audience
- * (the route rules of lib/navegacion/registro.ts) and the old routes redirect
- * to their section keeping the query.
+ * (the fact its menu item always had, lib/navegacion/registro.ts; talleres-rol
+ * L9) and the old routes redirect to their section keeping the query.
  */
 import type { CredencialesAcceso } from '@/lib/navegacion/registro'
 import type { PlatformSession } from '@/lib/platform/session/types'
@@ -33,7 +33,8 @@ const sinHechos: CredencialesAcceso = {
   estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false },
   unoAUno: { lidera: false, supervisa: false, participa: false },
   dps: { ver: false, planificar: false },
-  dreamTeam: { habilitado: true, puedeRegistrar: false },
+  dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: false },
+  gruposVida: { pertenece: false },
   misHijos: false,
 }
 
@@ -46,7 +47,7 @@ const sesion = (capacidades: string[]): PlatformSession => ({
 })
 
 const SOLO_DREAM_TEAM = { ...sinHechos, platformSession: sesion(['dream_team.coordinate']) }
-const SOLO_REGISTRA = { ...sinHechos, dreamTeam: { habilitado: true, puedeRegistrar: true } }
+const SOLO_REGISTRA = { ...sinHechos, dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: false } }
 const SOLO_TALLERES = { ...sinHechos, platformSession: sesion(['talleres_crecimiento.metrics.read']) }
 const AMBOS = { ...sinHechos, platformSession: sesion(['dream_team.coordinate', 'talleres_crecimiento.metrics.read']) }
 
@@ -54,14 +55,14 @@ beforeEach(() => {
   jest.clearAllMocks()
 })
 
-describe('seccionesVisibles — each section by its own route rule', () => {
+describe('seccionesVisibles — each section by its own fact', () => {
   it('Dream Team only, Talleres only, both, neither', () => {
     expect(seccionesVisibles(SOLO_DREAM_TEAM).map((s) => s.id)).toEqual(['dream-team'])
     expect(seccionesVisibles(SOLO_REGISTRA).map((s) => s.id)).toEqual(['dream-team'])
     expect(seccionesVisibles(SOLO_TALLERES).map((s) => s.id)).toEqual(['talleres'])
     expect(seccionesVisibles(AMBOS)).toEqual([
-      { id: 'dream-team', etiqueta: 'Dream Team', href: '/pendientes/dream-team' },
-      { id: 'talleres', etiqueta: 'Talleres', href: '/pendientes/talleres' },
+      { id: 'dream-team', etiqueta: 'Dream Team', href: '/pendientes/dream-team', acceso: 'dreamTeam.pendientes' },
+      { id: 'talleres', etiqueta: 'Talleres', href: '/pendientes/talleres', acceso: 'talleres.pendientes' },
     ])
     expect(seccionesVisibles(sinHechos)).toEqual([])
   })
@@ -95,12 +96,15 @@ describe('/pendientes', () => {
 
 describe('the old routes redirect to their section, keeping the query', () => {
   it('/dream-team/pendientes → /pendientes/dream-team', async () => {
+    exigirAcceso.mockResolvedValue(SOLO_DREAM_TEAM)
     await expect(DreamTeamPendientesRedirect({ searchParams: Promise.resolve({}) })).rejects.toThrow(
       /^NEXT_REDIRECT:\/pendientes\/dream-team$/,
     )
     await expect(DreamTeamPendientesRedirect({ searchParams: Promise.resolve({ grupo: 'fichas' }) })).rejects.toThrow(
       /^NEXT_REDIRECT:\/pendientes\/dream-team\?grupo=fichas$/,
     )
+    // Its rule still applies before the redirect (guardian-unico S2).
+    expect(exigirAcceso).toHaveBeenCalledWith('/dream-team/pendientes')
   })
 
   it('/talleres/pendientes → /pendientes/talleres', async () => {

@@ -82,6 +82,9 @@ import EdicionBridgePage from '@/app/(auth)/admin/talleres/edicion/[id]/page'
 import DreamTeamPage from '@/app/(auth)/dream-team/page'
 import MiEquipoPage from '@/app/(auth)/dream-team/mi-equipo/page'
 import PendientesPage from '@/app/(auth)/dream-team/pendientes/page'
+import PendientesUnificadoPage from '@/app/(auth)/pendientes/page'
+import PendientesDreamTeamPage from '@/app/(auth)/pendientes/dream-team/page'
+import PendientesTalleresPage from '@/app/(auth)/pendientes/talleres/page'
 import NinosCartelPage from '@/app/(auth)/ninos/cartel/page'
 import NinosCheckinPage from '@/app/(auth)/ninos/checkin/page'
 import NinosEnVivoPage from '@/app/(auth)/ninos/en-vivo/page'
@@ -113,7 +116,6 @@ import TicketsPage from '@/app/(auth)/ayuda/tickets/page'
 import TicketDetailPage from '@/app/(auth)/ayuda/tickets/[id]/page'
 import MisUnoAUnoPage from '@/app/(auth)/mis-uno-a-uno/page'
 import TalleresReportesPage from '@/app/(auth)/talleres/reportes/page'
-import TalleresPendientesPage from '@/app/(auth)/talleres/pendientes/page'
 
 const UUID = '11111111-1111-4111-8111-111111111111'
 const props = {
@@ -132,7 +134,11 @@ const PAGINAS: readonly [string, () => Promise<unknown>][] = [
   ['/admin/talleres/edicion/[id]', abrir(EdicionBridgePage)],
   ['/dream-team', abrir(DreamTeamPage)],
   ['/dream-team/mi-equipo', abrir(MiEquipoPage)],
+  // The old route only redirects to /pendientes/dream-team (odd/tasks/talleres-rol.md T5), under its rule.
   ['/dream-team/pendientes', abrir(PendientesPage)],
+  // One Pendientes for Dream Team and Talleres (odd/tasks/talleres-rol.md S5): the union and the Dream Team section.
+  ['/pendientes', abrir(PendientesUnificadoPage)],
+  ['/pendientes/dream-team', abrir(PendientesDreamTeamPage)],
   ['/ninos/cartel', abrir(NinosCartelPage)],
   ['/ninos/checkin', abrir(NinosCheckinPage)],
   ['/ninos/en-vivo', abrir(NinosEnVivoPage)],
@@ -166,7 +172,8 @@ const PAGINAS: readonly [string, () => Promise<unknown>][] = [
   // Open to any session (guardian-unico L5): the guard only asks for the session; the RPC and RLS decide.
   ['/mis-uno-a-uno', abrir(MisUnoAUnoPage)],
   ['/talleres/reportes', abrir(TalleresReportesPage)],
-  ['/talleres/pendientes', abrir(TalleresPendientesPage)],
+  // Talleres' Pendientes moved here (talleres-rol T5, L9); /talleres/pendientes only redirects.
+  ['/pendientes/talleres', abrir(PendientesTalleresPage)],
 ]
 
 /** The pages behind the Dream Team flag: off, they stay a 404 for everyone. */
@@ -175,7 +182,7 @@ const CON_BANDERA = new Set([
   '/admin/dream-team/servidores',
   '/dream-team',
   '/dream-team/mi-equipo',
-  '/dream-team/pendientes',
+  '/pendientes/dream-team',
   '/dps/asistencia',
   '/dps/configuracion',
   '/dps/matriz',

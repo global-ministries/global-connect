@@ -94,7 +94,7 @@ describe('navigation registry', () => {
     })
     const ve = (credenciales: Parameters<typeof filtrarVisibles>[1]) => filtrarVisibles(entrada, credenciales).length === 1
     const sinHechos = { roles: ['admin'], supportCapabilities: ['support.manage'] }
-    const dreamTeam = { habilitado: true, puedeRegistrar: false }
+    const dreamTeam = { habilitado: true, puedeRegistrar: false, tieneServicio: false }
 
     it('is one entry in General linking to /pendientes, with no children', () => {
       expect(entrada.map((e) => [e.label, e.href, e.seccion, e.children])).toEqual([['Pendientes', '/pendientes', 'general', undefined]])
@@ -102,21 +102,34 @@ describe('navigation registry', () => {
 
     it('shows to whoever sees a section: Dream Team pendientes (capability or registering people) or Talleres metrics', () => {
       expect(ve({ ...sinHechos, platformSession: sesion(['dream_team.coordinate']), dreamTeam })).toBe(true)
-      expect(ve({ ...sinHechos, platformSession: null, dreamTeam: { habilitado: true, puedeRegistrar: true } })).toBe(true)
-      expect(ve({ ...sinHechos, platformSession: sesion(['talleres_crecimiento.metrics.read']), dreamTeam: { habilitado: false, puedeRegistrar: false } })).toBe(true)
+      expect(ve({ ...sinHechos, platformSession: null, dreamTeam: { ...dreamTeam, puedeRegistrar: true } })).toBe(true)
+      expect(ve({ ...sinHechos, platformSession: sesion(['talleres_crecimiento.metrics.read']), dreamTeam: { ...dreamTeam, habilitado: false } })).toBe(true)
       expect(ve({ ...sinHechos, platformSession: sesion(['dream_team.coordinate', 'talleres_crecimiento.metrics.read']), dreamTeam })).toBe(true)
     })
 
     it('fails closed: no facts, a Grupos de Vida director, Dream Team off, a plain Talleres participant', () => {
       expect(ve(sinHechos)).toBe(false)
       expect(ve({ ...sinHechos, platformSession: sesion([], ['director-general']), dreamTeam })).toBe(false)
-      expect(ve({ ...sinHechos, platformSession: sesion(['dream_team.coordinate']), dreamTeam: { habilitado: false, puedeRegistrar: true } })).toBe(false)
+      expect(ve({ ...sinHechos, platformSession: sesion(['dream_team.coordinate']), dreamTeam: { habilitado: false, puedeRegistrar: true, tieneServicio: false } })).toBe(false)
       expect(ve({ ...sinHechos, platformSession: sesion(['talleres_crecimiento.participation.read']), dreamTeam })).toBe(false)
+    })
+
+    // The Talleres section shows as the Talleres submenu showed its item (talleres-rol L9): the kill switch hides it.
+    it('hides the Talleres side with the Talleres kill switch on, as the Talleres submenu', () => {
+      const original = process.env.NEXT_PUBLIC_TALLERES_KILL_SWITCH
+      process.env.NEXT_PUBLIC_TALLERES_KILL_SWITCH = 'true'
+      try {
+        expect(ve({ ...sinHechos, platformSession: sesion(['talleres_crecimiento.metrics.read']), dreamTeam })).toBe(false)
+        expect(ve({ ...sinHechos, platformSession: sesion(['dream_team.coordinate', 'talleres_crecimiento.metrics.read']), dreamTeam })).toBe(true)
+      } finally {
+        if (original === undefined) delete process.env.NEXT_PUBLIC_TALLERES_KILL_SWITCH
+        else process.env.NEXT_PUBLIC_TALLERES_KILL_SWITCH = original
+      }
     })
 
     it('is the same rule the guard applies to /pendientes', () => {
       expect(reglaDeRuta('/pendientes')).toEqual({ id: 'pendientes', roles: undefined, capabilities: undefined, acceso: entrada[0].acceso })
-      expect(entrada[0].acceso).toEqual(['dreamTeam.pendientes', 'talleres.metricas'])
+      expect(entrada[0].acceso).toEqual(['dreamTeam.pendientes', 'talleres.pendientes'])
     })
 
     it('stays current on both sections', () => {

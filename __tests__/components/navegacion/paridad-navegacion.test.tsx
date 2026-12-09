@@ -150,9 +150,10 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   // Added with "Mis 1 a 1" (uno-a-uno T4): right after Dashboard, server-fed like Niños.
   'lider-uno-a-uno': ['/dashboard', '/mis-uno-a-uno', '/users', '/grupos-vida', ...PIE],
   // Added with «Mi servicio» (odd/tasks/mi-servicio-dream-team.md, S4): right after Inicio, server-fed.
+  // Pendientes is one General entry for Dream Team and Talleres (odd/tasks/talleres-rol.md T5b).
   'coordinador-servidor-ninos': [
     '/dashboard', '/mis-servicios', '/grupos-vida',
-    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes',
+    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/pendientes',
     '/ninos/checkin', '/ninos/checkin', '/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes',
     ...PIE,
   ],
@@ -208,8 +209,8 @@ const SIDEBAR: Record<string, string[]> = {
   ],
   'lider-uno-a-uno': ['/dashboard', '/mis-uno-a-uno', '/grupos-vida', '/users', ...PIE_SIDEBAR],
   'coordinador-servidor-ninos': [
-    '/dashboard', '/mis-servicios', '/grupos-vida', ...NINOS,
-    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes', ...PIE_SIDEBAR,
+    '/dashboard', '/mis-servicios', '/pendientes', '/grupos-vida', ...NINOS,
+    '/dream-team/mi-equipo', '/dream-team/mi-equipo', ...PIE_SIDEBAR,
   ],
   'plataforma-grupos-pastoral': [
     '/dashboard', '/grupos-vida', '/grupos-vida',

@@ -109,7 +109,8 @@ describe('phone tab bar — Mi servicio', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Más' }))
     const mas = screen.getByRole('dialog', { name: 'Más' })
-    expect(hrefs(mas)).toEqual(expect.arrayContaining(['/dream-team/mi-equipo', '/dream-team/pendientes']))
+    // Pendientes is one General entry for Dream Team and Talleres (odd/tasks/talleres-rol.md T5b), a row of «Más» here.
+    expect(hrefs(mas)).toEqual(expect.arrayContaining(['/dream-team/mi-equipo', '/pendientes']))
   })
 
   it('no tab without an active servicio', () => {

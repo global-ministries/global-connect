@@ -3,9 +3,9 @@
  *
  * The Talleres section of Pendientes, /pendientes/talleres since
  * odd/tasks/talleres-rol.md T5 (S5; /talleres/pendientes redirects there,
- * __tests__/app/(auth)/pendientes/page.test.tsx): the route guard
- * (metrics.read) runs first and the switch to Dream Team shows only to whoever
- * may open it too.
+ * __tests__/app/(auth)/pendientes/page.test.tsx): the route guard runs first
+ * (open to any session as every Talleres page, talleres-rol L9) and the switch
+ * to Dream Team shows only to whoever may open it too.
  *
  * Before: /talleres/pendientes — the coordinator's cross-taller inbox (T6,
  * odd/tasks/talleres-consolidar-pantallas.md), rebuilt on the v2 anatomy in
@@ -37,17 +37,16 @@ const credencialesCon = (capacidades: readonly { key: string }[]) => ({
   roles: [],
   supportCapabilities: [],
   platformSession: { personaId: 'p-1', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: capacidades },
-  dreamTeam: { habilitado: true, puedeRegistrar: false },
+  dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: false },
 })
 const exigirAcceso = jest.fn()
 jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 jest.mock('@/lib/platform/talleres/flags', () => ({
   isTalleresEnabled: jest.fn(),
+  // The kill switch the section switch reads (talleres.pendientes, as the Talleres submenu): off.
+  getTalleresFlags: () => ({ enabled: true, stage: 'public', killSwitch: false, minAppVersion: null }),
 }))
-
-// The guard lets any session in here (guardian-unico L5; __tests__/app/guardian-areas.test.tsx).
-jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: jest.fn(async () => ({})) }))
 
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: jest.fn(),
