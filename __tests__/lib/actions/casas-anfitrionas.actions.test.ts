@@ -185,9 +185,23 @@ describe('casas anfitrionas server actions permissions', () => {
 
     const result = await listarCasasAnfitrionas()
 
-    expect(result).toEqual({ success: true, data: [{ id: casaId, nombre_lugar: 'Casa visible' }] })
+    expect(result).toEqual({ success: true, data: [{ id: casaId, nombre_lugar: 'Casa visible', zona: null }] })
     expect(rpc).toHaveBeenCalledWith('obtener_casas_visibles_ids', { p_auth_id: authId })
     expect(listQuery.in).toHaveBeenCalledWith('id', visibleCasaIds)
+  })
+
+  it('adds to each listed house its barrio from casas_zona (T5: the street may be private)', async () => {
+    const rpc = createPermissionRpcMock({
+      visibleCasaIds: [casaId],
+      zonas: [{ id: casaId, nombre_lugar: 'Casa visible', barrio: 'Chacao', capacidad: 12 }],
+    })
+    const listQuery = createListQuery([{ id: casaId, nombre_lugar: 'Casa visible', direcciones: null }])
+    createSupabaseServerClient.mockResolvedValue(createServerClient({ rpc, casasQuery: listQuery }))
+
+    const result = await listarCasasAnfitrionas()
+
+    expect(rpc).toHaveBeenCalledWith('casas_zona', { p_casa_ids: [casaId] })
+    expect(result).toEqual({ success: true, data: [{ id: casaId, nombre_lugar: 'Casa visible', direcciones: null, zona: 'Chacao' }] })
   })
 
   it('denies active-state changes before writing when the granular RPC rejects the house', async () => {
@@ -904,6 +918,7 @@ function createPermissionRpcMock(input: {
   pendingReviewRows?: unknown[]
   roles?: unknown[]
   visibleCasaIds?: string[]
+  zonas?: unknown[]
 }): RpcMock {
   return jest.fn<Promise<RpcMockResponse>, [string, Record<string, unknown>]>((rpcName: string, args: Record<string, unknown>) => {
     if (rpcName === 'puede_crear_casa_anfitriona_para') {
@@ -917,6 +932,7 @@ function createPermissionRpcMock(input: {
       return Promise.resolve({ data: input.directorGeneralCanViewGroups?.[String(args.p_grupo_id)] ?? false, error: null })
     }
     if (rpcName === 'obtener_casas_visibles_ids') return Promise.resolve({ data: input.visibleCasaIds ?? [], error: null })
+    if (rpcName === 'casas_zona') return Promise.resolve({ data: input.zonas ?? [], error: null })
     if (rpcName === 'obtener_mapa_grupos_vida_host_homes') return Promise.resolve({ data: input.hostHomeMapRows ?? [], error: null })
     if (rpcName === 'obtener_grupos_sin_casa_anfitriona') return Promise.resolve({ data: input.missingHostHomeRows ?? [], error: null })
     if (rpcName === 'obtener_casas_revision_pendiente') return Promise.resolve({ data: input.pendingReviewRows ?? [], error: null })

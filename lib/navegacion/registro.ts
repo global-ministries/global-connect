@@ -23,7 +23,7 @@ import {
 
 import type { NinosAcceso } from '@/hooks/useNinosAcceso'
 import { canAccess } from '@/lib/navigation/canAccess'
-import { tieneRolLiderazgoGruposVida, type AccesoGruposVida } from '@/lib/navegacion/grupos-vida'
+import { tieneRolDireccionGruposVida, tieneRolLiderazgoGruposVida, type AccesoGruposVida } from '@/lib/navegacion/grupos-vida'
 import type { SeccionNavegacion } from '@/lib/navegacion/secciones'
 import {
   hasDreamTeamMiEquipoAccess,
@@ -80,6 +80,8 @@ export type ClaveAcceso =
   | 'dps.planificar'
   | 'dps.asistencia'
   | 'gruposVida.ver'
+  | 'gruposVida.lidera'
+  | 'gruposVida.misSolicitudes'
 
 /** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
 export interface ReglaAcceso {
@@ -129,7 +131,7 @@ export interface HechosAcceso {
   dps: DpsAcceso
   /** `tieneServicio`: an active servicio of their own (dream_team_tiene_servicio; odd/tasks/mi-servicio-dream-team.md, S4). */
   dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean }
-  /** Whether the person belongs or belonged to a group (lib/navegacion/grupos-vida.ts, guardian-unico S8). */
+  /** Whether the person belongs or belonged to a group (guardian-unico S8) and leads one now (gdv-lider-miembro S1); lib/navegacion/grupos-vida.ts. */
   gruposVida: AccesoGruposVida
 }
 
@@ -189,15 +191,9 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     acceso: ['gruposVida.ver'],
     rutas: ['/grupos-vida'],
     children: [
-      // The review queue; the list, Asignar and one casa's own pages have their rules in REGLAS_RUTAS.
-      {
-        id: 'gv-casas',
-        label: 'Casas Anfitrionas',
-        href: '/grupos-vida/casas-anfitrionas',
-        icon: House,
-        roles: ROLES_DIRECCION_ETAPA,
-        rutas: ['/grupos-vida/casas-anfitrionas/revision'],
-      },
+      // The list of casas for a real leader (odd/tasks/gdv-lider-miembro.md, S1); the list, the review queue
+      // (direction only), Asignar and one casa's own pages have their rules in REGLAS_RUTAS.
+      { id: 'gv-casas', label: 'Casas Anfitrionas', href: '/grupos-vida/casas-anfitrionas', icon: House, acceso: ['gruposVida.lidera'] },
       { id: 'gv-segmentos', label: 'Segmentos', href: '/grupos-vida/segmentos', icon: Users, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/segmentos'] },
       // The old /configuracion/directores-generales only forwards here.
       {
@@ -223,8 +219,16 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
         rutas: ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo'],
       },
       // The page sends a director de etapa to their own requests (guardian-unico S6): direction only.
-      // Their own requests are gv-mis-solicitudes (REGLAS_RUTAS).
       { id: 'gv-solicitudes', label: 'Solicitudes', href: '/grupos-vida/solicitudes', icon: ClipboardList, roles: ROLES_DIRECCION, rutas: ['/grupos-vida/solicitudes'] },
+      // Their own requests, for whoever creates requests but cannot approve them (gdv-lider-miembro S1); its
+      // page stays open to whoever asked (gv-mis-solicitudes in REGLAS_RUTAS).
+      {
+        id: 'gv-mis-solicitudes',
+        label: 'Mis solicitudes',
+        href: '/grupos-vida/solicitudes/mis-solicitudes',
+        icon: ClipboardList,
+        acceso: ['gruposVida.misSolicitudes'],
+      },
       { id: 'gv-config', label: 'Configuración', href: '/grupos-vida/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR, rutas: ['/grupos-vida/configuracion'] },
     ],
   },
@@ -287,6 +291,8 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   // The list of casas: obtener_casas_visibles_ids gives a líder their groups' casas and anyone their own,
   // and registering one (nueva) lands here (guardian-unico S6, T2).
   { id: 'gv-casas-lista', rutas: ['/grupos-vida/casas-anfitrionas'] },
+  // The review queue stays direction only (gdv-lider-miembro S1), whoever sees the list in the menu.
+  { id: 'gv-casas-revision', rutas: ['/grupos-vida/casas-anfitrionas/revision'], roles: ROLES_DIRECCION_ETAPA },
   // Groups without a casa: the líder assigns one too (Inicio «Buscar casa», puedeSolicitarColaGruposSinCasa).
   { id: 'gv-casas-asignar', rutas: ['/grupos-vida/casas-anfitrionas/asignar'], roles: [...ROLES_DIRECCION_ETAPA, 'lider'] },
   // One casa: the page checks that casa (puede_ver / puede_editar_casa_anfitriona, the registration flags).
@@ -420,6 +426,12 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
   'gruposVida.ver': (h) => tieneRolLiderazgoGruposVida(h.roles ?? []) || h.gruposVida?.pertenece === true,
+  // A real leader (odd/tasks/gdv-lider-miembro.md, S1): a direction role or an active Líder row, never a bare `lider` role.
+  'gruposVida.lidera': (h) => tieneRolDireccionGruposVida(h.roles ?? []) || h.gruposVida?.lidera === true,
+  // Mis solicitudes: who creates requests (an active Líder row or a director de etapa) but cannot approve them
+  // (admin, pastor and director general have Solicitudes).
+  'gruposVida.misSolicitudes': (h) =>
+    (h.gruposVida?.lidera === true || (h.roles ?? []).includes('director-etapa')) && !(h.roles ?? []).some((rol) => ROLES_DIRECCION.includes(rol)),
 }
 
 /** Whether the credentials pass the rule: its roles and capabilities (canAccess) and, if any, one of its named facts. */

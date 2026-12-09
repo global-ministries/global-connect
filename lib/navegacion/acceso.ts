@@ -7,7 +7,7 @@
  * facts the database decides through RPCs (Niños, Estudiantes, Mis 1 a 1, DPS,
  * who may register people in Dream Team, who has an active Dream Team
  * servicio) and whether the person belongs or
- * belonged to a Grupo de Vida (S8). The (auth) layout hands them to the
+ * belonged to a Grupo de Vida (S8) and leads one (odd/tasks/gdv-lider-miembro.md, S1). The (auth) layout hands them to the
  * menu providers and exigirAcceso decides each page with the registry rule of
  * its route (lib/navegacion/registro.ts), so the two never disagree.
  *
@@ -19,8 +19,9 @@ import { cache } from 'react'
 import { resolveCurrentUserSnapshot, type CurrentUserSnapshot } from '@/lib/auth/currentUserSnapshot'
 import {
   aMisGruposVida,
+  esLiderDeGrupoActual,
   SIN_ACCESO_GRUPOS_VIDA,
-  tieneRolLiderazgoGruposVida,
+  tieneRolDireccionGruposVida,
   type AccesoGruposVida,
   type MiGrupoVida,
 } from '@/lib/navegacion/grupos-vida'
@@ -128,11 +129,13 @@ export const cargarMisGruposVida = cache(async (usuarioId: string): Promise<MiGr
   }
 })
 
-// Grupos de Vida (S8): only read for whoever has no leading role, whose role already opens the list.
+// Grupos de Vida (S8; gdv-lider-miembro S1): only read for whoever has no direction role, whose role already
+// opens the list and makes them a real leader. A bare `lider` role is read too: only an active Líder row leads.
 async function resolverGruposVida(snapshot: CurrentUserSnapshot | null): Promise<AccesoGruposVida> {
   const usuarioId = snapshot?.usuario?.id
-  if (!usuarioId || tieneRolLiderazgoGruposVida(snapshot.roles)) return SIN_ACCESO_GRUPOS_VIDA
-  return { pertenece: (await cargarMisGruposVida(usuarioId)).length > 0 }
+  if (!usuarioId || tieneRolDireccionGruposVida(snapshot.roles)) return SIN_ACCESO_GRUPOS_VIDA
+  const grupos = await cargarMisGruposVida(usuarioId)
+  return { pertenece: grupos.length > 0, lidera: esLiderDeGrupoActual(grupos) }
 }
 
 /** The request's credentials, read once however many callers (the layout, the page) ask. */

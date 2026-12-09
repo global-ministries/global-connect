@@ -11,9 +11,10 @@ import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 // Same harness as __tests__/components/sidebar-moderna-uno-a-uno.test.tsx.
 
 let roles: string[] = ['miembro']
+let pathname = '/dashboard'
 
 jest.mock('next/navigation', () => ({
-  usePathname: () => '/dashboard',
+  usePathname: () => pathname,
   useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
 }))
 jest.mock('@/hooks/useCurrentUser', () => ({
@@ -36,6 +37,7 @@ const enlaceGruposVida = () => screen.queryByRole('link', { name: 'Grupos de Vid
 
 beforeEach(() => {
   roles = ['miembro']
+  pathname = '/dashboard'
 })
 
 describe('SidebarModerna «Grupos de Vida» (S8)', () => {
@@ -93,5 +95,33 @@ describe('phone tab bar «Grupos» (S8)', () => {
       </GruposVidaAccesoProvider>,
     )
     expect(pestanaGrupos()).toHaveAttribute('href', '/grupos-vida')
+  })
+})
+
+// odd/tasks/gdv-lider-miembro.md, S1: the fact reaches the menu through the same provider.
+describe('SidebarModerna «Casas Anfitrionas» and «Mis solicitudes» for a real leader (S1)', () => {
+  beforeEach(() => {
+    roles = ['lider']
+    pathname = '/grupos-vida'
+  })
+
+  it('shown to a líder with an active Líder row', () => {
+    render(
+      <GruposVidaAccesoProvider acceso={{ pertenece: true, lidera: true }}>
+        <SidebarModerna />
+      </GruposVidaAccesoProvider>,
+    )
+    expect(screen.getByRole('link', { name: 'Casas Anfitrionas' })).toHaveAttribute('href', '/grupos-vida/casas-anfitrionas')
+    expect(screen.getByRole('link', { name: 'Mis solicitudes' })).toHaveAttribute('href', '/grupos-vida/solicitudes/mis-solicitudes')
+  })
+
+  it('hidden from a bare lider role without an active Líder row', () => {
+    render(
+      <GruposVidaAccesoProvider acceso={{ pertenece: true, lidera: false }}>
+        <SidebarModerna />
+      </GruposVidaAccesoProvider>,
+    )
+    expect(screen.queryByRole('link', { name: 'Casas Anfitrionas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mis solicitudes' })).not.toBeInTheDocument()
   })
 })

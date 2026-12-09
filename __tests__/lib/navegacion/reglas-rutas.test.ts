@@ -72,7 +72,7 @@ describe('reglaDeRuta', () => {
   it('a [param] segment matches any one segment, and a literal segment wins over it', () => {
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/c-1')?.id).toBe('gv-casa-registro')
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/c-1/editar')?.id).toBe('gv-casa-registro')
-    expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/revision')?.id).toBe('gv-casas')
+    expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/revision')?.id).toBe('gv-casas-revision')
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/asignar')?.id).toBe('gv-casas-asignar')
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas')?.id).toBe('gv-casas-lista')
   })
@@ -185,6 +185,20 @@ describe('area A rules', () => {
     expect(permite('/grupos-vida/casas-anfitrionas/revision', lider)).toBe(false)
     expect(permite('/grupos-vida/casas-anfitrionas/revision', etapa)).toBe(true)
     expect(permite('/grupos-vida/casas-anfitrionas/nueva', miembro)).toBe(true)
+  })
+
+  // odd/tasks/gdv-lider-miembro.md, S1: the menu shows the list to a real leader; the queue stays direction.
+  it('Casas anfitrionas: an active Líder row opens the list, never the review queue', () => {
+    const liderConGrupo = con({ roles: ['lider'], gruposVida: { pertenece: true, lidera: true } })
+    const miembroQueLidera = con({ roles: ['miembro'], gruposVida: { pertenece: true, lidera: true } })
+    for (const credenciales of [liderConGrupo, miembroQueLidera]) {
+      expect(permite('/grupos-vida/casas-anfitrionas', credenciales)).toBe(true)
+      expect(permite('/grupos-vida/casas-anfitrionas/revision', credenciales)).toBe(false)
+      expect(permite('/grupos-vida/solicitudes/mis-solicitudes', credenciales)).toBe(true)
+    }
+    for (const rol of ['admin', 'pastor', 'director-general', 'director-etapa']) {
+      expect(permite('/grupos-vida/casas-anfitrionas/revision', con({ roles: [rol] }))).toBe(true)
+    }
   })
 
   it('a segment page stays director de etapa and above; a líder is denied', () => {

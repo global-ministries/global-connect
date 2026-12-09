@@ -132,13 +132,21 @@ export default async function GrupoDetailServer({ params }: { params: Promise<{ 
     if (casaData) {
       const anfitrionUser = casaData.usuarios as unknown as { nombre: string; apellido: string } | null;
       const coAnfitrionUser = casaData.co_anfitrion as unknown as { nombre: string; apellido: string } | null;
+      // The street and coordinates come only to whoever the direcciones policy
+      // lets read them (puede_ver_direccion_casa); everybody else gets the
+      // casa's barrio from casas_zona, when they may list the casa.
       const casaDireccion = casaData.direcciones as unknown as { calle: string | null; barrio: string | null; latitud: number | null; longitud: number | null } | null;
+      let barrio = casaDireccion?.barrio ?? undefined;
+      if (!casaDireccion?.calle) {
+        const { data: zona } = await supabase.rpc("casas_zona", { p_casa_ids: [grupoRow.casa_anfitriona_id] });
+        barrio = zona?.[0]?.barrio ?? barrio;
+      }
       grupo.casa_anfitriona_info = {
         nombre_lugar: casaData.nombre_lugar ?? undefined,
         anfitrion_nombre: anfitrionUser ? `${anfitrionUser.nombre} ${anfitrionUser.apellido}` : undefined,
         co_anfitrion_nombre: coAnfitrionUser ? `${coAnfitrionUser.nombre} ${coAnfitrionUser.apellido}` : undefined,
         calle: casaDireccion?.calle ?? undefined,
-        barrio: casaDireccion?.barrio ?? undefined,
+        barrio,
         latitud: casaDireccion?.latitud ?? undefined,
         longitud: casaDireccion?.longitud ?? undefined,
       };

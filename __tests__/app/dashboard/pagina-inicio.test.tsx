@@ -127,12 +127,12 @@ describe('PaginaInicio', () => {
     expect(filas[0]).toHaveTextContent('Hombres +36')
   })
 
-  it('directora de etapa sin grupo propio no pide cumpleaños de grupos', async () => {
+  it('directora de etapa sin grupo propio también pide cumpleaños (grupos anteriores y etiquetas, S4)', async () => {
     cargarHechosInicio.mockResolvedValue(hechos({ etapasDirigidas: ['sl-1'] }))
 
     render(await PaginaInicio())
 
-    expect(cargarCumpleanosGrupos).not.toHaveBeenCalled()
+    expect(cargarCumpleanosGrupos).toHaveBeenCalledTimes(1)
   })
 
   it('admin: carga la visión del campus con sus grupos sin casa y los contextos', async () => {
@@ -182,7 +182,8 @@ describe('PaginaInicio', () => {
 
     const cumpleanos = screen.getByRole('region', { name: 'Próximos cumpleaños' })
     expect(within(cumpleanos).getByText('Ramón Pérez')).toBeInTheDocument()
-    expect(within(cumpleanos).getByText('Hombres +36')).toBeInTheDocument()
+    // Labelled by tipo, as the members' list (gdv-lider-miembro S4).
+    expect(within(cumpleanos).getByText('Grupo de Vida · Hombres +36')).toBeInTheDocument()
   })
 
   it('directora de etapa: carga las notas de líderes y los cumpleaños de su alcance (S11, S12)', async () => {

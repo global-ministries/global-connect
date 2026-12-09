@@ -81,6 +81,13 @@ interface GrupoDetailClientProps {
   id: string | number;
 }
 
+/** A point for the map, or null without real coordinates (never 0,0). */
+function puntoDelMapa(lat?: number | null, lng?: number | null): { lat: number; lng: number } | null {
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat === 0 && lng === 0) return null;
+  return { lat, lng };
+}
+
 export default function GrupoDetailClient({ grupo, id }: GrupoDetailClientProps) {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -109,6 +116,15 @@ export default function GrupoDetailClient({ grupo, id }: GrupoDetailClientProps)
   const puedeEliminarDirecto = nivelUsuario >= nivelMinimo;
   /** true si puede al menos enviar solicitud (es director pero no alcanza el nivel) */
   const puedeEnviarSolicitud = !puedeEliminarDirecto && nivelUsuario >= JERARQUIA_ROLES['director-etapa'];
+
+  // The place: the group's own address, else its casa's. Whoever may not read
+  // the casa's street gets only its barrio (or nothing) and no map.
+  const calle = grupo.direccion?.calle || grupo.casa_anfitriona_info?.calle;
+  const barrio = grupo.direccion?.barrio || grupo.casa_anfitriona_info?.barrio;
+  const lugar = calle && barrio ? `${calle}, ${barrio}` : calle || barrio;
+  const punto =
+    puntoDelMapa(grupo.direccion?.lat, grupo.direccion?.lng) ??
+    puntoDelMapa(grupo.casa_anfitriona_info?.latitud, grupo.casa_anfitriona_info?.longitud);
   
   function formatHora12(h?: string) {
     if (!h) return "";
@@ -233,19 +249,20 @@ export default function GrupoDetailClient({ grupo, id }: GrupoDetailClientProps)
               </div>
 
               {/* Dirección */}
-              {grupo.direccion && (grupo.direccion.calle || grupo.direccion.barrio) && (
+              {lugar && (punto ? (
                 <button
                   onClick={() => setIsMapOpen(true)}
                   className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span className="text-left">
-                    {grupo.direccion.calle && grupo.direccion.barrio
-                      ? `${grupo.direccion.calle}, ${grupo.direccion.barrio}`
-                      : grupo.direccion.calle || grupo.direccion.barrio}
-                  </span>
+                  <span className="text-left">{lugar}</span>
                 </button>
-              )}
+              ) : (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="text-left">{lugar}</span>
+                </div>
+              ))}
 
               {/* Casa anfitriona */}
               {grupo.casa_anfitriona_info?.nombre_lugar && (
@@ -285,14 +302,16 @@ export default function GrupoDetailClient({ grupo, id }: GrupoDetailClientProps)
                 </Link>
               )}
 
-              <BotonSistema
-                variante="outline"
-                tamaño="sm"
-                icono={MapPin}
-                onClick={() => setIsMapOpen(true)}
-              >
-                <span className="hidden sm:inline">Mapa</span>
-              </BotonSistema>
+              {punto && (
+                <BotonSistema
+                  variante="outline"
+                  tamaño="sm"
+                  icono={MapPin}
+                  onClick={() => setIsMapOpen(true)}
+                >
+                  <span className="hidden sm:inline">Mapa</span>
+                </BotonSistema>
+              )}
 
               {grupo.puede_editar_ui && (
                 <GroupPDFExportButton grupo={grupo} compact />
@@ -494,15 +513,17 @@ export default function GrupoDetailClient({ grupo, id }: GrupoDetailClientProps)
       )}
 
       {/* Modal del mapa */}
-      <MapModal
-        isOpen={isMapOpen}
-        onClose={() => setIsMapOpen(false)}
-        lat={grupo.direccion?.lat || grupo.casa_anfitriona_info?.latitud || 0}
-        lng={grupo.direccion?.lng || grupo.casa_anfitriona_info?.longitud || 0}
-        calle={grupo.direccion?.calle || grupo.casa_anfitriona_info?.calle}
-        barrio={grupo.direccion?.barrio || grupo.casa_anfitriona_info?.barrio}
-        casaAnfitriona={grupo.casa_anfitriona_info}
-      />
+      {punto && (
+        <MapModal
+          isOpen={isMapOpen}
+          onClose={() => setIsMapOpen(false)}
+          lat={punto.lat}
+          lng={punto.lng}
+          calle={calle}
+          barrio={barrio}
+          casaAnfitriona={grupo.casa_anfitriona_info}
+        />
+      )}
 
       {/* Confirmación de borrado */}
       <ConfirmationModal

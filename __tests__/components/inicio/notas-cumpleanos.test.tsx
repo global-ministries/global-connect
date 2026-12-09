@@ -33,9 +33,9 @@ const NOTAS: NotaLider[] = [
 ]
 
 const CUMPLEANOS: Cumpleanos[] = [
-  { id: 'u-1', nombre: 'Ramón Pérez', fecha: '2026-11-09', contexto: 'Hombres +36' },
-  { id: 'u-2', nombre: 'Luis Torres', fecha: '2026-11-10', contexto: null },
-  { id: 'u-3', nombre: 'Ana María Linárez', fecha: '2026-11-12', contexto: null },
+  { id: 'u-1', nombre: 'Ramón Pérez', fecha: '2026-11-09', contexto: 'Hombres +36', tipo: null, actual: true },
+  { id: 'u-2', nombre: 'Luis Torres', fecha: '2026-11-10', contexto: null, tipo: null, actual: true },
+  { id: 'u-3', nombre: 'Ana María Linárez', fecha: '2026-11-12', contexto: null, tipo: null, actual: true },
 ]
 
 function pintar(h: HechosInicio, datos: { notasLideres?: NotaLider[]; cumpleanos?: Cumpleanos[] }) {
@@ -100,7 +100,7 @@ describe('Próximos cumpleaños (S12)', () => {
   })
 
   it('muestra hasta 5', () => {
-    const muchos = Array.from({ length: 7 }, (_, i): Cumpleanos => ({ id: `u-${i}`, nombre: `Persona ${i}`, fecha: '2026-11-15', contexto: null }))
+    const muchos = Array.from({ length: 7 }, (_, i): Cumpleanos => ({ id: `u-${i}`, nombre: `Persona ${i}`, fecha: '2026-11-15', contexto: null, tipo: null, actual: true }))
     pintar(DIRECTORA, { cumpleanos: muchos })
 
     expect(within(screen.getByRole('region', { name: 'Próximos cumpleaños' })).getAllByRole('listitem')).toHaveLength(5)
@@ -113,16 +113,28 @@ describe('Próximos cumpleaños (S12)', () => {
   })
 
   it.each(['Miembro', 'Colíder'] as const)('el %s ve los de su grupo, con el grupo como contexto (S14a), pero no las notas', (rol) => {
-    const deSuGrupo: Cumpleanos[] = [{ id: 'u-2', nombre: 'Ana Pérez', fecha: '2026-11-10', contexto: 'Matrimonios · Zona Este' }]
+    const deSuGrupo: Cumpleanos[] = [{ id: 'u-2', nombre: 'Ana Pérez', fecha: '2026-11-10', contexto: 'Matrimonios · Zona Este', tipo: 'grupo_vida', actual: true }]
     pintar(hechos({ grupos: [{ grupoId: 'g-1', nombre: 'Matrimonios · Zona Este', rol }] }), { cumpleanos: deSuGrupo, notasLideres: NOTAS })
 
     const seccion = screen.getByRole('region', { name: 'Próximos cumpleaños' })
     const [fila] = within(seccion).getAllByRole('listitem')
     expect(within(fila).getByText('Ana Pérez')).toBeInTheDocument()
-    expect(within(fila).getByText('Matrimonios · Zona Este')).toBeInTheDocument()
+    expect(within(fila).getByText('Grupo de Vida · Matrimonios · Zona Este')).toBeInTheDocument()
     expect(within(fila).getByText('Mañana')).toBeInTheDocument()
     expect(fila).not.toHaveTextContent(/\d{4}|años/)
     expect(screen.queryByRole('region', { name: 'Notas de líderes' })).not.toBeInTheDocument()
+  })
+
+  it('etiqueta cada persona por tipo: Grupo de Vida o Grupo de Vida · anterior (S4)', () => {
+    const lista: Cumpleanos[] = [
+      { id: 'u-2', nombre: 'Ana Pérez', fecha: '2026-11-10', contexto: 'Matrimonios', tipo: 'grupo_vida', actual: true },
+      { id: 'u-3', nombre: 'Luis Torres', fecha: '2026-11-11', contexto: 'Jóvenes Norte', tipo: 'grupo_vida', actual: false },
+    ]
+    pintar(hechos({ grupos: [{ grupoId: 'g-1', nombre: 'Matrimonios', rol: 'Miembro' }] }), { cumpleanos: lista })
+
+    const [actual, anterior] = within(screen.getByRole('region', { name: 'Próximos cumpleaños' })).getAllByRole('listitem')
+    expect(within(actual).getByText('Grupo de Vida · Matrimonios')).toBeInTheDocument()
+    expect(within(anterior).getByText('Grupo de Vida · anterior · Jóvenes Norte')).toBeInTheDocument()
   })
 
   it('el miembro sin cumpleaños cercanos en su grupo no ve la sección', () => {
