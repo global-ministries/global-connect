@@ -1,8 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
+
+// The sample member belongs to a Grupo de Vida, so «Grupos de Vida» shows (odd/tasks/guardian-unico.md, S8).
+const conGrupo = (ui: ReactElement) => <GruposVidaAccesoProvider acceso={{ pertenece: true }}>{ui}</GruposVidaAccesoProvider>
 
 /**
  * The desktop and tablet sidebar of the app shell (odd/tasks/sistema-diseno-v2.md,
@@ -115,7 +120,7 @@ describe('sections', () => {
   it('heads Ministerios and Administración for an admin, in that order, with Dream Team between them', () => {
     process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED = 'true'
     currentPlatformSession = dreamTeamSession
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const nav = navegacion()
 
     expect(within(nav).getAllByRole('heading', { level: 2, hidden: true }).map((h) => h.textContent)).toEqual([
@@ -138,24 +143,35 @@ describe('sections', () => {
 
   it('shows a member only Ministerios', () => {
     currentRoles = ['miembro']
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     expect(within(navegacion()).getAllByRole('heading', { level: 2, hidden: true }).map((h) => h.textContent)).toEqual([
       'Ministerios',
     ])
   })
 
+  it('shows a member with no Grupo de Vida, current or past, no «Grupos de Vida» (odd/tasks/guardian-unico.md, S8)', () => {
+    currentRoles = ['miembro']
+    render(
+      <GruposVidaAccesoProvider acceso={{ pertenece: false }}>
+        <SidebarModerna />
+      </GruposVidaAccesoProvider>,
+    )
+
+    expect(within(navegacion()).queryByRole('link', { name: 'Grupos de Vida', hidden: true })).not.toBeInTheDocument()
+  })
+
   it('heads Administración for support staff with only the support queue', () => {
     currentRoles = ['miembro']
     currentSupportCapabilities = ['support.view']
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     const administracion = within(navegacion()).getByRole('group', { name: 'Administración', hidden: true })
     expect(within(administracion).getAllByRole('link', { hidden: true }).map((a) => a.textContent)).toEqual(['Cola de soporte'])
   })
 
   it('keeps Actualizaciones and Ayuda in the footer and leaves theme, profile and sign-out to the account menu', () => {
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
 
     expect(within(raiz).getByRole('link', { name: 'Actualizaciones', hidden: true })).toHaveAttribute('href', '/actualizaciones')
@@ -167,7 +183,7 @@ describe('sections', () => {
 
   it('is an opaque surface: no glass, no bouncing pill', () => {
     currentPathname = '/users'
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
 
     expect(raiz).toHaveClass('bg-sidebar', 'border-sidebar-border')
@@ -177,7 +193,7 @@ describe('sections', () => {
 
   it('puts the campus selector right under the logo', () => {
     campusDisponibles = [{ id: 'c1', nombre: 'Barquisimeto' }, { id: 'c2', nombre: 'Cabudare' }]
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
 
     const campus = within(raiz).getByRole('combobox', { name: 'Seleccionar campus', hidden: true })
@@ -190,7 +206,7 @@ describe('accordion', () => {
   it('opens the group of the current page by itself', () => {
     currentPathname = '/configuracion/soporte'
     currentSupportCapabilities = ['support.manage']
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     expect(screen.getByRole('button', { name: 'Cerrar submenú de Configuración', hidden: true })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: 'Abrir submenú de Grupos de Vida', hidden: true })).toHaveAttribute('aria-expanded', 'false')
@@ -199,7 +215,7 @@ describe('accordion', () => {
 
   it('keeps only one group open at a time', () => {
     currentPathname = '/grupos-vida/mapa'
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     const grupos = screen.getByRole('button', { name: 'Cerrar submenú de Grupos de Vida', hidden: true })
     expect(grupos).toHaveAttribute('aria-expanded', 'true')
@@ -217,7 +233,7 @@ describe('accordion', () => {
 
   it('closes the open group from its own chevron', () => {
     currentPathname = '/grupos-vida/mapa'
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar submenú de Grupos de Vida', hidden: true }))
 
@@ -229,7 +245,7 @@ describe('rail', () => {
   it('turns into the icon rail between md and lg, with no manual toggle', () => {
     simularAncho(900)
     currentPathname = '/grupos-vida/mapa'
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
 
     expect(raiz).toHaveClass('w-16')
@@ -243,7 +259,7 @@ describe('rail', () => {
   })
 
   it('stays expanded on desktop and collapses to the rail with the persisted toggle', () => {
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
     expect(raiz).toHaveClass('w-64')
 
@@ -257,7 +273,7 @@ describe('rail', () => {
 
   it('restores the collapsed rail on desktop from localStorage', () => {
     window.localStorage.setItem('sidebar-collapsed', 'true')
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     expect(screen.getByRole('button', { name: 'Expandir menú', hidden: true })).toHaveAttribute('aria-expanded', 'false')
     expect(navegacion().parentElement).toHaveClass('w-16')
@@ -266,7 +282,7 @@ describe('rail', () => {
   it('opens a group in a flyout, moves focus into it, and Escape closes it and returns focus', () => {
     simularAncho(900)
     currentPathname = '/grupos-vida/mapa'
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     const boton = screen.getByRole('button', { name: 'Grupos de Vida, contiene la página actual', hidden: true })
     fireEvent.click(boton)
@@ -288,7 +304,7 @@ describe('rail', () => {
   it('opens the campus selector in a flyout', () => {
     simularAncho(900)
     campusDisponibles = [{ id: 'c1', nombre: 'Barquisimeto' }, { id: 'c2', nombre: 'Cabudare' }]
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     fireEvent.click(screen.getByRole('button', { name: 'Campus: Barquisimeto', hidden: true }))
 
@@ -298,7 +314,7 @@ describe('rail', () => {
 
   it('shows the entry name in a tooltip on keyboard focus', () => {
     simularAncho(900)
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     const usuarios = screen.getByRole('link', { name: 'Usuarios', hidden: true })
     fireEvent.focus(usuarios)
@@ -311,7 +327,7 @@ describe('rail', () => {
 describe('phone width and session refresh', () => {
   it('is hidden and inert below md', () => {
     simularAncho(390)
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
 
     expect(raiz).toHaveAttribute('inert')
@@ -322,7 +338,7 @@ describe('phone width and session refresh', () => {
   it('refreshes the server tree and the session when the tab becomes visible again', () => {
     const escuchar = jest.fn()
     window.addEventListener('talleres:refresh-session', escuchar)
-    render(<SidebarModerna />)
+    render(conGrupo(<SidebarModerna />))
 
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'))
@@ -336,7 +352,7 @@ describe('phone width and session refresh', () => {
 
 describe('shell skip link', () => {
   it('skips to the main landmark', () => {
-    render(<DashboardLayout><p>Contenido</p></DashboardLayout>)
+    render(conGrupo(<DashboardLayout><p>Contenido</p></DashboardLayout>))
 
     const saltar = screen.getByRole('link', { name: 'Saltar al contenido' })
     const principal = screen.getByRole('main')
@@ -348,7 +364,7 @@ describe('shell skip link', () => {
   })
 
   it('contains the absolute descendants of every page in its only scroller', () => {
-    render(<DashboardLayout><p>Contenido</p></DashboardLayout>)
+    render(conGrupo(<DashboardLayout><p>Contenido</p></DashboardLayout>))
 
     // Positioned, so sr-only text and other absolute children cannot take the
     // viewport as containing block and stretch the document under the shell

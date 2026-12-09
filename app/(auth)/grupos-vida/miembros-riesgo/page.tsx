@@ -1,25 +1,22 @@
 
 import { PaginaSistema, TarjetaSistema } from "@/components/ui/sistema-diseno"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
 import { redirect } from "next/navigation"
 import { AlertTriangle } from "lucide-react"
 import MiembrosRiesgoClient from "./MiembrosRiesgo.client"
 
-const ROLES_PERMITIDOS = ["admin", "pastor", "director-etapa", "director-general"]
-
 export default async function MiembrosRiesgoPage() {
+    // Director de etapa and above (the registry rule of the route; lib/navegacion/registro.ts).
+    const { snapshot } = await exigirAcceso("/grupos-vida/miembros-riesgo")
+    const authId = snapshot?.authUserId
+    if (!authId) redirect("/")
     const supabase = await createSupabaseServerClient()
-    const userData = await getUserWithRoles(supabase)
-    if (!userData) redirect("/")
-
-    const tieneAcceso = userData.roles.some((r) => ROLES_PERMITIDOS.includes(r))
-    if (!tieneAcceso) redirect("/grupos-vida")
 
     // Consultar miembros en riesgo con nombre de grupo via RPC simple
     const { data, error } = await (supabase.rpc as CallableFunction)(
         "obtener_miembros_en_riesgo",
-        { p_auth_id: userData.user.id }
+        { p_auth_id: authId }
     )
 
     if (error) {

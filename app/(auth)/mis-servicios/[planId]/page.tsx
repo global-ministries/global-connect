@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation'
 import { DetalleServicioClient } from '@/components/mis-servicios/detalle-servicio-client'
 import { SinServicio } from '@/components/mis-servicios/sin-servicio'
 import { cargarMiServicioDps, cargarMisFechasBloqueadasDps } from '@/lib/actions/dps-avisos.actions'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 
 export const metadata = { title: 'Mi servicio' }
@@ -19,6 +20,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export default async function MiServicioPage({ params }: { readonly params: Promise<{ planId: string }> }) {
   if (!isDreamTeamEnabled()) notFound()
+  // Open to any session: the person's own service (the registry's RUTAS_ABIERTAS).
+  await exigirAcceso('/mis-servicios/[planId]')
   const { planId } = await params
   if (!UUID_RE.test(planId)) notFound()
 

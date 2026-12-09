@@ -33,6 +33,7 @@ import { SeccionMisTalleres } from './seccion-mis-talleres'
 import { SeccionNinosHoy } from './seccion-ninos-hoy'
 import { SeccionNotasLideres } from './seccion-notas-lideres'
 import { SeccionParaResponder } from './seccion-para-responder'
+import { SeccionPasarAsistencia } from './seccion-pasar-asistencia'
 import { SeccionProximosPasos } from './seccion-proximos-pasos'
 import { SeccionVisionGeneral, type DatosVisionGeneral } from './seccion-vision-general'
 
@@ -124,6 +125,8 @@ export function PantallaInicio({
       {visibles.map((s, i) => {
         const clase = CLASE_ANCHO[ancho[i]]
         switch (s.id) {
+          case 'pasar-asistencia':
+            return <SeccionPasarAsistencia key={s.id} grupos={s.grupos} className={clase} />
           case 'para-responder':
             return <SeccionParaResponder key={s.id} items={s.items} className={clase} />
           case 'mis-servicios':

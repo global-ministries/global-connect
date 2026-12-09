@@ -2,8 +2,9 @@
  * DPS — /dps/asistencia (RSC), the Sunday attendance on the phone
  * (T9 of odd/tasks/dps-asistencia-pco.md; S6.1, S7.4, S2).
  *
- * For whoever sees DPS (dps_planes_rango requires dps_puede_ver); everyone
- * else gets the app's not-found state. The plans are those of the marking
+ * For whoever passes attendance as the menu links it (exigirAcceso,
+ * dps.asistencia: a planner, or who sees DPS and coordinates or directs some
+ * team); everyone else goes back to Inicio. The plans are those of the marking
  * window (today in Caracas and 14 days back); the screen opens today's plan,
  * else the most recent one, and `?plan=` picks another of the window. Its
  * sheet (dps_asistencia_planilla) lists only the teams where the caller
@@ -12,7 +13,7 @@
  * through lib/actions/dps-asistencia.actions.ts; the RPCs decide who may mark
  * whom and the window.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { AsistenciaClient, type AsistenciaClientProps } from '@/components/dps/asistencia-client'
 import { codigoErrorDps, mensajeErrorDps } from '@/lib/platform/dps/errores'
@@ -20,6 +21,7 @@ import { elegirPlan, leerPlanes, leerPlanilla, type PlanillaDps } from '@/lib/pl
 import { rpcDps } from '@/lib/platform/dps/rpc'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Asistencia — DPS' }
@@ -41,12 +43,9 @@ export interface DpsAsistenciaPageProps {
 
 export default async function DpsAsistenciaPage({ searchParams }: DpsAsistenciaPageProps = {}) {
   if (!isDreamTeamEnabled()) notFound()
+  await exigirAcceso('/dps/asistencia')
 
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const hoy = hoyEnCaracas()

@@ -26,6 +26,8 @@ type Rol = {
   unoAUno?: boolean
   puedeRegistrar?: boolean
   estudiantes?: Partial<AccesoEstudiantes>
+  /** Belongs or belonged to a Grupo de Vida (odd/tasks/guardian-unico.md, S8): a member sees «Grupos de Vida» only then. */
+  gruposVida?: boolean
 }
 
 const cap = (key: string): PlatformSessionCapability => ({
@@ -40,21 +42,22 @@ const ROLES: Record<string, Rol> = {
     ninos: { puedeOperar: true, puedeVerSalon: true, puedeConfigurar: true, puedeMarcarVoluntarios: true },
     unoAUno: true,
   },
-  'director DT': { roles: ['miembro'], capabilities: [cap('dream_team.direct')], unoAUno: true },
-  coordinador: { roles: ['miembro'], capabilities: [cap('dream_team.coordinate')], unoAUno: true },
+  'director DT': { roles: ['miembro'], capabilities: [cap('dream_team.direct')], unoAUno: true, gruposVida: true },
+  coordinador: { roles: ['miembro'], capabilities: [cap('dream_team.coordinate')], unoAUno: true, gruposVida: true },
   lider: { roles: ['lider'], unoAUno: true },
-  'operador Niños': { roles: ['miembro'], ninos: { puedeOperar: true, puedeVerSalon: true } },
+  'operador Niños': { roles: ['miembro'], ninos: { puedeOperar: true, puedeVerSalon: true }, gruposVida: true },
   // Talleres coordination (odd/tasks/talleres-rol.md S5): metrics.read opens the Talleres section of Pendientes.
   'coordinación Talleres': {
     roles: ['miembro'],
     capabilities: [{ key: 'talleres_crecimiento.metrics.read', experience: 'talleres_crecimiento', scopeType: 'experience', source: 'talleres' }],
+    gruposVida: true,
   },
 }
 
 // Estudiantes (C4b of odd/tasks/estudiantes-fase-b.md): server-fed like Niños.
 const ROLES_ESTUDIANTES: Record<string, Rol> = {
   'admin con Estudiantes': { ...ROLES.admin, estudiantes: { grupos: 6, vivo: true, gestiona: true } },
-  'líder de grupo': { roles: ['miembro'], estudiantes: { grupos: 1, lidera: true } },
+  'líder de grupo': { roles: ['miembro'], estudiantes: { grupos: 1, lidera: true }, gruposVida: true },
   'líder de GdV con Estudiantes': { roles: ['lider'], unoAUno: true, estudiantes: { grupos: 1, lidera: true } },
 }
 
@@ -73,7 +76,13 @@ async function navegacionDe(
     : []
   return componerNavegacion({
     // The facts the client menu carries (components/navegacion/use-entradas-navegacion.ts), Dream Team on.
-    credenciales: { roles: rol.roles, supportCapabilities: [], platformSession, dreamTeam: { habilitado: true, puedeRegistrar: rol.puedeRegistrar === true } },
+    credenciales: {
+      roles: rol.roles,
+      supportCapabilities: [],
+      platformSession,
+      dreamTeam: { habilitado: true, puedeRegistrar: rol.puedeRegistrar === true, tieneServicio: false },
+      gruposVida: { pertenece: rol.gruposVida === true },
+    },
     dreamTeam: buildDreamTeamMenuItem(getDreamTeamNavItems(platformSession, true, { puedeRegistrar: rol.puedeRegistrar })),
     ninos: buildNinosMenuItem(getNinosNavItems({
       puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: false, ...rol.ninos,

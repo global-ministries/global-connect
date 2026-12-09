@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { Suspense, lazy } from 'react'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { getUserWithRoles } from '@/lib/getUserWithRoles'
 
 import { PaginaSistema, TextoSistema } from '@/components/ui/sistema-diseno'
 
@@ -12,14 +12,12 @@ interface Props {
 }
 
 export default async function DirectoresSegmentoPage({ params }: Props) {
+  // Director de etapa and above (the registry rule of /grupos-vida/segmentos; lib/navegacion/registro.ts).
+  const { roles } = await exigirAcceso('/grupos-vida/segmentos/[segmentoId]/directores')
   const { segmentoId } = await params
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) redirect('/')
-  console.log('[DIRECTORES_SEGMENTO] roles usuario:', userData.roles)
-  const puedeVer = userData.roles.some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
-  if (!puedeVer) redirect('/dashboard')
-  const esSuperior = userData.roles.some(r => ['admin', 'pastor', 'director-general'].includes(r))
+  console.log('[DIRECTORES_SEGMENTO] roles usuario:', roles)
+  const esSuperior = roles.some(r => ['admin', 'pastor', 'director-general'].includes(r))
 
   // Obtener nombre del segmento para el título/contexto
   const { data: segRows, error } = await supabase

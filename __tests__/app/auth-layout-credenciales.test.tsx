@@ -33,6 +33,7 @@ jest.mock('@/hooks/useNinosAcceso', () => ({ NinosAccesoProvider: proveedor('nin
 jest.mock('@/hooks/useEstudiantesAcceso', () => ({ EstudiantesAccesoProvider: proveedor('estudiantes') }))
 jest.mock('@/hooks/useDpsAcceso', () => ({ DpsAccesoProvider: proveedor('dps') }))
 jest.mock('@/hooks/useUnoAUnoAcceso', () => ({ UnoAUnoAccesoProvider: proveedor('unoAUno') }))
+jest.mock('@/hooks/useGruposVidaAcceso', () => ({ GruposVidaAccesoProvider: proveedor('gruposVida') }))
 jest.mock('@/hooks/useMisHijosAcceso', () => ({ MisHijosAccesoProvider: proveedor('misHijos') }))
 jest.mock('@/hooks/useCampus', () => ({ CampusProvider: proveedor('campus') }))
 jest.mock('@/components/ui/header-movil', () => ({ HeaderMovil: () => null }))
@@ -53,7 +54,8 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
     estudiantes: { grupos: 1, lidera: true, vivo: false, gestiona: false },
     unoAUno: { lidera: true, supervisa: false, participa: false },
     dps: { ver: true, planificar: false },
-    dreamTeam: { habilitado: true, puedeRegistrar: true },
+    dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true },
+    gruposVida: { pertenece: true },
     misHijos: true,
   })
 
@@ -66,7 +68,8 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
   expect(recibidos.estudiantes).toEqual({ acceso: { grupos: 1, lidera: true, vivo: false, gestiona: false } })
   expect(recibidos.unoAUno).toEqual({ acceso: { lidera: true, supervisa: false, participa: false } })
   expect(recibidos.dps).toEqual({ acceso: { ver: true, planificar: false } })
-  expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true })
+  expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true, tieneServicio: true })
+  expect(recibidos.gruposVida).toEqual({ acceso: { pertenece: true } })
   expect(recibidos.misHijos).toEqual({ tieneHijos: true })
 })
 
@@ -80,7 +83,8 @@ it('an unresolved session leaves the client to load it (initial undefined)', asy
     estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false },
     unoAUno: { lidera: false, supervisa: false, participa: false },
     dps: { ver: false, planificar: false },
-    dreamTeam: { habilitado: false, puedeRegistrar: false },
+    dreamTeam: { habilitado: false, puedeRegistrar: false, tieneServicio: false },
+    gruposVida: { pertenece: false },
     misHijos: false,
   })
 

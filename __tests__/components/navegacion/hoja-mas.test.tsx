@@ -243,10 +243,11 @@ describe('the "Más" sub-page blocks (S10)', () => {
     const hoja = abrirMas()
 
     const grupos = within(hoja.getByRole('region', { name: 'Grupos de Vida' }))
-    // No Solicitudes: the page sends a director de etapa to their own requests (odd/tasks/guardian-unico.md, S6).
+    // No Solicitudes: the page sends a director de etapa to their own requests (odd/tasks/guardian-unico.md, S6),
+    // linked as «Mis solicitudes» (odd/tasks/gdv-lider-miembro.md, S1).
     expect(hrefs(grupos)).toEqual([
       '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/planificar', '/grupos-vida/mapa',
-      '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo',
+      '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/grupos-vida/solicitudes/mis-solicitudes',
     ])
     expect(grupos.getByRole('link', { name: 'Salud de los Grupos' })).toHaveClass('min-h-[52px]')
   })

@@ -10,7 +10,7 @@ import { esRutaActiva } from '@/lib/navegacion/registro'
  */
 
 /**
- * general: no header (Inicio, Mis 1 a 1); ministerios: Grupos de Vida, Niños,
+ * general: no header (Inicio, Mis 1 a 1, Mi servicio); ministerios: Grupos de Vida, Niños,
  * Talleres, Estudiantes and the other ministry items; dream-team: the Dream
  * Team group; administracion: Usuarios, Fusionar personas, Configuración, Cola
  * de soporte and the admin platform items; pie: the footer links; cuenta: Mi perfil.
@@ -48,16 +48,18 @@ export function agruparPorSeccion<T extends { seccion: SeccionNavegacion }>(entr
 
 export const MAX_PESTANAS = 4
 
-// Tab priority (S9.7): Inicio, Grupos, Niños (if allowed), Equipo (Dream Team
-// if allowed), Pendientes (Dream Team and Talleres, with the Dream Team
-// urgentes count, for whoever sees one of its sections:
-// odd/tasks/dream-team-pendientes-director.md, T4; odd/tasks/talleres-rol.md S5),
+// Tab priority (S9.7): Inicio, Grupos, Mi servicio (whoever has an active Dream
+// Team servicio, odd/tasks/mi-servicio-dream-team.md S4), Niños (if allowed), Equipo (Dream Team
+// if allowed), Pendientes (Dream Team and Talleres, with the Dream Team count,
+// for whoever sees one of its sections: odd/tasks/dream-team-pendientes-director.md,
+// T4; odd/tasks/talleres-rol.md S5),
 // then filled with Talleres (its own entry, odd/tasks/proximo-paso.md T6, or
 // the platform item) and Ayuda. `labelMovil` is the tab text when the entry
 // has none (a scoped Talleres item is labelled "Talleres — <scope>").
 const PRIORIDAD_PESTANAS: readonly { es: (entrada: { id: string }) => boolean; labelMovil?: string }[] = [
   { es: (entrada) => entrada.id === 'dashboard' },
   { es: (entrada) => entrada.id === 'grupos-vida' },
+  { es: (entrada) => entrada.id === 'mi-servicio' },
   { es: (entrada) => entrada.id === 'ninos' },
   { es: (entrada) => entrada.id === 'dream-team' },
   { es: (entrada) => entrada.id === 'pendientes' },
@@ -112,10 +114,11 @@ export interface ContenidoMas<T> {
 }
 
 // Tabs whose root page lists the group's own pages (S10): the Equipo tab
-// (/dream-team, AccesosSeccion), Niños and Talleres. Dream Team never gets a
-// block: whoever sees it has the Equipo tab.
+// (/dream-team, AccesosSeccion), Niños and Talleres. Dream Team gets a block
+// only when Mi servicio leaves Equipo without a tab
+// (odd/tasks/mi-servicio-dream-team.md, S4).
 function raizListaSusPaginas(entrada: { id: string }): boolean {
-  return entrada.id === 'ninos' || entrada.id === 'talleres' || entrada.id.startsWith('platform-talleres_')
+  return entrada.id === 'dream-team' || entrada.id === 'ninos' || entrada.id === 'talleres' || entrada.id.startsWith('platform-talleres_')
 }
 
 /**
@@ -123,8 +126,8 @@ function raizListaSusPaginas(entrada: { id: string }): boolean {
  * entry the tabs do not already open, by section and without submenus, then
  * a block per group with its sub-pages, then the footer links. An entry counts
  * as covered when a tab has its id or its page. A group gets a block — and
- * leaves its section — when it has visible sub-pages, unless it is Dream Team
- * or a tab whose root page lists them (Niños, Talleres).
+ * leaves its section — when it has visible sub-pages, unless it is a tab whose
+ * root page lists them (Equipo, Niños, Talleres).
  */
 export function contenidoMas<T extends EntradaConSeccion>(
   entradas: readonly T[],
@@ -139,7 +142,6 @@ export function contenidoMas<T extends EntradaConSeccion>(
       (entrada) =>
         SECCIONES_PRINCIPALES.includes(entrada.seccion) &&
         (entrada.children?.length ?? 0) > 0 &&
-        entrada.id !== 'dream-team' &&
         !(esPestana(entrada) && raizListaSusPaginas(entrada)),
     ),
   ).flatMap((grupo) => grupo.entradas)

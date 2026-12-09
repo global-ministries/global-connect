@@ -5,8 +5,10 @@ import { AccesosSeccion } from '@/components/navegacion/accesos-seccion'
 import { MenuCuenta } from '@/components/navegacion/menu-cuenta'
 import { MenuInferiorMovil } from '@/components/ui/menu-inferior-movil'
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
+import { DreamTeamAccesoProvider } from '@/hooks/useDreamTeamAcceso'
 import { NinosAccesoProvider } from '@/hooks/useNinosAcceso'
 import { UnoAUnoAccesoProvider } from '@/hooks/useUnoAUnoAcceso'
+import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
 import type { AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
 
@@ -38,6 +40,10 @@ type Perfil = {
   unoAUno?: AccesoUnoAUno
   dreamTeam?: boolean
   platformNavigation?: boolean
+  /** Belongs or belonged to a Grupo de Vida (odd/tasks/guardian-unico.md, S8): a member sees «Grupos de Vida» only then. */
+  gruposVida?: boolean
+  /** Has an active Dream Team servicio (odd/tasks/mi-servicio-dream-team.md, S4): «Mi servicio» shows. */
+  miServicio?: boolean
 }
 
 let current: Perfil = { roles: ['miembro'] }
@@ -65,13 +71,13 @@ jest.mock('next-themes', () => ({ useTheme: () => ({ theme: 'light', setTheme: j
 const baseSession: PlatformSession = { personaId: 'persona-1', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: [] }
 
 const PERFILES: Record<string, Perfil> = {
-  miembro: { roles: ['miembro'] },
+  miembro: { roles: ['miembro'], gruposVida: true },
   lider: { roles: ['lider'] },
   'director-etapa': { roles: ['director-etapa'] },
   'director-general': { roles: ['director-general'] },
   pastor: { roles: ['pastor'] },
   admin: { roles: ['admin'] },
-  'staff-soporte': { roles: ['miembro'], supportCapabilities: ['support.view'] },
+  'staff-soporte': { roles: ['miembro'], supportCapabilities: ['support.view'], gruposVida: true },
   'director-general-soporte': { roles: ['director-general'], supportCapabilities: ['support.manage'] },
   'admin-dream-team-ninos': {
     roles: ['admin'],
@@ -80,6 +86,15 @@ const PERFILES: Record<string, Perfil> = {
     platformSession: { ...baseSession, capabilities: [{ key: 'dream_team.org.manage', experience: 'dream_team', scopeType: 'experience', source: 'manual' }] },
   },
   'lider-uno-a-uno': { roles: ['lider'], unoAUno: { lidera: true, supervisa: false, participa: false } },
+  // A Dream Team coordinator who serves (S4 of odd/tasks/mi-servicio-dream-team.md): Mi servicio takes Equipo's tab.
+  'coordinador-servidor-ninos': {
+    roles: ['miembro'],
+    gruposVida: true,
+    dreamTeam: true,
+    ninos: true,
+    miServicio: true,
+    platformSession: { ...baseSession, capabilities: [{ key: 'dream_team.coordinate', experience: 'dream_team', scopeType: 'equipo', scopeId: 'eq-1', source: 'dream-team' }] },
+  },
   'plataforma-grupos-pastoral': {
     roles: ['lider'],
     platformNavigation: true,
@@ -99,10 +114,14 @@ const GRUPOS_VIDA_DIRECCION = [
   '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas', '/grupos-vida/planificar',
   '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/grupos-vida/solicitudes',
 ]
-// Solicitudes left the director de etapa's menu with the page rule (odd/tasks/guardian-unico.md, S6): the page sends them to their own requests.
-const GRUPOS_VIDA_ETAPA = GRUPOS_VIDA_DIRECCION.filter(
-  (href) => href !== '/grupos-vida/directores' && href !== '/grupos-vida/temporadas' && href !== '/grupos-vida/solicitudes',
-)
+// Solicitudes left the director de etapa's menu with the page rule (odd/tasks/guardian-unico.md, S6): the page sends them to their own requests,
+// which the menu links as «Mis solicitudes» (odd/tasks/gdv-lider-miembro.md, S1).
+const GRUPOS_VIDA_ETAPA = [
+  ...GRUPOS_VIDA_DIRECCION.filter(
+    (href) => href !== '/grupos-vida/directores' && href !== '/grupos-vida/temporadas' && href !== '/grupos-vida/solicitudes',
+  ),
+  '/grupos-vida/solicitudes/mis-solicitudes',
+]
 const PIE = ['/actualizaciones', '/ayuda', '/perfil']
 const FUSIONAR = '/admin/personas/fusionar'
 // «Configuración de 1 a 1» (odd/tasks/uno-a-uno.md, T13d-4) joined after Fusionar personas, admin only.
@@ -113,12 +132,14 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE],
   lider: ['/dashboard', '/users', '/grupos-vida', ...PIE],
   'director-etapa': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, ...PIE],
-  'director-general': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion', ...PIE],
+  // «Configuración» left the director general's menu (odd/tasks/guardian-unico.md, S6): they open none of its pages.
+  'director-general': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, ...PIE],
   // «Fusionar personas» (odd/tasks/dream-team-estructura-correcciones.md, T6) joined after Usuarios, admin and pastor only.
   pastor: ['/dashboard', '/users', FUSIONAR, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', '/configuracion', '/configuracion', ...PIE],
   admin: ['/dashboard', '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', '/configuracion', '/configuracion', ...PIE],
   'staff-soporte': ['/dashboard', '/grupos-vida', '/ayuda/admin', ...PIE],
-  'director-general-soporte': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion', '/configuracion/soporte', '/ayuda/admin', ...PIE],
+  // «Configuración» opens its first page they can open, not /configuracion, which denies them (guardian-unico S6).
+  'director-general-soporte': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion/soporte', '/configuracion/soporte', '/ayuda/admin', ...PIE],
   'admin-dream-team-ninos': [
     '/dashboard', '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion',
     // Pendientes moved from Dream Team to one General entry for Dream Team and Talleres (odd/tasks/talleres-rol.md T5b).
@@ -128,6 +149,13 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   ],
   // Added with "Mis 1 a 1" (uno-a-uno T4): right after Dashboard, server-fed like Niños.
   'lider-uno-a-uno': ['/dashboard', '/mis-uno-a-uno', '/users', '/grupos-vida', ...PIE],
+  // Added with «Mi servicio» (odd/tasks/mi-servicio-dream-team.md, S4): right after Inicio, server-fed.
+  'coordinador-servidor-ninos': [
+    '/dashboard', '/mis-servicios', '/grupos-vida',
+    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes',
+    '/ninos/checkin', '/ninos/checkin', '/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes',
+    ...PIE,
+  ],
   'plataforma-grupos-pastoral': ['/dashboard', '/users', '/grupos-vida', '/grupos-vida', '/talleres/explorar', ...PIE],
 }
 
@@ -159,7 +187,7 @@ const SIDEBAR: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE_SIDEBAR],
   lider: ['/dashboard', '/grupos-vida', '/users', ...PIE_SIDEBAR],
   'director-etapa': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, '/users', ...PIE_SIDEBAR],
-  'director-general': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/users', '/configuracion', ...PIE_SIDEBAR],
+  'director-general': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/users', ...PIE_SIDEBAR],
   pastor: [
     '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion',
     '/users', FUSIONAR, '/configuracion', '/configuracion', ...PIE_SIDEBAR,
@@ -171,7 +199,7 @@ const SIDEBAR: Record<string, string[]> = {
   'staff-soporte': ['/dashboard', '/grupos-vida', '/ayuda/admin', ...PIE_SIDEBAR],
   'director-general-soporte': [
     '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION,
-    '/users', '/configuracion', '/configuracion/soporte', '/ayuda/admin', ...PIE_SIDEBAR,
+    '/users', '/configuracion/soporte', '/configuracion/soporte', '/ayuda/admin', ...PIE_SIDEBAR,
   ],
   'admin-dream-team-ninos': [
     '/dashboard', '/pendientes', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', ...NINOS,
@@ -179,6 +207,10 @@ const SIDEBAR: Record<string, string[]> = {
     '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/configuracion', '/configuracion', ...PIE_SIDEBAR,
   ],
   'lider-uno-a-uno': ['/dashboard', '/mis-uno-a-uno', '/grupos-vida', '/users', ...PIE_SIDEBAR],
+  'coordinador-servidor-ninos': [
+    '/dashboard', '/mis-servicios', '/grupos-vida', ...NINOS,
+    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes', ...PIE_SIDEBAR,
+  ],
   'plataforma-grupos-pastoral': [
     '/dashboard', '/grupos-vida', '/grupos-vida',
     '/talleres/explorar', '/talleres', '/talleres/explorar', '/talleres/mi-recorrido',
@@ -209,6 +241,8 @@ const RAIZ_DREAM_TEAM = '/dream-team'
 const BARRA_INFERIOR_DESPUES: Record<string, string[]> = {
   ...Object.fromEntries(Object.keys(PERFILES).map((perfil) => [perfil, ['/dashboard', '/grupos-vida', '/ayuda']])),
   'admin-dream-team-ninos': ['/dashboard', '/grupos-vida', '/ninos/checkin', RAIZ_DREAM_TEAM],
+  // Mi servicio after Inicio and Grupos, before Niños (S4): Equipo and Pendientes move to "Más".
+  'coordinador-servidor-ninos': ['/dashboard', '/grupos-vida', '/mis-servicios', '/ninos/checkin'],
   'plataforma-grupos-pastoral': ['/dashboard', '/grupos-vida', '/talleres/explorar', '/ayuda'],
 }
 
@@ -219,14 +253,17 @@ const BARRA_INFERIOR_DESPUES: Record<string, string[]> = {
  */
 const DESDE_RAIZ_PESTANA: Record<string, string[]> = {
   'admin-dream-team-ninos': ['/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes'],
+  'coordinador-servidor-ninos': ['/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes'],
   'plataforma-grupos-pastoral': ['/talleres', '/talleres/mi-recorrido'],
 }
 
 const unicos = (hrefs: readonly string[]) => [...new Set(hrefs)].sort()
 
 function conProveedores(ui: ReactElement, perfil: Perfil): ReactElement {
-  const conUnoAUno = perfil.unoAUno ? <UnoAUnoAccesoProvider acceso={perfil.unoAUno}>{ui}</UnoAUnoAccesoProvider> : ui
-  return perfil.ninos ? <NinosAccesoProvider puedeOperar puedeVerSalon puedeConfigurar>{conUnoAUno}</NinosAccesoProvider> : conUnoAUno
+  const conServicio = perfil.miServicio ? <DreamTeamAccesoProvider puedeRegistrar={false} tieneServicio>{ui}</DreamTeamAccesoProvider> : ui
+  const conUnoAUno = perfil.unoAUno ? <UnoAUnoAccesoProvider acceso={perfil.unoAUno}>{conServicio}</UnoAUnoAccesoProvider> : conServicio
+  const conGrupos = perfil.gruposVida ? <GruposVidaAccesoProvider acceso={{ pertenece: true }}>{conUnoAUno}</GruposVidaAccesoProvider> : conUnoAUno
+  return perfil.ninos ? <NinosAccesoProvider puedeOperar puedeVerSalon puedeConfigurar>{conGrupos}</NinosAccesoProvider> : conGrupos
 }
 
 function hrefsDe(container: HTMLElement): string[] {

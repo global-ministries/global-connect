@@ -49,8 +49,8 @@ export const RAIZ_DREAM_TEAM = '/dream-team'
 
 /**
  * The "Pendientes" menu entry (odd/tasks/dream-team-pendientes-director.md, T4), now one entry for Dream Team
- * and Talleres (lib/navegacion/registro.ts; odd/tasks/talleres-rol.md S5, T5b): it carries the Dream Team urgentes
- * count.
+ * and Talleres (lib/navegacion/registro.ts; odd/tasks/talleres-rol.md S5, T5b): it carries the Dream Team count
+ * (urgentes + por activar, odd/tasks/mi-servicio-dream-team.md S5).
  */
 export const ID_PENDIENTES = 'pendientes'
 

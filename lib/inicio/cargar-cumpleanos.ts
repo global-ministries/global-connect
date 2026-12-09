@@ -1,19 +1,24 @@
 /**
  * «Próximos cumpleaños» of the home (odd/tasks/home-por-rol.md T7, S12; T8,
- * S14a). Two sources, merged into one section by unirCumpleanos:
+ * S14a; odd/tasks/gdv-lider-miembro.md T3, S4, S6). Two sources, merged into
+ * one section by unirCumpleanos:
  * - cumpleanosDelTablero: the birthdays of the next 14 days that
  *   obtener_datos_dashboard already returns, read from the list of the role
  *   it answered as (it decides the scope): the leader's groups, the directora
  *   de etapa's groups, the director general's visible groups, or the whole
  *   campus for admin and pastor. No tablero (it failed) or another role: none.
- * - cargarCumpleanosGrupos: the groups where the person is Miembro or Colíder,
- *   the next DIAS_CUMPLEANOS days, from proximos_cumpleanos_mis_grupos: it
- *   answers from auth.uid() with the current groupmates' day and month and
- *   the date of their next birthday, never the birth year (a plain Miembro
- *   cannot read the members' usuarios rows through RLS, L19).
+ * - cargarCumpleanosGrupos: the people of the person's Grupos de Vida, current
+ *   and past, the next DIAS_CUMPLEANOS days, from
+ *   proximos_cumpleanos_mis_personas: it answers from auth.uid() with the date
+ *   of their next birthday, never the birth year, the tipo and whether the
+ *   group is current (past groups: who overlapped in time; Miembro or Colíder
+ *   the last two temporadas, Líder no limit), whatever groups are asked for.
  */
 import { datos, intentar, type PedidoGruposMiembro } from './cargar-grupos-miembro'
 import type { ClienteInicio } from './cargar-hechos'
+
+/** Where the person comes from; Dream Team and Estudiantes can add theirs. */
+export type TipoCumpleanos = 'grupo_vida'
 
 export type Cumpleanos = {
   id: string
@@ -22,6 +27,21 @@ export type Cumpleanos = {
   fecha: string
   /** The group, when known; null when the list mixes several. */
   contexto: string | null
+  /** null for the scope lists of directors, admin and pastor (no label). */
+  tipo: TipoCumpleanos | null
+  /** False when the person comes from a past group. */
+  actual: boolean
+}
+
+const ETIQUETAS: Record<TipoCumpleanos, string> = { grupo_vida: 'Grupo de Vida' }
+
+const esTipo = (v: unknown): v is TipoCumpleanos => typeof v === 'string' && Object.hasOwn(ETIQUETAS, v)
+
+/** «Grupo de Vida», «Grupo de Vida · anterior» for a past group, null without tipo. */
+export function etiquetaCumpleanos(c: Cumpleanos): string | null {
+  if (!esTipo(c.tipo)) return null
+  const etiqueta = ETIQUETAS[c.tipo]
+  return c.actual ? etiqueta : `${etiqueta} · anterior`
 }
 
 const LISTA_POR_ROL: Record<string, string> = {
@@ -44,64 +64,59 @@ const filas = (v: unknown): Record<string, unknown>[] =>
 
 const porFecha = (a: Cumpleanos, b: Cumpleanos): number => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre, 'es')
 
-/** `contexto` (the group the leader leads) is used only for the leader's list. */
+/** `contexto` (the group the leader leads) is used only for the leader's list, the only one of their Grupo de Vida. */
 export function cumpleanosDelTablero(tablero: { rol: string; widgets: Record<string, unknown> } | null, contexto: string | null): Cumpleanos[] {
   const lista = tablero ? LISTA_POR_ROL[tablero.rol] : undefined
   const filasTablero = lista ? tablero?.widgets[lista] : null
   if (!Array.isArray(filasTablero)) return []
-  const deGrupo = tablero?.rol === 'lider' ? contexto : null
+  const esLider = tablero?.rol === 'lider'
+  const deGrupo = esLider ? contexto : null
+  const tipo: TipoCumpleanos | null = esLider ? 'grupo_vida' : null
   return filasTablero
     .flatMap((f: Record<string, unknown> | null): Cumpleanos[] => {
       if (typeof f !== 'object' || f === null) return []
       const id = texto(f.id)
       const nombre = texto(f.nombre_completo)
       const fecha = texto(f.proximo)?.slice(0, 10)
-      return id && nombre && fecha ? [{ id, nombre, fecha, contexto: deGrupo }] : []
+      return id && nombre && fecha ? [{ id, nombre, fecha, contexto: deGrupo, tipo, actual: true }] : []
     })
     .sort(porFecha)
 }
 
 /**
- * Birthdays of the next DIAS_CUMPLEANOS days (today included) in the groups
- * where the person is Miembro or Colíder, without the person. The RPC answers
- * for every group of the person; only the groups asked for are kept. When the
- * RPC fails the list is empty.
+ * Birthdays of the next DIAS_CUMPLEANOS days (today included) of the people of
+ * the person's Grupos de Vida, current and past, without the person.
+ * `pedido.grupos` does not limit it: a person with no current group, with
+ * only past groups, or who leads, has them too. Each person once, as current
+ * when they are in both. When the RPC fails the list is empty.
  */
 export async function cargarCumpleanosGrupos(supabase: ClienteInicio, pedido: PedidoGruposMiembro): Promise<Cumpleanos[]> {
-  if (pedido.grupos.length === 0) return []
   const respuesta = await intentar(
-    'proximos_cumpleanos_mis_grupos',
-    async () => filas(await datos(supabase.rpc('proximos_cumpleanos_mis_grupos', { p_dias: DIAS_CUMPLEANOS }))),
+    'proximos_cumpleanos_mis_personas',
+    async () => filas(await datos(supabase.rpc('proximos_cumpleanos_mis_personas', { p_dias: DIAS_CUMPLEANOS }))),
     [],
   )
 
-  // A person in two of the groups is listed once, under the first one asked for.
-  const orden = new Map(pedido.grupos.map((g, i) => [g.grupoId, i]))
-  const personas = new Map<string, { cumpleanos: Cumpleanos; orden: number }>()
-  for (const f of respuesta) {
+  const lista = respuesta.flatMap((f): Cumpleanos[] => {
     const id = texto(f.usuario_id)
-    const grupoId = texto(f.grupo_id)
     const nombre = [texto(f.nombre), texto(f.apellido)].filter(Boolean).join(' ')
     const fecha = texto(f.proxima)?.slice(0, 10)
-    const posicion = grupoId ? orden.get(grupoId) : undefined
-    if (!id || id === pedido.usuarioId || !nombre || !fecha || posicion === undefined) continue
-    const anterior = personas.get(id)
-    if (anterior && anterior.orden <= posicion) continue
-    const contexto = texto(f.grupo_nombre) ?? pedido.grupos[posicion].nombre
-    personas.set(id, { cumpleanos: { id, nombre, fecha, contexto }, orden: posicion })
-  }
-  return [...personas.values()].map((p) => p.cumpleanos).sort(porFecha)
+    if (!id || id === pedido.usuarioId || !nombre || !fecha) return []
+    return [{ id, nombre, fecha, contexto: texto(f.contexto), tipo: esTipo(f.tipo) ? f.tipo : null, actual: f.actual !== false }]
+  })
+  return unirCumpleanos(lista)
 }
 
-/** One list from several sources: each person once (the first source wins), sorted by date and name. */
+/**
+ * One list from several sources: each person once, sorted by date and name.
+ * A person who is current somewhere is kept as current; otherwise the first
+ * source wins.
+ */
 export function unirCumpleanos(...listas: readonly (readonly Cumpleanos[])[]): Cumpleanos[] {
-  const vistos = new Set<string>()
-  return listas
-    .flat()
-    .filter((c) => {
-      if (vistos.has(c.id)) return false
-      vistos.add(c.id)
-      return true
-    })
-    .sort(porFecha)
+  const personas = new Map<string, Cumpleanos>()
+  for (const c of listas.flat()) {
+    const anterior = personas.get(c.id)
+    if (!anterior || (!anterior.actual && c.actual)) personas.set(c.id, c)
+  }
+  return [...personas.values()].sort(porFecha)
 }

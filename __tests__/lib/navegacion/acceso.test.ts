@@ -3,6 +3,8 @@
  * are read once per request and every protected page asks exigirAcceso.
  */
 const rpc = jest.fn()
+const from = jest.fn()
+const eq = jest.fn()
 const resolveCurrentUserSnapshot = jest.fn()
 const puedeRegistrarParaNavegacion = jest.fn()
 const redirect = jest.fn((ruta: string) => {
@@ -10,7 +12,7 @@ const redirect = jest.fn((ruta: string) => {
 })
 
 jest.mock('next/navigation', () => ({ redirect: (ruta: string) => redirect(ruta) }))
-jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClientOrNull: async () => ({ rpc }) }))
+jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClientOrNull: async () => ({ rpc, from }) }))
 jest.mock('@/lib/auth/currentUserSnapshot', () => ({
   resolveCurrentUserSnapshot: (...a: unknown[]) => resolveCurrentUserSnapshot(...a),
 }))
@@ -22,9 +24,9 @@ jest.mock('react', () => {
   const actual = jest.requireActual('react')
   return {
     ...actual,
-    cache: <T,>(fn: () => Promise<T>) => {
+    cache: <T,>(fn: (...argumentos: unknown[]) => Promise<T>) => {
       let valor: Promise<T> | undefined
-      const memo = () => (valor ??= fn())
+      const memo = (...argumentos: unknown[]) => (valor ??= fn(...argumentos))
       memo.reiniciar = () => {
         valor = undefined
       }
@@ -33,9 +35,13 @@ jest.mock('react', () => {
   }
 })
 
-import { exigirAcceso, resolverCredenciales } from '@/lib/navegacion/acceso'
+import { cargarMisGruposVida, exigirAcceso, resolverCredenciales } from '@/lib/navegacion/acceso'
+import { ENTRADAS_NAVEGACION, filtrarVisibles } from '@/lib/navegacion/registro'
 
-const reiniciarPeticion = () => (resolverCredenciales as unknown as { reiniciar: () => void }).reiniciar()
+const reiniciarPeticion = () => {
+  ;(resolverCredenciales as unknown as { reiniciar: () => void }).reiniciar()
+  ;(cargarMisGruposVida as unknown as { reiniciar: () => void }).reiniciar()
+}
 
 const snapshot = (roles: string[], supportCapabilities: string[] = []) => ({
   authUserId: 'auth-1',
@@ -55,6 +61,7 @@ const RESPUESTAS: Record<string, { data: unknown; error: unknown }> = {
   uno_a_uno_acceso: { data: { lidera: true, supervisa: false, participa: false }, error: null },
   dps_puede_ver: { data: true, error: null },
   dps_puede_planificar: { data: false, error: null },
+  dream_team_tiene_servicio: { data: true, error: null },
   // odd/tasks/mis-hijos-unificado.md S2: one linked child in Estudiantes, one in neither.
   mis_hijos_resumen: {
     data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: false, en_estudiantes: true }, { id: 'h-2', en_ninos: false, en_estudiantes: false }] },
@@ -69,6 +76,8 @@ beforeEach(() => {
   rpc.mockImplementation(async (nombre: string) => RESPUESTAS[nombre] ?? { data: null, error: { message: 'desconocida' } })
   resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['lider']))
   puedeRegistrarParaNavegacion.mockResolvedValue(false)
+  from.mockReturnValue({ select: () => ({ eq }) })
+  eq.mockResolvedValue({ data: [], error: null })
 })
 
 afterAll(() => {
@@ -91,7 +100,7 @@ describe('resolverCredenciales', () => {
         estudiantes: { grupos: 2, lidera: true, vivo: false, gestiona: false, voluntarios: true },
         unoAUno: { lidera: true, supervisa: false, participa: false },
         dps: { ver: true, planificar: false },
-        dreamTeam: { habilitado: true, puedeRegistrar: true },
+        dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true },
         misHijos: true,
       }),
     )
@@ -117,6 +126,7 @@ describe('resolverCredenciales', () => {
     expect(credenciales.unoAUno).toEqual({ lidera: false, supervisa: false, participa: false })
     expect(credenciales.dps).toEqual({ ver: false, planificar: false })
     expect(credenciales.misHijos).toBe(false)
+    expect(credenciales.dreamTeam.tieneServicio).toBe(false)
   })
 
   it('«Mis hijos» needs a linked child in Niños or Estudiantes; a 42501 (minor) is no', async () => {
@@ -129,6 +139,50 @@ describe('resolverCredenciales', () => {
     await expect(con({ data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: false, en_estudiantes: false }] }, error: null })).resolves.toBe(false)
     await expect(con({ data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: true, en_estudiantes: false }] }, error: null })).resolves.toBe(true)
     await expect(con({ data: null, error: { code: '42501', message: 'sin_autoridad' } })).resolves.toBe(false)
+  })
+})
+
+// odd/tasks/mi-servicio-dream-team.md, S4: «Mi servicio» for who has an active servicio.
+describe('resolverCredenciales: Mi servicio (S4)', () => {
+  it('reads dream_team_tiene_servicio; anything but true is no', async () => {
+    expect((await resolverCredenciales()).dreamTeam.tieneServicio).toBe(true)
+
+    reiniciarPeticion()
+    rpc.mockImplementation(async (nombre: string) =>
+      nombre === 'dream_team_tiene_servicio' ? { data: null, error: { message: 'caída' } } : (RESPUESTAS[nombre] ?? { data: null, error: null }),
+    )
+    expect((await resolverCredenciales()).dreamTeam.tieneServicio).toBe(false)
+  })
+
+  it('fails closed when it throws, keeping the other facts', async () => {
+    rpc.mockImplementation(async (nombre: string) => {
+      if (nombre === 'dream_team_tiene_servicio') throw new Error('red caída')
+      return RESPUESTAS[nombre]
+    })
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.dreamTeam.tieneServicio).toBe(false)
+    expect(credenciales.dps).toEqual({ ver: true, planificar: false })
+  })
+
+  it('does not ask with Dream Team off', async () => {
+    delete process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.dreamTeam).toEqual({ habilitado: false, puedeRegistrar: false, tieneServicio: false })
+    expect(rpc).not.toHaveBeenCalledWith('dream_team_tiene_servicio')
+  })
+
+  it('/mis-servicios stays open to any session, with or without a servicio', async () => {
+    rpc.mockImplementation(async (nombre: string) => (nombre === 'dream_team_tiene_servicio' ? { data: false, error: null } : RESPUESTAS[nombre]))
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro']))
+
+    await expect(exigirAcceso('/mis-servicios')).resolves.toBeTruthy()
+    await expect(exigirAcceso('/mis-servicios/[planId]')).resolves.toBeTruthy()
+    await expect(exigirAcceso('/mis-servicios/fechas')).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
   })
 })
 
@@ -172,5 +226,152 @@ describe('exigirAcceso', () => {
   it('decides named keys with the RPC facts of the request', async () => {
     await expect(exigirAcceso('/ninos/checkin')).resolves.toBeTruthy()
     await expect(exigirAcceso('/ninos/salon')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+  })
+})
+
+// odd/tasks/guardian-unico.md, T2: the people the area A pages must keep letting in.
+describe('exigirAcceso: Usuarios and Casas anfitrionas', () => {
+  it('a plain member opens their own ficha to edit (the welcome flow) and a family ficha; the page checks the person', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro']))
+
+    await expect(exigirAcceso('/users/[id]/edit')).resolves.toEqual(expect.objectContaining({ roles: ['miembro'] }))
+    await expect(exigirAcceso('/users/[id]')).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
+  })
+
+  it('a plain member opening /users goes back to Inicio with the notice (S7)', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro']))
+
+    await expect(exigirAcceso('/users')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    await expect(exigirAcceso('/users/create')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+  })
+
+  it('a líder opens Asignar casa anfitriona (Inicio «Buscar casa») and the list of casas', async () => {
+    await expect(exigirAcceso('/grupos-vida/casas-anfitrionas/asignar')).resolves.toBeTruthy()
+    await expect(exigirAcceso('/grupos-vida/casas-anfitrionas')).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+// odd/tasks/guardian-unico.md, S8: whether a person who does not lead or direct belongs or belonged to a group.
+describe('resolverCredenciales: Grupos de Vida for members (S8)', () => {
+  const miembro = { ...snapshot(['miembro']), usuario: { id: 'u-1' } }
+  const fila = (grupo: Record<string, unknown>, cambios: Record<string, unknown> = {}) => ({
+    rol: 'Miembro',
+    estado: 'activo',
+    fecha_asignacion: '2025-02-01',
+    fecha_salida: null,
+    ...cambios,
+    grupo: { id: 'g-1', nombre: 'Jóvenes', activo: true, eliminado: false, temporada: null, ...grupo },
+  })
+
+  beforeEach(() => {
+    resolveCurrentUserSnapshot.mockResolvedValue(miembro)
+  })
+
+  it('reads the person\'s own grupo_miembros rows: one group makes them belong', async () => {
+    eq.mockResolvedValue({ data: [fila({})], error: null })
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.gruposVida).toEqual({ pertenece: true, lidera: false })
+    expect(from).toHaveBeenCalledWith('grupo_miembros')
+    expect(eq).toHaveBeenCalledWith('usuario_id', 'u-1')
+  })
+
+  it('a past group only (inactive group, ended temporada or a leaving date) also counts', async () => {
+    eq.mockResolvedValue({ data: [fila({ activo: false }), fila({ id: 'g-2' }, { fecha_salida: '2025-06-01' })], error: null })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true, lidera: false })
+  })
+
+  it('no row, or only deleted groups: does not belong; the list is denied and one group\'s page is not', async () => {
+    eq.mockResolvedValue({ data: [fila({ eliminado: true })], error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false })
+    await expect(exigirAcceso('/grupos-vida')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    await expect(exigirAcceso('/grupos-vida/[id]')).resolves.toBeTruthy()
+  })
+
+  it('a member with a group opens the list', async () => {
+    eq.mockResolvedValue({ data: [fila({})], error: null })
+    await expect(exigirAcceso('/grupos-vida')).resolves.toEqual(expect.objectContaining({ gruposVida: { pertenece: true, lidera: false } }))
+  })
+
+  it('fails closed when the rows cannot be read', async () => {
+    eq.mockResolvedValue({ data: null, error: { message: 'caída' } })
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false })
+  })
+
+  it.each(['admin', 'pastor', 'director-general', 'director-etapa'])('%s opens the list without the query (the role decides)', async (rol) => {
+    resolveCurrentUserSnapshot.mockResolvedValue({ ...snapshot([rol]), usuario: { id: 'u-1' } })
+
+    await expect(exigirAcceso('/grupos-vida')).resolves.toBeTruthy()
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it('the page and the credentials share one read per request', async () => {
+    eq.mockResolvedValue({ data: [fila({})], error: null })
+
+    await Promise.all([resolverCredenciales(), cargarMisGruposVida('u-1')])
+
+    expect(from).toHaveBeenCalledTimes(1)
+  })
+})
+
+// odd/tasks/gdv-lider-miembro.md, S1: a real leader is a direction role or an active Líder row (lideraGrupoActual).
+describe('resolverCredenciales: who leads a Grupo de Vida (S1)', () => {
+  const conUsuario = (roles: string[]) => ({ ...snapshot(roles), usuario: { id: 'u-1' } })
+  const fila = (rol: string, cambios: Record<string, unknown> = {}, grupo: Record<string, unknown> = {}) => ({
+    rol,
+    estado: 'activo',
+    fecha_asignacion: '2025-02-01',
+    fecha_salida: null,
+    ...cambios,
+    grupo: { id: 'g-1', nombre: 'Jóvenes', activo: true, eliminado: false, temporada: null, ...grupo },
+  })
+
+  it('a lider role with an active Líder row leads', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['lider']))
+    eq.mockResolvedValue({ data: [fila('Líder')], error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true, lidera: true })
+    expect(eq).toHaveBeenCalledWith('usuario_id', 'u-1')
+  })
+
+  it('a member with an active Líder row leads too: the row decides, not the role', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['miembro']))
+    eq.mockResolvedValue({ data: [fila('Líder')], error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: true, lidera: true })
+  })
+
+  it('a bare lider role does not lead: no row, a Miembro row or a Líder row that ended', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['lider']))
+    for (const data of [[], [fila('Miembro')], [fila('Líder', { fecha_salida: '2025-06-01' })], [fila('Líder', {}, { activo: false })]]) {
+      reiniciarPeticion()
+      eq.mockResolvedValue({ data, error: null })
+      expect((await resolverCredenciales()).gruposVida.lidera).toBe(false)
+    }
+  })
+
+  it('fails closed when the rows cannot be read', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario(['lider']))
+    eq.mockResolvedValue({ data: null, error: { message: 'caída' } })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false })
+  })
+
+  // Decision D1: the Colíder stays read-only.
+  it.each([['lider'], ['miembro']])('an active Colíder (%s role) does not lead: no Casas Anfitrionas nor Mis solicitudes', async (rol) => {
+    resolveCurrentUserSnapshot.mockResolvedValue(conUsuario([rol]))
+    eq.mockResolvedValue({ data: [fila('Colíder')], error: null })
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.gruposVida).toEqual({ pertenece: true, lidera: false })
+    const [gruposVida] = filtrarVisibles(ENTRADAS_NAVEGACION.filter((e) => e.id === 'grupos-vida'), credenciales)
+    const ids = (gruposVida?.children ?? []).map((h) => h.id)
+    expect(ids).not.toContain('gv-casas')
+    expect(ids).not.toContain('gv-mis-solicitudes')
   })
 })

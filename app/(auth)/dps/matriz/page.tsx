@@ -4,7 +4,7 @@
  * docs/design-system/prototipos/planificacion-dps/03-matriz-domingos.html).
  *
  * For whoever sees DPS (dps_planes_rango / dps_plan_equipos require
- * dps_puede_ver); everyone else gets the app's not-found state. `?desde=`
+ * dps_puede_ver; exigirAcceso, dps.ver); everyone else goes back to Inicio. `?desde=`
  * picks the first Sunday (any date reads as the Sunday of its week; else the
  * Sunday of today, «Hoy»); the range is 8 Sundays up to the Saturday after
  * the last one, so ‹ › step 8 weeks without gaps. Its plans come from
@@ -18,7 +18,7 @@
  * client island (components/dps/matriz-client.tsx) convoca and quita through
  * lib/actions/dps-plan.actions.ts; the RPCs decide.
  */
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { MatrizClient } from '@/components/dps/matriz-client'
 import { codigoErrorDps, mensajeErrorDps } from '@/lib/platform/dps/errores'
@@ -27,6 +27,7 @@ import { leerEquiposPlan, leerPlanesCabecera, type EquiposPlan } from '@/lib/pla
 import { rpcDps, type RpcDps } from '@/lib/platform/dps/rpc'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Matriz — DPS' }
@@ -48,12 +49,9 @@ export interface DpsMatrizPageProps {
 
 export default async function DpsMatrizPage({ searchParams }: DpsMatrizPageProps = {}) {
   if (!isDreamTeamEnabled()) notFound()
+  await exigirAcceso('/dps/matriz')
 
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
 
   const rpc = rpcDps(supabase)
   const hoy = hoyEnCaracas()

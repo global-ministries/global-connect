@@ -9,9 +9,9 @@
  * artboard design/talleres-interior/23 (approved in L6). The page loads and
  * gates; components/talleres/pendientes/pendientes-client.tsx renders.
  *
- * GATE: the route guard first (exigirAcceso, the talleres-metricas rule of
- * lib/navegacion/registro.ts: talleres_crecimiento.metrics.read, the audience
- * the menu entry always had), then, unchanged since T6
+ * GATE: the route guard first (exigirAcceso: open to any session, as every
+ * Talleres page since guardian-unico L5; odd/tasks/talleres-rol.md L9), then,
+ * unchanged since T6
  * (odd/tasks/talleres-consolidar-pantallas.md), flag -> user -> session, each
  * an informational card. RLS alone decides which rows come back. A viewer
  * with nothing pending sees the empty state, not an error. Whoever may open
@@ -73,6 +73,7 @@ function aviso(texto: string) {
 }
 
 export default async function PendientesPage({ searchParams }: PageProps) {
+  // Open to any session (guardian-unico L5): RLS decides which rows come back.
   const credenciales = await exigirAcceso('/pendientes/talleres')
   if (!isTalleresEnabled()) return aviso('El módulo de talleres está deshabilitado.')
 

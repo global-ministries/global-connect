@@ -219,9 +219,10 @@ export const TALLERES_NAV_ITEMS: readonly NavItemSpec[] = [
   // content per docs/talleres-de-punta-a-punta.md §9's "el rol deja de
   // vivir en la URL".
   // odd/tasks/talleres-rol.md T5 (S5): the inbox is now the Talleres section
-  // of the unified Pendientes, /pendientes/talleres, whose page runs the
-  // route rule of this same capability (lib/navegacion/registro.ts) before
-  // its flag+session gate; /talleres/pendientes only redirects there.
+  // of the unified Pendientes, /pendientes/talleres, open to any session as
+  // every Talleres page (its flag+session gate and RLS decide); this item's
+  // rule is the talleres.pendientes key of the one Pendientes menu entry
+  // (lib/navegacion/registro.ts, L9); /talleres/pendientes only redirects.
   { id: 'talleres_pendientes', label: 'Pendientes', href: '/pendientes/talleres', requiredCapability: 'talleres_crecimiento.metrics.read' },
   // T7 — /talleres/reportes. Same reasoning as talleres_pendientes above
   // (one href -> one requiredCapability; metrics.read is the one

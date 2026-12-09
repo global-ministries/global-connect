@@ -6,13 +6,15 @@
  * Grupos de Vida the database hands them: RLS returns no real Dream Team
  * equipos for them, so the tree is the virtual Grupos de Vida branch alone and
  * its topmost visible node (the segmento) is the root. Servidores and
- * Estructura keep today's gate: a director without capability gets notFound().
+ * Estructura keep their rule (dreamTeam.lectura): a director without
+ * capability goes back to Inicio with the notice (odd/tasks/guardian-unico.md, S3).
  *
  * Unlike mi-equipo-page.test.tsx, which mocks the gate functions to exercise
- * the page, this file keeps the real capability/role gates and mocks only the
- * data sources, so it proves page + gate together. requireDreamTeamSession
- * mirrors production: the session carries roles only when `includeRoles` is
- * asked for.
+ * the page, this file keeps the real registry rules (exigirAcceso decides with
+ * reglaDeRuta and permiteRegla over credentials built from the session, whose
+ * snapshot carries the roles) and mocks only the data sources, so it proves
+ * page + gate together. requireDreamTeamSession mirrors production: the
+ * session carries roles only when `includeRoles` is asked for.
  */
 import React from 'react'
 
@@ -39,6 +41,22 @@ jest.mock('@/lib/platform/dream-team/route-access', () => ({
   ...jest.requireActual('@/lib/platform/dream-team/capabilities'),
   isDreamTeamEnabled: () => mockEnabled,
   requireDreamTeamSession: (options?: { includeRoles?: boolean }) => requireDreamTeamSession(options),
+}))
+
+jest.mock('@/lib/navegacion/acceso', () => ({
+  exigirAcceso: async (ruta: string) => {
+    const { permiteRegla, reglaDeRuta } = jest.requireActual('@/lib/navegacion/registro')
+    if (!mockSession) return redirect('/')
+    const credenciales = {
+      roles: mockSession.globalRoles,
+      supportCapabilities: [],
+      platformSession: mockSession,
+      dreamTeam: { habilitado: mockEnabled, puedeRegistrar: false },
+    }
+    const regla = reglaDeRuta(ruta)
+    if (!regla || !permiteRegla(regla, credenciales)) redirect('/dashboard?sin-acceso=1')
+    return credenciales
+  },
 }))
 
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({}) }))
@@ -240,11 +258,12 @@ describe('mi-equipo — a director general without capability', () => {
 })
 
 describe('mi-equipo — nobody else is let in', () => {
-  it('404s a plain leader, a member and a user with no roles', async () => {
+  it('sends a plain leader, a member, an admin without capability and a user with no roles back to Inicio', async () => {
     for (const roles of [['lider'], ['miembro'], ['admin'], []]) {
       mockSession = session(roles)
-      await expect(renderMiEquipo()).rejects.toThrow('NEXT_NOT_FOUND')
+      await expect(renderMiEquipo()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
     }
+    expect(notFound).not.toHaveBeenCalled()
   })
 
   it('404s a director when the Dream Team flag is off', async () => {
@@ -272,28 +291,22 @@ describe('mi-equipo — a capability holder sees no change', () => {
   })
 })
 
-describe('Servidores and Estructura keep today\'s gate', () => {
-  it.each([['director-etapa'], ['director-general']])('404 %s (no capability) on Servidores', async (rol) => {
+describe('Servidores and Estructura keep their rule (dreamTeam.lectura)', () => {
+  it.each([['director-etapa'], ['director-general']])('sends %s (no capability) back to Inicio from Servidores', async (rol) => {
     mockSession = session([rol])
-    await expect(DreamTeamServidoresPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(DreamTeamServidoresPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
   })
 
-  it.each([['director-etapa'], ['director-general']])('404 %s (no capability) on Estructura', async (rol) => {
+  it.each([['director-etapa'], ['director-general']])('sends %s (no capability) back to Inicio from Estructura', async (rol) => {
     mockSession = session([rol])
-    await expect(DreamTeamEstructuraPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(DreamTeamEstructuraPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
   })
 
-  it('does not ask for the roles on Servidores (its session is what it was)', async () => {
+  // The guard decides before either page reads its own session.
+  it('reads no session on Servidores or Estructura for a director without capability', async () => {
     mockSession = session(['director-etapa'])
-    await expect(DreamTeamServidoresPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(requireDreamTeamSession).not.toHaveBeenCalledWith({ includeRoles: true })
-  })
-
-  // Estructura reads the roles only so an admin or pastor sees the equipo actions
-  // (odd/tasks/dream-team-estructura-correcciones.md, T6); its gate stays on capabilities.
-  it('asks for the roles on Estructura and still 404s a director without capability', async () => {
-    mockSession = session(['director-etapa'])
-    await expect(DreamTeamEstructuraPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(requireDreamTeamSession).toHaveBeenCalledWith({ includeRoles: true })
+    await expect(DreamTeamServidoresPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    await expect(DreamTeamEstructuraPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(requireDreamTeamSession).not.toHaveBeenCalled()
   })
 })

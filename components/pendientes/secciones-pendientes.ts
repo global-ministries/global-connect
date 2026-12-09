@@ -1,10 +1,13 @@
 /**
  * The sections of Pendientes, one page for Dream Team and Talleres
  * (odd/tasks/talleres-rol.md, S5, T5). Each section is the existing screen
- * at its own route, and who sees it is that route's rule in the registry
- * (lib/navegacion/registro.ts), so the page never widens either audience.
+ * at its own route. Who sees it is the fact its menu item always had
+ * (lib/navegacion/registro.ts): Dream Team, dreamTeam.pendientes (its route
+ * rule too); Talleres, talleres.pendientes, the Talleres submenu's rule, while
+ * its route stays open as every Talleres page (odd/tasks/talleres-rol.md L9).
+ * So the page never widens either audience.
  */
-import { permiteRegla, reglaDeRuta, type CredencialesNavegacion, type HechosAcceso } from '@/lib/navegacion/registro'
+import { permiteRegla, type ClaveAcceso, type CredencialesNavegacion, type HechosAcceso } from '@/lib/navegacion/registro'
 
 export const RUTA_PENDIENTES = '/pendientes'
 
@@ -14,20 +17,18 @@ export interface SeccionPendientes {
   readonly id: IdSeccionPendientes
   readonly etiqueta: string
   readonly href: string
+  readonly acceso: ClaveAcceso
 }
 
 /** In the order /pendientes opens them. */
 export const SECCIONES_PENDIENTES: readonly SeccionPendientes[] = [
-  { id: 'dream-team', etiqueta: 'Dream Team', href: '/pendientes/dream-team' },
-  { id: 'talleres', etiqueta: 'Talleres', href: '/pendientes/talleres' },
+  { id: 'dream-team', etiqueta: 'Dream Team', href: '/pendientes/dream-team', acceso: 'dreamTeam.pendientes' },
+  { id: 'talleres', etiqueta: 'Talleres', href: '/pendientes/talleres', acceso: 'talleres.pendientes' },
 ]
 
-/** The sections these credentials may open, by the rule of each section's route. */
+/** The sections these credentials see, by each section's fact. */
 export function seccionesVisibles(credenciales: CredencialesNavegacion & Partial<HechosAcceso>): SeccionPendientes[] {
-  return SECCIONES_PENDIENTES.filter((seccion) => {
-    const regla = reglaDeRuta(seccion.href)
-    return regla !== null && permiteRegla(regla, credenciales)
-  })
+  return SECCIONES_PENDIENTES.filter((seccion) => permiteRegla({ acceso: [seccion.acceso] }, credenciales))
 }
 
 /** `ruta` with the page's query, so a redirect keeps filters and the open item. */

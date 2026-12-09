@@ -78,6 +78,11 @@ const migratedToDesignSystem = [
   'app/talleres/reservar/**',
   'app/(auth)/talleres/**',
   'components/talleres/**',
+  // Mi servicio (/mis-servicios, odd/tasks/mi-servicio-dream-team.md T3): the page and «Tu equipo»;
+  // the DPS pieces of components/mis-servicios and its subpages are not migrated yet.
+  'app/(auth)/mis-servicios/page.tsx',
+  'components/mis-servicios/tu-equipo.tsx',
+  'components/mis-servicios/cargar-mi-servicio.ts',
   // Uno a uno › Mis 1 a 1 (T13d-2 of odd/tasks/uno-a-uno.md), Supervisión (T13d-3) and the admin
   // configuration (T13d-4).
   'app/(auth)/mis-uno-a-uno/**',

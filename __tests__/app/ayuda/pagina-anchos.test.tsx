@@ -23,6 +23,7 @@ jest.mock('@/lib/actions/support.actions', () => ({
   listStaffSupportTickets: jest.fn().mockResolvedValue({ success: true, supportCapabilities: ['support.view'], tickets: [] }),
   updateSupportTicketStatus: jest.fn(),
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: jest.fn().mockResolvedValue({ supportCapabilities: ['support.view'] }) }))
 jest.mock('@/hooks/use-notificaciones', () => ({ useNotificaciones: () => ({ error: jest.fn(), info: jest.fn(), success: jest.fn() }) }))
 
 import AyudaPage from '@/app/(auth)/ayuda/page'

@@ -17,6 +17,9 @@ import MisUnoAUnoPage from '@/app/(auth)/mis-uno-a-uno/page'
 
 const rpc = jest.fn()
 
+// The guard lets any session in here (guardian-unico L5; __tests__/app/guardian-areas.test.tsx).
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: jest.fn(async () => ({})) }))
+
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: jest.fn(async () => ({
     rpc,

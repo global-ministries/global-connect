@@ -17,7 +17,7 @@ import {
   CLASE_CONTADOR_MENU,
   claseEntradaSidebar,
   claseSubEntradaSidebar,
-  etiquetaUrgentes,
+  etiquetaContador,
 } from '@/components/navegacion/estilos-navegacion'
 import { ID_PENDIENTES } from '@/components/ui/dream-team-menu-item'
 import { useUrgentesPendientes } from '@/hooks/useDreamTeamAcceso'
@@ -139,7 +139,8 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
   const pie = useMemo(() => secciones.find((grupo) => grupo.seccion === 'pie')?.entradas ?? [], [secciones])
   const grupos = useMemo(() => cuerpo.flatMap((grupo) => grupo.entradas).filter(esGrupo), [cuerpo])
   const idGrupoActual = grupos.find((entrada) => grupoContiene(pathname, entrada))?.id ?? null
-  // The Dream Team urgentes of "Pendientes", read once after mount when the entry shows to who sees its Dream Team section.
+  // The Dream Team count of "Pendientes" (urgentes + por activar), read once after mount when the entry shows to
+  // who sees its Dream Team section.
   const urgentes = useUrgentesPendientes(
     urgentesDreamTeam && cuerpo.some((grupo) => grupo.entradas.some((entrada) => entrada.id === ID_PENDIENTES)),
   )
@@ -225,7 +226,7 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
           href={entrada.href}
           prefetch={false}
           aria-current={activo ? 'page' : undefined}
-          aria-label={contador !== null ? etiquetaUrgentes(entrada.label, contador) : riel ? entrada.label : undefined}
+          aria-label={contador !== null ? etiquetaContador(entrada.label, contador) : riel ? entrada.label : undefined}
           className={cn(claseEntradaSidebar(activo), riel && 'justify-center px-0')}
           {...manejadoresTooltip(entrada.id, entrada.label)}
         >

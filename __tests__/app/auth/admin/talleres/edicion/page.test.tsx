@@ -15,6 +15,7 @@
 // scope).
 export {}
 
+const exigirAccesoMock = jest.fn()
 const resolveEdicionBridgeMock = jest.fn()
 const isTalleresEnabledMock = jest.fn()
 const redirectMock = jest.fn((path: string) => {
@@ -22,6 +23,7 @@ const redirectMock = jest.fn((path: string) => {
 })
 
 jest.mock('next/navigation', () => ({ redirect: (path: string) => redirectMock(path) }))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAccesoMock(ruta) }))
 jest.mock('@/lib/platform/talleres/flags', () => ({
   isTalleresEnabled: () => isTalleresEnabledMock(),
 }))
@@ -40,6 +42,15 @@ async function renderPage(id = 'ed-1') {
 describe('/admin/talleres/edicion/[id] bridge', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    exigirAccesoMock.mockResolvedValue({ roles: [] })
+  })
+
+  it('asks exigirAcceso for its route (open to any session) before resolving anything', async () => {
+    exigirAccesoMock.mockRejectedValue(new Error('NEXT_REDIRECT:/'))
+
+    await expect(renderPage('ed-1')).rejects.toThrow(/^NEXT_REDIRECT:\/$/)
+    expect(exigirAccesoMock).toHaveBeenCalledWith('/admin/talleres/edicion/[id]')
+    expect(resolveEdicionBridgeMock).not.toHaveBeenCalled()
   })
 
   it('redirects to the resolved /talleres/[taller]/[edicion] path when the edición resolves', async () => {

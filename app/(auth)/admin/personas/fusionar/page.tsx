@@ -6,29 +6,20 @@
  * the whole history of the other one. Admin and pastor only — the same rule
  * the RPCs enforce (es_admin_o_pastor; personas_fusionar and its helpers
  * refuse anyone else with 42501). Merging is global (any two people of any
- * campus), so a campus-level dream_team.org.manage does not open it. Anyone
- * else gets a 404; a signed-out visitor goes to /.
+ * campus), so a campus-level dream_team.org.manage does not open it. The
+ * page asks exigirAcceso (the registry rule of its route, admin and pastor).
  *
  * Linked from the Administración section of the navigation («Fusionar
  * personas», admin and pastor only).
  */
-import { notFound, redirect } from 'next/navigation'
-
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 import { FusionarPersonas } from '@/components/personas/fusionar-personas'
 
 export const metadata = { title: 'Fusionar personas' }
 
 export default async function FusionarPersonasPage() {
-  const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/')
-
-  const { data: esAdminOPastor, error } = await supabase.rpc('es_admin_o_pastor', { p_auth_id: user.id })
-  if (error || esAdminOPastor !== true) notFound()
+  await exigirAcceso('/admin/personas/fusionar')
 
   return (
     <PaginaSistema

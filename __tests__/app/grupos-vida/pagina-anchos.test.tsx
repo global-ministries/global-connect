@@ -10,9 +10,7 @@ jest.mock('@/components/ui/desktop-header', () => ({
   DesktopHeader: ({ titulo }: { titulo?: string }) => <h1>{titulo}</h1>,
 }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({}) }))
-jest.mock('@/lib/getUserWithRoles', () => ({
-  getUserWithRoles: async () => ({ user: { id: 'u1' }, roles: ['admin'] }),
-}))
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['admin'], supportCapabilities: [] }) }))
 jest.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`)

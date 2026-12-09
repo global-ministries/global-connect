@@ -11,14 +11,12 @@
  * closed. The pending cambio-de-área requests come from the same read as Mi
  * equipo (fetchSolicitudesCambioArea), only those the viewer resolves.
  *
- * Who opens it: the route guard runs first (exigirAcceso, the dt-pendientes
- * rule of lib/navegacion/registro.ts) and then the page's own gate, unchanged:
- * the Mi equipo authorities whose scope the RPC reads — a Dream Team reader or
- * an area coordinator (hasDreamTeamPendientesAccess) — and whoever registers
- * people (puedeRegistrarParaNavegacion, as the sidebar); a Grupos de Vida
- * director by role alone gets a 404, as everybody else. What the viewer may do
- * is Mi equipo's role (rolMiEquipo); the actions are the existing routes,
- * which check again. Whoever may open the Talleres section too gets the switch
+ * Who opens it: the Mi equipo authorities whose scope the RPC reads — a Dream
+ * Team reader or an area coordinator (hasDreamTeamPendientesAccess) — and
+ * whoever registers people (puedeRegistrarParaNavegacion, as the sidebar):
+ * dreamTeam.pendientes, the dt-pendientes rule of lib/navegacion/registro.ts,
+ * through exigirAcceso. What the viewer may do is Mi equipo's role
+ * (rolMiEquipo); the actions are the existing routes, which check again. Whoever may open the Talleres section too gets the switch
  * to it (components/pendientes/pestanas-pendientes.tsx).
  */
 import { notFound, redirect } from 'next/navigation'
@@ -26,7 +24,6 @@ import { notFound, redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { exigirAcceso } from '@/lib/navegacion/acceso'
 import {
-  hasDreamTeamPendientesAccess,
   hasDreamTeamWriteCapability,
   isDreamTeamEnabled,
   requireDreamTeamSession,
@@ -49,15 +46,14 @@ interface PendientesPageProps {
 }
 
 export default async function DreamTeamPendientesPage({ searchParams }: PendientesPageProps) {
-  const credenciales = await exigirAcceso('/pendientes/dream-team')
   if (!isDreamTeamEnabled()) notFound()
+  const credenciales = await exigirAcceso('/pendientes/dream-team')
 
   const session = await requireDreamTeamSession()
   if (!session) redirect('/')
 
   const supabase = await createSupabaseServerClient()
   const puedeRegistrar = await puedeRegistrarParaNavegacion(supabase, true)
-  if (!hasDreamTeamPendientesAccess(session) && !puedeRegistrar) notFound()
 
   const [resumen, filas, solicitudes] = await Promise.all([
     fetchResumenPendientes(supabase),

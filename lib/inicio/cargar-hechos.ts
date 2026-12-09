@@ -25,11 +25,19 @@
  * the menu's «Mis grupos» reads, S4); the coordination counts only with the
  * capabilities talleres_pendientes_resumen itself checks.
  *
- * Not loaded here (stay 0/false): the other pendientes del director de Dream
- * Team (no helper counts them for the home), and DPS convocatorias /
- * servicios por confirmar (the page fills them from «Mis servicios», S2).
+ * The pendientes of Dream Team (odd/tasks/mi-servicio-dream-team.md, S5) only
+ * for who has an área a cargo or may register people (the gate of
+ * /pendientes/dream-team): dream_team_pendientes_resumen counted by
+ * contarPendientes (urgentes + por activar, the menu's number); 0 otherwise or
+ * when it cannot be read.
+ *
+ * Not loaded here (stay 0/false): DPS convocatorias / servicios por confirmar
+ * (the page fills them from «Mis servicios», S2).
  */
 import { obtenerCasasRevisionPendiente, obtenerGruposSinCasaAnfitriona } from '@/lib/actions/casas-anfitrionas.actions'
+import { resolverCredenciales } from '@/lib/navegacion/acceso'
+import { contarPendientes, fetchResumenPendientes } from '@/lib/platform/dream-team/pendientes'
+import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { esMayorDeEdad } from '@/lib/platform/ninos/mis-hijos'
 import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
@@ -149,6 +157,26 @@ async function ticketsAbiertos(supabase: ClienteInicio, usuarioId: string): Prom
   const { count, error } = await supabase.from('support_tickets').select('id', { count: 'exact', head: true }).in('status', ESTADOS_TICKET_ABIERTO)
   if (error) throw new Error(error.message ?? 'error de Supabase')
   return count ?? 0
+}
+
+/**
+ * The Dream Team pendientes (S5) for who has an área a cargo or may register
+ * people (the request's credentials, already read by the layout); 0 for anyone
+ * else, with Dream Team off or on any failure.
+ */
+async function pendientesDreamTeam(supabase: ClienteInicio, conAreaACargo: boolean): Promise<number> {
+  if (!isDreamTeamEnabled()) return 0
+  const puede =
+    conAreaACargo || (await intentar('credenciales de Dream Team', async () => (await resolverCredenciales()).dreamTeam.puedeRegistrar, false))
+  if (!puede) return 0
+  return intentar(
+    'dream_team_pendientes_resumen',
+    async () => {
+      const resumen = await fetchResumenPendientes(supabase)
+      return resumen ? contarPendientes(resumen) : 0
+    },
+    0,
+  )
 }
 
 export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id: string }, roles: RolesInicio = SIN_ROLES): Promise<HechosInicio> {
@@ -282,9 +310,12 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     areas: [...new Set(serviciosActivos.filter(tieneAreaACargo).map((s) => s.equipoId))],
   }
   const conCargo = pedidoCargo.gruposLider.length + pedidoCargo.etapas.length + pedidoCargo.segmentos.length + pedidoCargo.areas.length > 0
-  const deCargo: PendientesCargo = conCargo
-    ? await cargarPendientesCargo(supabase, pedidoCargo)
-    : { reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 }
+  const [deCargo, dreamTeam] = await Promise.all([
+    conCargo
+      ? cargarPendientesCargo(supabase, pedidoCargo)
+      : Promise.resolve<PendientesCargo>({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 }),
+    pendientesDreamTeam(supabase, pedidoCargo.areas.length > 0),
+  ])
 
   return {
     ...HECHOS_VACIOS,
@@ -313,6 +344,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
       edicionesAbiertasTaller: pendientesTalleres?.edicionesAbiertas ?? 0,
       casasPorRevisar,
       gruposSinCasa,
+      dreamTeam,
       ticketsAbiertos: tickets,
     },
     ninosHoy,

@@ -33,7 +33,10 @@ export type EntradaMenu = Pick<
 >
 
 export interface FuentesNavegacion {
-  /** Roles, support capabilities and the facts the registry's named keys read; a fact left out is a no. */
+  /**
+   * Roles, support capabilities and the facts the registry's named keys read (Grupos de Vida, S8 of
+   * odd/tasks/guardian-unico.md; Pendientes, odd/tasks/talleres-rol.md T5b); a fact left out is a no.
+   */
   credenciales: CredencialesNavegacion & Partial<HechosAcceso>
   dreamTeam: DreamTeamMenuItem | null
   ninos: NinosMenuItem | null
