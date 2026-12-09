@@ -12,6 +12,7 @@
  */
 import { cache } from 'react'
 
+import { intentar } from '@/lib/inicio/cargar-grupos-miembro'
 import { loadMisGruposCount } from '@/lib/platform/talleres/catalogo'
 import type { OperacionalContext } from '@/lib/platform/talleres/operacional'
 import { createSupabaseServerClientOrNull } from '@/lib/supabase/server'
@@ -165,16 +166,18 @@ export const leerPendientesTalleres = (supabase: ClienteRpc<'talleres_pendientes
 /**
  * How many active taller grupos the person is in as líder or voluntario
  * (loadMisGruposCount, the sidebar's «Mis grupos» rule), read once per
- * request: the (auth) layout and the home share it. 0 without a person, a
- * client or on any error.
+ * request: the (auth) layout and the home share it. Bounded by the home's
+ * time limit (intentar), so a slow count never stalls a page. 0 without a
+ * person or a client; on any error or time-out, logged and 0.
  */
 export const contarMisGruposTalleres = cache(async (personaId: string | null): Promise<number> => {
   if (!personaId) return 0
-  try {
-    const supabase = await createSupabaseServerClientOrNull()
-    if (!supabase) return 0
-    return await loadMisGruposCount({ supabase, personaId } as OperacionalContext)
-  } catch {
-    return 0
-  }
+  return intentar(
+    'grupos de talleres (Mis grupos)',
+    async () => {
+      const supabase = await createSupabaseServerClientOrNull()
+      return supabase ? loadMisGruposCount({ supabase, personaId } as OperacionalContext) : 0
+    },
+    0,
+  )
 })

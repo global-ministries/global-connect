@@ -150,7 +150,15 @@ describe('leer… (cualquier error es vacío, nunca rompe el inicio)', () => {
 })
 
 describe('contarMisGruposTalleres (S4)', () => {
-  beforeEach(() => jest.clearAllMocks())
+  let consoleError: jest.SpyInstance
+  beforeEach(() => {
+    jest.clearAllMocks()
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    consoleError.mockRestore()
+    jest.useRealTimers()
+  })
 
   it('cuenta los grupos de la persona con el cliente de la sesión', async () => {
     const supabase = { from: jest.fn() }
@@ -173,5 +181,30 @@ describe('contarMisGruposTalleres (S4)', () => {
     createSupabaseServerClientOrNull.mockRejectedValueOnce(new Error('sin cookies'))
     await expect(contarMisGruposTalleres('u-3')).resolves.toBe(0)
     expect(loadMisGruposCount).not.toHaveBeenCalled()
+  })
+
+  it('un error se registra, como las otras lecturas, y queda en 0', async () => {
+    createSupabaseServerClientOrNull.mockResolvedValue({ from: jest.fn() })
+    loadMisGruposCount.mockRejectedValueOnce(new Error('caída'))
+
+    await expect(contarMisGruposTalleres('u-5')).resolves.toBe(0)
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('grupos de talleres'), 'caída')
+  })
+
+  it('un conteo que nunca responde queda en 0 al cumplirse el tiempo máximo del inicio (3000 ms)', async () => {
+    jest.useFakeTimers()
+    createSupabaseServerClientOrNull.mockResolvedValue({ from: jest.fn() })
+    loadMisGruposCount.mockReturnValue(new Promise(() => undefined))
+
+    let resultado: number | undefined
+    void contarMisGruposTalleres('u-4').then((n) => {
+      resultado = n
+    })
+    await jest.advanceTimersByTimeAsync(2999)
+    expect(resultado).toBeUndefined()
+    await jest.advanceTimersByTimeAsync(1)
+    expect(resultado).toBe(0)
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('grupos de talleres'), 'más de 3000 ms')
   })
 })

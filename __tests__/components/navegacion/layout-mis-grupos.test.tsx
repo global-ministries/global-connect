@@ -9,6 +9,7 @@ import { render, screen } from '@testing-library/react'
 
 const resolverCredenciales = jest.fn()
 const contarMisGruposTalleres = jest.fn()
+const loadMisGruposCount = jest.fn()
 const recibidos: Record<string, unknown> = {}
 
 function proveedor(nombre: string) {
@@ -21,6 +22,7 @@ function proveedor(nombre: string) {
 
 jest.mock('@/lib/navegacion/acceso', () => ({ resolverCredenciales: () => resolverCredenciales() }))
 jest.mock('@/lib/platform/talleres/inicio', () => ({ contarMisGruposTalleres: (id: string | null) => contarMisGruposTalleres(id) }))
+jest.mock('@/lib/platform/talleres/catalogo', () => ({ loadMisGruposCount: (...a: unknown[]) => loadMisGruposCount(...a) }))
 jest.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({}),
   createSupabaseServerClientOrNull: async () => ({
@@ -99,4 +101,26 @@ it('si el conteo falla el layout se pinta igual, sin «Mis grupos»', async () =
 
   expect(screen.getByText('contenido')).toBeInTheDocument()
   expect(recibidos.talleresMisGrupos).toEqual({ tieneGrupos: false })
+})
+
+it('si el conteo real nunca responde el layout se pinta al cumplirse el tiempo máximo, sin «Mis grupos»', async () => {
+  jest.useFakeTimers()
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    const real = jest.requireActual<typeof import('@/lib/platform/talleres/inicio')>('@/lib/platform/talleres/inicio')
+    contarMisGruposTalleres.mockImplementation(real.contarMisGruposTalleres)
+    loadMisGruposCount.mockReturnValue(new Promise(() => undefined))
+    resolverCredenciales.mockResolvedValue(credenciales({ id: 'u-1' }))
+
+    const layout = LayoutTablero({ children: <p>contenido</p> })
+    await jest.advanceTimersByTimeAsync(3000)
+    render((await layout) as ReactElement)
+
+    expect(loadMisGruposCount).toHaveBeenCalledWith(expect.objectContaining({ personaId: 'u-1' }))
+    expect(screen.getByText('contenido')).toBeInTheDocument()
+    expect(recibidos.talleresMisGrupos).toEqual({ tieneGrupos: false })
+  } finally {
+    consoleError.mockRestore()
+    jest.useRealTimers()
+  }
 })
