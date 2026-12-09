@@ -9,7 +9,8 @@
 --      (not a past one, not one assigned only to someone else), each with its
 --      own hour or the turno's; and the teammates of each equipo (other
 --      people with an active servicio there: name and rol, nobody paused or
---      postulado, not the caller), with no contact field.
+--      postulado, not the caller), with no contact field. An inactive turno
+--      still assigned to her servicio is not listed.
 --   b. Another servidor (2) sees only their own servicios and teammates; a
 --      servicio whose only other person is paused has no teammates.
 --   c. A person without any servicio (3) and a person whose servicios are
@@ -41,8 +42,10 @@
 -- Archivada (inactive).
 -- Turnos (one campus): 1 «Domingo 9:00» weekly (se1 biweekly from
 -- 2026-01-04, se20 weekly), 2 «Sábado 17:30» weekly (se1), 3 «TLR» dated at
--- 19:00, listed by TLR (se2, se12). Dates of 3: hoy-7 (se2), hoy (se2),
--- hoy+14 at 18:30 (se2), hoy+21 (se12 only).
+-- 19:00, listed by TLR (se2, se12), 4 «Viernes inactivo» weekly with activo
+-- false, still assigned to se1 (stored with the triggers skipped: turning a
+-- turno off normally prunes its assignments). Dates of 3: hoy-7 (se2), hoy
+-- (se2), hoy+14 at 18:30 (se2), hoy+21 (se12 only).
 
 SET LOCAL search_path TO pg_temp, public;
 
@@ -207,7 +210,8 @@ SELECT pg_temp.id('se', n), pg_temp.id('us', p), pg_temp.id('eq', e), pg_temp.id
 INSERT INTO public.dream_team_turnos (id, campus_id, nombre, dia_semana, hora, orden, activo, tipo) VALUES
   (pg_temp.id('tu', 1), pg_temp.id('ca', 1), 'ZZ Ms Domingo 9:00',   0, '09:00', 1, true, 'semanal'),
   (pg_temp.id('tu', 2), pg_temp.id('ca', 1), 'ZZ Ms Sábado 17:30',   6, '17:30', 2, true, 'semanal'),
-  (pg_temp.id('tu', 3), pg_temp.id('ca', 1), 'ZZ Ms TLR',            0, '19:00', 3, true, 'fechas');
+  (pg_temp.id('tu', 3), pg_temp.id('ca', 1), 'ZZ Ms TLR',            0, '19:00', 3, true, 'fechas'),
+  (pg_temp.id('tu', 4), pg_temp.id('ca', 1), 'ZZ Ms Viernes inactivo', 5, '20:00', 4, false, 'semanal');
 INSERT INTO public.dream_team_equipo_turnos (equipo_id, turno_id) VALUES (pg_temp.id('eq', 4), pg_temp.id('tu', 3));
 INSERT INTO public.dream_team_servicio_turnos (servicio_id, turno_id, frecuencia, fecha_ancla) VALUES
   (pg_temp.id('se', 1),  pg_temp.id('tu', 2), 'semanal',   NULL),
@@ -215,6 +219,13 @@ INSERT INTO public.dream_team_servicio_turnos (servicio_id, turno_id, frecuencia
   (pg_temp.id('se', 20), pg_temp.id('tu', 1), 'semanal',   NULL),
   (pg_temp.id('se', 2),  pg_temp.id('tu', 3), 'semanal',   NULL),
   (pg_temp.id('se', 12), pg_temp.id('tu', 3), 'semanal',   NULL);
+-- An inactive turno left assigned to se1: dream_team_servicio_turnos_validar
+-- refuses it and dream_team_turnos_podar_inactivo prunes it, so the triggers
+-- are skipped for this insert only.
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.dream_team_servicio_turnos (servicio_id, turno_id, frecuencia, fecha_ancla) VALUES
+  (pg_temp.id('se', 1), pg_temp.id('tu', 4), 'semanal', NULL);
+SET LOCAL session_replication_role = origin;
 
 -- Planned dates of the dated turno, relative to today (Caracas).
 INSERT INTO public.dream_team_turno_fechas (id, turno_id, fecha, hora)
@@ -290,6 +301,9 @@ SELECT pg_temp.assert_eq('a6: TLR teammates',
 SELECT pg_temp.assert_eq('a7: the answer carries no contact field',
   $q$SELECT pg_temp.claves('p1')$q$,
   'companeros,equipo,rol,servicio_id,turnos / apellido,nombre,persona_id,rol');
+SELECT pg_temp.assert_eq('a8: an inactive turno assigned to her servicio is not listed',
+  $q$SELECT count(*)::text FROM jsonb_array_elements(pg_temp.ctx('p1')::jsonb) x, jsonb_array_elements(x -> 'turnos') t
+      WHERE t ->> 'id' = pg_temp.id('tu', 4)::text$q$, '0');
 
 -- ── b. another servidor sees only their own ──────────────────────────
 

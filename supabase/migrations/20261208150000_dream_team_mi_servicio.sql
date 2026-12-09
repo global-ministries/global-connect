@@ -15,6 +15,7 @@
 --          (dream_team_turno_fecha_servidores), with the date's own hour or
 --          the turno's. A weekly turno carries its frequency; its dates are
 --          computed by the app (lib/platform/dream-team/mi-servicio.ts).
+--          Only active turnos (t.activo), as every other turno reader.
 --        companeros [{persona_id, nombre, apellido, rol}]: the other people
 --          with an active servicio in the same equipo, one entry per person
 --          (their highest-nivel rol there), by nivel then name. No phone,
@@ -100,7 +101,8 @@ BEGIN
                       ORDER BY t.orden, t.hora, t.nombre)
                  FROM public.dream_team_servicio_turnos st
                  JOIN public.dream_team_turnos t ON t.id = st.turno_id
-                WHERE st.servicio_id = s.id), '[]'::jsonb),
+                WHERE st.servicio_id = s.id
+                  AND t.activo), '[]'::jsonb),
              'companeros', coalesce((
                SELECT jsonb_agg(jsonb_build_object(
                         'persona_id', c.persona_id,
