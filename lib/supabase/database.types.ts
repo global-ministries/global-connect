@@ -9024,6 +9024,8 @@ export type Database = {
           ocupacion_id: string | null
           profesion_id: string | null
           redes_sociales: string | null
+          respuesta_hijos: string | null
+          respuesta_hijos_at: string | null
           talla_franela: string | null
           telefono: string | null
         }
@@ -9047,6 +9049,8 @@ export type Database = {
           ocupacion_id?: string | null
           profesion_id?: string | null
           redes_sociales?: string | null
+          respuesta_hijos?: string | null
+          respuesta_hijos_at?: string | null
           talla_franela?: string | null
           telefono?: string | null
         }
@@ -9070,6 +9074,8 @@ export type Database = {
           ocupacion_id?: string | null
           profesion_id?: string | null
           redes_sociales?: string | null
+          respuesta_hijos?: string | null
+          respuesta_hijos_at?: string | null
           talla_franela?: string | null
           telefono?: string | null
         }
@@ -11067,6 +11073,8 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      mis_hijos_responder: { Args: { p_respuesta: string }; Returns: string }
+      mis_hijos_resumen: { Args: never; Returns: Json }
       mis_lideres: {
         Args: never
         Returns: {
