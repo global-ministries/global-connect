@@ -113,7 +113,7 @@ describe('permiteRegla', () => {
     expect(permite('/ninos/voluntarios', ninos({ puedeConfigurar: true }))).toBe(false)
   })
 
-  it('named keys read the RPC facts: Estudiantes, DPS and Mis 1 a 1', () => {
+  it('named keys read the RPC facts: Estudiantes and DPS', () => {
     const estudiantes = (cambios: Partial<CredencialesAcceso['estudiantes']>) => con({ estudiantes: { ...sinHechos.estudiantes, ...cambios } })
     expect(permite('/estudiantes', estudiantes({ grupos: 1 }))).toBe(true)
     expect(permite('/estudiantes/grupos', estudiantes({ grupos: 1 }))).toBe(false)
@@ -127,11 +127,16 @@ describe('permiteRegla', () => {
     expect(permite('/dps/asistencia', con({ dps: { ver: true, planificar: false } }))).toBe(false)
     expect(permite('/dps/asistencia', con({ dps: { ver: true, planificar: false }, platformSession: sesion(['dream_team.coordinate']) }))).toBe(true)
 
-    expect(permite('/mis-uno-a-uno', sinHechos)).toBe(false)
-    expect(permite('/mis-uno-a-uno', con({ unoAUno: { lidera: false, supervisa: false, participa: true } }))).toBe(true)
   })
 
-  it('named keys read the session capabilities: Dream Team and Talleres', () => {
+  it('Mis 1 a 1, Reportes and Pendientes de talleres are open to any session: their RPC and RLS decide what shows (guardian-unico L5)', () => {
+    for (const ruta of ['/mis-uno-a-uno', '/talleres/reportes', '/talleres/pendientes']) {
+      expect(reglaDeRuta(ruta)?.id).toBe('abierta')
+      expect(permite(ruta, sinHechos)).toBe(true)
+    }
+  })
+
+  it('named keys read the session capabilities: Dream Team', () => {
     expect(permite('/admin/dream-team/servidores', con({ platformSession: sesion(['dream_team.direct']) }))).toBe(true)
     expect(permite('/admin/dream-team/servidores', con({ platformSession: sesion([], ['director-general']) }))).toBe(false)
     expect(permite('/dream-team/mi-equipo', con({ platformSession: sesion([], ['director-general']) }))).toBe(true)
@@ -140,8 +145,6 @@ describe('permiteRegla', () => {
     expect(permite('/dream-team/pendientes', con({ platformSession: sesion([], ['director-general']) }))).toBe(false)
 
     expect(permite('/talleres', sinHechos)).toBe(true)
-    expect(permite('/talleres/reportes', sinHechos)).toBe(false)
-    expect(permite('/talleres/pendientes', con({ platformSession: sesion(['talleres_crecimiento.metrics.read']) }))).toBe(true)
   })
 
   it('a rule with a named key is closed when the credentials do not carry that fact', () => {

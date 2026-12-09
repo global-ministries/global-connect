@@ -73,3 +73,14 @@ describe('getNinosNavItems en vivo entry (T5c)', () => {
     expect(ids({ ...base, puedeOperar: true, puedeVerSalon: true, puedeMarcarVoluntarios: true })).not.toContain('ninos-en-vivo')
   })
 })
+
+describe('getNinosNavItems salon entry (guardian-unico S6)', () => {
+  it('hides Salones from an operator without verSalon: /ninos/salon requires ninos.verSalon', () => {
+    expect(ids({ ...base, puedeOperar: true })).not.toContain('ninos-salon')
+  })
+
+  it('shows Salones to whoever has verSalon', () => {
+    const items = getNinosNavItems({ ...base, puedeVerSalon: true })
+    expect(items.find((item) => item.id === 'ninos-salon')).toMatchObject({ label: 'Salones', href: '/ninos/salon' })
+  })
+})

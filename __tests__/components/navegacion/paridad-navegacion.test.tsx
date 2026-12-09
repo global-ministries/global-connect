@@ -119,7 +119,8 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   pastor: ['/dashboard', '/users', FUSIONAR, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', '/configuracion', '/configuracion', ...PIE],
   admin: ['/dashboard', '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', '/configuracion', '/configuracion', ...PIE],
   'staff-soporte': ['/dashboard', '/grupos-vida', '/ayuda/admin', ...PIE],
-  'director-general-soporte': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion', '/configuracion/soporte', '/ayuda/admin', ...PIE],
+  // «Configuración» opens its first page they can open, not /configuracion, which denies them (guardian-unico S6).
+  'director-general-soporte': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion/soporte', '/configuracion/soporte', '/ayuda/admin', ...PIE],
   'admin-dream-team-ninos': [
     '/dashboard', '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion',
     '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes', '/admin/dream-team/servidores', '/admin/dream-team/estructura',
@@ -170,7 +171,7 @@ const SIDEBAR: Record<string, string[]> = {
   'staff-soporte': ['/dashboard', '/grupos-vida', '/ayuda/admin', ...PIE_SIDEBAR],
   'director-general-soporte': [
     '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION,
-    '/users', '/configuracion', '/configuracion/soporte', '/ayuda/admin', ...PIE_SIDEBAR,
+    '/users', '/configuracion/soporte', '/configuracion/soporte', '/ayuda/admin', ...PIE_SIDEBAR,
   ],
   'admin-dream-team-ninos': [
     '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', ...NINOS,
