@@ -8,8 +8,10 @@
  * someone in Estudiantes has the same name and birth date, the choice between
  * linking that student and creating a new one ("Posible coincidencia"). A new
  * student may join one of the groups of the request's campus and ámbito as
- * visitante; a rejection needs a motivo. The database checks every decision
- * again (lib/actions/estudiantes-registro-padre.actions.ts).
+ * visitante; a rejection needs a motivo. When the parent matches a custody
+ * restriction of a match (H1), linking and creating are disabled and only the
+ * rejection is left. The database checks every decision again
+ * (lib/actions/estudiantes-registro-padre.actions.ts).
  */
 import { useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -42,6 +44,7 @@ const MAX_MOTIVO = 500
 
 const nombreCompleto = (p: { nombre: string; apellido: string }) => `${p.nombre} ${p.apellido}`.trim()
 const parentesco = (s: SolicitudPadre) => (s.tipoRelacion === 'tutor' ? 'Tutor' : 'Padre')
+const restringida = (s: SolicitudPadre) => s.coincidencias.some((c) => c.restringido)
 
 function fecha(iso: string | null): string {
   if (!iso) return '—'
@@ -78,6 +81,7 @@ function PanelSolicitud({ solicitud, onCerrar, onDecidida }: PanelSolicitudProps
   const formulario = `${id}-decision`
   const toast = useNotificaciones()
   const conCoincidencias = solicitud.coincidencias.length > 0
+  const conRestriccion = restringida(solicitud)
   // With a possible match the director chooses explicitly; otherwise it is a new student.
   const [eleccion, setEleccion] = useState<string | null>(conCoincidencias ? null : CREAR)
   const [grupo, setGrupo] = useState(SIN_GRUPO)
@@ -136,7 +140,7 @@ function PanelSolicitud({ solicitud, onCerrar, onDecidida }: PanelSolicitudProps
       <BotonSistema type="button" variante="outline" onClick={() => setRechazando(true)} disabled={enviando}>
         Rechazar
       </BotonSistema>
-      <BotonSistema type="submit" form={formulario} cargando={enviando}>
+      <BotonSistema type="submit" form={formulario} cargando={enviando} disabled={conRestriccion}>
         Aprobar
       </BotonSistema>
     </>
@@ -185,6 +189,14 @@ function PanelSolicitud({ solicitud, onCerrar, onDecidida }: PanelSolicitudProps
           />
         ) : (
           <>
+            {conRestriccion && (
+              <AvisoFormulario tono="error">
+                {`${nombreCompleto(solicitud.solicitante)} coincide con una restricción de custodia de ${solicitud.coincidencias
+                  .filter((c) => c.restringido)
+                  .map(nombreCompleto)
+                  .join(', ')}. No se puede vincular ni crear un estudiante nuevo; solo puedes rechazar la solicitud.`}
+              </AvisoFormulario>
+            )}
             {conCoincidencias && (
               <Seccion titulo="Posible coincidencia">
                 <p className="text-[13px] text-muted-foreground">
@@ -199,6 +211,7 @@ function PanelSolicitud({ solicitud, onCerrar, onDecidida }: PanelSolicitudProps
                         name={`${id}-eleccion`}
                         value={c.id}
                         checked={eleccion === c.id}
+                        disabled={conRestriccion}
                         onChange={() => setEleccion(c.id)}
                         className="focus-ring mt-0.5 size-5 shrink-0 accent-[var(--brand-strong)]"
                       />
@@ -216,6 +229,7 @@ function PanelSolicitud({ solicitud, onCerrar, onDecidida }: PanelSolicitudProps
                       name={`${id}-eleccion`}
                       value={CREAR}
                       checked={eleccion === CREAR}
+                      disabled={conRestriccion}
                       onChange={() => setEleccion(CREAR)}
                       className="focus-ring mt-0.5 size-5 shrink-0 accent-[var(--brand-strong)]"
                     />
@@ -276,6 +290,11 @@ export function SolicitudesPadresClient({ solicitudes, error }: SolicitudesPadre
                     Posible coincidencia
                   </BadgeSistema>
                 )}
+                {restringida(s) && (
+                  <BadgeSistema variante="error" tamaño="sm" className="shrink-0">
+                    Restricción de custodia
+                  </BadgeSistema>
+                )}
               </span>
             )
           }
@@ -288,9 +307,16 @@ export function SolicitudesPadresClient({ solicitudes, error }: SolicitudesPadre
           subtitulo: `${nombreCompleto(s.solicitante)} · ${parentesco(s)}`,
           insignias:
             s.coincidencias.length > 0 ? (
-              <BadgeSistema variante="warning" tamaño="sm">
-                Posible coincidencia
-              </BadgeSistema>
+              <>
+                <BadgeSistema variante="warning" tamaño="sm">
+                  Posible coincidencia
+                </BadgeSistema>
+                {restringida(s) && (
+                  <BadgeSistema variante="error" tamaño="sm">
+                    Restricción de custodia
+                  </BadgeSistema>
+                )}
+              </>
             ) : undefined,
         })}
         vacio={<EstadoVacioSistema icono={Inbox} titulo="No hay solicitudes por decidir" subtitulo="Aquí llegan los registros de adolescentes que hacen sus padres." />}

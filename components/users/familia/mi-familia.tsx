@@ -11,7 +11,8 @@
  *
  * «Registrar un hijo» (odd/tasks/mis-hijos-unificado.md S2), for adults: it
  * opens the Mis hijos tab. The tab shows only with children or after «Sí», so
- * without it every way to Mis hijos here answers «Sí» first.
+ * without it every way to Mis hijos here answers «Sí» first; after «No» (L13)
+ * it asks «¿Quieres registrar a un hijo?» before, and cancelling changes nothing.
  */
 import { Baby, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -43,10 +44,10 @@ export interface MiFamiliaProps {
   /** The caller's main campus, for the search label. */
   readonly campus: string | null
   /**
-   * «Registrar un hijo»: 'pestana' opens the Mis hijos tab, 'responder' answers «Sí» first (no tab yet);
-   * null or absent (a minor) hides it.
+   * «Registrar un hijo»: 'pestana' opens the Mis hijos tab, 'responder' answers «Sí» first (no tab yet, not
+   * answered), 'confirmar' asks first and then answers «Sí» (after «No», L13); null or absent (a minor) hides it.
    */
-  readonly registrarHijo?: 'pestana' | 'responder' | null
+  readonly registrarHijo?: 'pestana' | 'responder' | 'confirmar' | null
 }
 
 export function MiFamilia({ familia, campus, registrarHijo = null }: MiFamiliaProps): ReactElement {
@@ -68,17 +69,40 @@ export function MiFamilia({ familia, campus, registrarHijo = null }: MiFamiliaPr
     setAbierto(true)
   }
 
+  /** Saves «Sí»; true when it worked. */
+  const responderSi = async (): Promise<boolean> => {
+    const r = await responderPreguntaHijos('si')
+    if (!r.ok) {
+      toast.error(r.message)
+      return false
+    }
+    router.refresh()
+    return true
+  }
+
   const irAMisHijos = async () => {
     setAbierto(false)
+    if (registrarHijo === 'confirmar') {
+      setConfirmacion({
+        titulo: '¿Quieres registrar a un hijo?',
+        texto: 'Respondiste que no tienes hijos en Niños o Estudiantes. Si sigues, aparecerá Mis hijos para registrarlo.',
+        accion: 'Sí, registrar',
+        tono: 'primario',
+        alConfirmar: async () => {
+          setOcupado(true)
+          const ok = await responderSi()
+          setOcupado(false)
+          setConfirmacion(null)
+          if (ok) window.location.hash = HASH_MIS_HIJOS
+        },
+      })
+      return
+    }
     if (registrarHijo === 'responder') {
       setRegistrando(true)
-      const r = await responderPreguntaHijos('si')
+      const ok = await responderSi()
       setRegistrando(false)
-      if (!r.ok) {
-        toast.error(r.message)
-        return
-      }
-      router.refresh()
+      if (!ok) return
     }
     window.location.hash = HASH_MIS_HIJOS
   }

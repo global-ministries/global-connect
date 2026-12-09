@@ -128,6 +128,26 @@ describe('decidirSecciones · pregunta de hijos (mis-hijos-unificado S1)', () =>
     expect(ids(hechos({ respuestaHijos: null, hijos: 0, esMayorDeEdad: false }))).not.toContain('pregunta-hijos')
     expect(ids(hechos({ respuestaHijos: undefined, hijos: 0 }))).not.toContain('pregunta-hijos')
   })
+
+  // Every combination of the answer (no / not answered / unknown), linked children and adult:
+  // Mis hijos with children; the question only to an adult with none who has not answered.
+  it.each([
+    ['no', 0, true, null],
+    ['no', 0, false, null],
+    ['no', 2, true, 'mis-hijos'],
+    ['no', 2, false, 'mis-hijos'],
+    [null, 0, true, 'pregunta-hijos'],
+    [null, 0, false, null],
+    [null, 2, true, 'mis-hijos'],
+    [null, 2, false, 'mis-hijos'],
+    [undefined, 0, true, null],
+    [undefined, 0, false, null],
+    [undefined, 2, true, 'mis-hijos'],
+    [undefined, 2, false, 'mis-hijos'],
+  ] as const)('respuesta %p, %p hijos, adulto %p → %p', (respuestaHijos, hijos, esMayorDeEdad, esperada) => {
+    const deHijos = ids(hechos({ respuestaHijos, hijos, esMayorDeEdad })).filter((id) => id === 'mis-hijos' || id === 'pregunta-hijos')
+    expect(deHijos).toEqual(esperada ? [esperada] : [])
+  })
 })
 
 describe('decidirSecciones · a cargo (S6, S7, S8)', () => {

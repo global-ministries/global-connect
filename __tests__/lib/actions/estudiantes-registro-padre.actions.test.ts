@@ -43,7 +43,7 @@ const FILA = {
   solicitante: { id: 'p1', nombre: 'Pedro', apellido: 'Mora', telefono: '04140000000' },
   grupos: [{ id: GRUPO, nombre: '2do año · Chicas', subarea: 'Grupos de Chicas' }],
   coincidencias: [
-    { id: EXISTENTE, nombre: 'Lucia', apellido: 'Mora', fecha_nacimiento: '2012-05-04', grupo: '2do año · Chicas', tiene_padre_o_tutor: false },
+    { id: EXISTENTE, nombre: 'Lucia', apellido: 'Mora', fecha_nacimiento: '2012-05-04', grupo: '2do año · Chicas', tiene_padre_o_tutor: false, restringido: false },
   ],
 }
 
@@ -75,12 +75,21 @@ describe('listarSolicitudesPadres', () => {
           ambito: 'Transit',
           solicitante: { nombre: 'Pedro', apellido: 'Mora', telefono: '04140000000' },
           grupos: [{ id: GRUPO, nombre: '2do año · Chicas', subarea: 'Grupos de Chicas' }],
-          coincidencias: [{ id: EXISTENTE, nombre: 'Lucia', apellido: 'Mora', fechaNacimiento: '2012-05-04', grupo: '2do año · Chicas', tienePadreOTutor: false }],
+          coincidencias: [
+            { id: EXISTENTE, nombre: 'Lucia', apellido: 'Mora', fechaNacimiento: '2012-05-04', grupo: '2do año · Chicas', tienePadreOTutor: false, restringido: false },
+          ],
         },
       ],
     })
     expect(rpc).toHaveBeenCalledWith('estudiantes_registro_padre_pendientes', {})
     expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  // H1: the parent matches an active custody restriction of that student — no link, no new student.
+  it('reads a match that restricts the parent as restringido', async () => {
+    rpc.mockResolvedValueOnce({ data: [{ ...FILA, coincidencias: [{ ...FILA.coincidencias[0], restringido: true }] }], error: null })
+    const r = await listarSolicitudesPadres()
+    expect(r.ok && r.data[0].coincidencias.map((c) => c.restringido)).toEqual([true])
   })
 
   it('skips malformed rows and reads an empty inbox', async () => {
@@ -169,7 +178,11 @@ describe('decidirSolicitudPadre', () => {
     [{ code: '22023', message: 'solicitud_decidida' }, 'Esta solicitud ya fue decidida. Recarga la página.', 'solicitud_decidida'],
     [{ code: '22023', message: 'solicitud_no_encontrada' }, 'Esta solicitud ya no existe. Recarga la página.', 'solicitud_no_encontrada'],
     [{ code: '22023', message: 'coincidencia_invalida' }, 'Ese estudiante ya no coincide con la solicitud. Recarga la página.', 'coincidencia_invalida'],
-    [{ code: '42501', message: 'vinculo_restringido' }, 'No se puede vincular: hay una restricción de custodia para esta persona.', 'vinculo_restringido'],
+    [
+      { code: '42501', message: 'vinculo_restringido' },
+      'No se puede aprobar: quien lo solicita tiene una restricción de custodia con este estudiante. Solo puedes rechazar la solicitud.',
+      'vinculo_restringido',
+    ],
     [{ code: '23505', message: 'relacion_existente' }, 'Esa persona ya tiene otra relación con este estudiante. Revísala antes de vincular.', 'relacion_existente'],
     [{ code: '22023', message: 'grupo_invalido' }, 'Elige un grupo activo de este campus y ámbito.', 'grupo_invalido'],
     [{ code: '23505', message: 'cedula_existente' }, 'Ya hay una persona con esa cédula. Revisa si es la misma o rechaza la solicitud.', 'cedula_existente'],

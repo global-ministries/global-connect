@@ -59,7 +59,21 @@ const CON_COINCIDENCIA: SolicitudPadre = {
   nombre: 'Lucía',
   apellido: 'Mora',
   solicitante: { nombre: 'Pedro', apellido: 'Mora', telefono: '04140000000' },
-  coincidencias: [{ id: E1, nombre: 'Lucia', apellido: 'Mora', fechaNacimiento: '2012-05-04', grupo: '2do año · Chicas', tienePadreOTutor: false }],
+  coincidencias: [{ id: E1, nombre: 'Lucia', apellido: 'Mora', fechaNacimiento: '2012-05-04', grupo: '2do año · Chicas', tienePadreOTutor: false, restringido: false }],
+}
+
+const S3 = 'a0000000-0000-4000-8000-000000000003'
+const E2 = 'a0000000-0000-4000-8000-000000000021'
+
+// H1: the parent matches an active custody restriction of the existing student.
+const RESTRINGIDA: SolicitudPadre = {
+  ...base,
+  id: S3,
+  nombre: 'Marco',
+  apellido: 'Ruiz',
+  genero: 'Masculino',
+  solicitante: { nombre: 'Rita', apellido: 'Sol', telefono: null },
+  coincidencias: [{ id: E2, nombre: 'Marco', apellido: 'Ruiz', fechaNacimiento: '2012-05-04', grupo: null, tienePadreOTutor: true, restringido: true }],
 }
 
 const NUEVA: SolicitudPadre = {
@@ -99,6 +113,7 @@ describe('SolicitudesPadresClient', () => {
     expect(within(tabla).getAllByText('Rosa Rivas · Tutor').length).toBeGreaterThan(0)
     // Only Lucía's row (desktop cell and phone badge).
     expect(within(tabla).getAllByText('Posible coincidencia')).toHaveLength(2)
+    expect(within(tabla).queryByText('Restricción de custodia')).toBeNull()
     expect(screen.getByText('2 solicitudes por decidir')).toBeInTheDocument()
   })
 
@@ -168,6 +183,35 @@ describe('SolicitudesPadresClient', () => {
     await usuario.click(within(panel).getByRole('button', { name: 'Confirmar rechazo' }))
     await waitFor(() => expect(decidir).toHaveBeenCalledWith({ solicitudId: S2, decision: 'rechazar', motivo: 'No es de este campus' }))
     expect(exito).toHaveBeenCalledWith('Solicitud de Tomás Rivas rechazada.')
+  })
+
+  it('flags a request whose parent is restricted from the match, in the list', () => {
+    montar([RESTRINGIDA, NUEVA])
+    const tabla = screen.getByRole('table', { name: 'Solicitudes de padres' })
+    // Only Marco's row (desktop cell and phone badge).
+    expect(within(tabla).getAllByText('Restricción de custodia')).toHaveLength(2)
+  })
+
+  it('with a custody restriction offers only the rejection: link, create and approve are disabled', async () => {
+    decidir.mockResolvedValueOnce({ ok: true, data: { estado: 'rechazada', creado: false } })
+    const usuario = userEvent.setup()
+    montar([RESTRINGIDA])
+    const panel = await abrir(usuario, 'Marco Ruiz')
+    expect(within(panel).getByText(
+      'Rita Sol coincide con una restricción de custodia de Marco Ruiz. No se puede vincular ni crear un estudiante nuevo; solo puedes rechazar la solicitud.',
+    )).toBeInTheDocument()
+    expect(within(panel).getByRole('radio', { name: /Vincular a Marco Ruiz/ })).toBeDisabled()
+    expect(within(panel).getByRole('radio', { name: /Crear un estudiante nuevo/ })).toBeDisabled()
+    expect(within(panel).queryByLabelText('Agregar a un grupo (opcional)')).not.toBeInTheDocument()
+    const aprobar = within(panel).getByRole('button', { name: 'Aprobar' })
+    expect(aprobar).toBeDisabled()
+    await usuario.click(aprobar)
+    expect(decidir).not.toHaveBeenCalled()
+
+    await usuario.click(within(panel).getByRole('button', { name: 'Rechazar' }))
+    await usuario.type(within(panel).getByLabelText('Motivo del rechazo'), 'Restricción de custodia')
+    await usuario.click(within(panel).getByRole('button', { name: 'Confirmar rechazo' }))
+    await waitFor(() => expect(decidir).toHaveBeenCalledWith({ solicitudId: S3, decision: 'rechazar', motivo: 'Restricción de custodia' }))
   })
 
   it('keeps the panel open with the reason when the decision fails', async () => {

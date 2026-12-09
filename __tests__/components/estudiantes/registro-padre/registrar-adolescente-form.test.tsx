@@ -113,6 +113,31 @@ describe('RegistrarAdolescenteForm', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('No pudimos cargar los años escolares. Cierra y vuelve a intentar.'))
   })
 
+  // H5: without a scale or when the read fails, the onboarding card is never stuck.
+  it.each([
+    ['a campus without Estudiantes', { ok: true, data: [] }, 'Por ahora tu campus no recibe registros de Estudiantes desde la app.'],
+    ['a failed read', { ok: false, message: 'No pudimos cargar los años escolares. Cierra y vuelve a intentar.' }, 'No pudimos cargar los años escolares. Cierra y vuelve a intentar.'],
+  ])('with %s shows the message and «Listo» leaves (onCerrar, else onCancelar)', async (_caso, respuesta, mensaje) => {
+    opcionesRegistroAdolescente.mockResolvedValue(respuesta)
+    const onCerrar = jest.fn()
+    const { unmount } = render(<RegistrarAdolescenteForm onCerrar={onCerrar} />)
+    expect(await screen.findByText(mensaje)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(onCerrar).toHaveBeenCalledTimes(1)
+    unmount()
+
+    const onCancelar = jest.fn()
+    const segundo = render(<RegistrarAdolescenteForm onCancelar={onCancelar} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Listo' }))
+    expect(onCancelar).toHaveBeenCalledTimes(1)
+    segundo.unmount()
+
+    // Without a way out given («Los dos»: «Seguir con Niños» is outside), no button.
+    render(<RegistrarAdolescenteForm />)
+    expect(await screen.findByText(mensaje)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Listo' })).toBeNull()
+  })
+
   it('«Cancelar» only when onCancelar is given', async () => {
     const onCancelar = jest.fn()
     const { unmount } = render(<RegistrarAdolescenteForm onCancelar={onCancelar} />)

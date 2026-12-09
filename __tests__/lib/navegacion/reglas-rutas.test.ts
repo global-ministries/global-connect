@@ -133,6 +133,15 @@ describe('permiteRegla', () => {
     expect(permite('/mis-uno-a-uno', con({ unoAUno: { lidera: false, supervisa: false, participa: true } }))).toBe(true)
   })
 
+  // odd/tasks/mis-hijos-unificado.md S2, S3: the Mis hijos tab lives in /perfil, open with or without children;
+  // the parents' requests inbox is Estudiantes management, never a group leader's.
+  it('Mis hijos: /perfil stays open; the inbox is estudiantes-grupos and refuses a leader', () => {
+    expect(permite('/perfil', con({ misHijos: false }))).toBe(true)
+    expect(permite('/perfil', con({ misHijos: true }))).toBe(true)
+    expect(reglaDeRuta('/estudiantes/solicitudes-padres')?.id).toBe('estudiantes-grupos')
+    expect(permite('/estudiantes/solicitudes-padres', con({ estudiantes: { ...sinHechos.estudiantes, grupos: 1 } }))).toBe(false)
+  })
+
   it('named keys read the session capabilities: Dream Team and Talleres', () => {
     expect(permite('/admin/dream-team/servidores', con({ platformSession: sesion(['dream_team.direct']) }))).toBe(true)
     expect(permite('/admin/dream-team/servidores', con({ platformSession: sesion([], ['director-general']) }))).toBe(false)

@@ -50,6 +50,8 @@ export interface CoincidenciaSolicitud {
   /** Their active group in the request's campus. */
   readonly grupo: string | null
   readonly tienePadreOTutor: boolean
+  /** The parent matches an active custody restriction of this student: no link and no new student, only rejecting. */
+  readonly restringido: boolean
 }
 
 export interface GrupoSolicitud {
@@ -103,7 +105,7 @@ const MENSAJES: Record<CodigoError, string> = {
   motivo_requerido: 'Escribe el motivo del rechazo.',
   texto_muy_largo: `El motivo puede tener hasta ${MAX_MOTIVO} caracteres.`,
   coincidencia_invalida: 'Ese estudiante ya no coincide con la solicitud. Recarga la página.',
-  vinculo_restringido: 'No se puede vincular: hay una restricción de custodia para esta persona.',
+  vinculo_restringido: 'No se puede aprobar: quien lo solicita tiene una restricción de custodia con este estudiante. Solo puedes rechazar la solicitud.',
   relacion_existente: 'Esa persona ya tiene otra relación con este estudiante. Revísala antes de vincular.',
   grupo_invalido: 'Elige un grupo activo de este campus y ámbito.',
   cedula_existente: 'Ya hay una persona con esa cédula. Revisa si es la misma o rechaza la solicitud.',
@@ -140,6 +142,7 @@ function leerCoincidencia(valor: unknown): CoincidenciaSolicitud | null {
     fechaNacimiento: texto(valor.fecha_nacimiento),
     grupo: texto(valor.grupo),
     tienePadreOTutor: valor.tiene_padre_o_tutor === true,
+    restringido: valor.restringido === true,
   }
 }
 

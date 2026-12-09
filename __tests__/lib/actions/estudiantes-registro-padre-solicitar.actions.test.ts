@@ -142,6 +142,18 @@ describe('solicitarRegistroAdolescente', () => {
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
+  // L5: whatever the RPC answers, the parent gets exactly {ok: true}, and nothing else is read or written.
+  it('answers exactly {ok: true} and calls only estudiantes_registro_padre_solicitar', async () => {
+    rpc.mockResolvedValueOnce({ data: { id: 'a0000000-0000-4000-8000-000000000001', estado: 'pendiente', coincidencias: 1 }, error: null })
+
+    const r = await solicitarRegistroAdolescente(SOLICITUD)
+    expect(r).toStrictEqual({ ok: true })
+    expect(Object.keys(r)).toEqual(['ok'])
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc.mock.calls[0][0]).toBe('estudiantes_registro_padre_solicitar')
+    expect(from).not.toHaveBeenCalled()
+  })
+
   it('sends a tutor with their cédula', async () => {
     rpc.mockResolvedValueOnce({ data: { id: 'x', estado: 'pendiente' }, error: null })
     await solicitarRegistroAdolescente({ ...SOLICITUD, tipo: 'tutor', telefono: '', cedula: 'V-30.111.222' })

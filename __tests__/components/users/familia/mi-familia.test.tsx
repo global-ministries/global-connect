@@ -140,6 +140,8 @@ describe('MiFamilia', () => {
       jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: true, respuesta: 'si' })
       render(<MiFamilia familia={VACIA} campus={null} registrarHijo="responder" />)
       await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      // Not answered yet (null): no question first (L13 asks only after «No»).
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
       expect(responderPreguntaHijos).toHaveBeenCalledWith('si')
       expect(refresh).toHaveBeenCalled()
       expect(window.location.hash).toBe('#mis-hijos')
@@ -157,6 +159,49 @@ describe('MiFamilia', () => {
       jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: false, message: 'No pudimos guardar tu respuesta. Inténtalo de nuevo.' })
       render(<MiFamilia familia={VACIA} campus={null} registrarHijo="responder" />)
       await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      expect(fallo).toHaveBeenCalledWith('No pudimos guardar tu respuesta. Inténtalo de nuevo.')
+      expect(refresh).not.toHaveBeenCalled()
+      expect(window.location.hash).toBe('')
+    })
+
+    // L13: after «No», the link stays but asks first; only a confirmation changes the answer to «Sí».
+    it('after «No» asks «¿Quieres registrar a un hijo?»; confirming answers «Sí», refreshes and opens Mis hijos', async () => {
+      jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: true, respuesta: 'si' })
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="confirmar" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      const dialogo = screen.getByRole('alertdialog', { name: '¿Quieres registrar a un hijo?' })
+      expect(responderPreguntaHijos).not.toHaveBeenCalled()
+      expect(window.location.hash).toBe('')
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Sí, registrar' }))
+      expect(responderPreguntaHijos).toHaveBeenCalledWith('si')
+      expect(refresh).toHaveBeenCalled()
+      expect(window.location.hash).toBe('#mis-hijos')
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('after «No», cancelling the question changes nothing', async () => {
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="confirmar" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Volver' }))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(responderPreguntaHijos).not.toHaveBeenCalled()
+      expect(refresh).not.toHaveBeenCalled()
+      expect(window.location.hash).toBe('')
+    })
+
+    it('after «No», every other way to Mis hijos (the privacy note) asks first too', async () => {
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="confirmar" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Mis hijos' }))
+      expect(screen.getByRole('alertdialog', { name: '¿Quieres registrar a un hijo?' })).toBeInTheDocument()
+      expect(responderPreguntaHijos).not.toHaveBeenCalled()
+      expect(window.location.hash).toBe('')
+    })
+
+    it('after «No», a failed save keeps the answer and says why', async () => {
+      jest.mocked(responderPreguntaHijos).mockResolvedValue({ ok: false, message: 'No pudimos guardar tu respuesta. Inténtalo de nuevo.' })
+      render(<MiFamilia familia={VACIA} campus={null} registrarHijo="confirmar" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar un hijo' }))
+      await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, registrar' }))
       expect(fallo).toHaveBeenCalledWith('No pudimos guardar tu respuesta. Inténtalo de nuevo.')
       expect(refresh).not.toHaveBeenCalled()
       expect(window.location.hash).toBe('')

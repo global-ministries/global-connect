@@ -23,15 +23,19 @@
 --      requests with the ámbito's groups and the possible matches (same name
 --      key and birth date, in Estudiantes of campus 1 only: not the namesake
 --      of campus 2 nor the namesake with no ficha or group), each match with
---      only id, nombre, apellido, fecha_nacimiento, grupo and
---      tiene_padre_o_tutor; the director of campus 2 lists only campus 2's
---      and is refused for campus 1.
+--      only id, nombre, apellido, fecha_nacimiento, grupo,
+--      tiene_padre_o_tutor and restringido (true only for the match whose
+--      custody restriction names the parent, H1); the director of campus 2
+--      lists only campus 2's and is refused for campus 1.
 --   d. decidir: leader, director de grupo and the other campus's director
 --      are refused (nothing written); p_aprobar NULL, an unknown request, a
 --      rejection without motivo or with a group, a p_existente that is not a
 --      match (other campus, not a student) or comes with a group, a group of
 --      another campus, a taken cédula and a custody-restricted parent are
---      refused, leaving the request pending. Linking creates only the padre
+--      refused, leaving the request pending; the restricted parent's request
+--      cannot be approved creating a new student either (with or without a
+--      group, H1: vinculo_restringido, still pending, no person added).
+--      Linking creates only the padre
 --      link (principal) and mis_hijos_resumen shows the teen with
 --      en_estudiantes; linking again is idempotent. Creating adds the person,
 --      their campus, the principal padre link, the ficha of the request's
@@ -475,13 +479,17 @@ SELECT pg_temp.assert_eq('c: … the active groups of its campus and ámbito',
   'ZZ Rp G1:Grupos de Chicas,ZZ Rp G2:Grupos de Chicos');
 SELECT pg_temp.assert_eq('c: the match is the student of campus 1 only (not campus 2''s, not the one outside Estudiantes)',
   $q$SELECT string_agg(((m ->> 'id')::uuid = pg_temp.id('us', 20))::text || ':' || (m ->> 'nombre') || ' ' || (m ->> 'apellido')
-                       || ':' || (m ->> 'grupo') || ':' || (m ->> 'tiene_padre_o_tutor'), ',')
+                       || ':' || (m ->> 'grupo') || ':' || (m ->> 'tiene_padre_o_tutor') || ':' || (m ->> 'restringido'), ',')
        FROM jsonb_array_elements(pg_temp.item(pg_temp.sid('r2')) -> 'coincidencias') m$q$,
-  'true:Zzrp Lucia Mora:ZZ Rp G1:false');
-SELECT pg_temp.assert_eq('c: a match has only id, nombre, apellido, fecha_nacimiento, grupo, tiene_padre_o_tutor',
+  'true:Zzrp Lucia Mora:ZZ Rp G1:false:false');
+SELECT pg_temp.assert_eq('c: a match has only id, nombre, apellido, fecha_nacimiento, grupo, tiene_padre_o_tutor, restringido',
   $q$SELECT string_agg(DISTINCT k, ',' ORDER BY k)
        FROM jsonb_array_elements(pg_temp.item(pg_temp.sid('r2')) -> 'coincidencias') m, jsonb_object_keys(m) k$q$,
-  'apellido,fecha_nacimiento,grupo,id,nombre,tiene_padre_o_tutor');
+  'apellido,fecha_nacimiento,grupo,id,nombre,restringido,tiene_padre_o_tutor');
+SELECT pg_temp.assert_eq('c: the match whose custody restriction names the parent is marked restringido (H1)',
+  $q$SELECT string_agg(((m ->> 'id')::uuid = pg_temp.id('us', 21))::text || ':' || (m ->> 'restringido'), ',')
+       FROM jsonb_array_elements(pg_temp.item(pg_temp.sid('r7')) -> 'coincidencias') m$q$,
+  'true:true');
 SELECT pg_temp.assert_eq('c: a new teen has no match', $q$SELECT (pg_temp.item(pg_temp.sid('r1')) -> 'coincidencias')::text$q$, '[]');
 
 -- ── d. decisions: refusals first ─────────────────────────────────────
@@ -525,8 +533,16 @@ SELECT pg_temp.assert_raises('d: a taken cédula shows only now, to the director
   $q$SELECT pg_temp.decidir(pg_temp.sid('r5'), true)$q$, '23505', 'cedula_existente');
 SELECT pg_temp.assert_raises('d: a parent named by an active custody restriction is not linked',
   $q$SELECT pg_temp.decidir(pg_temp.sid('r7'), true, NULL, NULL, pg_temp.id('us', 21))$q$, '42501', 'vinculo_restringido');
+SELECT pg_temp.assert_raises('d: … nor approved creating a new student (H1: it would duplicate the restricted one)',
+  $q$SELECT pg_temp.decidir(pg_temp.sid('r7'), true)$q$, '42501', 'vinculo_restringido');
+SELECT pg_temp.assert_raises('d: … nor creating it into a group',
+  $q$SELECT pg_temp.decidir(pg_temp.sid('r7'), true, pg_temp.id('gr', 1))$q$, '42501', 'vinculo_restringido');
 
 RESET ROLE;
+SELECT pg_temp.assert_eq('d: the restricted parent''s request stays pending and no person was added',
+  $q$SELECT s.estado || '|' || coalesce(s.persona_id::text, '-') || '|'
+            || (SELECT count(*) FROM public.usuarios u WHERE u.nombre LIKE 'Zzrp%')
+       FROM public.estudiantes_solicitudes_registro s WHERE s.id = pg_temp.sid('r7')$q$, 'pendiente|-|5');
 SELECT pg_temp.assert_eq('d: no refusal wrote anything (every request still pending)',
   $q$SELECT (pg_temp.foto() = pg_temp.ctx('foto1'))::text$q$, 'true');
 

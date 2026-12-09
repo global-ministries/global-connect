@@ -14,7 +14,9 @@
  * lib/actions/estudiantes-registro-padre.actions.ts and the RPC.
  *
  * Used by the home onboarding (components/inicio/pregunta-hijos.tsx) and the
- * Mis hijos tab (components/perfil/mis-hijos.tsx).
+ * Mis hijos tab (components/perfil/mis-hijos.tsx). Without a campus with
+ * Estudiantes or when the read fails, the message comes with «Listo» (onCerrar,
+ * else onCancelar) so the onboarding card is never stuck (H5).
  */
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react'
 
@@ -84,6 +86,12 @@ export function RegistrarAdolescenteForm({ onCancelar, onCerrar }: Props): React
   }, [])
 
   const cambiar = (campo: keyof Datos) => (valor: string) => setDatos((d) => ({ ...d, [campo]: valor }))
+  const salir = onCerrar ?? onCancelar
+  const listo = salir && (
+    <BotonSistema type="button" className="w-full sm:w-auto sm:justify-self-end" onClick={salir}>
+      Listo
+    </BotonSistema>
+  )
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -100,9 +108,12 @@ export function RegistrarAdolescenteForm({ onCancelar, onCerrar }: Props): React
 
   if (errorCarga) {
     return (
-      <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger-text">
-        {errorCarga}
-      </p>
+      <div className="grid gap-3">
+        <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger-text">
+          {errorCarga}
+        </p>
+        {listo}
+      </div>
     )
   }
   if (!campus) {
@@ -115,7 +126,12 @@ export function RegistrarAdolescenteForm({ onCancelar, onCerrar }: Props): React
     )
   }
   if (campus.length === 0) {
-    return <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{SIN_ESTUDIANTES}</p>
+    return (
+      <div className="grid gap-3">
+        <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{SIN_ESTUDIANTES}</p>
+        {listo}
+      </div>
+    )
   }
 
   if (enviada) {

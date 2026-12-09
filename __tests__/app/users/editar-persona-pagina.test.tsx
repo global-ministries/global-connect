@@ -101,16 +101,17 @@ describe('/perfil «Mis hijos» tab (mis-hijos-unificado S2)', () => {
     rpc.mockImplementation(async (nombre: string) => (nombre in r ? r[nombre] : { data: [], error: null }))
   const hijo = (en_ninos: boolean, en_estudiantes: boolean) => ({ id: 'h-1', nombre: 'Sofía', apellido: 'Pérez', en_ninos, en_estudiantes })
 
+  // L13: after «No», Mi familia asks «¿Quieres registrar a un hijo?» before answering «Sí» ('confirmar').
   it.each([
-    ['sin responder', { respuesta: null, hijos: [] }],
-    ['respondió «No»', { respuesta: 'no', hijos: [] }],
-    ['con un hijo que no asiste a Niños ni Estudiantes', { respuesta: null, hijos: [hijo(false, false)] }],
-  ])('a un adulto %s no le muestra la pestaña; Mi familia abre el registro respondiendo «Sí»', async (_caso, resumen) => {
+    ['sin responder', { respuesta: null, hijos: [] }, 'responder'],
+    ['respondió «No»', { respuesta: 'no', hijos: [] }, 'confirmar'],
+    ['con un hijo que no asiste a Niños ni Estudiantes', { respuesta: null, hijos: [hijo(false, false)] }, 'responder'],
+  ])('a un adulto %s no le muestra la pestaña; Mi familia abre el registro respondiendo «Sí»', async (_caso, resumen, registrarHijo) => {
     respuestas({ mis_hijos_resumen: { data: resumen, error: null } })
     render(await PerfilPage())
     expect(screen.getByRole('tab', { name: 'Mi familia' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Mis hijos' })).not.toBeInTheDocument()
-    expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo: 'responder' }))
+    expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo }))
   })
 
   it.each([

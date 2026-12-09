@@ -3,7 +3,9 @@
 /**
  * The confirmation of Mi familia (prototype `confirmar()`: Quitar, Cancelar
  * solicitud, No es mi familiar): the same alert dialog as "¿Descartar los
- * cambios?" in Editar persona, with "Volver" first and the action last.
+ * cambios?" in Editar persona, with "Volver" first and the action last. The
+ * action is a danger button unless tono says 'primario' (a step that removes
+ * nothing, as «Sí, registrar» of Registrar un hijo).
  */
 import type { ReactElement } from 'react'
 
@@ -14,6 +16,8 @@ export interface ConfirmacionFamilia {
   readonly titulo: string
   readonly texto: string
   readonly accion: string
+  /** Default 'peligro'. */
+  readonly tono?: 'peligro' | 'primario'
   readonly alConfirmar: () => Promise<void>
 }
 
@@ -35,7 +39,7 @@ export function DialogoConfirmar({ confirmacion, ocupado, onCerrar }: DialogoCon
           <BotonSistema type="button" variante="outline" onClick={onCerrar} disabled={ocupado}>
             Volver
           </BotonSistema>
-          <BotonSistema type="button" variante="peligro" autoFocus cargando={ocupado} onClick={() => void confirmacion?.alConfirmar()}>
+          <BotonSistema type="button" variante={confirmacion?.tono ?? 'peligro'} autoFocus cargando={ocupado} onClick={() => void confirmacion?.alConfirmar()}>
             {confirmacion?.accion}
           </BotonSistema>
         </DialogFooter>

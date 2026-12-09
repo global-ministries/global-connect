@@ -111,13 +111,14 @@ export default async function PerfilPage() {
         esPerfil
       />
       {/* "Mis datos", "Mi familia" and "Mis hijos" tabs (F3, S15). Mis hijos only with children or after «Sí»;
-          an adult without it gets there from Mi familia's «Registrar un hijo», which answers «Sí» first. */}
+          an adult without it gets there from Mi familia's «Registrar un hijo», which answers «Sí» first
+          (after «No» it asks «¿Quieres registrar a un hijo?» before, L13). */}
       <PerfilPestanas
         familia={
           <MiFamilia
             familia={familia}
             campus={identidad?.campus ?? null}
-            registrarHijo={conPestanaHijos ? 'pestana' : conMisHijos ? 'responder' : null}
+            registrarHijo={conPestanaHijos ? 'pestana' : conMisHijos ? (resumenHijos?.respuesta === 'no' ? 'confirmar' : 'responder') : null}
           />
         }
         cuentaFamilia={{ confirmados: familia?.familiares.length ?? 0, nuevas: familia?.recibidas.length ?? 0 }}

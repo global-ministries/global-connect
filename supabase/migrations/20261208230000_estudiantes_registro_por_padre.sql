@@ -54,7 +54,9 @@
 --      telefono), the campus and ámbito, the active groups of that campus and
 --      ámbito ({id, nombre, subarea}) and the possible matches (3) as {id,
 --      nombre, apellido, fecha_nacimiento, grupo (their active group in the
---      campus or null), tiene_padre_o_tutor}.
+--      campus or null), tiene_padre_o_tutor, restringido (the parent matches
+--      an active custody restriction of that student, ninos_custodia_restringe:
+--      the director can only reject, H1)}.
 --   6. estudiantes_registro_padre_decidir(p_solicitud, p_aprobar, p_grupo
 --      default null, p_motivo default null, p_existente default null) →
 --      {id, estado, persona_id, creado, miembro_id}. Same authority (2).
@@ -66,7 +68,10 @@
 --          has no other principal representative link (as
 --          estudiantes_representante_agregar). Refused when the parent matches
 --          an active custody restriction of that teen.
---        aprobar creando: as estudiantes_visitante_crear does for a visitor —
+--        aprobar creando: refused when the parent matches an active custody
+--          restriction of any match (3) — a new student would be a duplicate
+--          of the restricted one linked to them (H1). Otherwise as
+--          estudiantes_visitante_crear does for a visitor —
 --          the person (no account, estado_civil 'No especificado') with their
 --          usuario_campus, the principal link to the parent and the ficha
 --          (estudiantes_ficha_asegurar, the request's year); with p_grupo (an
@@ -90,9 +95,9 @@
 --     NULL); solicitud_no_encontrada; sin_autoridad (2); solicitud_decidida;
 --     texto_muy_largo; rechazar: datos_invalidos (with p_grupo or p_existente),
 --     motivo_requerido; aprobar: datos_invalidos (p_grupo with p_existente),
---     coincidencia_invalida, vinculo_restringido (42501), relacion_existente
---     (23505, the pair has another relation), grupo_invalido, cedula_existente
---     (23505), persona_en_otro_grupo (23505).
+--     coincidencia_invalida, vinculo_restringido (42501; linking or creating),
+--     relacion_existente (23505, the pair has another relation), grupo_invalido,
+--     cedula_existente (23505), persona_en_otro_grupo (23505).
 --
 -- Blast radius: one new table and five new functions; no existing table,
 -- function, policy or row changes.
@@ -393,7 +398,9 @@ BEGIN
                         'tiene_padre_o_tutor', EXISTS (
                           SELECT 1 FROM public.relaciones_usuarios r
                            WHERE (r.usuario1_id = u.id AND r.tipo_relacion IN ('padre', 'tutor'))
-                              OR (r.usuario2_id = u.id AND r.tipo_relacion = 'hijo')))
+                              OR (r.usuario2_id = u.id AND r.tipo_relacion = 'hijo')),
+                        -- H1: the parent is restricted from this student; decidir refuses linking and creating.
+                        'restringido', public.ninos_custodia_restringe(u.id, s.solicitante_id))
                         ORDER BY u.apellido, u.nombre, u.id), '[]'::jsonb)
                  FROM public.usuarios u
                 WHERE u.id IN (SELECT public.estudiantes_registro_padre_coincidencias(s.id))))
@@ -412,7 +419,8 @@ $$;
 COMMENT ON FUNCTION public.estudiantes_registro_padre_pendientes(uuid) IS
   'Pending teen registration requests the caller decides (S3: level 3 on every small-group sub-área of the ámbito in '
   'the campus), oldest first, with the parent, the groups of the campus and ámbito and the possible existing matches '
-  '(L5). p_campus narrows to one campus. sin_autoridad when the caller decides nowhere.';
+  '(L5; restringido when the parent matches a custody restriction of one, H1). p_campus narrows to one campus. '
+  'sin_autoridad when the caller decides nowhere.';
 
 REVOKE ALL ON FUNCTION public.estudiantes_registro_padre_pendientes(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.estudiantes_registro_padre_pendientes(uuid) TO authenticated;
@@ -513,6 +521,12 @@ BEGIN
     END IF;
     v_persona := p_existente;
   ELSE
+    -- H1: a parent restricted from a listed match gets no new student either (it would be a duplicate of that
+    -- student linked to them).
+    IF EXISTS (SELECT 1 FROM public.estudiantes_registro_padre_coincidencias(v_s.id) c(id)
+                WHERE public.ninos_custodia_restringe(c.id, v_s.solicitante_id)) THEN
+      RAISE EXCEPTION 'vinculo_restringido' USING ERRCODE = '42501';
+    END IF;
     -- Create the teen as estudiantes_visitante_crear does for a visitor.
     IF p_grupo IS NOT NULL AND NOT EXISTS (
       SELECT 1 FROM public.estudiantes_grupos g
@@ -560,7 +574,8 @@ COMMENT ON FUNCTION public.estudiantes_registro_padre_decidir(uuid, boolean, uui
   'The director de Estudiantes decides a parent''s teen registration request (S3, L5): reject with a motivo; approve '
   'linking p_existente (one of the request''s matches: only the padre / tutor link, idempotent); or approve creating '
   'the teen as estudiantes_visitante_crear (person, campus, link to the parent, ficha; with p_grupo also a visitante '
-  'membership). Returns {id, estado, persona_id, creado, miembro_id}. A decided request cannot be decided again. '
+  'membership). Both refused (vinculo_restringido) when the parent matches a custody restriction of a match (H1). '
+  'Returns {id, estado, persona_id, creado, miembro_id}. A decided request cannot be decided again. '
   'Errors: see the migration header.';
 
 REVOKE ALL ON FUNCTION public.estudiantes_registro_padre_decidir(uuid, boolean, uuid, text, uuid) FROM PUBLIC, anon;
