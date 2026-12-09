@@ -322,3 +322,101 @@ describe('cargarHechosInicio', () => {
     expect(cliente.from).not.toHaveBeenCalled()
   })
 })
+
+// odd/tasks/ninos-estudiantes-rol.md T4 (S1-S5): the role summaries are read only with the role the menu
+// already resolved (resolverCredenciales), and the Niños service of today only for who serves.
+describe('cargarHechosInicio · Niños y Estudiantes por rol', () => {
+  const NINGUNO = { puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: false }
+  const SIN_ESTUDIANTES = { grupos: 0, lidera: false, vivo: false, gestiona: false }
+  const roles = (r: { ninos?: Partial<typeof NINGUNO>; estudiantes?: Partial<typeof SIN_ESTUDIANTES> & { reportes?: boolean } } = {}) => ({
+    ninos: { ...NINGUNO, ...r.ninos },
+    estudiantes: { ...SIN_ESTUDIANTES, ...r.estudiantes },
+  })
+  const SIN_SERVICIOS = { dream_team_servicios: ok([]) }
+  const llamadas = (cliente: ReturnType<typeof clienteSesion>) => cliente.rpc.mock.calls.map(([nombre]) => nombre)
+
+  let consoleError: jest.SpyInstance
+  beforeEach(() => {
+    jest.clearAllMocks()
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    obtenerCasasRevisionPendiente.mockResolvedValue({ success: true, data: [] })
+    obtenerGruposSinCasaAnfitriona.mockResolvedValue({ success: true, data: [] })
+    cargarPendientesCargo.mockResolvedValue({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 })
+  })
+  afterEach(() => consoleError.mockRestore())
+
+  it('sin roles ni servicios no llama a ninguna RPC de resumen ni de servicio de Niños', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS })
+
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles())
+
+    expect(llamadas(cliente)).not.toContain('ninos_inicio_resumen')
+    expect(llamadas(cliente)).not.toContain('estudiantes_inicio_resumen')
+    expect(llamadas(cliente)).not.toContain('ninos_mi_servicio_hoy')
+    expect(hechos).toMatchObject({ ninos: {}, estudiantes: {}, ninosHoy: [], gruposEstudiantes: [] })
+  })
+
+  it('sin credenciales (llamada anterior) se comporta como sin roles', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS })
+    await cargar(cliente)
+    expect(llamadas(cliente)).not.toContain('ninos_inicio_resumen')
+    expect(llamadas(cliente)).not.toContain('estudiantes_inicio_resumen')
+  })
+
+  it.each([['puedeOperar'], ['puedeVerSalon'], ['puedeConfigurar']] as const)('con %s lee el resumen de Niños', async (rol) => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS, rpcs: { ninos_inicio_resumen: ok({ coordinador: { en_vivo: [], turnos_sin_cubrir: 2 } }) } })
+
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles({ ninos: { [rol]: true } }))
+
+    expect(cliente.rpc).toHaveBeenCalledWith('ninos_inicio_resumen')
+    expect(hechos.ninos).toEqual({ coordinador: { enVivo: [], turnosSinCubrir: 2 } })
+  })
+
+  it('solo marcar voluntarios no es un rol del bloque Niños hoy', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS })
+    await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles({ ninos: { puedeMarcarVoluntarios: true } }))
+    expect(llamadas(cliente)).not.toContain('ninos_inicio_resumen')
+  })
+
+  it.each([['lidera'], ['vivo'], ['gestiona'], ['reportes']] as const)('con %s lee el resumen de Estudiantes y suma los visitantes por confirmar', async (rol) => {
+    const lidera = [
+      { grupo_id: 'g-1', nombre: 'A', horario: [], miembros: 5, visitantes: 2, visitantes_por_confirmar: 2 },
+      { grupo_id: 'g-2', nombre: 'B', horario: [], miembros: 5, visitantes: 1, visitantes_por_confirmar: 1 },
+    ]
+    const cliente = preparar({ tablas: SIN_SERVICIOS, rpcs: { estudiantes_inicio_resumen: ok({ lidera }) } })
+
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles({ estudiantes: { [rol]: true } }))
+
+    expect(cliente.rpc).toHaveBeenCalledWith('estudiantes_inicio_resumen')
+    expect(hechos.estudiantes.lidera).toHaveLength(2)
+    expect(hechos.pendientes.visitantesPorConfirmar).toBe(3)
+  })
+
+  it('quien sirve en Dream Team lee su servicio de Niños de hoy', async () => {
+    const cliente = preparar({
+      rpcs: { ninos_mi_servicio_hoy: ok([{ turno_id: 't-1', turno: 'Primer servicio', hora: '09:00:00', salon_id: null, salon: null, rol: 'Anfitrión' }]) },
+    })
+
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles())
+
+    expect(cliente.rpc).toHaveBeenCalledWith('ninos_mi_servicio_hoy')
+    expect(hechos.ninosHoy).toEqual([{ turnoId: 't-1', turno: 'Primer servicio', hora: '09:00:00', salonId: null, salon: null, rol: 'Anfitrión' }])
+  })
+
+  it('el estudiante sin credencial recibe «Tu grupo» del objeto que devuelve la RPC propia', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS, rpcs: { estudiantes_mi_grupo: ok({ grupos: [{ id: 'ge-1', nombre: 'Chicas', subarea: 'Inside Out', zona: null, horario: [], lideres: [] }] }) } })
+
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles())
+
+    expect(hechos.gruposEstudiantes).toEqual([{ id: 'ge-1', nombre: 'Chicas', subarea: 'Inside Out', zona: null, horario: [], lideres: [] }])
+  })
+
+  it('un resumen que falla queda vacío sin romper los demás hechos', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS, rpcs: { ninos_inicio_resumen: fallo('boom'), estudiantes_inicio_resumen: fallo('boom') } })
+
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles({ ninos: { puedeConfigurar: true }, estudiantes: { gestiona: true } }))
+
+    expect(hechos).toMatchObject({ ninos: {}, estudiantes: {}, usuarioId: 'u-1' })
+    expect(hechos.pendientes.solicitudesGrupo).toBe(2)
+  })
+})

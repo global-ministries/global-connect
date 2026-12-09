@@ -19,6 +19,13 @@
  * «Explorar» (S15): only when present, the talleres with open enrollment for
  * the person (cargarTalleresAbiertos); unknown says «Ver talleres».
  *
+ * Niños and Estudiantes by role (odd/tasks/ninos-estudiantes-rol.md T4, T5):
+ * the facts read the role summaries with the credentials the (auth) layout
+ * already resolved (resolverCredenciales, cached per request); the Niños
+ * service of today goes inside «Mis servicios» (S1), also without a DPS
+ * service. The tablero stays for Grupos de Vida and Dream Team cargos: the
+ * Estudiantes blocks bring their own counts.
+ *
  * «Tu equipo» (odd/tasks/mi-servicio-dream-team.md S3): only for who has an
  * active Dream Team servicio, their equipo, rol and next 3 dates
  * (dream_team_mi_servicio) next to the DPS card in the «Mis servicios» slot;
@@ -46,6 +53,7 @@ import { cargarGruposMiembro, type DatosGrupoMiembro } from '@/lib/inicio/cargar
 import { cargarHechosInicio } from '@/lib/inicio/cargar-hechos'
 import { cargarNotasLideres, type NotaLider } from '@/lib/inicio/cargar-notas-lideres'
 import { cargarTalleresAbiertos } from '@/lib/inicio/cargar-talleres-abiertos'
+import { resolverCredenciales } from '@/lib/navegacion/acceso'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { cargarEstadoProximoPaso, varianteProximoPaso, type ClienteProximoPaso, type EstadoProximoPaso } from '@/lib/platform/proximo-paso/estado'
@@ -87,7 +95,10 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
 
   const hoy = hoyEnCaracas()
   const [hechosBase, nombre, misServicios] = await Promise.all([
-    cargarHechosInicio(supabase, user),
+    // A failure resolving the role credentials degrades to «no roles», never the whole home.
+    resolverCredenciales()
+      .catch(() => undefined)
+      .then((credenciales) => cargarHechosInicio(supabase, user, credenciales)),
     leerNombre(user.id),
     misServiciosPromesa,
   ])
@@ -118,7 +129,9 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         })
       : Promise.resolve(null)
   // The tablero has birthdays only for who leads or oversees, and they all have a cargo or the campus view.
-  const tableroPromesa = aCargo || conVision ? cargarTablero() : Promise.resolve(null)
+  const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea') ?? false
+  const tableroPromesa = cargoTablero || conVision ? cargarTablero() : Promise.resolve(null)
+  const ninosHoy = hechos.ninosHoy
   const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo] = await Promise.all([
     usuarioId && grupos.length > 0
       ? cargarGruposMiembro(supabase, { authId: user.id, usuarioId, hoy, grupos })
@@ -150,7 +163,9 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         gruposMiembro={gruposMiembro}
         misServicios={
           <>
-            {misServicios && <TarjetaMisServicios inicial={misServicios} hoy={hoy} />}
+            {(misServicios || ninosHoy.length > 0) && (
+              <TarjetaMisServicios inicial={misServicios ?? { servicios: [], avisos: [], porResponder: 0, fechasBloqueadas: 0 }} hoy={hoy} ninosHoy={ninosHoy} />
+            )}
             {tuEquipo && <TarjetaTuEquipo servicios={tuEquipo} hoy={hoy} fechas={3} enlace />}
           </>
         }

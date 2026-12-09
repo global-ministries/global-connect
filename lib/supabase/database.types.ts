@@ -10622,6 +10622,7 @@ export type Database = {
         }
         Returns: string
       }
+      estudiantes_inicio_resumen: { Args: never; Returns: Json }
       estudiantes_lideres_disponibles: {
         Args: { p_campus_id: string; p_subarea_id: string }
         Returns: {
@@ -10652,6 +10653,7 @@ export type Database = {
         }
         Returns: Json
       }
+      estudiantes_mi_grupo: { Args: never; Returns: Json }
       estudiantes_mis_grupos: {
         Args: { p_incluir_inactivos?: boolean }
         Returns: {
@@ -11430,6 +11432,10 @@ export type Database = {
         Returns: Json
       }
       ninos_hoy: { Args: never; Returns: string }
+      ninos_inicio_resumen: {
+        Args: { p_campus?: string; p_turno?: string }
+        Returns: Json
+      }
       ninos_lista_salon: {
         Args: { p_fecha: string; p_salon_id: string; p_turno_id: string }
         Returns: {
@@ -11464,6 +11470,17 @@ export type Database = {
       ninos_llamar_padre: {
         Args: { p_checkin: string; p_motivo: string; p_nota?: string }
         Returns: string
+      }
+      ninos_mi_servicio_hoy: {
+        Args: never
+        Returns: {
+          hora: string
+          rol: string
+          salon: string
+          salon_id: string
+          turno: string
+          turno_id: string
+        }[]
       }
       ninos_mis_hijos: { Args: never; Returns: Json }
       ninos_mis_hijos_campus: { Args: never; Returns: Json }

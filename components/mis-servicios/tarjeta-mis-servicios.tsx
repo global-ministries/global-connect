@@ -15,16 +15,22 @@
  * With nothing left it renders nothing. The data comes from
  * cargarMisServiciosPanel (cargar-mis-servicios.ts); the answers are applied
  * in place.
+ *
+ * The volunteer's Niños service of today (odd/tasks/ninos-estudiantes-rol.md
+ * S1, ninos_mi_servicio_hoy) goes first: «Hoy: <turno> <hora> · Salón <X>» or
+ * «… · Anfitriones / mesa», with the rol. With only that (no DPS service nor
+ * notice) the card shows just those rows.
  */
 import { useMemo, useRef, useState, type ReactElement } from 'react'
 import Link from 'next/link'
-import { CalendarOff, ChevronRight, Info, UserMinus } from 'lucide-react'
+import { Baby, CalendarOff, ChevronRight, Info, UserMinus } from 'lucide-react'
 
 import { AvisoFormulario } from '@/components/forms/aviso-formulario'
 import { PuntoEstado } from '@/components/ui/punto-estado'
 import { BotonSistema } from '@/components/ui/sistema-diseno'
 import { marcarAvisoVistoDps } from '@/lib/actions/dps-avisos.actions'
 import type { MisServicios, ServicioAviso } from '@/lib/platform/dps/avisos'
+import type { MiServicioNinosHoy } from '@/lib/platform/ninos/inicio'
 import { cn } from '@/lib/utils'
 
 import { RespuestaServicio } from './respuesta-servicio'
@@ -54,6 +60,8 @@ export interface TarjetaMisServiciosProps {
   readonly inicial: MisServicios
   /** Today in Caracas (YYYY-MM-DD), for «Te avisó … hoy». */
   readonly hoy: string
+  /** The person's Niños services today (S1). */
+  readonly ninosHoy?: readonly MiServicioNinosHoy[]
 }
 
 // Hairline between rows, starting after the 40px date tile (66px).
@@ -216,6 +224,28 @@ function FilaProximo({ servicio }: { servicio: ServicioAviso }): ReactElement {
   )
 }
 
+/** «Hoy: Primer servicio 9:00 · Salón Bebés»; without a salón, the hosts' desk. */
+function textoNinosHoy(s: MiServicioNinosHoy): string {
+  const turno = [s.turno ?? 'Niños', s.hora && horaCorta(s.hora.slice(0, 5))].filter(Boolean).join(' ')
+  return `Hoy: ${turno} · ${s.salon ? `Salón ${s.salon}` : 'Anfitriones / mesa'}`
+}
+
+function FilaNinosHoy({ servicio }: { servicio: MiServicioNinosHoy }): ReactElement {
+  return (
+    <li className={cn('relative', CLASE_LINEA)}>
+      <div className="flex min-h-16 min-w-0 items-center gap-3 py-2.5 pr-3 pl-3.5">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-brand-tint text-brand-text">
+          <Baby className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-semibold">{textoNinosHoy(servicio)}</span>
+          {servicio.rol && <span className="block truncate text-[13px] text-muted-foreground">{servicio.rol}</span>}
+        </span>
+      </div>
+    </li>
+  )
+}
+
 function FilaFechas({ total }: { total: number }): ReactElement {
   return (
     <li className={cn('relative md:hidden', CLASE_LINEA)}>
@@ -244,7 +274,7 @@ function FilaFechas({ total }: { total: number }): ReactElement {
   )
 }
 
-export function TarjetaMisServicios({ inicial, hoy }: TarjetaMisServiciosProps): ReactElement | null {
+export function TarjetaMisServicios({ inicial, hoy, ninosHoy = [] }: TarjetaMisServiciosProps): ReactElement | null {
   const [servicios, setServicios] = useState<readonly ServicioAviso[]>(inicial.servicios)
   const [avisos, setAvisos] = useState<readonly ServicioAviso[]>(inicial.avisos)
   // Answered here: they stay large, with «Cambiar respuesta», until the next visit.
@@ -256,7 +286,9 @@ export function TarjetaMisServicios({ inicial, hoy }: TarjetaMisServiciosProps):
   const proximos = useMemo(() => servicios.filter((s) => s.estado !== 'pendiente' && !respondidos.has(s.planId)), [servicios, respondidos])
   const porResponder = servicios.filter((s) => s.estado === 'pendiente').length
 
-  if (servicios.length === 0 && avisos.length === 0) return null
+  // Only the Niños rows: no DPS answers, notices nor blocked dates to offer.
+  const soloNinos = servicios.length === 0 && avisos.length === 0
+  if (soloNinos && ninosHoy.length === 0) return null
 
   function actualizar(nuevo: ServicioAviso) {
     setRespondidos((r) => new Set(r).add(nuevo.planId))
@@ -301,44 +333,56 @@ export function TarjetaMisServicios({ inicial, hoy }: TarjetaMisServiciosProps):
           </h2>
           {resumen && <p className="mt-0.5 text-sm text-muted-foreground">{resumen}</p>}
         </div>
-        <BotonSistema asChild variante="outline" tamaño="sm" className="hidden md:inline-flex">
-          <Link href={RUTA_FECHAS_BLOQUEADAS}>
-            Fechas que no puedo servir
-            {inicial.fechasBloqueadas > 0 && <span className="font-mono tabular-nums text-muted-foreground">{inicial.fechasBloqueadas}</span>}
-          </Link>
-        </BotonSistema>
+        {!soloNinos && (
+          <BotonSistema asChild variante="outline" tamaño="sm" className="hidden md:inline-flex">
+            <Link href={RUTA_FECHAS_BLOQUEADAS}>
+              Fechas que no puedo servir
+              {inicial.fechasBloqueadas > 0 && <span className="font-mono tabular-nums text-muted-foreground">{inicial.fechasBloqueadas}</span>}
+            </Link>
+          </BotonSistema>
+        )}
       </div>
 
-      <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5', grandes.length > 0 && 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:gap-4')}>
-        {grandes.length > 0 && (
-          <div className="grid min-w-0 content-start gap-2.5">
-            {grandes.map((s) => (
-              <ItemPendiente key={s.planId} servicio={s} hoy={hoy} onServicio={actualizar} />
-            ))}
-          </div>
-        )}
-        <div className="grid min-w-0 content-start gap-2.5">
-          {avisos.map((a) => (
-            <ItemAviso key={`${a.planId}-${a.quitado ? 'q' : 'c'}`} servicio={a} onVisto={marcarVisto} />
+      {ninosHoy.length > 0 && (
+        <ul aria-label="Tu servicio de hoy en Niños" className="overflow-hidden rounded-2xl bg-card md:border md:border-border">
+          {ninosHoy.map((s) => (
+            <FilaNinosHoy key={`${s.turnoId}-${s.salonId ?? 'mesa'}`} servicio={s} />
           ))}
-          <div className="min-w-0">
-            {proximos.length > 0 && (
-              <h3 id="mis-servicios-proximos" className="mt-1.5 mb-2 px-1 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-                Próximos
-              </h3>
-            )}
-            <ul
-              {...(proximos.length > 0 ? { 'aria-labelledby': 'mis-servicios-proximos' } : { 'aria-label': 'Más opciones' })}
-              className={cn('overflow-hidden rounded-2xl bg-card md:border md:border-border', proximos.length === 0 && 'md:hidden')}
-            >
-              {proximos.map((s) => (
-                <FilaProximo key={s.planId} servicio={s} />
+        </ul>
+      )}
+
+      {!soloNinos && (
+        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5', grandes.length > 0 && 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:gap-4')}>
+          {grandes.length > 0 && (
+            <div className="grid min-w-0 content-start gap-2.5">
+              {grandes.map((s) => (
+                <ItemPendiente key={s.planId} servicio={s} hoy={hoy} onServicio={actualizar} />
               ))}
-              <FilaFechas total={inicial.fechasBloqueadas} />
-            </ul>
+            </div>
+          )}
+          <div className="grid min-w-0 content-start gap-2.5">
+            {avisos.map((a) => (
+              <ItemAviso key={`${a.planId}-${a.quitado ? 'q' : 'c'}`} servicio={a} onVisto={marcarVisto} />
+            ))}
+            <div className="min-w-0">
+              {proximos.length > 0 && (
+                <h3 id="mis-servicios-proximos" className="mt-1.5 mb-2 px-1 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                  Próximos
+                </h3>
+              )}
+              <ul
+                {...(proximos.length > 0 ? { 'aria-labelledby': 'mis-servicios-proximos' } : { 'aria-label': 'Más opciones' })}
+                className={cn('overflow-hidden rounded-2xl bg-card md:border md:border-border', proximos.length === 0 && 'md:hidden')}
+              >
+                {proximos.map((s) => (
+                  <FilaProximo key={s.planId} servicio={s} />
+                ))}
+                <FilaFechas total={inicial.fechasBloqueadas} />
+              </ul>
+            </div>
           </div>
         </div>
-      </div>
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {vivo}
       </p>

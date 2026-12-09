@@ -27,6 +27,9 @@ jest.mock('@/lib/supabase/admin', () => ({
 jest.mock('@/lib/inicio/cargar-hechos', () => ({
   cargarHechosInicio: async () => ({ ...jest.requireActual('@/lib/inicio/hechos').HECHOS_VACIOS, usuarioId: 'u-1', perfilCompleto: true, hizoProximoPaso: true }),
 }))
+jest.mock('@/lib/navegacion/acceso', () => ({
+  resolverCredenciales: async () => ({ ninos: { puedeOperar: false, puedeVerSalon: false }, estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false } }),
+}))
 jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosDashboard: async () => null }))
 jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
 jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({ RegistrarAdolescenteForm: () => null }))

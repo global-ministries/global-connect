@@ -12,6 +12,13 @@
  * support_user_capabilities read as the staff queue (/ayuda/admin), then a
  * head count of its «Abiertos» under the session's RLS.
  *
+ * Niños and Estudiantes by role (odd/tasks/ninos-estudiantes-rol.md T4,
+ * S1-S5): the role summaries only with the role the menu already resolved
+ * (resolverCredenciales, read once per request), so a person without a role
+ * makes no extra round trip; the Niños service of today only for who serves
+ * in Dream Team; «Tu grupo» always (a plain student has no menu fact; the
+ * RPC answers only the caller's own groups).
+ *
  * The pendientes of Dream Team (odd/tasks/mi-servicio-dream-team.md, S5) only
  * for who has an área a cargo or may register people (the gate of
  * /dream-team/pendientes): dream_team_pendientes_resumen counted by
@@ -28,6 +35,9 @@ import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { esMayorDeEdad } from '@/lib/platform/ninos/mis-hijos'
 import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
+import type { HechosAcceso } from '@/lib/navegacion/registro'
+import { leerMiGrupoEstudiantes, leerResumenEstudiantesInicio, type ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
+import { leerMiServicioNinosHoy, leerResumenNinosInicio, type MiServicioNinosHoy, type ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 import { SUPPORT_CAPABILITIES } from '@/lib/support/capabilities'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import type { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -36,6 +46,19 @@ import { cargarPendientesCargo, type PendientesCargo } from './cargar-pendientes
 import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo, type RolEnGrupo, type ServicioActivo } from './hechos'
 
 export type ClienteInicio = Awaited<ReturnType<typeof createSupabaseServerClient>>
+
+/** The Niños and Estudiantes credentials resolverCredenciales already read for the menu. */
+export type RolesInicio = Pick<HechosAcceso, 'ninos' | 'estudiantes'>
+
+const SIN_ROLES: RolesInicio = {
+  ninos: { puedeOperar: false, puedeVerSalon: false },
+  estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false },
+}
+
+// The block «Niños hoy» is for who operates, sees a salón or configures (S3); marking volunteers alone is not.
+const conRolNinos = ({ ninos: n }: RolesInicio): boolean => n.puedeOperar || n.puedeVerSalon || n.puedeConfigurar === true
+// lidera (A tu cargo), vivo / reportes (sub-área level ≥ 2), gestiona (coordinación): the keys of estudiantes_inicio_resumen.
+const conRolEstudiantes = ({ estudiantes: e }: RolesInicio): boolean => e.lidera || e.vivo || e.gestiona || e.reportes === true
 
 const TIEMPO_MAXIMO_MS = 3000
 const ROLES_GRUPO = new Set<string>(['Líder', 'Colíder', 'Miembro'])
@@ -134,7 +157,7 @@ async function pendientesDreamTeam(supabase: ClienteInicio, conAreaACargo: boole
   )
 }
 
-export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id: string }): Promise<HechosInicio> {
+export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id: string }, roles: RolesInicio = SIN_ROLES): Promise<HechosInicio> {
   const authId = authUser.id
   // Admin client for the own row, one row by auth_id, as cargarMisHijosDashboard.
   const usuario = objeto(
@@ -151,8 +174,30 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
   const mayorDeEdad = esMayorDeEdad(fechaNacimiento, hoyEnCaracas())
   const rpcHizoProximoPaso = supabase.rpc.bind(supabase) as unknown as RpcHizoProximoPaso
 
-  const [esAdminOPastor, grupos, etapasDirigidas, segmentosDirigidos, serviciosActivos, resumenHijos, hizoProximoPaso, solicitudesGrupo, casasPorRevisar, gruposSinCasa, tickets] =
-    await Promise.all([
+  const serviciosPromesa = intentar(
+    'dream_team_servicios',
+    async () =>
+      aServicios(
+        await datos(
+          supabase
+            .from('dream_team_servicios')
+            .select('id, equipo_id, rol:dream_team_roles!dream_team_servicios_rol_id_fkey(nivel)')
+            .eq('persona_id', usuarioId)
+            .eq('estado', 'activo'),
+        ),
+      ),
+    [],
+  )
+  // S1: only who serves in Dream Team can be on a Niños roster; chained so it runs alongside the rest.
+  const ninosHoyPromesa = serviciosPromesa.then((s) =>
+    s.length > 0 ? intentar('ninos_mi_servicio_hoy', () => leerMiServicioNinosHoy(supabase), []) : ([] as MiServicioNinosHoy[]),
+  )
+
+  const [
+    [esAdminOPastor, grupos, etapasDirigidas, segmentosDirigidos, serviciosActivos, resumenHijos, hizoProximoPaso, solicitudesGrupo, casasPorRevisar, gruposSinCasa, tickets],
+    [ninosHoy, ninos, gruposEstudiantes, estudiantes],
+  ] = await Promise.all([
+    Promise.all([
       intentar('es_admin_o_pastor', async () => (await datos(supabase.rpc('es_admin_o_pastor', { p_auth_id: authId }))) === true, false),
       intentar(
         'grupo_miembros',
@@ -178,20 +223,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
         async () => ids(await datos(supabase.from('director_general_segmentos').select('segmento_id').eq('usuario_id', usuarioId)), 'segmento_id'),
         [],
       ),
-      intentar(
-        'dream_team_servicios',
-        async () =>
-          aServicios(
-            await datos(
-              supabase
-                .from('dream_team_servicios')
-                .select('id, equipo_id, rol:dream_team_roles!dream_team_servicios_rol_id_fkey(nivel)')
-                .eq('persona_id', usuarioId)
-                .eq('estado', 'activo'),
-            ),
-          ),
-        [],
-      ),
+      serviciosPromesa,
       // A minor never gets «Mis hijos» nor the children question (R3b; the RPC refuses them too).
       // Niños and Estudiantes together (odd/tasks/mis-hijos-unificado.md T2); a failure is nothing to show.
       mayorDeEdad ? intentar('mis_hijos_resumen', () => leerResumenMisHijos(supabase), null) : Promise.resolve(null),
@@ -223,7 +255,16 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
         return r.data?.length ?? 0
       }, 0),
       intentar('tickets de soporte', () => ticketsAbiertos(supabase, usuarioId), 0),
-    ])
+    ]),
+    Promise.all([
+      ninosHoyPromesa,
+      conRolNinos(roles) ? intentar('ninos_inicio_resumen', () => leerResumenNinosInicio(supabase), {}) : Promise.resolve<ResumenNinosInicio>({}),
+      intentar('estudiantes_mi_grupo', () => leerMiGrupoEstudiantes(supabase), []),
+      conRolEstudiantes(roles)
+        ? intentar('estudiantes_inicio_resumen', () => leerResumenEstudiantesInicio(supabase), {})
+        : Promise.resolve<ResumenEstudiantesInicio>({}),
+    ]),
+  ])
 
   const pedidoCargo = {
     usuarioId,
@@ -254,6 +295,19 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     esMayorDeEdad: mayorDeEdad,
     perfilCompleto: texto(usuario.telefono) !== null && fechaNacimiento !== null,
     hizoProximoPaso,
-    pendientes: { ...HECHOS_VACIOS.pendientes, ...deCargo, solicitudesGrupo, casasPorRevisar, gruposSinCasa, dreamTeam, ticketsAbiertos: tickets },
+    pendientes: {
+      ...HECHOS_VACIOS.pendientes,
+      ...deCargo,
+      solicitudesGrupo,
+      visitantesPorConfirmar: (estudiantes.lidera ?? []).reduce((suma, g) => suma + g.visitantesPorConfirmar, 0),
+      casasPorRevisar,
+      gruposSinCasa,
+      dreamTeam,
+      ticketsAbiertos: tickets,
+    },
+    ninosHoy,
+    ninos,
+    gruposEstudiantes,
+    estudiantes,
   }
 }

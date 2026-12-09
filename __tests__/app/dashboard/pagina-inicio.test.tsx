@@ -25,7 +25,15 @@ const redirect = jest.fn((ruta: string) => {
   throw new Error(`redirect ${ruta}`)
 })
 
+// The Niños and Estudiantes credentials the (auth) layout already resolved (odd/tasks/ninos-estudiantes-rol.md T4).
+const CREDENCIALES = {
+  ninos: { puedeOperar: false, puedeVerSalon: true, puedeConfigurar: false, puedeMarcarVoluntarios: false },
+  estudiantes: { grupos: 1, lidera: true, vivo: false, gestiona: false },
+}
+
 jest.mock('next/navigation', () => ({ redirect: (ruta: string) => redirect(ruta) }))
+const resolverCredenciales = jest.fn(async () => CREDENCIALES)
+jest.mock('@/lib/navegacion/acceso', () => ({ resolverCredenciales: () => resolverCredenciales() }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => supabase }))
 jest.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdminClient: () => ({
@@ -49,7 +57,12 @@ jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosD
 jest.mock('@/components/mis-servicios/cargar-mis-servicios', () => ({ cargarMisServiciosPanel: () => cargarMisServiciosPanel() }))
 jest.mock('@/components/mis-servicios/cargar-mi-servicio', () => ({ cargarMiServicioDreamTeam: (...a: unknown[]) => cargarMiServicioDreamTeam(...a) }))
 jest.mock('@/components/mis-servicios/tarjeta-mis-servicios', () => ({
-  TarjetaMisServicios: ({ inicial }: { inicial: { porResponder: number } }) => <h2>Mis servicios · {inicial.porResponder}</h2>,
+  TarjetaMisServicios: ({ inicial, ninosHoy = [] }: { inicial: { porResponder: number }; ninosHoy?: unknown[] }) => (
+    <h2>
+      Mis servicios · {inicial.porResponder}
+      {ninosHoy.length > 0 && ` · Niños ${ninosHoy.length}`}
+    </h2>
+  ),
 }))
 jest.mock('@/components/dashboard/TarjetaMisHijosDashboard', () => ({ TarjetaMisHijosDashboard: () => <h2>Mis hijos</h2> }))
 jest.mock('@/components/inicio/pregunta-hijos', () => ({ PreguntaHijos: () => <h2>Pregunta de hijos</h2> }))
@@ -77,6 +90,16 @@ describe('PaginaInicio', () => {
     cargarMiServicioDreamTeam.mockResolvedValue([])
     cargarNotasLideres.mockResolvedValue([])
     cargarTalleresAbiertos.mockResolvedValue(null)
+  })
+
+  it('si las credenciales fallan, el inicio carga igual sin roles', async () => {
+    resolverCredenciales.mockRejectedValueOnce(new Error('caida'))
+    cargarHechosInicio.mockResolvedValue(hechos({ grupos: [], hizoProximoPaso: false }))
+
+    render(await PaginaInicio())
+
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Hola, Carlos' }).length).toBeGreaterThan(0)
+    expect(cargarHechosInicio).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined)
   })
 
   it('miembro de un grupo: carga su grupo y no el tablero', async () => {
@@ -269,6 +292,39 @@ describe('PaginaInicio', () => {
     const ranura = container.querySelector('#mis-servicios') as HTMLElement
     expect(within(ranura).getByRole('heading', { level: 2, name: 'Mis servicios · 2' })).toBeInTheDocument()
     expect(container.querySelector('a[href="#mis-servicios"]')).not.toBeNull()
+  })
+
+  // odd/tasks/ninos-estudiantes-rol.md T4, T5 (S1, S5).
+  it('pasa a los hechos las credenciales de Niños y Estudiantes que ya resolvió el menú', async () => {
+    cargarHechosInicio.mockResolvedValue(hechos({}))
+
+    render(await PaginaInicio())
+
+    expect(cargarHechosInicio).toHaveBeenCalledWith(supabase, { id: 'auth-1' }, CREDENCIALES)
+  })
+
+  it('el salón de Niños de hoy va en Mis servicios aunque no haya servicios de DPS (S1)', async () => {
+    cargarHechosInicio.mockResolvedValue(
+      hechos({
+        serviciosActivos: [{ servicioId: 'sv-1', equipoId: 'eq-1', nivel: 'voluntario' }],
+        ninosHoy: [{ turnoId: 't-1', turno: 'Primer servicio', hora: '09:00:00', salonId: 's-1', salon: 'Bebés', rol: null }],
+      }),
+    )
+
+    const { container } = render(await PaginaInicio())
+
+    const ranura = container.querySelector('#mis-servicios') as HTMLElement
+    expect(within(ranura).getByRole('heading', { level: 2, name: 'Mis servicios · 0 · Niños 1' })).toBeInTheDocument()
+  })
+
+  it('un líder solo de Estudiantes carga su cargo sin leer el tablero (S5)', async () => {
+    const grupo = { grupoId: 'ge-1', nombre: 'Varones 1er año', horario: [], miembros: 14, visitantes: 3, visitantesPorConfirmar: 0 }
+    cargarHechosInicio.mockResolvedValue(hechos({ estudiantes: { lidera: [grupo] } }))
+
+    render(await PaginaInicio())
+
+    expect(cargarACargo).toHaveBeenCalledWith(supabase, expect.objectContaining({ cargos: [{ tipo: 'grupo-estudiantes', grupo }] }))
+    expect(cargarTablero).not.toHaveBeenCalled()
   })
 
   // odd/tasks/mi-servicio-dream-team.md, S3: «Tu equipo» next to the DPS card, only with an active servicio.

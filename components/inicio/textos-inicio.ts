@@ -31,6 +31,27 @@ export const RUTA_TICKETS_ABIERTOS = '/ayuda/admin?estado=abiertos'
 /** Anchor of the first «Próximo Paso de tus voluntarios» list. */
 export const ID_PROXIMO_PASO_VOLUNTARIOS = 'proximo-paso-voluntarios'
 
+// Niños and Estudiantes (odd/tasks/ninos-estudiantes-rol.md S2-S5): the pages under app/(auth)/ninos and app/(auth)/estudiantes.
+export const RUTA_NINOS_CHECKIN = '/ninos/checkin'
+export const RUTA_NINOS_CARTEL = '/ninos/cartel'
+export const RUTA_NINOS_EN_VIVO = '/ninos/en-vivo'
+export const RUTA_NINOS_EVENTOS = '/ninos/eventos'
+export const RUTA_NINOS_REPORTES = '/ninos/reportes'
+/** The live room (?salon=&turno=, app/(auth)/ninos/salon). */
+export const rutaSalonNinos = (salonId: string, turnoId: string) => `/ninos/salon?salon=${encodeURIComponent(salonId)}&turno=${encodeURIComponent(turnoId)}`
+/** En vivo of one campus and turno (?campus=&turno=). */
+export const rutaEnVivoNinos = (campusId: string | null, turnoId: string) =>
+  `${RUTA_NINOS_EN_VIVO}?${campusId ? `campus=${encodeURIComponent(campusId)}&` : ''}turno=${encodeURIComponent(turnoId)}`
+/** «Mi grupo»: a leader of one group lands on its list (app/(auth)/estudiantes/page.tsx). */
+export const RUTA_ESTUDIANTES = '/estudiantes'
+export const RUTA_ESTUDIANTES_VIVO = '/estudiantes/vivo'
+export const RUTA_ESTUDIANTES_GRUPOS = '/estudiantes/grupos'
+export const RUTA_ESTUDIANTES_REPORTES = '/estudiantes/reportes'
+export const RUTA_ESTUDIANTES_PROMOCION = '/estudiantes/promocion'
+export const RUTA_ESTUDIANTES_VOLUNTARIOS = '/estudiantes/voluntarios'
+/** The leader's list of the group, where attendance is taken. */
+export const rutaListaEstudiantes = (grupoId: string) => `/estudiantes/grupos/${encodeURIComponent(grupoId)}`
+
 export const rutaGrupo = (grupoId: string) => `/grupos-vida/${grupoId}`
 export const rutaAsistenciaGrupo = (grupoId: string) => `/grupos-vida/${grupoId}/asistencia`
 export const rutaSaludGrupo = (grupoId: string) => `/grupos-vida/${grupoId}/salud`
@@ -55,6 +76,7 @@ export const PENDIENTES: Record<TipoPendiente, TextoPendiente> = {
   'lideres-sin-reporte': { titulo: 'Líderes sin reporte', detalle: 'La semana pasada, en lo que diriges', estado: 'Atrasado', tono: 'danger', cta: 'Ver líderes', href: RUTA_REPORTE_SEMANAL, icono: ClipboardList },
   'marcar-proximo-paso': { titulo: 'Marcar Próximo Paso', detalle: 'Voluntarios sin la marca; sin ella no pasan a activos', estado: 'Por marcar', tono: 'warning', cta: 'Marcar abajo', href: `#${ID_PROXIMO_PASO_VOLUNTARIOS}`, icono: UserCheck },
   'solicitudes-grupo': { titulo: 'Solicitudes de grupo', detalle: 'Unirse o cambiarse de grupo', estado: 'Por aprobar', tono: 'warning', cta: 'Revisar', href: '/grupos-vida/solicitudes', icono: UserPlus },
+  'visitantes-por-confirmar': { titulo: 'Visitantes por confirmar', detalle: 'Con 3 visitas o más en tus grupos de Estudiantes', estado: 'Por confirmar', tono: 'warning', cta: 'Confirmar', href: RUTA_ESTUDIANTES, icono: UserPlus },
   'casas-por-revisar': { titulo: 'Casas anfitrionas por revisar', detalle: 'Propuestas por líderes', estado: 'Por revisar', tono: 'warning', cta: 'Revisar', href: '/grupos-vida/casas-anfitrionas/revision', icono: House },
   'grupos-sin-casa': { titulo: 'Grupos sin casa anfitriona', detalle: 'Necesitan un lugar para reunirse', estado: 'Sin casa', tono: 'warning', cta: 'Buscar casa', href: '/grupos-vida/casas-anfitrionas/asignar', icono: House },
   'dream-team': { titulo: 'Pendientes de Dream Team', detalle: 'Postulados y servidores de tu área', estado: 'Por revisar', tono: 'warning', cta: 'Ver pendientes', href: '/dream-team/pendientes', icono: Users },
@@ -108,6 +130,20 @@ export function diaRelativo(fecha: string, hoy: string): string {
   if (dias === 1) return 'Mañana'
   if (dias === -1) return 'Ayer'
   return `${p.dia.slice(0, 3).toLowerCase()} ${p.numero} ${MESES[p.mes].slice(0, 3)}`
+}
+
+/**
+ * The meetings of an Estudiantes group by day: «Domingo 9:00 am y 11:30 am»,
+ * «Viernes 7:00 pm»; days joined with « · ».
+ */
+export function horarioSemanal(horario: readonly { diaSemana: number; hora: string | null }[]): string {
+  const porDia = new Map<number, string[]>()
+  for (const h of horario) {
+    const horas = porDia.get(h.diaSemana) ?? []
+    if (h.hora) horas.push(hora12(h.hora))
+    porDia.set(h.diaSemana, horas)
+  }
+  return [...porDia].map(([dia, horas]) => [DIAS[dia], listaNombres(horas)].filter(Boolean).join(' ')).join(' · ')
 }
 
 /** `19:30` → «7:30 pm». */

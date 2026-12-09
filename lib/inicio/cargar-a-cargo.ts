@@ -17,6 +17,9 @@
  * - area-dream-team: the area and every equipo under it; the volunteers
  *   (postulado, en orientación, activo) without Próximo Paso, shown only when
  *   the person may mark them (proximo_paso_puede_marcar).
+ * - grupo-estudiantes / estudiantes-subarea (odd/tasks/ninos-estudiantes-rol.md
+ *   S5): nothing to load, their counts came with the facts
+ *   (estudiantes_inicio_resumen); the cargo is its own data.
  *
  * A cargo whose loader fails, throws or takes longer than TIEMPO_MAXIMO_CARGO_MS
  * comes back `null` (logged) and its block is hidden; the others are kept.
@@ -97,7 +100,10 @@ export type DatosArea = {
   sinProximoPaso: Voluntario[]
 }
 
-export type DatosCargo = DatosGrupoLider | DatosEtapa | DatosSegmento | DatosArea
+/** The Estudiantes cargos carry their counts already (cargarHechosInicio). */
+export type DatosEstudiantes = Extract<CargoInicio, { tipo: 'grupo-estudiantes' | 'estudiantes-subarea' }>
+
+export type DatosCargo = DatosGrupoLider | DatosEtapa | DatosSegmento | DatosArea | DatosEstudiantes
 
 export type PedidoACargo = {
   authId: string
@@ -566,6 +572,10 @@ export const claveCargo = (c: CargoInicio): string => {
       return `segmento:${c.segmentoId}`
     case 'area-dream-team':
       return `area-dream-team:${c.equipoId}`
+    case 'grupo-estudiantes':
+      return `grupo-estudiantes:${c.grupo.grupoId}`
+    case 'estudiantes-subarea':
+      return 'estudiantes-subarea'
   }
 }
 
@@ -587,6 +597,9 @@ export async function cargarACargo(supabase: ClienteInicio, pedido: PedidoACargo
               return cargarSegmento(supabase, c.segmentoId, pedido.usuarioId, pedido.hoy)
             case 'area-dream-team':
               return cargarArea(supabase, c.equipoId, unaArea)
+            case 'grupo-estudiantes':
+            case 'estudiantes-subarea':
+              return Promise.resolve(c)
           }
         },
         null,
