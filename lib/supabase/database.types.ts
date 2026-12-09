@@ -10880,6 +10880,17 @@ export type Database = {
           referencia: string
         }[]
       }
+      gdv_mis_grupos_anteriores: {
+        Args: never
+        Returns: {
+          eliminado: boolean
+          grupo_id: string
+          lideres: string[]
+          nombre: string
+          sigue_activo: boolean
+          temporada: string
+        }[]
+      }
       generate_taller_sesiones: { Args: { p_grupo_id: string }; Returns: Json }
       get_my_internal_id: { Args: never; Returns: string }
       grant_support_capability: {
@@ -11997,6 +12008,18 @@ export type Database = {
           mes: number
           nombre: string
           proxima: string
+          usuario_id: string
+        }[]
+      }
+      proximos_cumpleanos_mis_personas: {
+        Args: { p_dias?: number }
+        Returns: {
+          actual: boolean
+          apellido: string
+          contexto: string
+          nombre: string
+          proxima: string
+          tipo: string
           usuario_id: string
         }[]
       }

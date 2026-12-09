@@ -111,6 +111,22 @@ describe('a member (no leading role, no current group they lead)', () => {
     expect(within(actual).queryByText('Adultos Centro')).not.toBeInTheDocument()
   })
 
+  it('says what became of each past group from gdv_mis_grupos_anteriores (S4)', async () => {
+    cargarMisGruposVida.mockResolvedValue([ACTUAL, ANTERIOR])
+    rpc.mockResolvedValue({
+      data: [{ grupo_id: 'g-0', nombre: 'Adultos Centro', temporada: 'Temporada 2026-1', sigue_activo: true, eliminado: false, lideres: ['Ana Pérez'] }],
+      error: null,
+    })
+
+    await abrir()
+
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('gdv_mis_grupos_anteriores')
+    const historia = screen.getByRole('region', { name: /Grupos anteriores/ })
+    expect(within(historia).getByText('Lo lidera Ana Pérez')).toBeInTheDocument()
+    expect(historia).toHaveTextContent('Sigue activo')
+  })
+
   it('no management: no list, no Importar CSV, no other read', async () => {
     cargarMisGruposVida.mockResolvedValue([ACTUAL])
 

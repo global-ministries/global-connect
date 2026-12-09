@@ -146,8 +146,9 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   }
 
   // The leader celebrates their group, the directors their scope, admin and pastor the campus
-  // (S12), members and colíderes their own group (S14a). One section for all of them.
-  if (superviseLideres || h.grupos.length > 0) secciones.push({ id: 'cumpleanos' })
+  // (S12), members and colíderes their own group (S14a), everyone the people of their past groups
+  // (gdv-lider-miembro S4). One section for all of them; the screen hides it when empty.
+  secciones.push({ id: 'cumpleanos' })
 
   // Only admin and pastor see the campus; a director general sees their segmento (S7, S8).
   if (h.esAdminOPastor) secciones.push({ id: 'vision-general' })

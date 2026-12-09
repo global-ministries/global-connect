@@ -3,6 +3,7 @@ import Link from "next/link"
 import { cargarMisGruposVida, exigirAcceso } from "@/lib/navegacion/acceso"
 import { lideraGrupoActual, tieneRolLiderazgoGruposVida } from "@/lib/navegacion/grupos-vida"
 import { MisGruposVida } from "@/components/grupos-vida/mis-grupos/mis-grupos-vida"
+import { cargarGruposAnteriores } from "@/components/grupos-vida/mis-grupos/cargar-grupos-anteriores"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import GruposListClient from "@/components/grupos/GruposList.client"
 
@@ -22,9 +23,13 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     const usuarioId = credenciales.snapshot?.usuario?.id
     const misGrupos = usuarioId ? await cargarMisGruposVida(usuarioId) : []
     if (!lideraGrupoActual(misGrupos)) {
+      // What became of each past group (gdv-lider-miembro S4): read only when there is one.
+      const anteriores = misGrupos.some((grupo) => !grupo.actual)
+        ? await cargarGruposAnteriores(await createSupabaseServerClient())
+        : []
       return (
         <PaginaSistema titulo="Grupos de Vida" descripcion="Tu grupo y los grupos en los que has estado">
-          <MisGruposVida grupos={misGrupos} />
+          <MisGruposVida grupos={misGrupos} anteriores={anteriores} />
         </PaginaSistema>
       )
     }

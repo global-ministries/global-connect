@@ -50,7 +50,7 @@ describe('decidirSecciones · para responder (S1)', () => {
   })
 
   it('no aparece si el único pendiente es un servicio por confirmar', () => {
-    expect(ids(hechos({ serviciosActivos: [servicio()], serviciosPorConfirmar: 1 }))).toEqual(['mis-servicios', 'explorar'])
+    expect(ids(hechos({ serviciosActivos: [servicio()], serviciosPorConfirmar: 1 }))).toEqual(['mis-servicios', 'cumpleanos', 'explorar'])
   })
 
   it('suma al final una fila que salta a Mis servicios cuando hay servicios por confirmar', () => {
@@ -264,7 +264,7 @@ describe('decidirSecciones · próximos pasos (S3)', () => {
   })
 
   it('si no se pudo saber si hizo Próximo Paso, no lo pide ni ofrece servir', () => {
-    expect(ids(hechos({ hizoProximoPaso: null }))).toEqual(['explorar'])
+    expect(ids(hechos({ hizoProximoPaso: null }))).toEqual(['cumpleanos', 'explorar'])
   })
 })
 
@@ -378,9 +378,9 @@ describe('decidirSecciones · próximos cumpleaños (S12)', () => {
     expect(ids(h).filter((id) => id === 'cumpleanos')).toHaveLength(1)
   })
 
-  it('sin grupo ni cargo no los ve, tampoco el director de área', () => {
-    expect(ids(hechos({}))).not.toContain('cumpleanos')
-    expect(ids(hechos({ serviciosActivos: [servicio('director')] }))).not.toContain('cumpleanos')
+  it('también sin grupo actual ni cargo: los de sus grupos anteriores (gdv-lider-miembro S4); vacía, la pantalla la oculta', () => {
+    expect(ids(hechos({}))).toContain('cumpleanos')
+    expect(ids(hechos({ serviciosActivos: [servicio('director')] }))).toContain('cumpleanos')
   })
 
   it('van después de los grupos y antes de Visión general', () => {
@@ -392,9 +392,9 @@ describe('decidirSecciones · próximos cumpleaños (S12)', () => {
 
 // Facts of each design profile (design/home-por-rol/_generar.mjs, PERFILES).
 const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
-  ['01 Miembro nuevo', hechos({ hizoProximoPaso: false, perfilCompleto: false }), ['6', 'x'], ['talleres', 'mis-hijos']],
+  ['01 Miembro nuevo', hechos({ hizoProximoPaso: false, perfilCompleto: false }), ['c', '6', 'x'], ['talleres', 'mis-hijos']],
   ['02 Asiste pero no sirve', hechos({ hizoProximoPaso: false, grupos: [{ grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }] }), ['4b', 'c', '6', 'x'], ['talleres', 'mis-hijos']],
-  ['03 Padre o madre', hechos({ hizoProximoPaso: false, hijos: 2 }), ['3', '6', 'x'], ['talleres']],
+  ['03 Padre o madre', hechos({ hizoProximoPaso: false, hijos: 2 }), ['3', 'c', '6', 'x'], ['talleres']],
   ['04 Servidor con servicio por confirmar', hechos({
     serviciosActivos: [servicio('voluntario', 'eq-prod')], serviciosPorConfirmar: 1,
     grupos: [{ grupoId: 'g-jp', nombre: 'Jóvenes profesionales · Centro', rol: 'Miembro' }],
@@ -406,7 +406,7 @@ const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
   }), ['a', '1', '2', '4', '4b', 'c', 'x'], ['talleres', 'mis-hijos']],
   ['06 Directora de área', hechos({
     serviciosActivos: [servicio('director', 'eq-ninos')], hijos: 1, pendientes: { dreamTeam: 16 },
-  }), ['1', '2', '3', '4', 'x'], ['talleres']],
+  }), ['1', '2', '3', '4', 'c', 'x'], ['talleres']],
   ['07 Admin o pastor', hechos({
     esAdminOPastor: true, pendientes: { casasPorRevisar: 3, solicitudesGrupo: 5, reportesSinCargar: 11, ticketsAbiertos: 2 },
   }), ['1', 'n', 'c', '5', 'x'], ['talleres', 'mis-hijos']],
@@ -433,7 +433,7 @@ describe('decidirSecciones · perfiles del diseño', () => {
 
   it('coordinadora de área (S16.2): su área a cargo y el pendiente de Próximo Paso, como una directora', () => {
     const coordinadora = hechos({ serviciosActivos: [servicio('coordinador', 'eq-ninos')], hijos: 1, pendientes: { marcarProximoPaso: 2 } })
-    expect(ids(coordinadora)).toEqual(['para-responder', 'mis-servicios', 'mis-hijos', 'a-cargo', 'explorar'])
+    expect(ids(coordinadora)).toEqual(['para-responder', 'mis-servicios', 'mis-hijos', 'a-cargo', 'cumpleanos', 'explorar'])
     expect(seccion(coordinadora, 'para-responder')?.items).toEqual([{ tipo: 'marcar-proximo-paso', cantidad: 2 }])
   })
 })

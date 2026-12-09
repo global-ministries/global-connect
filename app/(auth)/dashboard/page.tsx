@@ -126,7 +126,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
     tableroPromesa,
     misHijosPromesa,
     conNotas ? cargarNotasLideres(supabase, user.id) : Promise.resolve<NotaLider[]>([]),
-    usuarioId && conCumpleanos && grupos.length > 0
+    usuarioId && conCumpleanos
       ? cargarCumpleanosGrupos(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Cumpleanos[]>([]),
     proximoPasoPromesa,
