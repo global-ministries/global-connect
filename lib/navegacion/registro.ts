@@ -11,6 +11,7 @@ import {
   Home,
   House,
   Inbox,
+  ListChecks,
   MapPin,
   Megaphone,
   Settings,
@@ -145,6 +146,18 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
   // Only with linked children in Niños or Estudiantes (odd/tasks/mis-hijos-unificado.md S2); the page is
   // Mi perfil's «Mis hijos» tab, open to any session, so the entry protects no route of its own.
   { id: 'mis-hijos', label: 'Mis hijos', icon: Baby, href: DESTINO_MIS_HIJOS, seccion: 'general', acceso: ['misHijos'] },
+  // One Pendientes for Dream Team and Talleres (odd/tasks/talleres-rol.md S5, T5b): whoever may open one of its
+  // sections, each under its own rule in REGLAS_RUTAS (/pendientes/dream-team, /pendientes/talleres). The menus
+  // carry the Dream Team urgentes count on it (components/ui/dream-team-menu-item.ts, ID_PENDIENTES).
+  {
+    id: 'pendientes',
+    label: 'Pendientes',
+    icon: ListChecks,
+    href: '/pendientes',
+    seccion: 'general',
+    acceso: ['dreamTeam.pendientes', 'talleres.metricas'],
+    rutas: ['/pendientes'],
+  },
   {
     id: 'usuarios',
     label: 'Usuarios',
@@ -286,10 +299,6 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'gv-mis-solicitudes', rutas: ['/grupos-vida/solicitudes/mis-solicitudes'] },
   // The leaders' notes: whoever oversees leaders, as Inicio's «Notas de líderes».
   { id: 'notas-lideres', rutas: ['/notas-lideres'], roles: ROLES_DIRECCION_ETAPA },
-
-  // Pendientes, one page for Dream Team and Talleres (odd/tasks/talleres-rol.md S5): whoever may open one of its
-  // sections, each under its own rule below (/pendientes/dream-team, /pendientes/talleres).
-  { id: 'pendientes', rutas: ['/pendientes'], acceso: ['dreamTeam.pendientes', 'talleres.metricas'] },
 
   // Dream Team (lib/platform/dream-team/navigation.ts).
   { id: 'dt-mi-equipo', rutas: ['/dream-team', '/dream-team/mi-equipo'], acceso: ['dreamTeam.miEquipo'] },

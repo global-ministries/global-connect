@@ -327,3 +327,17 @@ export function getTalleresNavItems(
   }))
 }
 
+/**
+ * The pages the Talleres submenu lists (the sidebar's TalleresNavSubmenu and
+ * the "Más" block): getTalleresNavItems without Pendientes, which is one menu
+ * entry of its own for Dream Team and Talleres (lib/navegacion/registro.ts;
+ * odd/tasks/talleres-rol.md S5, T5b). The catalog's tabs keep reading
+ * getTalleresNavItems.
+ */
+export function getTalleresSubmenuItems(
+  sessionCapabilities: readonly string[],
+  options?: Parameters<typeof getTalleresNavItems>[1],
+): TalleresNavItem[] {
+  return getTalleresNavItems(sessionCapabilities, options).filter((item) => item.id !== 'talleres_pendientes')
+}
+

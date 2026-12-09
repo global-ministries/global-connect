@@ -41,7 +41,7 @@ const CLASE_PESTANA = cn(
  */
 export function MenuInferiorMovil() {
   const pathname = usePathname()
-  const { pestanas, mas } = useEntradasNavegacion()
+  const { pestanas, mas, urgentesDreamTeam } = useEntradasNavegacion()
   const [masAbierta, setMasAbierta] = useState(false)
   // The sheet (and its sign-out dialog) mounts on the first open and stays, so it can animate out.
   const [masMontada, setMasMontada] = useState(false)
@@ -53,9 +53,10 @@ export function MenuInferiorMovil() {
     setMasAbierta(false)
   }, [pathname])
 
-  // Pendientes is a Dream Team page with a tab of its own: on it, only that tab is current.
+  // Pendientes (Dream Team and Talleres) may have a tab of its own: on its pages, only that tab is current.
+  // It carries the Dream Team urgentes count only for who sees its Dream Team section.
   const tienePendientes = pestanas.some((pestana) => pestana.id === ID_PENDIENTES)
-  const urgentes = useUrgentesPendientes(tienePendientes)
+  const urgentes = useUrgentesPendientes(urgentesDreamTeam && tienePendientes)
   const enPendientes = pestanas.some((pestana) => pestana.id === ID_PENDIENTES && esRutaActiva(pathname, pestana.href))
   const activas = pestanas.map((pestana) =>
     enPendientes ? pestana.id === ID_PENDIENTES : pestanaActiva(pathname, pestana),

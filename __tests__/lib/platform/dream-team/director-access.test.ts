@@ -39,9 +39,9 @@ const directCap: PlatformSessionCapability = {
 }
 
 const MI_EQUIPO = '/dream-team/mi-equipo'
-// Pendientes (odd/tasks/dream-team-pendientes-director.md, T4) joined right after Mi equipo.
-const PENDIENTES = '/dream-team/pendientes'
-const PANTALLAS = [MI_EQUIPO, PENDIENTES, '/admin/dream-team/servidores', '/admin/dream-team/estructura']
+// Pendientes (odd/tasks/dream-team-pendientes-director.md, T4) left the group for one General entry for Dream Team
+// and Talleres (odd/tasks/talleres-rol.md S5, T5b).
+const PANTALLAS = [MI_EQUIPO, '/admin/dream-team/servidores', '/admin/dream-team/estructura']
 
 describe('isGdvDirectorSession', () => {
   it.each([['director-general'], ['director-etapa']])('is true for the system role %s', (rol) => {
@@ -160,8 +160,8 @@ describe('area and sub-area coordinators', () => {
     expect(hasDreamTeamOrgManageCapability(coordinador)).toBe(false)
   })
 
-  it('shows a coordinator only Mi equipo and Pendientes in the menu', () => {
-    expect(getDreamTeamNavItems(coordinador, true).map((i) => i.href)).toEqual([MI_EQUIPO, PENDIENTES])
+  it('shows a coordinator only Mi equipo in the Dream Team menu', () => {
+    expect(getDreamTeamNavItems(coordinador, true).map((i) => i.href)).toEqual([MI_EQUIPO])
   })
 
   it('does not open Mi equipo for someone who only serves', () => {

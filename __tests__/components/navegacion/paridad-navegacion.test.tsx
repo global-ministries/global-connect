@@ -121,7 +121,8 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   'director-general-soporte': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion', '/configuracion/soporte', '/ayuda/admin', ...PIE],
   'admin-dream-team-ninos': [
     '/dashboard', '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion',
-    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes', '/admin/dream-team/servidores', '/admin/dream-team/estructura',
+    // Pendientes moved from Dream Team to one General entry for Dream Team and Talleres (odd/tasks/talleres-rol.md T5b).
+    '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/pendientes', '/admin/dream-team/servidores', '/admin/dream-team/estructura',
     '/ninos/checkin', '/ninos/checkin', '/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes',
     '/configuracion', '/configuracion', ...PIE,
   ],
@@ -151,8 +152,9 @@ const SIDEBAR_ANTES: Record<string, string[]> = {
  */
 const PIE_SIDEBAR = ['/actualizaciones', '/ayuda']
 const NINOS = ['/ninos/checkin', '/ninos/checkin', '/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes']
-// Pendientes (odd/tasks/dream-team-pendientes-director.md, T4) joins after Mi equipo.
-const DREAM_TEAM = ['/dream-team/mi-equipo', '/dream-team/mi-equipo', '/dream-team/pendientes', '/admin/dream-team/servidores', '/admin/dream-team/estructura']
+// Pendientes (odd/tasks/dream-team-pendientes-director.md, T4) left the group for its own General entry
+// (odd/tasks/talleres-rol.md S5, T5b), right after Inicio.
+const DREAM_TEAM = ['/dream-team/mi-equipo', '/dream-team/mi-equipo', '/admin/dream-team/servidores', '/admin/dream-team/estructura']
 const SIDEBAR: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE_SIDEBAR],
   lider: ['/dashboard', '/grupos-vida', '/users', ...PIE_SIDEBAR],
@@ -172,7 +174,7 @@ const SIDEBAR: Record<string, string[]> = {
     '/users', '/configuracion', '/configuracion/soporte', '/ayuda/admin', ...PIE_SIDEBAR,
   ],
   'admin-dream-team-ninos': [
-    '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', ...NINOS,
+    '/dashboard', '/pendientes', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', ...NINOS,
     ...DREAM_TEAM,
     '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/configuracion', '/configuracion', ...PIE_SIDEBAR,
   ],

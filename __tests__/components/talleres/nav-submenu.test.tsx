@@ -230,21 +230,18 @@ describe('TalleresNavSubmenu — Mis grupos (T11)', () => {
   })
 })
 
-// ─── T6 — /talleres/pendientes counter agrees with the page's own data ─────
+// ─── T5b (odd/tasks/talleres-rol.md S5) — Pendientes has its own menu entry ──
 
-describe('TalleresNavSubmenu — talleres_pendientes counter (T6)', () => {
-  it('sums the same inscripciones-pendientes + solicitudes-pendientes counts, and queries nothing else besides the T11 mis-grupos pair', async () => {
-    const queriedTables: string[] = []
+describe('TalleresNavSubmenu — no Pendientes row (talleres-rol T5b)', () => {
+  it('lists Reportes but not Pendientes for a metrics.read holder, so no inbox count shows', async () => {
     createClientMock.mockImplementation(() => ({
       auth: {
         getUser: () => Promise.resolve({ data: { user: { id: 'user-1' } }, error: null }),
       },
       from: (table: string) => {
-        queriedTables.push(table)
         if (table === 'taller_inscripciones') return makeQueryChain(3)
         if (table === 'taller_solicitudes_retiro') return makeQueryChain(2)
         if (table === 'usuarios') return makeQueryChain(0, { id: 'p-1' })
-        if (table === 'taller_grupo_asignaciones') return makeQueryChain(0)
         return makeQueryChain(0)
       },
     }))
@@ -255,22 +252,11 @@ describe('TalleresNavSubmenu — talleres_pendientes counter (T6)', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(screen.getByText('5')).toBeDefined()
-    })
-    // T10: exactly these 2 pendientes queries. T11 adds exactly 2 more
-    // (usuarios, then taller_grupo_asignaciones) for mis-grupos — nothing
-    // else, no old Dirección talleres/reportes counters revived.
-    await waitFor(() => expect(queriedTables).toHaveLength(4))
-    expect(queriedTables).toEqual(
-      expect.arrayContaining([
-        'taller_inscripciones',
-        'taller_solicitudes_retiro',
-        'usuarios',
-        'taller_grupo_asignaciones',
-      ]),
-    )
-    expect(queriedTables).toHaveLength(4)
+    expect(screen.getByText('Reportes').closest('a')).toHaveAttribute('href', '/talleres/reportes')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText('Pendientes')).toBeNull()
+    expect(document.querySelector('a[href="/pendientes/talleres"]')).toBeNull()
+    expect(screen.queryByText('5')).toBeNull()
   })
 })
 

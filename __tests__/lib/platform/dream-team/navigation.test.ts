@@ -44,11 +44,11 @@ const orgManageCap: PlatformSessionCapability = {
   source: 'manual',
 }
 
-// Pendientes (odd/tasks/dream-team-pendientes-director.md, T4) right after Mi
-// equipo, which stays first: it is where the Dream Team group itself links.
+// Mi equipo stays first: it is where the Dream Team group itself links.
+// Pendientes is not a Dream Team item: it is one menu entry for Dream Team and
+// Talleres (lib/navegacion/registro.ts; odd/tasks/talleres-rol.md S5, T5b).
 const EXPECTED_HREFS = [
   '/dream-team/mi-equipo',
-  '/dream-team/pendientes',
   '/admin/dream-team/servidores',
   '/admin/dream-team/estructura',
 ]
@@ -71,17 +71,17 @@ describe('getDreamTeamNavItems', () => {
     expect(getDreamTeamNavItems(makeSession([serveCap]), true)).toEqual([])
   })
 
-  it('returns the four items for a session holding dream_team.direct scoped to an equipo', () => {
+  it('returns the three items for a session holding dream_team.direct scoped to an equipo', () => {
     const items = getDreamTeamNavItems(makeSession([directCap]), true)
     expect(items.map((item) => item.href).sort()).toEqual([...EXPECTED_HREFS].sort())
   })
 
-  it('returns the four items for a session holding the global dream_team.org.manage', () => {
+  it('returns the three items for a session holding the global dream_team.org.manage', () => {
     const items = getDreamTeamNavItems(makeSession([orgManageCap]), true)
     expect(items.map((item) => item.href).sort()).toEqual([...EXPECTED_HREFS].sort())
   })
 
-  it('DREAM_TEAM_NAV_ITEMS carries exactly the four expected screens', () => {
+  it('DREAM_TEAM_NAV_ITEMS carries exactly the three expected screens', () => {
     expect(DREAM_TEAM_NAV_ITEMS.map((item) => item.href)).toEqual(EXPECTED_HREFS)
   })
 })
@@ -109,17 +109,16 @@ describe('isDreamTeamEnabledClient parity with isDreamTeamEnabled', () => {
 })
 
 describe('getDreamTeamNavItems — the volunteer coordinator (T11)', () => {
-  it('gives Mi equipo and Pendientes to someone who may register people (flag computed server-side)', () => {
+  it('gives Mi equipo to someone who may register people (flag computed server-side)', () => {
     expect(getDreamTeamNavItems(makeSession([serveCap]), true, { puedeRegistrar: true }).map((i) => i.href)).toEqual([
       '/dream-team/mi-equipo',
-      '/dream-team/pendientes',
     ])
   })
   it('gives nothing without the flag, and nothing with the Dream Team flag off', () => {
     expect(getDreamTeamNavItems(makeSession([serveCap]), true, { puedeRegistrar: false })).toEqual([])
     expect(getDreamTeamNavItems(makeSession([serveCap]), false, { puedeRegistrar: true })).toEqual([])
   })
-  it('keeps the four screens for a read capability', () => {
+  it('keeps every screen for a read capability', () => {
     expect(getDreamTeamNavItems(makeSession([orgManageCap]), true, { puedeRegistrar: true })).toEqual(DREAM_TEAM_NAV_ITEMS)
   })
 })
@@ -128,10 +127,10 @@ describe('getDreamTeamNavItems — the volunteer coordinator (T11)', () => {
 describe('getDreamTeamNavItems — Pendientes (odd/tasks/dream-team-pendientes-director.md, T4)', () => {
   const coordinateCap: PlatformSessionCapability = { ...directCap, key: 'dream_team.coordinate' }
 
-  it('gives an area coordinator Mi equipo and Pendientes', () => {
+  // Pendientes itself is the General entry now (odd/tasks/talleres-rol.md T5b); the group keeps Mi equipo.
+  it('gives an area coordinator Mi equipo only', () => {
     expect(getDreamTeamNavItems(makeSession([coordinateCap]), true).map((i) => i.href)).toEqual([
       '/dream-team/mi-equipo',
-      '/dream-team/pendientes',
     ])
   })
 

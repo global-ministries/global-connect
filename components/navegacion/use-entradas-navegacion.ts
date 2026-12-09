@@ -12,9 +12,11 @@ import { useTalleresMenuItem } from '@/components/ui/talleres-menu-item'
 import { useUnoAUnoMenuItem } from '@/components/uno-a-uno/uno-a-uno-menu-item'
 import { useCachedAccessCredentials } from '@/hooks/useCachedAccessCredentials'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { useDreamTeamAcceso } from '@/hooks/useDreamTeamAcceso'
 import { useMisHijosAcceso } from '@/hooks/useMisHijosAcceso'
 import { useTalleresMisGruposAcceso } from '@/hooks/useTalleresMisGruposAcceso'
-import type { CredencialesNavegacion, HechosAcceso } from '@/lib/navegacion/registro'
+import { permiteRegla, type CredencialesNavegacion, type HechosAcceso } from '@/lib/navegacion/registro'
+import { isDreamTeamEnabledClient } from '@/lib/platform/dream-team/navigation'
 
 export type { EntradaMenu }
 export { esEntradaTalleres } from '@/components/ui/talleres-menu-item'
@@ -22,19 +24,34 @@ export { esEntradaTalleres } from '@/components/ui/talleres-menu-item'
 /**
  * The signed-in user's roles and support capabilities, keeping the last known
  * set while the session reloads (hooks/useCachedAccessCredentials), plus the
- * server-fed Mis hijos fact (hooks/useMisHijosAcceso) the registry entry reads.
+ * facts the registry entries read: the server-fed Mis hijos fact
+ * (hooks/useMisHijosAcceso), the platform session and the Dream Team flag with
+ * who may register people (hooks/useDreamTeamAcceso), for «Pendientes»
+ * (odd/tasks/talleres-rol.md S5, T5b). Without a session those facts are a no.
  */
-export function useCredencialesNavegacion(): CredencialesNavegacion & Pick<HechosAcceso, 'misHijos'> {
-  const { usuario, roles, supportCapabilities = [], loading } = useCurrentUser()
+export function useCredencialesNavegacion(): CredencialesNavegacion &
+  Pick<HechosAcceso, 'misHijos' | 'platformSession' | 'dreamTeam'> {
+  const { usuario, roles, supportCapabilities = [], platformSession = null, loading } = useCurrentUser()
   const rolesEfectivos = useCachedAccessCredentials({ values: roles, loading, isSignedIn: !!usuario })
   const capacidadesEfectivas = useCachedAccessCredentials({ values: supportCapabilities, loading, isSignedIn: !!usuario })
   // Keyed on the contents, not the array identity: callers may hand a fresh
   // array on every render (the `= []` default above does), and the entry lists
   // derived from these credentials feed effects that set state.
   const misHijos = useMisHijosAcceso()
-  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}`
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the contents change (see above)
-  return useMemo(() => ({ roles: rolesEfectivos, supportCapabilities: capacidadesEfectivas, misHijos }), [clave])
+  const habilitado = isDreamTeamEnabledClient()
+  const { puedeRegistrar } = useDreamTeamAcceso()
+  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}|${habilitado}|${puedeRegistrar}`
+  return useMemo(
+    () => ({
+      roles: rolesEfectivos,
+      supportCapabilities: capacidadesEfectivas,
+      misHijos,
+      platformSession,
+      dreamTeam: { habilitado, puedeRegistrar },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the contents or the session change (see above)
+    [clave, platformSession],
+  )
 }
 
 /**
@@ -68,6 +85,8 @@ export function useEntradasNavegacion() {
     () => componerNavegacion({ credenciales, dreamTeam, ninos, estudiantes, dps, unoAUno, talleresMenu, plataforma, talleres }),
     [credenciales, dreamTeam, ninos, estudiantes, dps, unoAUno, talleresMenu, plataforma, talleres],
   )
+  // Pendientes carries the Dream Team urgentes count only for who sees its Dream Team section; Talleres has none.
+  const urgentesDreamTeam = useMemo(() => permiteRegla({ acceso: ['dreamTeam.pendientes'] }, credenciales), [credenciales])
 
-  return { ...navegacion, platformSession }
+  return { ...navegacion, platformSession, urgentesDreamTeam }
 }

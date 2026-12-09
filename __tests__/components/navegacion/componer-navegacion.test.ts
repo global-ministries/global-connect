@@ -44,6 +44,11 @@ const ROLES: Record<string, Rol> = {
   coordinador: { roles: ['miembro'], capabilities: [cap('dream_team.coordinate')], unoAUno: true },
   lider: { roles: ['lider'], unoAUno: true },
   'operador Niños': { roles: ['miembro'], ninos: { puedeOperar: true, puedeVerSalon: true } },
+  // Talleres coordination (odd/tasks/talleres-rol.md S5): metrics.read opens the Talleres section of Pendientes.
+  'coordinación Talleres': {
+    roles: ['miembro'],
+    capabilities: [{ key: 'talleres_crecimiento.metrics.read', experience: 'talleres_crecimiento', scopeType: 'experience', source: 'talleres' }],
+  },
 }
 
 // Estudiantes (C4b of odd/tasks/estudiantes-fase-b.md): server-fed like Niños.
@@ -67,7 +72,8 @@ async function navegacionDe(
     ? await resolvePlatformNavigationViewItems(platformSession, { enabled: true })
     : []
   return componerNavegacion({
-    credenciales: { roles: rol.roles, supportCapabilities: [] },
+    // The facts the client menu carries (components/navegacion/use-entradas-navegacion.ts), Dream Team on.
+    credenciales: { roles: rol.roles, supportCapabilities: [], platformSession, dreamTeam: { habilitado: true, puedeRegistrar: rol.puedeRegistrar === true } },
     dreamTeam: buildDreamTeamMenuItem(getDreamTeamNavItems(platformSession, true, { puedeRegistrar: rol.puedeRegistrar })),
     ninos: buildNinosMenuItem(getNinosNavItems({
       puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: false, ...rol.ninos,
@@ -87,11 +93,12 @@ describe('shell navigation per role', () => {
   it.each([
     ['admin', ['Inicio', 'Grupos', 'Niños', 'Equipo']],
     // Pendientes takes the fourth tab of whoever has team authority (odd/tasks/dream-team-pendientes-director.md,
-    // T4, artboard 02); Talleres moves to "Más".
+    // T4, artboard 02); Talleres moves to "Más". Talleres coordination gets it too (odd/tasks/talleres-rol.md S5).
     ['director DT', ['Inicio', 'Grupos', 'Equipo', 'Pendientes']],
     ['coordinador', ['Inicio', 'Grupos', 'Equipo', 'Pendientes']],
     ['lider', ['Inicio', 'Grupos', 'Talleres', 'Ayuda']],
     ['operador Niños', ['Inicio', 'Grupos', 'Niños', 'Talleres']],
+    ['coordinación Talleres', ['Inicio', 'Grupos', 'Pendientes', 'Talleres']],
   ])('gives the %s the tabs %j', async (nombre, esperadas) => {
     const { pestanas } = await navegacionDe(nombre)
     expect(pestanas.map((pestana) => pestana.labelMovil)).toEqual(esperadas)
@@ -112,13 +119,35 @@ describe('shell navigation per role', () => {
     const dreamTeam = secciones.find((grupo) => grupo.seccion === 'dream-team')!
     expect(ids(dreamTeam.entradas)).toEqual(['dream-team'])
     expect(dreamTeam.entradas[0]).toMatchObject({ label: 'Dream Team', labelMovil: 'Equipo', href: '/dream-team/mi-equipo' })
-    expect(ids(dreamTeam.entradas[0].children ?? [])).toEqual(['dt-mi-equipo', 'dt-pendientes', 'dt-servidores', 'dt-estructura'])
+    expect(ids(dreamTeam.entradas[0].children ?? [])).toEqual(['dt-mi-equipo', 'dt-servidores', 'dt-estructura'])
   })
 
-  it('gives a coordinator the Dream Team group with Mi equipo and Pendientes only', async () => {
+  it('gives a coordinator the Dream Team group with Mi equipo only, and Pendientes as its own entry', async () => {
     const { secciones } = await navegacionDe('coordinador')
     const dreamTeam = secciones.find((grupo) => grupo.seccion === 'dream-team')!
-    expect(ids(dreamTeam.entradas[0].children ?? [])).toEqual(['dt-mi-equipo', 'dt-pendientes'])
+    expect(ids(dreamTeam.entradas[0].children ?? [])).toEqual(['dt-mi-equipo'])
+    expect(ids(secciones.find((grupo) => grupo.seccion === 'general')!.entradas)).toEqual(['dashboard', 'mis-uno-a-uno', 'pendientes'])
+  })
+
+  // odd/tasks/talleres-rol.md S5, T5b: one entry for both sections, under the union rule of /pendientes.
+  it('gives Pendientes as one entry to /pendientes, for Dream Team or Talleres coordination only', async () => {
+    for (const nombre of ['admin', 'director DT', 'coordinador', 'coordinación Talleres']) {
+      const { principales } = await navegacionDe(nombre)
+      expect(principales.filter((entrada) => entrada.label === 'Pendientes').map((entrada) => [entrada.id, entrada.href, entrada.seccion])).toEqual([
+        ['pendientes', '/pendientes', 'general'],
+      ])
+    }
+    for (const nombre of ['lider', 'operador Niños']) {
+      expect(ids((await navegacionDe(nombre)).principales)).not.toContain('pendientes')
+    }
+  })
+
+  it('drops Pendientes from the Talleres pages: it has its own entry', async () => {
+    const metricas = paginasTalleres(['talleres_crecimiento.metrics.read']).map((pagina) => pagina.href)
+    expect(metricas).toContain('/talleres/reportes')
+    expect(metricas).not.toContain('/pendientes/talleres')
+    const { mas } = await navegacionDe('admin')
+    expect(mas.secciones.find((grupo) => grupo.seccion === 'general')?.entradas.map((entrada) => entrada.href)).toEqual(['/mis-uno-a-uno', '/pendientes'])
   })
 
   it('has no Dream Team section for whoever opens no Dream Team page', async () => {
@@ -129,7 +158,7 @@ describe('shell navigation per role', () => {
   it('files the admin entries under the sidebar sections, in order', async () => {
     const { secciones } = await navegacionDe('admin')
     expect(secciones.map((grupo) => [grupo.seccion, ids(grupo.entradas)])).toEqual([
-      ['general', ['dashboard', 'mis-uno-a-uno']],
+      ['general', ['dashboard', 'mis-uno-a-uno', 'pendientes']],
       ['ministerios', ['grupos-vida', 'ninos', 'platform-talleres_participation-taller-global']],
       ['dream-team', ['dream-team']],
       ['administracion', ['usuarios', 'fusionar-personas', 'configuracion-uno-a-uno', 'configuracion-global']],
@@ -141,7 +170,7 @@ describe('shell navigation per role', () => {
   it('keeps the sidebar list (principales) in its current order', async () => {
     const { principales } = await navegacionDe('admin')
     expect(ids(principales)).toEqual([
-      'dashboard', 'mis-uno-a-uno', 'usuarios', 'fusionar-personas', 'configuracion-uno-a-uno', 'grupos-vida', 'dream-team', 'ninos',
+      'dashboard', 'mis-uno-a-uno', 'pendientes', 'usuarios', 'fusionar-personas', 'configuracion-uno-a-uno', 'grupos-vida', 'dream-team', 'ninos',
       'configuracion-global', 'platform-talleres_participation-taller-global',
     ])
   })
@@ -183,7 +212,6 @@ describe('shell navigation per role', () => {
   it('only offers tabs and "Más" rows the sidebar already shows', async () => {
     for (const nombre of Object.keys(ROLES)) {
       const { principales, pie, cuenta, pestanas, mas } = await navegacionDe(nombre)
-      // A Dream Team child counts: the Pendientes tab is the sidebar's Dream Team › Pendientes.
       const visibles = new Set(
         [...principales, ...pie, ...cuenta].flatMap((entrada) => [entrada.id, ...(entrada.children ?? []).map((hija) => hija.id)]),
       )
@@ -201,7 +229,7 @@ describe('the Estudiantes section (C4b)', () => {
     const { secciones, principales } = await navegacionDe('admin con Estudiantes')
     const ministerios = secciones.find((grupo) => grupo.seccion === 'ministerios')!
     expect(ids(ministerios.entradas)).toEqual(['grupos-vida', 'ninos', 'estudiantes', 'platform-talleres_participation-taller-global'])
-    expect(ids(principales).slice(6, 9)).toEqual(['dream-team', 'ninos', 'estudiantes'])
+    expect(ids(principales).slice(7, 10)).toEqual(['dream-team', 'ninos', 'estudiantes'])
     const estudiantes = ministerios.entradas.find((entrada) => entrada.id === 'estudiantes')!
     expect(estudiantes).toMatchObject({ label: 'Estudiantes', href: '/estudiantes' })
     expect((estudiantes.children ?? []).map((hija) => [hija.label, hija.href])).toEqual([
@@ -250,7 +278,7 @@ describe('the DPS section', () => {
       ['Configuración', '/dps/configuracion'],
     ])
     expect(conEstudiantes.secciones.find((grupo) => grupo.seccion === 'dream-team')!.entradas[0].children?.map((hija) => hija.id)).toEqual([
-      'dt-mi-equipo', 'dt-pendientes', 'dt-servidores', 'dt-estructura',
+      'dt-mi-equipo', 'dt-servidores', 'dt-estructura',
     ])
     const sinEstudiantes = await navegacionDe('admin', { dps: { ver: true, planificar: true } })
     expect(ids(sinEstudiantes.secciones.find((grupo) => grupo.seccion === 'ministerios')!.entradas).slice(0, 3)).toEqual(['grupos-vida', 'ninos', 'dps'])

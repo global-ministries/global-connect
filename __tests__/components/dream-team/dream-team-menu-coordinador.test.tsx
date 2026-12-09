@@ -23,14 +23,15 @@ beforeEach(() => {
 })
 
 describe('useDreamTeamMenuItem — the volunteer coordinator', () => {
-  it('shows Mi equipo and Pendientes when the layout says they may register people', () => {
+  // Pendientes is one General entry for Dream Team and Talleres now (odd/tasks/talleres-rol.md S5, T5b), not a child here.
+  it('shows Mi equipo when the layout says they may register people', () => {
     const { result } = renderHook(() => useDreamTeamMenuItem(SESION), { wrapper: conAcceso(true) })
-    expect(result.current?.children.map((c) => c.href)).toEqual(['/dream-team/mi-equipo', '/dream-team/pendientes'])
+    expect(result.current?.children.map((c) => c.href)).toEqual(['/dream-team/mi-equipo'])
   })
-  it('another coordinator (flag false) or one outside the provider still gets Mi equipo (read-only, odd/tasks/ninos-roles-ui.md D1) and Pendientes', () => {
+  it('another coordinator (flag false) or one outside the provider still gets Mi equipo (read-only, odd/tasks/ninos-roles-ui.md D1)', () => {
     for (const opciones of [{ wrapper: conAcceso(false) }, {}]) {
       const { result } = renderHook(() => useDreamTeamMenuItem(SESION), opciones)
-      expect(result.current?.children.map((c) => c.href)).toEqual(['/dream-team/mi-equipo', '/dream-team/pendientes'])
+      expect(result.current?.children.map((c) => c.href)).toEqual(['/dream-team/mi-equipo'])
     }
   })
 
