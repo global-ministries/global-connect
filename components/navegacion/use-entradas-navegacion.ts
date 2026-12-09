@@ -12,8 +12,10 @@ import { useTalleresMenuItem } from '@/components/ui/talleres-menu-item'
 import { useUnoAUnoMenuItem } from '@/components/uno-a-uno/uno-a-uno-menu-item'
 import { useCachedAccessCredentials } from '@/hooks/useCachedAccessCredentials'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { useDreamTeamAcceso } from '@/hooks/useDreamTeamAcceso'
 import { useGruposVidaAcceso } from '@/hooks/useGruposVidaAcceso'
 import type { CredencialesNavegacion } from '@/lib/navegacion/registro'
+import { isDreamTeamEnabledClient } from '@/lib/platform/dream-team/navigation'
 
 export type { EntradaMenu }
 export { esEntradaTalleres } from '@/components/ui/talleres-menu-item'
@@ -45,7 +47,13 @@ export function useEntradasNavegacion() {
   const credencialesSesion = useCredencialesNavegacion()
   // Server-fed (hooks/useGruposVidaAcceso): «Grupos de Vida» for a member who belongs or belonged to a group.
   const gruposVida = useGruposVidaAcceso()
-  const credenciales = useMemo(() => ({ ...credencialesSesion, gruposVida }), [credencialesSesion, gruposVida])
+  // Server-fed (hooks/useDreamTeamAcceso): «Mi servicio» for whoever has an active servicio (odd/tasks/mi-servicio-dream-team.md, S4).
+  const { puedeRegistrar, tieneServicio } = useDreamTeamAcceso()
+  const habilitado = isDreamTeamEnabledClient()
+  const credenciales = useMemo(
+    () => ({ ...credencialesSesion, gruposVida, dreamTeam: { habilitado, puedeRegistrar, tieneServicio } }),
+    [credencialesSesion, gruposVida, habilitado, puedeRegistrar, tieneServicio],
+  )
   const plataforma = usePlatformNavigationViewItems(platformSession)
   const dreamTeam = useDreamTeamMenuItem(platformSession)
   const ninos = useNinosMenuItem()

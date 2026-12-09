@@ -25,7 +25,7 @@ const sinHechos: CredencialesAcceso = {
   estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false },
   unoAUno: { lidera: false, supervisa: false, participa: false },
   dps: { ver: false, planificar: false },
-  dreamTeam: { habilitado: true, puedeRegistrar: false },
+  dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: false },
   gruposVida: { pertenece: false },
 }
 
@@ -144,8 +144,8 @@ describe('permiteRegla', () => {
     expect(permite('/admin/dream-team/servidores', con({ platformSession: sesion(['dream_team.direct']) }))).toBe(true)
     expect(permite('/admin/dream-team/servidores', con({ platformSession: sesion([], ['director-general']) }))).toBe(false)
     expect(permite('/dream-team/mi-equipo', con({ platformSession: sesion([], ['director-general']) }))).toBe(true)
-    expect(permite('/dream-team/mi-equipo', con({ dreamTeam: { habilitado: true, puedeRegistrar: true } }))).toBe(true)
-    expect(permite('/dream-team/mi-equipo', con({ platformSession: sesion(['dream_team.direct']), dreamTeam: { habilitado: false, puedeRegistrar: false } }))).toBe(false)
+    expect(permite('/dream-team/mi-equipo', con({ dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: false } }))).toBe(true)
+    expect(permite('/dream-team/mi-equipo', con({ platformSession: sesion(['dream_team.direct']), dreamTeam: { habilitado: false, puedeRegistrar: false, tieneServicio: false } }))).toBe(false)
     expect(permite('/dream-team/pendientes', con({ platformSession: sesion([], ['director-general']) }))).toBe(false)
 
     expect(permite('/talleres', sinHechos)).toBe(true)

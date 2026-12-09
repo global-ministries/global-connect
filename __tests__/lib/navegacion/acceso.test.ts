@@ -60,6 +60,7 @@ const RESPUESTAS: Record<string, { data: unknown; error: unknown }> = {
   uno_a_uno_acceso: { data: { lidera: true, supervisa: false, participa: false }, error: null },
   dps_puede_ver: { data: true, error: null },
   dps_puede_planificar: { data: false, error: null },
+  dream_team_tiene_servicio: { data: true, error: null },
 }
 
 beforeEach(() => {
@@ -93,7 +94,7 @@ describe('resolverCredenciales', () => {
         estudiantes: { grupos: 2, lidera: true, vivo: false, gestiona: false, voluntarios: true },
         unoAUno: { lidera: true, supervisa: false, participa: false },
         dps: { ver: true, planificar: false },
-        dreamTeam: { habilitado: true, puedeRegistrar: true },
+        dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true },
       }),
     )
     expect(credenciales.snapshot).toEqual(snapshot(['lider'], ['support.view']))
@@ -117,6 +118,51 @@ describe('resolverCredenciales', () => {
     expect(credenciales.estudiantes).toEqual({ grupos: 0, lidera: false, vivo: false, gestiona: false })
     expect(credenciales.unoAUno).toEqual({ lidera: false, supervisa: false, participa: false })
     expect(credenciales.dps).toEqual({ ver: false, planificar: false })
+    expect(credenciales.dreamTeam.tieneServicio).toBe(false)
+  })
+})
+
+// odd/tasks/mi-servicio-dream-team.md, S4: «Mi servicio» for who has an active servicio.
+describe('resolverCredenciales: Mi servicio (S4)', () => {
+  it('reads dream_team_tiene_servicio; anything but true is no', async () => {
+    expect((await resolverCredenciales()).dreamTeam.tieneServicio).toBe(true)
+
+    reiniciarPeticion()
+    rpc.mockImplementation(async (nombre: string) =>
+      nombre === 'dream_team_tiene_servicio' ? { data: null, error: { message: 'caída' } } : (RESPUESTAS[nombre] ?? { data: null, error: null }),
+    )
+    expect((await resolverCredenciales()).dreamTeam.tieneServicio).toBe(false)
+  })
+
+  it('fails closed when it throws, keeping the other facts', async () => {
+    rpc.mockImplementation(async (nombre: string) => {
+      if (nombre === 'dream_team_tiene_servicio') throw new Error('red caída')
+      return RESPUESTAS[nombre]
+    })
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.dreamTeam.tieneServicio).toBe(false)
+    expect(credenciales.dps).toEqual({ ver: true, planificar: false })
+  })
+
+  it('does not ask with Dream Team off', async () => {
+    delete process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED
+
+    const credenciales = await resolverCredenciales()
+
+    expect(credenciales.dreamTeam).toEqual({ habilitado: false, puedeRegistrar: false, tieneServicio: false })
+    expect(rpc).not.toHaveBeenCalledWith('dream_team_tiene_servicio')
+  })
+
+  it('/mis-servicios stays open to any session, with or without a servicio', async () => {
+    rpc.mockImplementation(async (nombre: string) => (nombre === 'dream_team_tiene_servicio' ? { data: false, error: null } : RESPUESTAS[nombre]))
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro']))
+
+    await expect(exigirAcceso('/mis-servicios')).resolves.toBeTruthy()
+    await expect(exigirAcceso('/mis-servicios/[planId]')).resolves.toBeTruthy()
+    await expect(exigirAcceso('/mis-servicios/fechas')).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
   })
 })
 
