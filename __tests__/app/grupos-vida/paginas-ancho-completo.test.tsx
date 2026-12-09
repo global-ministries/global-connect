@@ -31,12 +31,20 @@ const getUserWithRoles = jest.fn()
 
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => supabase }))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => adminDb }))
-jest.mock('@/lib/getUserWithRoles', () => ({ getUserWithRoles: (...args: unknown[]) => getUserWithRoles(...args) }))
+// The one guard (lib/navegacion/acceso.ts) deciding with the registry rule; the session is getUserWithRoles' double.
+const exigirAcceso = jest.fn(async (ruta: string) => {
+  const sesion = await getUserWithRoles(null)
+  if (!sesion?.user) throw new Error('redirect:/')
+  if (!permiteRuta(ruta, { roles: sesion.roles, supportCapabilities: [] })) throw new Error('redirect:/dashboard?sin-acceso=1')
+  return { roles: sesion.roles, supportCapabilities: [], snapshot: { authUserId: sesion.user.id } }
+})
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 import CreateGroupPage from '@/app/(auth)/grupos-vida/crear/page'
 import EditGroupPage from '@/app/(auth)/grupos-vida/[id]/edit/page'
 import EditSeasonPage from '@/app/(auth)/grupos-vida/temporadas/[id]/edit/page'
 import AsistenciaEventoPage from '@/app/(auth)/grupos-vida/[id]/asistencia/[eventoId]/page'
+import { permiteRuta } from '@/lib/navegacion/registro'
 
 /** A chainable query builder that resolves to `result` wherever it is awaited. */
 function consulta(result: { data: unknown; error?: unknown }) {
@@ -54,6 +62,7 @@ function anchoDe(elemento: HTMLElement) {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  getUserWithRoles.mockResolvedValue({ user: { id: 'u1' }, roles: ['admin'] })
   supabase.from.mockImplementation(() => consulta({ data: [] }))
   adminDb.from.mockImplementation(() => consulta({ data: [] }))
 })
@@ -67,10 +76,11 @@ describe('Crear grupo', () => {
     expect(formulario.closest('.glass-panel')).toBeNull()
   })
 
-  it('uses the full content width for the no-permission notice', async () => {
+  // The page's own no-permission notice gave way to the one guard (odd/tasks/guardian-unico.md, S2, S3).
+  it('sends a member back to Inicio with the notice instead of a page of its own', async () => {
     getUserWithRoles.mockResolvedValue({ user: { id: 'u1' }, roles: ['miembro'] })
-    render((await CreateGroupPage()) as ReactElement)
-    expect(anchoDe(await screen.findByText('No Tienes permisos para crear grupos.'))).toBe('default')
+    await expect(CreateGroupPage()).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    expect(exigirAcceso).toHaveBeenCalledWith('/grupos-vida/crear')
   })
 })
 

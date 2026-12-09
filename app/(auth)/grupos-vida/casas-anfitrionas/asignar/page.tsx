@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation"
 import Link from "next/link"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 
 import { PaginaSistema, TarjetaSistema, TextoSistema, TituloSistema } from "@/components/ui/sistema-diseno"
 import { extraerRelacion } from "@/lib/supabase/helpers"
@@ -30,9 +29,8 @@ type AssignmentPageProps = {
 
 export default async function AsignarCasaAnfitrionaPage({ searchParams }: AssignmentPageProps = {}) {
   const requestedGroupId = getRequestedGroupId(searchParams ? await searchParams : undefined)
-  const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/")
+  // Director de etapa and above, and the líder; the actions scope the groups and casas (lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/casas-anfitrionas/asignar")
 
   const [groupsResult, casasResult] = await Promise.allSettled([
     obtenerGruposSinCasaAnfitriona({ scope: "active", includeLeaders: true }),

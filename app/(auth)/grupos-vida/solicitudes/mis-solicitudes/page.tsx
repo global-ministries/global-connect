@@ -1,15 +1,12 @@
-import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getUserWithRoles } from "@/lib/getUserWithRoles";
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 
 import { PaginaSistema } from "@/components/ui/sistema-diseno";
 import { obtenerMisSolicitudes } from "@/lib/actions/solicitudes-grupo.actions";
 import { MisSolicitudesClient } from "./MisSolicitudesClient";
 
 export default async function MisSolicitudesPage() {
-    const supabase = await createSupabaseServerClient();
-    const userData = await getUserWithRoles(supabase);
-    if (!userData) redirect("/");
+    // Cualquier sesión: la acción lista solo las solicitudes propias (lib/navegacion/registro.ts)
+    await exigirAcceso("/grupos-vida/solicitudes/mis-solicitudes");
 
     const resultado = await obtenerMisSolicitudes();
     const solicitudes = resultado.success ? (resultado.data ?? []) : [];

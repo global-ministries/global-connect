@@ -15,6 +15,8 @@ jest.mock('@/components/users/lista/usuarios-client', () => ({
   },
 }))
 jest.mock('@/components/ui/desktop-header', () => ({ DesktopHeader: () => null }))
+// Whoever sees Usuarios in the menu passes the one guard (lib/navegacion/acceso.ts); its rule has its own tests.
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: async () => ({ roles: ['lider'], supportCapabilities: [] }) }))
 
 import PaginaUsuarios from '@/app/(auth)/users/page'
 import LoadingUsuarios from '@/app/(auth)/users/loading'

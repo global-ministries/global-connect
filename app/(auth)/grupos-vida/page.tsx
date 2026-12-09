@@ -1,8 +1,7 @@
 import { Upload } from "lucide-react"
 import Link from "next/link"
-import { redirect } from "next/navigation"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import { getUserWithRoles } from "@/lib/getUserWithRoles"
 import GruposListClient from "@/components/grupos/GruposList.client"
 
 import { PaginaSistema, BotonSistema } from '@/components/ui/sistema-diseno'
@@ -11,13 +10,9 @@ import { obtenerConfiguracionGrupos } from "@/lib/actions/configuracion-grupos-v
 // (El color por segmento ahora se maneja dentro del componente cliente)
 
 export default async function Page({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
-  // Seguridad: verificar roles de liderazgo
+  // Acceso: cualquier sesión (la regla de /grupos-vida en lib/navegacion/registro.ts); la RPC limitará visibilidad según permisos
+  const credenciales = await exigirAcceso("/grupos-vida")
   const supabase = await createSupabaseServerClient()
-  const userData = await getUserWithRoles(supabase)
-  if (!userData) {
-    redirect("/")
-  }
-  // Acceso: cualquier usuario autenticado puede entrar; la RPC limitará visibilidad según permisos
 
   // Resolver searchParams (puede venir como Promise según tipos de Next)
   const sp: Record<string, string | string[] | undefined> = searchParams
@@ -51,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     supabase.from("parroquias").select("id, nombre, municipio_id").order("nombre"),
   ])
   // Los líderes NO pueden ver grupos futuros, solo directores y roles superiores
-  const esSuperior = userData.roles.some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
+  const esSuperior = credenciales.roles.some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
   
   try {
     const [actResp, pasResp, miosResp, futResp] = await Promise.all([
@@ -126,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     const totalMios = gruposMios?.[0]?.total_count ? Number(gruposMios[0].total_count) : 0
     const totalFuturos = gruposFuturos?.[0]?.total_count ? Number(gruposFuturos[0].total_count) : 0
 
-    const roles = userData.roles || []
+    const roles = credenciales.roles
     const canCreateSuperior = roles.some(r => ["admin", "pastor", "director-general", "director-etapa"].includes(r))
     // Solo permitir creación si la configuración global lo habilita
     const configRes = await obtenerConfiguracionGrupos()

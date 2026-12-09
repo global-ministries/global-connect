@@ -155,3 +155,27 @@ describe('exigirAcceso', () => {
     await expect(exigirAcceso('/ninos/salon')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
   })
 })
+
+// odd/tasks/guardian-unico.md, T2: the people the area A pages must keep letting in.
+describe('exigirAcceso: Usuarios and Casas anfitrionas', () => {
+  it('a plain member opens their own ficha to edit (the welcome flow) and a family ficha; the page checks the person', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro']))
+
+    await expect(exigirAcceso('/users/[id]/edit')).resolves.toEqual(expect.objectContaining({ roles: ['miembro'] }))
+    await expect(exigirAcceso('/users/[id]')).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
+  })
+
+  it('a plain member opening /users goes back to Inicio with the notice (S7)', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro']))
+
+    await expect(exigirAcceso('/users')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    await expect(exigirAcceso('/users/create')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+  })
+
+  it('a líder opens Asignar casa anfitriona (Inicio «Buscar casa») and the list of casas', async () => {
+    await expect(exigirAcceso('/grupos-vida/casas-anfitrionas/asignar')).resolves.toBeTruthy()
+    await expect(exigirAcceso('/grupos-vida/casas-anfitrionas')).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
+  })
+})

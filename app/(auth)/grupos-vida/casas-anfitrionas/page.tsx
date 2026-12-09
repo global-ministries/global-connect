@@ -1,3 +1,4 @@
+import { exigirAcceso } from "@/lib/navegacion/acceso";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { extraerRelacion } from "@/lib/supabase/helpers";
@@ -15,6 +16,8 @@ import { obtenerPermisosCasaAnfitrionaUI, puedeMostrarRegistroCasa } from "@/lib
  * Incluye foto del anfitrión y cónyuge si comparten dirección.
  */
 export default async function CasasAnfitrionasPage() {
+    // Any session: obtener_casas_visibles_ids lists only the casas this person may see (lib/navegacion/registro.ts).
+    await exigirAcceso("/grupos-vida/casas-anfitrionas");
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) redirect("/");

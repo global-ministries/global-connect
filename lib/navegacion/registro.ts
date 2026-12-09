@@ -144,7 +144,8 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     href: '/users',
     seccion: 'administracion',
     roles: [...ROLES_DIRECCION_ETAPA, 'lider'],
-    rutas: ['/users'],
+    // The list and Agregar persona (guardian-unico S7); one person's ficha is usuario-ficha (REGLAS_RUTAS).
+    rutas: ['/users', '/users/create'],
   },
   // Merge two records of the same person (odd/tasks/dream-team-estructura-correcciones.md,
   // S6c, T6): admin and pastor only, the same rule as the page and its RPCs.
@@ -178,14 +179,14 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
     // Any session: each group page checks the group itself (puede_ver_grupo, puede_editar_grupo).
     rutas: ['/grupos-vida'],
     children: [
-      // The list and the two review pages; one casa's own pages are gv-casa-registro (REGLAS_RUTAS).
+      // The review queue; the list, Asignar and one casa's own pages have their rules in REGLAS_RUTAS.
       {
         id: 'gv-casas',
         label: 'Casas Anfitrionas',
         href: '/grupos-vida/casas-anfitrionas',
         icon: House,
         roles: ROLES_DIRECCION_ETAPA,
-        rutas: ['/grupos-vida/casas-anfitrionas', '/grupos-vida/casas-anfitrionas/asignar', '/grupos-vida/casas-anfitrionas/revision'],
+        rutas: ['/grupos-vida/casas-anfitrionas/revision'],
       },
       { id: 'gv-segmentos', label: 'Segmentos', href: '/grupos-vida/segmentos', icon: Users, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/segmentos'] },
       // The old /configuracion/directores-generales only forwards here.
@@ -270,6 +271,11 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   // Grupos de Vida pages without a menu entry.
   { id: 'gv-crear', rutas: ['/grupos-vida/crear', '/grupos-vida/importar'], roles: ROLES_DIRECCION_ETAPA },
   { id: 'gv-salud-grupo', rutas: ['/grupos-vida/[id]/salud'], roles: ROLES_DIRECCION_ETAPA },
+  // The list of casas: obtener_casas_visibles_ids gives a líder their groups' casas and anyone their own,
+  // and registering one (nueva) lands here (guardian-unico S6, T2).
+  { id: 'gv-casas-lista', rutas: ['/grupos-vida/casas-anfitrionas'] },
+  // Groups without a casa: the líder assigns one too (Inicio «Buscar casa», puedeSolicitarColaGruposSinCasa).
+  { id: 'gv-casas-asignar', rutas: ['/grupos-vida/casas-anfitrionas/asignar'], roles: [...ROLES_DIRECCION_ETAPA, 'lider'] },
   // One casa: the page checks that casa (puede_ver / puede_editar_casa_anfitriona, the registration flags).
   { id: 'gv-casa-registro', rutas: ['/grupos-vida/casas-anfitrionas/[id]'] },
   { id: 'gv-temporada-editar', rutas: ['/grupos-vida/temporadas/crear', '/grupos-vida/temporadas/[id]/edit'], roles: ['admin'] },
@@ -278,6 +284,10 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'gv-mis-solicitudes', rutas: ['/grupos-vida/solicitudes/mis-solicitudes'] },
   // The leaders' notes: whoever oversees leaders, as Inicio's «Notas de líderes».
   { id: 'notas-lideres', rutas: ['/notas-lideres'], roles: ROLES_DIRECCION_ETAPA },
+  // One person's ficha and its edit page: the page checks that person (cargarFichaPersona,
+  // puede_editar_usuario: oneself, family fichas one created, whom one leads). The welcome
+  // flow and Mi familia open them for any member (guardian-unico S2, T2).
+  { id: 'usuario-ficha', rutas: ['/users/[id]'] },
 
   // Dream Team (lib/platform/dream-team/navigation.ts).
   { id: 'dt-mi-equipo', rutas: ['/dream-team', '/dream-team/mi-equipo'], acceso: ['dreamTeam.miEquipo'] },
@@ -405,23 +415,35 @@ export function permiteRegla(regla: ReglaAcceso, credenciales: CredencialesNaveg
   return !regla.acceso || regla.acceso.some((clave) => CLAVES_ACCESO[clave](credenciales))
 }
 
+/** Whether the credentials open `ruta`: its rule (reglaDeRuta) passes. A route with no rule is a no. */
+export function permiteRuta(ruta: string, credenciales: CredencialesNavegacion & Partial<HechosAcceso>): boolean {
+  const regla = reglaDeRuta(ruta)
+  return regla !== null && permiteRegla(regla, credenciales)
+}
+
 /** The registry entries in these sections, in registry order. */
 export function entradasDeSecciones(...secciones: SeccionNavegacion[]): EntradaNavegacion[] {
   return ENTRADAS_NAVEGACION.filter((entrada) => secciones.includes(entrada.seccion))
 }
 
-/** Entries the credentials can see (the page rule, permiteRegla), each with only the children it can see. */
+/**
+ * Entries the credentials can see (the page rule, permiteRegla), each with only
+ * the children it can see. A parent with no page of its own (no `rutas`, as
+ * Configuración) leaves with its last child: the menu shows only what opens
+ * (odd/tasks/guardian-unico.md, S6).
+ */
 export function filtrarVisibles<T extends SubEntradaNavegacion & { children?: SubEntradaNavegacion[] }>(
   entradas: readonly T[],
   credenciales: CredencialesNavegacion & Partial<HechosAcceso>,
 ): T[] {
   return entradas
     .filter((entrada) => permiteRegla(entrada, credenciales))
-    .map((entrada) =>
-      entrada.children
-        ? { ...entrada, children: entrada.children.filter((hija) => permiteRegla(hija, credenciales)) }
-        : entrada,
-    )
+    .flatMap((entrada) => {
+      if (!entrada.children) return [entrada]
+      const children = entrada.children.filter((hija) => permiteRegla(hija, credenciales))
+      if (!entrada.rutas && entrada.children.length > 0 && children.length === 0) return []
+      return [{ ...entrada, children }]
+    })
 }
 
 /** The route is the entry or below it. /dashboard only matches itself. */

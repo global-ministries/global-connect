@@ -8,6 +8,7 @@ import {
   REGLAS_RUTAS,
   RUTAS_ABIERTAS,
   permiteRegla,
+  permiteRuta,
   reglaDeRuta,
   type CredencialesAcceso,
 } from '@/lib/navegacion/registro'
@@ -55,7 +56,8 @@ describe('reglaDeRuta', () => {
   it('matches whole segments only and ignores the query string', () => {
     expect(reglaDeRuta('/usersx')).toBeNull()
     expect(reglaDeRuta('/users?q=ana')?.id).toBe('usuarios')
-    expect(reglaDeRuta('/users/123/edit')?.id).toBe('usuarios')
+    expect(reglaDeRuta('/users/create')?.id).toBe('usuarios')
+    expect(reglaDeRuta('/users/123/edit')?.id).toBe('usuario-ficha')
   })
 
   it('fails closed: a route with no rule has none', () => {
@@ -67,7 +69,8 @@ describe('reglaDeRuta', () => {
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/c-1')?.id).toBe('gv-casa-registro')
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/c-1/editar')?.id).toBe('gv-casa-registro')
     expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/revision')?.id).toBe('gv-casas')
-    expect(reglaDeRuta('/grupos-vida/casas-anfitrionas')?.id).toBe('gv-casas')
+    expect(reglaDeRuta('/grupos-vida/casas-anfitrionas/asignar')?.id).toBe('gv-casas-asignar')
+    expect(reglaDeRuta('/grupos-vida/casas-anfitrionas')?.id).toBe('gv-casas-lista')
   })
 
   it('declares each route once across the registry, the rules and the open list', () => {
@@ -143,5 +146,74 @@ describe('permiteRegla', () => {
 
   it('a rule with a named key is closed when the credentials do not carry that fact', () => {
     expect(permite('/ninos/checkin', { roles: ['admin'], supportCapabilities: [] })).toBe(false)
+  })
+})
+
+/** Grupos de Vida, Usuarios and Notas de líderes (odd/tasks/guardian-unico.md, T2: S6, S7). */
+describe('area A rules', () => {
+  const miembro = con({ roles: ['miembro'] })
+  const lider = con({ roles: ['lider'] })
+  const etapa = con({ roles: ['director-etapa'] })
+  const general = con({ roles: ['director-general'] })
+
+  it('S7: /users and /users/create only for the roles that see Usuarios in the menu', () => {
+    for (const ruta of ['/users', '/users/create']) {
+      expect(permite(ruta, miembro)).toBe(false)
+      for (const rol of ['admin', 'pastor', 'director-general', 'director-etapa', 'lider']) {
+        expect(permite(ruta, con({ roles: [rol] }))).toBe(true)
+      }
+    }
+  })
+
+  it('one person\'s ficha is open to any session: the page checks that person (welcome flow, Mi familia)', () => {
+    for (const ruta of ['/users/u-1', '/users/u-1/edit', '/users/u-1/asistencia']) {
+      expect(permite(ruta, miembro)).toBe(true)
+    }
+  })
+
+  it('Casas anfitrionas: the list is open (the RPC lists only visible casas), asignar adds the líder, revision does not', () => {
+    expect(permite('/grupos-vida/casas-anfitrionas', miembro)).toBe(true)
+    expect(permite('/grupos-vida/casas-anfitrionas/asignar', lider)).toBe(true)
+    expect(permite('/grupos-vida/casas-anfitrionas/asignar', miembro)).toBe(false)
+    expect(permite('/grupos-vida/casas-anfitrionas/revision', lider)).toBe(false)
+    expect(permite('/grupos-vida/casas-anfitrionas/revision', etapa)).toBe(true)
+    expect(permite('/grupos-vida/casas-anfitrionas/nueva', miembro)).toBe(true)
+  })
+
+  it('a segment page stays director de etapa and above; a líder is denied', () => {
+    expect(permite('/grupos-vida/segmentos/s-1', lider)).toBe(false)
+    expect(permite('/grupos-vida/segmentos/s-1', etapa)).toBe(true)
+    expect(permite('/grupos-vida/segmentos/s-1/directores', etapa)).toBe(true)
+  })
+
+  it('the pages a líder used to open by URL with only a session: mapa, reportes and notas de líderes', () => {
+    for (const ruta of ['/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/notas-lideres']) {
+      expect(permite(ruta, lider)).toBe(false)
+      expect(permite(ruta, etapa)).toBe(true)
+    }
+  })
+
+  it('Temporadas is direction only; creating or editing one is the admin', () => {
+    expect(permite('/grupos-vida/temporadas', etapa)).toBe(false)
+    expect(permite('/grupos-vida/temporadas', general)).toBe(true)
+    expect(permite('/grupos-vida/temporadas/crear', general)).toBe(false)
+    expect(permite('/grupos-vida/temporadas/t-1/edit', con({ roles: ['admin'] }))).toBe(true)
+  })
+
+  it('one group\'s pages are open to any session (the page checks the group), its salud is not', () => {
+    for (const ruta of ['/grupos-vida', '/grupos-vida/g-1', '/grupos-vida/g-1/edit', '/grupos-vida/g-1/asistencia/historial']) {
+      expect(permite(ruta, miembro)).toBe(true)
+    }
+    expect(permite('/grupos-vida/g-1/salud', lider)).toBe(false)
+    expect(permite('/grupos-vida/solicitudes', etapa)).toBe(false)
+    expect(permite('/grupos-vida/solicitudes/mis-solicitudes', miembro)).toBe(true)
+  })
+})
+
+describe('permiteRuta', () => {
+  it('is the rule of the route deciding with the credentials; no rule is a no', () => {
+    expect(permiteRuta('/grupos-vida/temporadas', con({ roles: ['director-general'] }))).toBe(true)
+    expect(permiteRuta('/grupos-vida/temporadas', con({ roles: ['director-etapa'] }))).toBe(false)
+    expect(permiteRuta('/no-existe', con({ roles: ['admin'] }))).toBe(false)
   })
 })

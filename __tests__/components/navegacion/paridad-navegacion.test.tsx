@@ -113,7 +113,8 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE],
   lider: ['/dashboard', '/users', '/grupos-vida', ...PIE],
   'director-etapa': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, ...PIE],
-  'director-general': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/configuracion', ...PIE],
+  // «Configuración» left the director general's menu (odd/tasks/guardian-unico.md, S6): they open none of its pages.
+  'director-general': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, ...PIE],
   // «Fusionar personas» (odd/tasks/dream-team-estructura-correcciones.md, T6) joined after Usuarios, admin and pastor only.
   pastor: ['/dashboard', '/users', FUSIONAR, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', '/configuracion', '/configuracion', ...PIE],
   admin: ['/dashboard', '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', '/configuracion', '/configuracion', ...PIE],
@@ -157,7 +158,7 @@ const SIDEBAR: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE_SIDEBAR],
   lider: ['/dashboard', '/grupos-vida', '/users', ...PIE_SIDEBAR],
   'director-etapa': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, '/users', ...PIE_SIDEBAR],
-  'director-general': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/users', '/configuracion', ...PIE_SIDEBAR],
+  'director-general': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/users', ...PIE_SIDEBAR],
   pastor: [
     '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion',
     '/users', FUSIONAR, '/configuracion', '/configuracion', ...PIE_SIDEBAR,

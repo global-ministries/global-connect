@@ -1,5 +1,6 @@
 import { Calendar } from "lucide-react"
 import Link from "next/link"
+import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import SeasonForm from "@/components/forms/SeasonForm"
 
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export default async function EditSeasonPage({ params }: Props) {
+  // Admin only, as updateSeason (the registry rule of the route; lib/navegacion/registro.ts).
+  await exigirAcceso("/grupos-vida/temporadas/[id]/edit")
   const { id } = await params
 
   // Obtener temporada
