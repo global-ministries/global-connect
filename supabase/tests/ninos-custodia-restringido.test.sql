@@ -27,6 +27,16 @@
 --      unrelated parent of another child, and for the restricted people on a
 --      child they are not restricted from. ninos_correos_visita leaves the
 --      restricted parent out of that child's emails only.
+--   T4 (20261208190000_ninos_custodia_lecturas_impresion.sql, S6): the helper
+--   is false for NULLs and another child; ninos_custodia_me_restringe runs for
+--   authenticated only; a direct SELECT on ninos_checkins leaves the child out
+--   for the restricted líder only; ninos_impresion_encolar /
+--   ninos_impresion_reimprimir refuse the restricted anfitrión (sin_autoridad,
+--   nothing queued) and work for the unrelated one; ninos_mis_hijos_guardar
+--   refuses the restricted parent for that child (ficha and autorizados
+--   unchanged) and works on their other child and for the parent of K2; the
+--   restricted líder cannot check K1 in at the desk; the pickup emails leave
+--   the restricted parent out of K1 only.
 --
 -- Run against STAGING, after applying the migration, inside a transaction that
 -- is discarded. The last statement raises 'SUITE_RESULT: ALL OK' (or the
@@ -98,7 +108,7 @@ CREATE OR REPLACE FUNCTION pg_temp.id(p_kind text, p_n int) RETURNS uuid LANGUAG
   SELECT format('cd570000-0000-4000-%s-%s',
            CASE p_kind WHEN 'au' THEN 'cd01' WHEN 'us' THEN 'cd02' WHEN 'eq' THEN 'cd03' WHEN 'ro' THEN 'cd04'
                        WHEN 'sa' THEN 'cd05' WHEN 'tu' THEN 'cd06' WHEN 'ca' THEN 'cd07' WHEN 'ci' THEN 'cd08'
-                       WHEN 'vi' THEN 'cd09' WHEN 're' THEN 'cd0a' END,
+                       WHEN 'vi' THEN 'cd09' WHEN 're' THEN 'cd0a' WHEN 'es' THEN 'cd0b' END,
            lpad(to_hex(p_n), 12, '0'))::uuid;
 $$;
 
@@ -304,6 +314,8 @@ INSERT INTO public.ninos_custodia_restricciones (id, nino_id, persona_nombre, re
   (pg_temp.id('re', 4), pg_temp.k(1), 'ZZ Cr Carla Ruiz', 'ZZ Orden 4', true),
   (pg_temp.id('re', 5), pg_temp.k(1), 'ZZ Cr U2', 'ZZ Orden 5', false),
   (pg_temp.id('re', 6), pg_temp.k(2), 'ZZ Cr Tío', 'ZZ Orden 6', true);
+INSERT INTO public.ninos_estaciones_impresion (id, campus_id, nombre, token_hash)
+VALUES (pg_temp.id('es', 1), pg_temp.id('ca', 1), 'ZZ Cr E1', encode(sha256(convert_to('zz-cr-e1', 'UTF8')), 'hex'));
 
 GRANT INSERT, SELECT, UPDATE ON t_cr_failures, t_cr_ctx TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION pg_temp.fail(text, text), pg_temp.assert_eq(text, text, text),
@@ -334,7 +346,10 @@ SELECT pg_temp.assert_eq('a: the redefined RPCs keep definer, empty search_path 
                          'public.ninos_checkin_desde_salon(uuid, uuid, uuid, date)', 'public.ninos_en_vivo(uuid, uuid, date)',
                          'public.ninos_precheck_avisar(uuid, uuid[])', 'public.ninos_precheck_cancelar(uuid)',
                          'public.ninos_mis_prechecks()', 'public.ninos_correos_visita(uuid[], uuid, date, text)',
-                         'public.ninos_custodia_puede(uuid)']) f
+                         'public.ninos_custodia_puede(uuid)', 'public.ninos_custodia_me_restringe(uuid)',
+                         'public.ninos_impresion_encolar(uuid, uuid, date, uuid[])',
+                         'public.ninos_impresion_reimprimir(uuid, uuid, date, text, text, uuid, text, text)',
+                         'public.ninos_mis_hijos_guardar(uuid, jsonb)']) f
       WHERE NOT (has_function_privilege('authenticated', f, 'EXECUTE') = (f <> 'public.ninos_custodia_puede(uuid)')
                  AND NOT has_function_privilege('anon', f, 'EXECUTE')
                  AND NOT coalesce((SELECT bool_or(a.grantee = 0) FROM pg_proc p, aclexplode(p.proacl) a
@@ -350,9 +365,23 @@ SELECT pg_temp.assert_eq('a: one signature each',
                                   'ninos_buscar_familias', 'ninos_prechecks_pendientes', 'ninos_lista_salon',
                                   'ninos_salon_estado', 'ninos_mover_salon', 'ninos_checkin_desde_salon', 'ninos_en_vivo',
                                   'ninos_precheck_avisar', 'ninos_precheck_cancelar', 'ninos_mis_prechecks',
-                                  'ninos_correos_visita')
+                                  'ninos_correos_visita', 'ninos_custodia_me_restringe', 'ninos_impresion_encolar',
+                                  'ninos_impresion_reimprimir', 'ninos_mis_hijos_guardar')
               GROUP BY p.proname HAVING count(*) <> 1) x$q$,
   '-');
+SELECT pg_temp.assert_eq('a: the helper is false for NULLs and for a child the person is not restricted from',
+  $q$SELECT concat_ws('/', public.ninos_custodia_restringe(NULL, pg_temp.id('us', 5))::text,
+                          public.ninos_custodia_restringe(pg_temp.k(1), NULL)::text,
+                          public.ninos_custodia_restringe(NULL, NULL)::text,
+                          public.ninos_custodia_restringe(pg_temp.k(3), pg_temp.id('us', 5))::text,
+                          public.ninos_custodia_restringe(pg_temp.k(2), pg_temp.id('us', 5))::text,
+                          public.ninos_custodia_restringe(pg_temp.k(1), pg_temp.id('us', 2))::text,
+                          public.ninos_custodia_restringe(pg_temp.k(1), pg_temp.id('us', 5))::text)$q$,
+  'false/false/false/false/false/false/true');
+SELECT pg_temp.assert_eq('a: the policy on ninos_checkins excludes the restricted caller',
+  $q$SELECT (pg_get_expr(p.polqual, p.polrelid) LIKE '%ninos_custodia_me_restringe(nino_id)%')::text
+       FROM pg_policy p WHERE p.polrelid = 'public.ninos_checkins'::regclass AND p.polname = 'ninos_checkins_select'$q$,
+  'true');
 
 SET LOCAL ROLE authenticated;
 
@@ -373,6 +402,20 @@ SELECT pg_temp.as_persona(7);
 SELECT pg_temp.assert_eq('b: the restricted líder does not see K1 in the salón', $q$SELECT pg_temp.lista(1, pg_temp.f())$q$, 'K2,K3');
 SELECT pg_temp.as_persona(8);
 SELECT pg_temp.assert_eq('b: the restricted coordinator does not see K1 in the salón', $q$SELECT pg_temp.lista(1, pg_temp.f())$q$, 'K2,K3');
+
+-- Direct reads of ninos_checkins (PostgREST).
+SELECT pg_temp.as_persona(3);
+SELECT pg_temp.assert_eq('b: the líder reads K1''s check-in rows directly',
+  $q$SELECT string_agg(pg_temp.nom(c.nino_id) || ':' || c.codigo, ',' ORDER BY c.codigo) FROM public.ninos_checkins c
+      WHERE c.nino_id IN (pg_temp.k(1), pg_temp.k(2), pg_temp.k(3))$q$,
+  'K1:7101,K2:7102,K3:7103,K1:7201,K2:7202');
+SELECT pg_temp.as_persona(7);
+SELECT pg_temp.assert_eq('b: the restricted líder reads no check-in row of K1',
+  $q$SELECT string_agg(pg_temp.nom(c.nino_id) || ':' || c.codigo, ',' ORDER BY c.codigo) FROM public.ninos_checkins c
+      WHERE c.nino_id IN (pg_temp.k(1), pg_temp.k(2), pg_temp.k(3))$q$,
+  'K2:7102,K3:7103,K2:7202');
+SELECT pg_temp.assert_eq('b: … and asking for K1 by id returns nothing',
+  $q$SELECT count(*)::text FROM public.ninos_checkins c WHERE c.nino_id = pg_temp.k(1)$q$, '0');
 
 -- ninos_salon_estado.
 SELECT pg_temp.as_persona(3);
@@ -479,6 +522,87 @@ SELECT pg_temp.assert_eq('b: the parent of K2 gets K2''s pre-check state', 'SELE
 
 -- ── c. writes ────────────────────────────────────────────────────────
 
+-- Labels (today, T1: K1-K3 inside S1).
+SELECT pg_temp.as_persona(6);
+SELECT pg_temp.assert_raises('c: the restricted anfitrión cannot enqueue K1''s labels',
+  $q$SELECT public.ninos_impresion_encolar(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), ARRAY[pg_temp.k(1)])$q$,
+  '42501', 'sin_autoridad', pg_temp.ctx('hint'));
+SELECT pg_temp.assert_raises('c: … nor K3''s together with K1''s',
+  $q$SELECT public.ninos_impresion_encolar(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), ARRAY[pg_temp.k(3), pg_temp.k(1)])$q$,
+  '42501', 'sin_autoridad');
+SELECT pg_temp.assert_raises('c: … nor reprint K1''s visit',
+  $q$SELECT public.ninos_impresion_reimprimir(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), '7101', 'todas', NULL, 'se_trabo')$q$,
+  '42501', 'sin_autoridad', pg_temp.ctx('hint'));
+SELECT pg_temp.assert_raises('c: … nor K1''s label',
+  $q$SELECT public.ninos_impresion_reimprimir(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), '7101', 'nino', pg_temp.k(1), 'se_perdio')$q$,
+  '42501', 'sin_autoridad');
+SELECT pg_temp.assert_raises('c: … nor the parent label of K1''s visit',
+  $q$SELECT public.ninos_impresion_reimprimir(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), '7101', 'representante', NULL, 'se_trabo')$q$,
+  '42501', 'sin_autoridad');
+RESET ROLE;
+SELECT pg_temp.assert_eq('c: the refusals queued no label',
+  $q$SELECT count(*)::text FROM public.ninos_impresiones i WHERE i.estacion_id = pg_temp.id('es', 1)$q$, '0');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(6);
+SELECT pg_temp.assert_eq('c: the restricted anfitrión enqueues K2''s labels',
+  $q$SELECT concat_ws('/', r ->> 'ninos', r ->> 'representantes')
+       FROM (SELECT public.ninos_impresion_encolar(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), ARRAY[pg_temp.k(2)]) r) x$q$,
+  '1/1');
+SELECT pg_temp.assert_eq('c: … and reprints K2''s label',
+  $q$SELECT public.ninos_impresion_reimprimir(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), '7102', 'nino', pg_temp.k(2), 'se_trabo') ->> 'ninos'$q$,
+  '1');
+SELECT pg_temp.as_persona(2);
+SELECT pg_temp.assert_eq('c: the anfitrión enqueues K1''s labels',
+  $q$SELECT concat_ws('/', r ->> 'ninos', r ->> 'representantes')
+       FROM (SELECT public.ninos_impresion_encolar(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), ARRAY[pg_temp.k(1)]) r) x$q$,
+  '1/1');
+SELECT pg_temp.assert_eq('c: … and reprints K1''s visit',
+  $q$SELECT concat_ws('/', r ->> 'ninos', r ->> 'representantes')
+       FROM (SELECT public.ninos_impresion_reimprimir(pg_temp.id('es', 1), pg_temp.id('tu', 1), pg_temp.f(), '7101', 'todas', NULL, 'se_trabo') r) x$q$,
+  '1/1');
+RESET ROLE;
+SELECT pg_temp.assert_eq('c: the labels queued: K2 by the restricted anfitrión, K1 by the anfitrión',
+  $q$SELECT string_agg(pg_temp.nom(c.nino_id) || ':' || i.tipo || ':' || (i.created_by = pg_temp.id('us', 2))::text, ','
+                       ORDER BY pg_temp.nom(c.nino_id), i.tipo, i.created_by = pg_temp.id('us', 2))
+       FROM public.ninos_impresiones i JOIN public.ninos_checkins c ON c.id = i.checkin_id
+      WHERE i.estacion_id = pg_temp.id('es', 1)$q$,
+  'K1:nino:true,K1:nino:true,K1:representante:true,K1:representante:true,K2:nino:false,K2:nino:false,K2:representante:false');
+SET LOCAL ROLE authenticated;
+
+-- The parent's ficha and authorized pickups.
+SELECT pg_temp.as_persona(5);
+SELECT pg_temp.assert_raises('c: the restricted parent cannot edit K1''s ficha',
+  $q$SELECT public.ninos_mis_hijos_guardar(pg_temp.k(1), '{"notas": "ZZ Cr cambio"}'::jsonb)$q$,
+  '42501', 'sin_autoridad', pg_temp.ctx('hint'));
+SELECT pg_temp.assert_raises('c: … nor K1''s authorized pickups',
+  $q$SELECT public.ninos_mis_hijos_guardar(pg_temp.k(1),
+       '{"autorizados": [{"nombre": "ZZ Cr Vecina", "telefono": "5550000", "relacion": "Vecina"}]}'::jsonb)$q$,
+  '42501', 'sin_autoridad', pg_temp.ctx('hint'));
+RESET ROLE;
+SELECT pg_temp.assert_eq('c: the refusals left K1''s ficha and authorized pickups as they were',
+  $q$SELECT coalesce(f.notas, '-') || '/' || (SELECT count(*) FROM public.ninos_autorizados_retiro a WHERE a.nino_id = pg_temp.k(1))
+       FROM public.ninos_fichas f WHERE f.usuario_id = pg_temp.k(1)$q$, '-/0');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_persona(5);
+-- K2's authorized pickups stay untouched: a later case reads K2's pick list.
+SELECT pg_temp.assert_eq('c: the restricted parent edits K3''s ficha and authorized pickups',
+  $q$SELECT (r -> 'campos' ? 'notas')::text || '/' || (r -> 'campos' ? 'autorizados')::text
+       FROM (SELECT public.ninos_mis_hijos_guardar(pg_temp.k(3),
+               '{"notas": "ZZ Cr nota K3", "autorizados": [{"nombre": "ZZ Cr Abuela", "telefono": "5550001", "relacion": "Abuela"}]}'::jsonb) r) x$q$,
+  'true/true');
+SELECT pg_temp.as_persona(9);
+SELECT pg_temp.assert_eq('c: the parent of K2 edits K2''s ficha',
+  $q$SELECT (public.ninos_mis_hijos_guardar(pg_temp.k(2), '{"notas": "ZZ Cr nota K2"}'::jsonb) -> 'campos' ? 'notas')::text$q$,
+  'true');
+RESET ROLE;
+SELECT pg_temp.assert_eq('c: K3''s and K2''s fichas and K3''s authorized pickup were saved',
+  $q$SELECT string_agg(pg_temp.nom(f.usuario_id) || ':' || coalesce(f.notas, '-') || ':'
+                       || (SELECT count(*) FROM public.ninos_autorizados_retiro a WHERE a.nino_id = f.usuario_id AND a.activo),
+                       ',' ORDER BY pg_temp.nom(f.usuario_id))
+       FROM public.ninos_fichas f WHERE f.usuario_id IN (pg_temp.k(2), pg_temp.k(3))$q$,
+  'K2:ZZ Cr nota K2:0,K3:ZZ Cr nota K3:1');
+SET LOCAL ROLE authenticated;
+
 -- Pre-check.
 SELECT pg_temp.as_persona(5);
 SELECT pg_temp.assert_raises('c: the restricted parent cannot pre-check K1',
@@ -537,6 +661,10 @@ SELECT pg_temp.assert_raises('c: … nor K2 together with K1',
 SELECT pg_temp.as_persona(8);
 SELECT pg_temp.assert_raises('c: nor the restricted coordinator',
   $q$SELECT pg_temp.checkin(ARRAY[pg_temp.k(1)], DATE '2099-06-07')$q$, '42501', 'sin_autoridad', pg_temp.ctx('hint'));
+-- A líder has no desk authority (ninos_puede_operar), so the refusal comes first.
+SELECT pg_temp.as_persona(7);
+SELECT pg_temp.assert_raises('c: nor the restricted líder',
+  $q$SELECT pg_temp.checkin(ARRAY[pg_temp.k(1)], DATE '2099-06-07')$q$, '42501');
 RESET ROLE;
 SELECT pg_temp.assert_eq('c: the refusals wrote no check-in on 2099-06-07',
   $q$SELECT count(*)::text FROM public.ninos_checkins WHERE fecha = DATE '2099-06-07' AND turno_id = pg_temp.id('tu', 1)$q$, '0');
@@ -596,6 +724,9 @@ SELECT pg_temp.as_persona(2);
 SELECT pg_temp.assert_eq('c: the anfitrión gets K1''s pick list (the restricted parent stays out, as before)',
   $q$SELECT pg_temp.opciones('7101', pg_temp.f(), ARRAY[pg_temp.k(1)])$q$, 'ZZ Cr Mama Uno');
 SELECT pg_temp.assert_eq('c: the anfitrión releases K1', $q$SELECT pg_temp.retirar('7101', pg_temp.f(), 'ZZ Cr Mama Uno')::text$q$, '1');
+SELECT pg_temp.assert_eq('c: … and K3', $q$SELECT pg_temp.retirar('7103', pg_temp.f(), 'ZZ Cr Rafael Pérez')::text$q$, '1');
+SELECT pg_temp.assert_eq('c: the pickup emails leave the restricted parent out of K1 only',
+  $q$SELECT pg_temp.correos(pg_temp.f(), 'retiro')$q$, 'ZZ Cr Mama:K1,ZZ Cr Rafael:K3');
 SELECT pg_temp.as_persona(4);
 SELECT pg_temp.assert_eq('c: the admin releases K1',
   $q$SELECT pg_temp.retirar(pg_temp.ctx('codigo admin'), DATE '2099-06-14', 'ZZ Cr Mama Uno')::text$q$, '1');
