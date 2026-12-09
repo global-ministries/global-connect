@@ -34,19 +34,38 @@ export default async function CasasAnfitrionasPage() {
     // Usar admin client para que el join a usuarios funcione sin importar el rol del usuario
     const adminDb = createSupabaseAdminClient();
 
-    // Obtener casas filtradas por visibilidad con datos del anfitrión, dirección y foto
+    // Obtener casas filtradas por visibilidad con datos del anfitrión y foto
     const { data: casas } = idsVisibles.length > 0
         ? await adminDb
             .from("casas_anfitrionas")
             .select(`
       id, nombre_lugar, capacidad_maxima, activa, aprobada,
-      fotos_urls, creado_en, usuario_id,
-      usuarios!casas_anfitrionas_usuario_id_fkey ( id, nombre, apellido, foto_perfil_url, direccion_id ),
-      direcciones!casas_anfitrionas_direccion_id_fkey ( calle, barrio )
+      fotos_urls, creado_en, usuario_id, direccion_id,
+      usuarios!casas_anfitrionas_usuario_id_fkey ( id, nombre, apellido, foto_perfil_url, direccion_id )
     `)
             .in("id", idsVisibles)
             .order("creado_en", { ascending: false })
         : { data: [] as never[] };
+
+    // The street comes from the session: the direcciones policy gives it only to
+    // the casa's group, its leaders and the direction (puede_ver_direccion_casa).
+    // Everybody else sees the barrio from casas_zona.
+    const casaIds = (casas ?? []).map((c) => c.id);
+    const direccionIds = (casas ?? []).map((c) => c.direccion_id).filter((d): d is string => Boolean(d));
+    const [{ data: direccionesVisibles }, { data: zonas }] = await Promise.all([
+        direccionIds.length > 0
+            ? supabase.from("direcciones").select("id, calle, barrio").in("id", direccionIds)
+            : Promise.resolve({ data: [] as Array<{ id: string; calle: string; barrio: string | null }> }),
+        casaIds.length > 0
+            ? supabase.rpc("casas_zona", { p_casa_ids: casaIds })
+            : Promise.resolve({ data: [] as Array<{ id: string; barrio: string | null }> }),
+    ]);
+    const direccionPorId = new Map((direccionesVisibles ?? []).map((d) => [d.id, d]));
+    const barrioPorCasa = new Map((zonas ?? []).map((z) => [z.id, z.barrio]));
+    const ubicacionDe = (casa: { id: string; direccion_id: string | null }) => {
+        const direccion = casa.direccion_id ? direccionPorId.get(casa.direccion_id) : undefined;
+        return { calle: direccion?.calle ?? null, barrio: direccion?.barrio ?? barrioPorCasa.get(casa.id) ?? null };
+    };
 
     // Contar cuántos grupos usan cada casa anfitriona (G-07)
     const { data: conteoGrupos } = await adminDb
@@ -185,7 +204,7 @@ export default async function CasasAnfitrionasPage() {
                                     <tbody className="divide-y divide-border">
                                         {casas.map((casa) => {
                                             const usuario = extraerRelacion<{ id: string; nombre: string; apellido: string; foto_perfil_url: string | null }>(casa.usuarios);
-                                            const direccion = extraerRelacion<{ calle: string; barrio: string | null }>(casa.direcciones);
+                                            const direccion = ubicacionDe(casa);
                                             const conyugeId = usuario ? conyugeMap.get(usuario.id) : undefined;
                                             const conyugeInfo = conyugeId ? conyugeInfoMap.get(conyugeId) : undefined;
                                             const fotos: string[] = [];
@@ -227,8 +246,8 @@ export default async function CasasAnfitrionasPage() {
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground hidden lg:table-cell">
                                                         <div className="flex flex-col">
-                                                            <span>{direccion?.calle ?? "Sin dirección"}</span>
-                                                            {direccion?.barrio && (
+                                                            <span>{direccion.calle ?? direccion.barrio ?? "Sin dirección"}</span>
+                                                            {direccion.calle && direccion.barrio && (
                                                                 <span className="text-xs text-muted-foreground/70">{direccion.barrio}</span>
                                                             )}
                                                         </div>
@@ -257,7 +276,7 @@ export default async function CasasAnfitrionasPage() {
                         <div className="md:hidden flex flex-col gap-4">
                             {casas.map((casa) => {
                                 const usuario = extraerRelacion<{ id: string; nombre: string; apellido: string; foto_perfil_url: string | null }>(casa.usuarios);
-                                const direccion = extraerRelacion<{ calle: string; barrio: string | null }>(casa.direcciones);
+                                const direccion = ubicacionDe(casa);
                                 const conyugeId = usuario ? conyugeMap.get(usuario.id) : undefined;
                                 const conyugeInfo = conyugeId ? conyugeInfoMap.get(conyugeId) : undefined;
                                 const fotos: string[] = [];
@@ -294,9 +313,9 @@ export default async function CasasAnfitrionasPage() {
                                                             {usuario ? `${usuario.nombre} ${usuario.apellido}` : "Sin anfitrión"}
                                                             {conyugeInfo && <span className="text-muted-foreground/70"> y {conyugeInfo.nombre}</span>}
                                                         </div>
-                                                        {direccion?.calle && (
+                                                        {(direccion.calle || direccion.barrio) && (
                                                             <div className="text-xs text-muted-foreground/70">
-                                                                📍 {direccion.calle}{direccion.barrio ? `, ${direccion.barrio}` : ''}
+                                                                📍 {[direccion.calle, direccion.barrio].filter(Boolean).join(", ")}
                                                             </div>
                                                         )}
                                                         {casa.capacidad_maxima && (

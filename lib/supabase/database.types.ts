@@ -9977,6 +9977,15 @@ export type Database = {
         Args: { p_auth_id: string; p_grupo_id: string }
         Returns: boolean
       }
+      casas_zona: {
+        Args: { p_casa_ids: string[] }
+        Returns: {
+          barrio: string
+          capacidad: number
+          id: string
+          nombre_lugar: string
+        }[]
+      }
       claim_operating_core_notification_outbox_batch: {
         Args: { p_limit?: number; p_lock_timeout?: string }
         Returns: {
@@ -12082,6 +12091,7 @@ export type Database = {
         Args: { p_direccion_id: string }
         Returns: boolean
       }
+      puede_ver_direccion_casa: { Args: { p_casa_id: string }; Returns: boolean }
       puede_ver_grupo: {
         Args: { p_grupo_id: string; p_user_id: string }
         Returns: boolean

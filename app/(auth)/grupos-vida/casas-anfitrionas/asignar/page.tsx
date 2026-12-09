@@ -164,6 +164,7 @@ function toCasaOption(casa: {
   nombre_lugar: string
   capacidad_maxima: number | null
   usuarios: unknown
+  zona?: string | null
 }): AssignmentCasaOption {
   const host = extraerRelacion<{ nombre: string; apellido: string }>(casa.usuarios)
   const hostName = host ? `${host.nombre} ${host.apellido}`.trim() : "Anfitrión no registrado"
@@ -172,6 +173,7 @@ function toCasaOption(casa: {
   return {
     id: casa.id,
     name: casa.nombre_lugar,
-    details: `${hostName} · ${capacity}`,
+    // The zone (barrio), never the street: the street is private to the casa's group.
+    details: [hostName, casa.zona, capacity].filter(Boolean).join(" · "),
   }
 }
