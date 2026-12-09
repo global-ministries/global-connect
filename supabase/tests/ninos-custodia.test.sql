@@ -463,7 +463,7 @@ SELECT pg_temp.assert_eq('e: checkout and options keep one signature each',
 SELECT pg_temp.assert_eq('e: only these functions read the table (no parent-facing RPC)',
   $q$SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p
       WHERE p.pronamespace = 'public'::regnamespace AND p.prosrc LIKE '%ninos_custodia_restricciones%'$q$,
-  'ninos_checkout,ninos_custodia_de,ninos_custodia_guardar,ninos_custodia_lista,ninos_retiro_opciones');
+  'ninos_checkout,ninos_custodia_de,ninos_custodia_guardar,ninos_custodia_lista,ninos_custodia_restringe,ninos_en_vivo,ninos_retiro_opciones');
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_persona(3);
