@@ -1,6 +1,7 @@
 /**
  * «Para responder» (design/home-por-rol section 1): one entry per queue with
- * its count, linking to the page that already handles it. Phone: inset
+ * its count, linking to the page that already handles it (or the one place
+ * the item names, e.g. a single taller grupo). Phone: inset
  * grouped rows with a chevron; from md: a grid of cards (design 05/07).
  */
 import type { ReactElement } from 'react'
@@ -31,12 +32,12 @@ export function SeccionParaResponder({ items, className }: { readonly items: Pen
           'md:grid md:grid-cols-[repeat(auto-fill,minmax(250px,1fr))] md:gap-3 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent',
         )}
       >
-        {items.map(({ tipo, cantidad }) => {
+        {items.map(({ tipo, cantidad, href }) => {
           const t = PENDIENTES[tipo]
           return (
             <li key={tipo} className={cn(CLASE_LINEA_FILA, 'md:before:hidden')}>
               <Link
-                href={t.href}
+                href={href ?? t.href}
                 className={cn(
                   'focus-ring flex min-h-16 min-w-0 items-center gap-3 px-3.5 py-2.5 text-left touch-manipulation transition-colors active:bg-accent',
                   // From md a card: tile · status · count on top, the text, then the action.

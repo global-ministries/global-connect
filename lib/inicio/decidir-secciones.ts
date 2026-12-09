@@ -16,9 +16,17 @@
  * volunteer's own salón goes inside «Mis servicios»); the Estudiantes leader,
  * entrenador, director and coordinador get their blocks in «A tu cargo» after
  * Grupos de Vida and Dream Team; the student gets «Tu grupo». Counts only.
+ *
+ * Talleres by role (odd/tasks/talleres-rol.md S1-S3): the participant gets
+ * «Mis talleres» after the groups («Explorar» stays for everyone); the leader
+ * gets each taller grupo in «A tu cargo» and their past clases without
+ * attendance and unsent reports in «Para responder» (to the grupo's page when
+ * only one has them); coordination gets its non-zero counts there too.
  */
 import type { GrupoLideradoEstudiantes, MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import type { PrechecksTurnoNinos, ResumenNinosInicio, SalonNinosHoy } from '@/lib/platform/ninos/inicio'
+import type { CertificadoNuevoTaller, GrupoLideradoTaller, MiTallerEnCurso } from '@/lib/platform/talleres/inicio'
+import { rutaGrupo } from '@/lib/platform/talleres/rutas'
 
 import { tieneAreaACargo, type HechosInicio, type PendientesInicio } from './hechos'
 
@@ -31,11 +39,19 @@ export type TipoPendiente =
   | 'casas-por-revisar'
   | 'grupos-sin-casa'
   | 'dream-team'
+  | 'asistencias-taller'
+  | 'reportes-taller-sin-enviar'
+  | 'inscripciones-taller'
+  | 'retiros-taller'
+  | 'aprobados-sin-grupo-taller'
+  | 'reportes-taller-por-revisar'
+  | 'ediciones-abiertas-taller'
   | 'tickets'
   /** Jump to «Mis servicios»; never shows the section on its own. */
   | 'servicios-por-confirmar'
 
-export type PendienteInicio = { tipo: TipoPendiente; cantidad: number }
+/** `href` replaces the queue's page when the item points at one place (a single taller grupo). */
+export type PendienteInicio = { tipo: TipoPendiente; cantidad: number; href?: string }
 
 export type CargoInicio =
   | { tipo: 'grupo-lider'; grupoId: string; nombre: string | null }
@@ -48,6 +64,7 @@ export type CargoInicio =
       subarea: NonNullable<ResumenEstudiantesInicio['subarea']>
       coordinacion: ResumenEstudiantesInicio['coordinacion'] | null
     }
+  | { tipo: 'grupo-taller'; grupo: GrupoLideradoTaller }
 
 export type PasoInicio = {
   id: 'proximo-paso' | 'completar-perfil' | 'talleres'
@@ -73,6 +90,7 @@ export type SeccionInicio =
   | { id: 'notas-lideres' }
   | { id: 'grupo-miembro'; grupoId: string; nombre: string | null; soloLectura: boolean }
   | { id: 'grupo-estudiantes'; grupo: MiGrupoEstudiante }
+  | { id: 'mis-talleres'; talleres: MiTallerEnCurso[]; certificados: CertificadoNuevoTaller[] }
   | { id: 'cumpleanos' }
   | { id: 'vision-general' }
   | { id: 'proximos-pasos'; pasos: PasoInicio[] }
@@ -88,8 +106,33 @@ const ORDEN_PENDIENTES: ReadonlyArray<[keyof PendientesInicio, TipoPendiente]> =
   ['casasPorRevisar', 'casas-por-revisar'],
   ['gruposSinCasa', 'grupos-sin-casa'],
   ['dreamTeam', 'dream-team'],
+  ['asistenciasTaller', 'asistencias-taller'],
+  ['reportesTallerSinEnviar', 'reportes-taller-sin-enviar'],
+  ['inscripcionesTaller', 'inscripciones-taller'],
+  ['retirosTaller', 'retiros-taller'],
+  ['aprobadosSinGrupoTaller', 'aprobados-sin-grupo-taller'],
+  ['reportesTallerPorRevisar', 'reportes-taller-por-revisar'],
+  ['edicionesAbiertasTaller', 'ediciones-abiertas-taller'],
   ['ticketsAbiertos', 'tickets'],
 ]
+
+/** The page of a taller grupo the person leads; null when the RPC left its taller or edición out. */
+export const rutaGrupoTaller = (g: GrupoLideradoTaller): string | null =>
+  g.tallerSlug && g.edicionId ? rutaGrupo(g.tallerSlug, g.edicionId, g.grupoId) : null
+
+// The leader's taller items point at the grupo's page when only one grupo has them (S2).
+const CONTEO_GRUPO_TALLER: Partial<Record<TipoPendiente, (g: GrupoLideradoTaller) => number>> = {
+  'asistencias-taller': (g) => g.asistenciasPendientes,
+  'reportes-taller-sin-enviar': (g) => g.reportesSinFirmar,
+}
+
+function conRuta(h: HechosInicio, item: PendienteInicio): PendienteInicio {
+  const contar = CONTEO_GRUPO_TALLER[item.tipo]
+  if (!contar) return item
+  const grupos = h.talleresLidera.filter((g) => contar(g) > 0)
+  const href = grupos.length === 1 ? rutaGrupoTaller(grupos[0]) : null
+  return href ? { ...item, href } : item
+}
 
 function cargos(h: HechosInicio): CargoInicio[] {
   return [
@@ -106,6 +149,8 @@ function cargos(h: HechosInicio): CargoInicio[] {
     ...(h.estudiantes.subarea
       ? [{ tipo: 'estudiantes-subarea', subarea: h.estudiantes.subarea, coordinacion: h.estudiantes.coordinacion ?? null } as CargoInicio]
       : []),
+    // Talleres (S2): each grupo the person leads.
+    ...h.talleresLidera.map((grupo): CargoInicio => ({ tipo: 'grupo-taller', grupo })),
   ]
 }
 
@@ -151,7 +196,7 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   const sirve = h.serviciosActivos.length > 0 || h.convocadoEnDps
 
   const pendientes = ORDEN_PENDIENTES.filter(([clave]) => h.pendientes[clave] > 0).map(
-    ([clave, tipo]): PendienteInicio => ({ tipo, cantidad: h.pendientes[clave] }),
+    ([clave, tipo]): PendienteInicio => conRuta(h, { tipo, cantidad: h.pendientes[clave] }),
   )
   if (pendientes.length > 0) {
     if (h.serviciosPorConfirmar > 0) pendientes.push({ tipo: 'servicios-por-confirmar', cantidad: h.serviciosPorConfirmar })
@@ -177,6 +222,8 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
     secciones.push({ id: 'grupo-miembro', grupoId: g.grupoId, nombre: g.nombre, soloLectura: g.rol === 'Colíder' })
   }
   for (const grupo of h.gruposEstudiantes) secciones.push({ id: 'grupo-estudiantes', grupo })
+  const { talleres, certificados } = h.misTalleres
+  if (talleres.length > 0 || certificados.length > 0) secciones.push({ id: 'mis-talleres', talleres, certificados })
 
   // The leader celebrates their group, the directors their scope, admin and pastor the campus
   // (S12), members and colíderes their own group (S14a). One section for all of them.

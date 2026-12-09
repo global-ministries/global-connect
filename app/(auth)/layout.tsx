@@ -12,7 +12,9 @@ import { EstudiantesAccesoProvider } from "@/hooks/useEstudiantesAcceso"
 import { DpsAccesoProvider } from "@/hooks/useDpsAcceso"
 import { UnoAUnoAccesoProvider } from "@/hooks/useUnoAUnoAcceso"
 import { MisHijosAccesoProvider } from "@/hooks/useMisHijosAcceso"
+import { TalleresMisGruposAccesoProvider } from "@/hooks/useTalleresMisGruposAcceso"
 import { resolverCredenciales } from "@/lib/navegacion/acceso"
+import { contarMisGruposTalleres } from "@/lib/platform/talleres/inicio"
 
 interface PropiedadesLayoutTablero {
   children: React.ReactNode
@@ -61,9 +63,16 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
   // register people in Dream Team) — are read once per request and are the
   // same ones each page's exigirAcceso decides with, so the menu and the
   // pages never disagree and no RPC runs twice. Each fact fails closed.
-  const [branding, credenciales] = await Promise.all([
+  // Talleres' "Mis grupos" (odd/tasks/talleres-rol.md S4): the person's taller
+  // grupos, counted once per request (the home reads the same count); a failed
+  // count hides the entry, never the layout.
+  const credencialesPromesa = resolverCredenciales()
+  const [branding, credenciales, misGruposTalleres] = await Promise.all([
     supabase ? resolveBranding(supabase) : Promise.resolve(DEFAULT_BRANDING),
-    resolverCredenciales(),
+    credencialesPromesa,
+    credencialesPromesa
+      .then((c) => contarMisGruposTalleres(c.snapshot?.usuario?.id ?? null))
+      .catch(() => 0),
   ])
   const { snapshot: initialCurrentUser, ninos: ninosAcceso, estudiantes: estudiantesAcceso, unoAUno: unoAUnoAcceso, dps: dpsAcceso } = credenciales
 
@@ -83,6 +92,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
             <DpsAccesoProvider acceso={dpsAcceso}>
             <UnoAUnoAccesoProvider acceso={unoAUnoAcceso}>
             <MisHijosAccesoProvider tieneHijos={credenciales.misHijos}>
+            <TalleresMisGruposAccesoProvider tieneGrupos={misGruposTalleres > 0}>
             <CampusProvider>
               <div className="min-h-screen bg-[var(--surface-primary)]">
                 <HeaderMovil />
@@ -93,6 +103,7 @@ export default async function LayoutTablero({ children }: PropiedadesLayoutTable
                 <MenuInferiorMovil />
               </div>
             </CampusProvider>
+            </TalleresMisGruposAccesoProvider>
             </MisHijosAccesoProvider>
             </UnoAUnoAccesoProvider>
             </DpsAccesoProvider>

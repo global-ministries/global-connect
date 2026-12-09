@@ -13,6 +13,7 @@ import { useUnoAUnoMenuItem } from '@/components/uno-a-uno/uno-a-uno-menu-item'
 import { useCachedAccessCredentials } from '@/hooks/useCachedAccessCredentials'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useMisHijosAcceso } from '@/hooks/useMisHijosAcceso'
+import { useTalleresMisGruposAcceso } from '@/hooks/useTalleresMisGruposAcceso'
 import type { CredencialesNavegacion, HechosAcceso } from '@/lib/navegacion/registro'
 
 export type { EntradaMenu }
@@ -56,9 +57,11 @@ export function useEntradasNavegacion() {
   const unoAUno = useUnoAUnoMenuItem()
   // Talleres' own flags (NEXT_PUBLIC_TALLERES_*), not the platform navigation flag: any signed-in user.
   const talleresMenu = useTalleresMenuItem(!!usuario || !!platformSession)
+  // Server-fed fact (hooks/useTalleresMisGruposAcceso): "Mis grupos" only for who is in a taller grupo.
+  const misGruposTalleres = useTalleresMisGruposAcceso()
   const talleres = useMemo(
-    () => paginasTalleres((platformSession?.capabilities ?? []).map((capacidad) => capacidad.key)),
-    [platformSession],
+    () => paginasTalleres((platformSession?.capabilities ?? []).map((capacidad) => capacidad.key), misGruposTalleres),
+    [platformSession, misGruposTalleres],
   )
 
   const navegacion = useMemo(

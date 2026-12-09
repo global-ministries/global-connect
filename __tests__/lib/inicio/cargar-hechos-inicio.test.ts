@@ -5,8 +5,14 @@ const adminFrom = jest.fn()
 const obtenerCasasRevisionPendiente = jest.fn()
 const obtenerGruposSinCasaAnfitriona = jest.fn()
 const cargarPendientesCargo = jest.fn()
+const contarMisGruposTalleres = jest.fn(async (_personaId: string | null) => 0)
 
 jest.mock('@/lib/inicio/cargar-pendientes', () => ({ cargarPendientesCargo: (...a: unknown[]) => cargarPendientesCargo(...a) }))
+// The per-request count of the person's taller groups, shared with the menu (odd/tasks/talleres-rol.md S4).
+jest.mock('@/lib/platform/talleres/inicio', () => ({
+  ...jest.requireActual('@/lib/platform/talleres/inicio'),
+  contarMisGruposTalleres: (personaId: string | null) => contarMisGruposTalleres(personaId),
+}))
 jest.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({ from: adminFrom }) }))
 jest.mock('@/lib/actions/casas-anfitrionas.actions', () => ({
   obtenerCasasRevisionPendiente: () => obtenerCasasRevisionPendiente(),
@@ -353,5 +359,148 @@ describe('cargarHechosInicio · Niños y Estudiantes por rol', () => {
 
     expect(hechos).toMatchObject({ ninos: {}, estudiantes: {}, usuarioId: 'u-1' })
     expect(hechos.pendientes.solicitudesGrupo).toBe(2)
+  })
+})
+
+// Talleres by role (odd/tasks/talleres-rol.md T3, S1-S3): «Mis talleres» always (the RPC answers only
+// the caller's own rows); the leader summary only with taller groups (the menu's count, S4); the
+// coordination counts only with the capabilities the RPC itself checks.
+// The leader's gate is the per-request count the menu reads too (contarMisGruposTalleres).
+describe('cargarHechosInicio · Talleres por rol', () => {
+  const NINGUNO = { puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: false }
+  const SIN_ESTUDIANTES = { grupos: 0, lidera: false, vivo: false, gestiona: false }
+  const sesion = (...claves: string[]) => ({
+    personaId: 'u-1',
+    subjectAuthId: 'auth-1',
+    globalRoles: [],
+    contexts: [],
+    capabilities: claves.map((key) => ({ key, experience: 'talleres_crecimiento', scopeType: 'equipo', scopeId: 'eq-1', source: 'talleres' })),
+  })
+  const roles = (r: { capacidades?: string[] } = {}) => ({
+    ninos: NINGUNO,
+    estudiantes: SIN_ESTUDIANTES,
+    platformSession: r.capacidades ? sesion(...r.capacidades) : null,
+  })
+  const SIN_SERVICIOS = { dream_team_servicios: ok([]) }
+  const llamadas = (cliente: ReturnType<typeof clienteSesion>) => cliente.rpc.mock.calls.map(([nombre]) => nombre)
+  const cargarCon = (cliente: ReturnType<typeof clienteSesion>, r: ReturnType<typeof roles>) =>
+    cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, r)
+
+  const GRUPO = (id: string, asistencias: number, reportes: number) => ({
+    grupo_id: id,
+    grupo_nombre: `Grupo ${id}`,
+    taller_id: 't-1',
+    taller_nombre: 'Matrimonios',
+    taller_slug: 'matrimonios',
+    edicion_id: 'e-1',
+    edicion_nombre: 'Ene 2027',
+    proxima_clase: '2026-12-10',
+    participantes: 10,
+    asistencias_pendientes: asistencias,
+    reportes_sin_firmar: reportes,
+  })
+
+  let consoleError: jest.SpyInstance
+  beforeEach(() => {
+    jest.clearAllMocks()
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    obtenerCasasRevisionPendiente.mockResolvedValue({ success: true, data: [] })
+    obtenerGruposSinCasaAnfitriona.mockResolvedValue({ success: true, data: [] })
+    cargarPendientesCargo.mockResolvedValue({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 })
+    contarMisGruposTalleres.mockResolvedValue(0)
+  })
+  afterEach(() => consoleError.mockRestore())
+
+  it('sin grupos ni capacidades no llama a los resúmenes de líder ni de coordinación', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS })
+
+    const hechos = await cargarCon(cliente, roles({ capacidades: ['talleres_crecimiento.metrics.read', 'talleres_crecimiento.lead.read'] }))
+
+    expect(llamadas(cliente)).not.toContain('talleres_mi_liderazgo_resumen')
+    expect(llamadas(cliente)).not.toContain('talleres_pendientes_resumen')
+    expect(hechos).toMatchObject({ talleresLidera: [], pendientes: { ...HECHOS_VACIOS.pendientes, solicitudesGrupo: 2 } })
+  })
+
+  it('sin credenciales (llamada anterior) tampoco los llama', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS })
+    await cargar(cliente)
+    expect(llamadas(cliente)).not.toContain('talleres_mi_liderazgo_resumen')
+    expect(llamadas(cliente)).not.toContain('talleres_pendientes_resumen')
+  })
+
+  it('el participante recibe sus talleres en curso de la RPC propia, sin rol', async () => {
+    const cliente = preparar({
+      tablas: SIN_SERVICIOS,
+      rpcs: {
+        talleres_mis_talleres_inicio: ok({
+          talleres: [{ inscripcion_id: 'i-1', taller: 'Matrimonios', edicion: 'Ene 2027', estado: 'aprobado', grupo: 'Grupo A', proxima_clase: '2026-12-10', hora: '19:30' }],
+          certificados: [],
+        }),
+      },
+    })
+
+    const hechos = await cargarCon(cliente, roles())
+
+    expect(cliente.rpc).toHaveBeenCalledWith('talleres_mis_talleres_inicio')
+    expect(hechos.misTalleres.talleres).toHaveLength(1)
+  })
+
+  it('con grupos de taller lee el resumen del líder y suma sus pendientes', async () => {
+    const cliente = preparar({ tablas: SIN_SERVICIOS, rpcs: { talleres_mi_liderazgo_resumen: ok([GRUPO('g-1', 2, 1), GRUPO('g-2', 1, 0)]) } })
+
+    contarMisGruposTalleres.mockResolvedValue(2)
+
+    const hechos = await cargarCon(cliente, roles())
+
+    expect(contarMisGruposTalleres).toHaveBeenCalledWith('u-1')
+    expect(cliente.rpc).toHaveBeenCalledWith('talleres_mi_liderazgo_resumen')
+    expect(hechos.talleresLidera.map((g) => g.grupoId)).toEqual(['g-1', 'g-2'])
+    expect(hechos.pendientes).toMatchObject({ asistenciasTaller: 3, reportesTallerSinEnviar: 1 })
+    expect(llamadas(cliente)).not.toContain('talleres_pendientes_resumen')
+  })
+
+  it.each([['talleres_crecimiento.coordinator.read'], ['talleres_crecimiento.director.read'], ['talleres_crecimiento.admin.manage']])(
+    'con %s lee los pendientes de coordinación',
+    async (capacidad) => {
+      const cliente = preparar({
+        tablas: SIN_SERVICIOS,
+        rpcs: {
+          talleres_pendientes_resumen: ok({
+            inscripciones_por_aprobar: 4,
+            retiros_pendientes: 1,
+            aprobados_sin_grupo: 3,
+            ediciones_abiertas: 2,
+            reportes_por_revisar: 5,
+            por_taller: [],
+          }),
+        },
+      })
+
+      const hechos = await cargarCon(cliente, roles({ capacidades: [capacidad] }))
+
+      expect(cliente.rpc).toHaveBeenCalledWith('talleres_pendientes_resumen')
+      expect(hechos.pendientes).toMatchObject({
+        inscripcionesTaller: 4,
+        retirosTaller: 1,
+        aprobadosSinGrupoTaller: 3,
+        edicionesAbiertasTaller: 2,
+        reportesTallerPorRevisar: 5,
+      })
+      expect(llamadas(cliente)).not.toContain('talleres_mi_liderazgo_resumen')
+    },
+  )
+
+  it('un resumen que falla queda vacío sin romper los demás hechos', async () => {
+    const cliente = preparar({
+      tablas: SIN_SERVICIOS,
+      rpcs: { talleres_mis_talleres_inicio: fallo('boom'), talleres_mi_liderazgo_resumen: fallo('boom'), talleres_pendientes_resumen: fallo('boom') },
+    })
+
+    contarMisGruposTalleres.mockResolvedValue(1)
+
+    const hechos = await cargarCon(cliente, roles({ capacidades: ['talleres_crecimiento.coordinator.read'] }))
+
+    expect(hechos).toMatchObject({ misTalleres: { talleres: [], certificados: [] }, talleresLidera: [], usuarioId: 'u-1' })
+    expect(hechos.pendientes).toEqual({ ...HECHOS_VACIOS.pendientes, solicitudesGrupo: 2 })
   })
 })

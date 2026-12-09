@@ -8,6 +8,7 @@
 import type { MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import type { MiServicioNinosHoy, ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 import type { RespuestaHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
+import type { GrupoLideradoTaller, MisTalleresInicio } from '@/lib/platform/talleres/inicio'
 
 export type RolEnGrupo = 'Líder' | 'Colíder' | 'Miembro'
 
@@ -37,6 +38,16 @@ export type PendientesInicio = {
   casasPorRevisar: number
   gruposSinCasa: number
   dreamTeam: number
+  /** Talleres (odd/tasks/talleres-rol.md S2): past clases without attendance in the taller grupos the person leads. */
+  asistenciasTaller: number
+  /** Taller grupos whose latest report is not sent yet (borrador or reabierto, L3). */
+  reportesTallerSinEnviar: number
+  /** Talleres coordination (S3), in the person's tree scope. */
+  inscripcionesTaller: number
+  retirosTaller: number
+  aprobadosSinGrupoTaller: number
+  reportesTallerPorRevisar: number
+  edicionesAbiertasTaller: number
   ticketsAbiertos: number
 }
 
@@ -73,6 +84,10 @@ export type HechosInicio = {
   gruposEstudiantes: MiGrupoEstudiante[]
   /** Estudiantes counts per role (S5); {} without a role. */
   estudiantes: ResumenEstudiantesInicio
+  /** The person's talleres in progress and new certificates (odd/tasks/talleres-rol.md S1). */
+  misTalleres: MisTalleresInicio
+  /** The taller grupos the person leads (S2); [] without one. */
+  talleresLidera: GrupoLideradoTaller[]
 }
 
 /** Every fact empty: what each source degrades to when it fails. */
@@ -99,10 +114,19 @@ export const HECHOS_VACIOS: HechosInicio = {
     casasPorRevisar: 0,
     gruposSinCasa: 0,
     dreamTeam: 0,
+    asistenciasTaller: 0,
+    reportesTallerSinEnviar: 0,
+    inscripcionesTaller: 0,
+    retirosTaller: 0,
+    aprobadosSinGrupoTaller: 0,
+    reportesTallerPorRevisar: 0,
+    edicionesAbiertasTaller: 0,
     ticketsAbiertos: 0,
   },
   ninosHoy: [],
   ninos: {},
   gruposEstudiantes: [],
   estudiantes: {},
+  misTalleres: { talleres: [], certificados: [] },
+  talleresLidera: [],
 }

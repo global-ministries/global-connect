@@ -19,6 +19,9 @@
  *   vivo counts or the totals, the volunteers of today's turnos, the totals
  *   per sub-área, Reportes) and, for the coordinador, groups without a leader
  *   and the pending promotion.
+ * - Talleres (odd/tasks/talleres-rol.md S2), counts only: each taller grupo
+ *   the person leads, with its taller and edición, the próxima clase, the
+ *   participants and «Ver grupo».
  *
  * Server-safe; only the Próximo Paso list is a client component.
  */
@@ -37,9 +40,11 @@ import {
   type DatosEtapa,
   type DatosGrupoLider,
   type DatosSegmento,
+  type DatosTaller,
   type GrupoAlcance,
   type ResumenGrupos,
 } from '@/lib/inicio/cargar-a-cargo'
+import { rutaGrupoTaller } from '@/lib/inicio/decidir-secciones'
 import { cn } from '@/lib/utils'
 
 import { ListaFilas, type FilaInicio } from './lista-filas'
@@ -59,6 +64,7 @@ import {
   RUTA_ESTUDIANTES_VIVO,
   RUTA_ESTUDIANTES_VOLUNTARIOS,
   RUTA_MI_EQUIPO,
+  RUTA_MIS_GRUPOS_TALLERES,
   RUTA_REPORTE_SEMANAL,
   RUTA_TABLERO_GRUPOS,
   rutaAsistenciaGrupo,
@@ -406,6 +412,33 @@ function BloqueSubareaEstudiantes({ d, className }: { readonly d: Extract<DatosE
   )
 }
 
+function BloqueGrupoTaller({ d, className }: { readonly d: DatosTaller; readonly className?: string }): ReactElement {
+  const g = d.grupo
+  const href = rutaGrupoTaller(g)
+  const contexto = [g.taller, g.edicion].filter(Boolean).join(' · ')
+  return (
+    <Bloque
+      id={`inicio-cargo-taller-${g.grupoId}`}
+      titulo="Grupo de taller que lidero"
+      enlace={{ texto: 'Mis grupos', href: RUTA_MIS_GRUPOS_TALLERES }}
+      nombre={g.grupo ?? 'Tu grupo'}
+      linea={
+        <>
+          {contexto && <p className="mt-0.5 text-sm text-muted-foreground">{contexto}</p>}
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {g.proximaClase && `Próxima clase: ${fechaCorta(g.proximaClase)} · `}
+            <Numero>{g.participantes}</Numero> {g.participantes === 1 ? 'participante' : 'participantes'}
+          </p>
+        </>
+      }
+      acciones={href ? [{ texto: 'Ver grupo', href }] : []}
+      metricas={[]}
+      listas={[]}
+      className={className}
+    />
+  )
+}
+
 /** «Semana del 2 nov»: the week the etapa and segmento numbers read. */
 function etiquetaSemana(hoy: string): string {
   return `Semana del ${fechaCorta(semanaAnterior(hoy).desde).split(' ').slice(1).join(' ')}`
@@ -431,6 +464,8 @@ export function SeccionesACargo({ datos, hoy, className }: { readonly datos: rea
             return <BloqueGrupoEstudiantes key={`estudiantes-${d.grupo.grupoId}`} d={d} className={className} />
           case 'estudiantes-subarea':
             return <BloqueSubareaEstudiantes key="estudiantes-subarea" d={d} className={className} />
+          case 'grupo-taller':
+            return <BloqueGrupoTaller key={`taller-${d.grupo.grupoId}`} d={d} className={className} />
         }
       })}
     </>

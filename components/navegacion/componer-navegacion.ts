@@ -53,12 +53,13 @@ export interface FuentesNavegacion {
 /**
  * The pages under the Talleres entry, as the sidebar's TalleresNavSubmenu
  * (components/talleres/nav-submenu.tsx) lists them: none with the kill switch
- * on, else by capability and in role-group order. "Mis grupos" is data-gated
- * there and the sidebar passes no counters, so it is left out here too.
+ * on, else by capability and in role-group order. "Mis grupos" is data-gated:
+ * only with `hasMisGrupos`, the server-side count of the person's taller
+ * grupos (odd/tasks/talleres-rol.md S4, hooks/useTalleresMisGruposAcceso).
  */
-export function paginasTalleres(capacidades: readonly string[]): SubEntradaNavegacion[] {
+export function paginasTalleres(capacidades: readonly string[], hasMisGrupos = false): SubEntradaNavegacion[] {
   if (getTalleresFlags().killSwitch) return []
-  return groupTalleresNavItems(getTalleresNavItems(capacidades, { isEnabled: true }))
+  return groupTalleresNavItems(getTalleresNavItems(capacidades, { isEnabled: true, hasMisGrupos }))
     .flatMap((grupo) => grupo.items)
     .map(({ id, label, href }) => ({ id, label, href }))
 }
