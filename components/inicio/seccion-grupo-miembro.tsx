@@ -2,12 +2,15 @@
  * «Mi grupo de vida» (design/home-por-rol section 4b): a group where the
  * person is Miembro or Colíder. The colíder is read as a member with more
  * view (S6): «Colíder · solo lectura» and a read-only link, never an action
- * that edits the group or takes attendance.
+ * that edits the group or takes attendance. The place (host home, address,
+ * reference) and its read-only map come only for a current member of a running
+ * group (odd/tasks/gdv-lider-miembro.md S3); without them nothing is shown.
  */
 import type { ReactElement, ReactNode } from 'react'
 import Link from 'next/link'
 import { CalendarDays, Check, MapPin, Users, type LucideIcon } from 'lucide-react'
 
+import MapaPunto from '@/components/maps/MapaPunto.client'
 import { PuntoEstado } from '@/components/ui/punto-estado'
 import { BotonSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
 import type { DatosGrupoMiembro } from '@/lib/inicio/cargar-grupos-miembro'
@@ -90,13 +93,25 @@ export function SeccionGrupoMiembro({ grupoId, nombre, soloLectura, conCargo, da
               </span>
             </Dato>
           )}
-          {datos?.lugar && <Dato icono={MapPin}>{datos.lugar}</Dato>}
+          {(datos?.casa || datos?.lugar) && (
+            <Dato icono={MapPin}>
+              {datos.casa && <span className="block font-semibold">{datos.casa}</span>}
+              {datos.lugar && <span className="block">{datos.lugar}</span>}
+              {datos.referencia && <span className="block text-muted-foreground">{datos.referencia}</span>}
+            </Dato>
+          )}
           {datos?.asistencia && (
             <Dato icono={Check}>
               Fuiste a <Numero>{datos.asistencia.fui}</Numero> de las últimas <Numero>{datos.asistencia.de}</Numero> reuniones
             </Dato>
           )}
         </ul>
+
+        {datos?.coordenadas && (
+          <div className="mt-3">
+            <MapaPunto lat={datos.coordenadas.lat} lng={datos.coordenadas.lng} etiqueta={datos.casa ?? datos.lugar ?? 'Lugar de la reunión'} />
+          </div>
+        )}
 
         {soloLectura ? (
           <BotonSistema asChild variante="outline" className="mt-3.5 w-full">

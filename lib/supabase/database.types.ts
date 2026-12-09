@@ -10865,6 +10865,21 @@ export type Database = {
         Args: { p_grupo_id: string; p_usuario_id: string }
         Returns: boolean
       }
+      gdv_mi_proxima_reunion: {
+        Args: never
+        Returns: {
+          barrio: string
+          calle: string
+          casa_nombre: string
+          dia_reunion: string
+          grupo_id: string
+          grupo_nombre: string
+          hora_reunion: string
+          latitud: number
+          longitud: number
+          referencia: string
+        }[]
+      }
       generate_taller_sesiones: { Args: { p_grupo_id: string }; Returns: Json }
       get_my_internal_id: { Args: never; Returns: string }
       grant_support_capability: {

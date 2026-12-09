@@ -2,7 +2,11 @@
  * What the home shows of each group where the person is Miembro or Colíder
  * (odd/tasks/home-por-rol.md T3, S6; design/home-por-rol 4b): leaders, next
  * meeting, place, how many of the last meetings they went to, and the links
- * «Cómo llegar» and «Escribir al líder». Every field degrades on its own: a
+ * «Cómo llegar» and «Escribir al líder». The day, hour, host home, address and
+ * coordinates come only from gdv_mi_proxima_reunion() (odd/tasks/gdv-lider-miembro.md
+ * S3), read once for every group: it answers only for groups where the person
+ * is a current member of a running group, so any other group, or a failed
+ * read, has no place and no map. Every field degrades on its own: a
  * source that fails, throws or takes longer than TIEMPO_MAXIMO_MS leaves its
  * fields empty and is logged; the card still shows what is known.
  */
@@ -18,7 +22,13 @@ export type DatosGrupoMiembro = {
   /** Full names of the group's Líderes. */
   lideres: string[]
   proximaReunion: ReunionGrupo | null
+  /** Name of the host home (casas_anfitrionas.nombre_lugar). */
+  casa: string | null
+  /** Street and barrio. */
   lugar: string | null
+  referencia: string | null
+  /** For the read-only map. */
+  coordenadas: { lat: number; lng: number } | null
   comoLlegar: string | null
   /** WhatsApp of the first leader with a mobile number. */
   escribirLider: string | null
@@ -84,39 +94,62 @@ function proximoDia(hoy: string, dia: string): string | null {
   return fecha.toISOString().slice(0, 10)
 }
 
-type Detalle = Pick<DatosGrupoMiembro, 'nombre' | 'lideres' | 'lugar' | 'comoLlegar' | 'escribirLider'> & {
-  reunionHabitual: ReunionGrupo | null
-}
+type Detalle = Pick<DatosGrupoMiembro, 'nombre' | 'lideres' | 'escribirLider'>
 
-function aDetalle(data: unknown, hoy: string): Detalle {
+function aDetalle(data: unknown): Detalle {
   const g = objeto(data)
   if (!g) throw new Error('sin detalle')
   const lideres = filas(g.miembros).filter((m) => m.rol === 'Líder')
-  const direccion = objeto(g.direccion)
-  const lat = numero(direccion?.latitud)
-  const lng = numero(direccion?.longitud)
-  const lugar = [texto(direccion?.calle), texto(direccion?.barrio)].filter(Boolean).join(', ') || null
-  const consulta = lat !== null && lng !== null ? `${lat},${lng}` : lugar
-  const dia = texto(g.dia_reunion)
-  const fecha = dia ? proximoDia(hoy, dia) : null
   return {
     nombre: texto(g.nombre),
     lideres: lideres.map((m) => [texto(m.nombre), texto(m.apellido)].filter(Boolean).join(' ')).filter(Boolean),
-    lugar,
-    comoLlegar: consulta ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(consulta)}` : null,
     escribirLider: lideres.map((m) => enlaceWhatsapp(texto(m.telefono))).find((e) => e !== null) ?? null,
-    reunionHabitual: fecha ? { fecha, hora: hora(g.hora_reunion) } : null,
   }
 }
 
-async function cargarGrupo(supabase: ClienteInicio, pedido: PedidoGruposMiembro, grupo: PedidoGruposMiembro['grupos'][number]): Promise<DatosGrupoMiembro> {
+type Lugar = Pick<DatosGrupoMiembro, 'casa' | 'lugar' | 'referencia' | 'coordenadas' | 'comoLlegar'> & {
+  reunionHabitual: ReunionGrupo | null
+}
+
+/** The rows of gdv_mi_proxima_reunion() by group id. */
+function aLugares(data: unknown, hoy: string): Map<string, Lugar> {
+  if (!Array.isArray(data)) throw new Error('sin próxima reunión')
+  const lugares = new Map<string, Lugar>()
+  for (const f of filas(data)) {
+    const grupoId = texto(f.grupo_id)
+    if (!grupoId) continue
+    const lat = numero(f.latitud)
+    const lng = numero(f.longitud)
+    const lugar = [texto(f.calle), texto(f.barrio)].filter(Boolean).join(', ') || null
+    const consulta = lat !== null && lng !== null ? `${lat},${lng}` : lugar
+    const dia = texto(f.dia_reunion)
+    const fecha = dia ? proximoDia(hoy, dia) : null
+    lugares.set(grupoId, {
+      casa: texto(f.casa_nombre),
+      lugar,
+      referencia: texto(f.referencia),
+      coordenadas: lat !== null && lng !== null ? { lat, lng } : null,
+      comoLlegar: consulta ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(consulta)}` : null,
+      reunionHabitual: fecha ? { fecha, hora: hora(f.hora_reunion) } : null,
+    })
+  }
+  return lugares
+}
+
+async function cargarGrupo(
+  supabase: ClienteInicio,
+  pedido: PedidoGruposMiembro,
+  grupo: PedidoGruposMiembro['grupos'][number],
+  lugares: Promise<Map<string, Lugar> | null>,
+): Promise<DatosGrupoMiembro> {
   const { grupoId } = grupo
-  const [detalle, siguiente, pasadas] = await Promise.all([
+  const [detalle, lugar, siguiente, pasadas] = await Promise.all([
     intentar(
       'obtener_detalle_grupo',
-      async () => aDetalle(await datos(supabase.rpc('obtener_detalle_grupo', { p_auth_id: pedido.authId, p_grupo_id: grupoId })), pedido.hoy),
+      async () => aDetalle(await datos(supabase.rpc('obtener_detalle_grupo', { p_auth_id: pedido.authId, p_grupo_id: grupoId }))),
       null,
     ),
+    lugares.then((l) => l?.get(grupoId) ?? null),
     intentar<ReunionGrupo | null>(
       'próxima reunión',
       async () => {
@@ -169,15 +202,20 @@ async function cargarGrupo(supabase: ClienteInicio, pedido: PedidoGruposMiembro,
     grupoId,
     nombre: detalle?.nombre ?? grupo.nombre,
     lideres: detalle?.lideres ?? [],
-    proximaReunion: siguiente ?? detalle?.reunionHabitual ?? null,
-    lugar: detalle?.lugar ?? null,
-    comoLlegar: detalle?.comoLlegar ?? null,
+    proximaReunion: siguiente ?? lugar?.reunionHabitual ?? null,
+    casa: lugar?.casa ?? null,
+    lugar: lugar?.lugar ?? null,
+    referencia: lugar?.referencia ?? null,
+    coordenadas: lugar?.coordenadas ?? null,
+    comoLlegar: lugar?.comoLlegar ?? null,
     escribirLider: detalle?.escribirLider ?? null,
     asistencia,
   }
 }
 
 export async function cargarGruposMiembro(supabase: ClienteInicio, pedido: PedidoGruposMiembro): Promise<Record<string, DatosGrupoMiembro>> {
-  const grupos = await Promise.all(pedido.grupos.map((g) => cargarGrupo(supabase, pedido, g)))
+  if (pedido.grupos.length === 0) return {}
+  const lugares = intentar('gdv_mi_proxima_reunion', async () => aLugares(await datos(supabase.rpc('gdv_mi_proxima_reunion')), pedido.hoy), null)
+  const grupos = await Promise.all(pedido.grupos.map((g) => cargarGrupo(supabase, pedido, g, lugares)))
   return Object.fromEntries(grupos.map((g) => [g.grupoId, g]))
 }
