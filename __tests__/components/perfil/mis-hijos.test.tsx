@@ -165,9 +165,22 @@ describe('MisHijos', () => {
     expect(within(screen.getByRole('region', { name: 'Sofía Pérez' })).getByText('Su grupo')).toBeInTheDocument()
   })
 
+  // T5 (S6): the salón's call, with «Voy en camino».
+  it('shows the salón\'s call with «Voy en camino»', () => {
+    render(
+      <MisHijos
+        hijos={parseMisHijos([luis])}
+        llamados={[{ id: 'l-1', ninoId: 'h1', nombre: 'Luis', salon: 'Preescolar II', motivo: 'recoger', nota: null, creadoAt: '2026-10-11T13:05:00Z', atendidoAt: null }]}
+      />,
+    )
+    expect(screen.getByRole('region', { name: 'Te llaman del salón Preescolar II: Pasar a buscarlo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Voy en camino' })).toBeInTheDocument()
+  })
+
   it('without a visit or teens nothing of that shows', () => {
     render(<MisHijos hijos={parseMisHijos([luis])} />)
     expect(screen.queryByText(/Código de retiro/)).not.toBeInTheDocument()
     expect(screen.queryByText('Su grupo')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Te llaman/)).not.toBeInTheDocument()
   })
 })

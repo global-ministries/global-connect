@@ -11229,6 +11229,20 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      mis_llamados: {
+        Args: never
+        Returns: {
+          atendido_at: string
+          created_at: string
+          llamado_id: string
+          motivo: string
+          nino_id: string
+          nombre: string
+          nota: string
+          salon: string
+        }[]
+      }
+      mis_llamados_atender: { Args: { p_llamado: string }; Returns: undefined }
       mis_uno_a_uno: {
         Args: { p_desde?: string; p_hasta?: string }
         Returns: {
@@ -11396,6 +11410,23 @@ export type Database = {
           nombre: string
           puede_comer: boolean
         }[]
+      }
+      ninos_llamado_cancelar: { Args: { p_llamado: string }; Returns: undefined }
+      ninos_llamados_salon: {
+        Args: { p_salon: string }
+        Returns: {
+          atendido_at: string
+          checkin_id: string
+          llamado_at: string
+          llamado_id: string
+          motivo: string
+          nino_id: string
+          nota: string
+        }[]
+      }
+      ninos_llamar_padre: {
+        Args: { p_checkin: string; p_motivo: string; p_nota?: string }
+        Returns: string
       }
       ninos_mis_hijos: { Args: never; Returns: Json }
       ninos_mis_hijos_campus: { Args: never; Returns: Json }

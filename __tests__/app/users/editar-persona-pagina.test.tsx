@@ -157,6 +157,20 @@ describe('/perfil «Mis hijos» tab (mis-hijos-unificado S2)', () => {
     )
   })
 
+  // T5 (S6): the open calls of the salón reach the tab.
+  it('pasa los llamados del salón a la pestaña', async () => {
+    respuestas({
+      mis_hijos_resumen: { data: { respuesta: null, hijos: [{ ...hijo(true, false), id: 'k-1', nombre: 'Luis' }] }, error: null },
+      mis_llamados: {
+        data: [{ llamado_id: 'l-1', nino_id: 'k-1', nombre: 'Luis', salon: 'Preescolar II', motivo: 'panal', nota: null, created_at: '2026-12-09T13:05:00Z', atendido_at: null }],
+        error: null,
+      },
+    })
+    render(await PerfilPage())
+    expect(rpc).toHaveBeenCalledWith('mis_llamados')
+    expect(misHijos).toHaveBeenLastCalledWith(expect.objectContaining({ llamados: [expect.objectContaining({ id: 'l-1', salon: 'Preescolar II' })] }))
+  })
+
   it('a un menor no le muestra la pestaña ni «Registrar un hijo», y no lee sus hijos', async () => {
     cargarUsuarioEditable.mockResolvedValue({ usuario: { ...USUARIO, fecha_nacimiento: '2015-01-01' }, error: null })
     respuestas({ mis_hijos_resumen: { data: { respuesta: 'si', hijos: [hijo(true, false)] }, error: null } })
@@ -165,5 +179,6 @@ describe('/perfil «Mis hijos» tab (mis-hijos-unificado S2)', () => {
     expect(miFamilia).toHaveBeenLastCalledWith(expect.objectContaining({ registrarHijo: null }))
     expect(rpc).not.toHaveBeenCalledWith('mis_hijos_resumen')
     expect(rpc).not.toHaveBeenCalledWith('mis_hijos_visita_activa')
+    expect(rpc).not.toHaveBeenCalledWith('mis_llamados')
   })
 })

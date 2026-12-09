@@ -4,14 +4,16 @@
  * a precheck window "Voy en camino" is right here. The data comes from
  * cargarMisHijosDashboard, which already hides it from minors. While a child
  * is inside a salón, its pickup code shows here too (odd/tasks/mis-hijos-unificado.md
- * T4, S5).
+ * T4, S5), and a call of the salón comes first with «Voy en camino» (T5, S6).
  */
 import { Baby } from 'lucide-react'
 
+import { LlamadosHijos } from '@/components/perfil/llamados-hijos'
 import { VisitaActivaHijos } from '@/components/perfil/visita-activa'
 import { VoyEnCamino } from '@/components/perfil/voy-en-camino'
 import { EnlaceSistema, TarjetaSistema, TextoSistema, TituloSistema } from '@/components/ui/sistema-diseno'
 import { DESTINO_MIS_HIJOS } from '@/lib/auth/destino-mis-hijos'
+import type { MiLlamado } from '@/lib/platform/ninos/llamados'
 import type { MiHijo } from '@/lib/platform/ninos/mis-hijos'
 import type { VisitaActiva } from '@/lib/platform/ninos/mis-hijos-visita'
 import type { MisPrechecks } from '@/lib/platform/ninos/precheck'
@@ -21,6 +23,8 @@ type Props = {
   prechecks: MisPrechecks
   /** Today's active visits with the pickup code (mis_hijos_visita_activa). */
   visitas?: VisitaActiva[]
+  /** The salón's open calls about my children (mis_llamados). */
+  llamados?: MiLlamado[]
 }
 
 function listaDeNombres(nombres: string[]): string {
@@ -28,7 +32,7 @@ function listaDeNombres(nombres: string[]): string {
   return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 }
 
-export function TarjetaMisHijosDashboard({ hijos, prechecks, visitas = [] }: Props) {
+export function TarjetaMisHijosDashboard({ hijos, prechecks, visitas = [], llamados = [] }: Props) {
   if (hijos.length === 0) return null
 
   return (
@@ -45,6 +49,7 @@ export function TarjetaMisHijosDashboard({ hijos, prechecks, visitas = [] }: Pro
             </TextoSistema>
           </div>
         </div>
+        <LlamadosHijos inicial={llamados} />
         <VisitaActivaHijos inicial={visitas} />
         <VoyEnCamino hijos={hijos} prechecks={prechecks} />
         <EnlaceSistema variante="marca" href={DESTINO_MIS_HIJOS} className="inline-flex min-h-[44px] items-center text-sm">

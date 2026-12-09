@@ -15,6 +15,7 @@
  * the dirección de Estudiantes to register a teen, in its own panel.
  * T4: today's active visit with the pickup code (S5) on top, and «Su grupo»
  * for each teen (S4), both read on the server.
+ * T5 (S6): the salón's open calls with «Voy en camino», first of all.
  */
 import { useState } from 'react'
 import { Clock, GraduationCap, Plus, RefreshCw } from 'lucide-react'
@@ -30,11 +31,13 @@ import {
   type NombreHijo,
   type ResultadoRegistro,
 } from '@/lib/platform/ninos/mis-hijos-registrar'
+import type { MiLlamado } from '@/lib/platform/ninos/llamados'
 import type { EstudianteHijo } from '@/lib/platform/ninos/mis-hijos-estudiante'
 import type { VisitaActiva } from '@/lib/platform/ninos/mis-hijos-visita'
 import type { MisPrechecks } from '@/lib/platform/ninos/precheck'
 import { createClient } from '@/lib/supabase/client'
 
+import { LlamadosHijos } from './llamados-hijos'
 import { TarjetaEstudianteHijo } from './mis-hijos-estudiante'
 import { RegistrarMisHijosForm } from './mis-hijos-registrar'
 import { TarjetaMiHijo } from './mis-hijos-tarjeta'
@@ -58,6 +61,8 @@ type Props = {
   visitas?: VisitaActiva[]
   /** «Su grupo» of each teen in Estudiantes (mis_hijos_estudiante). */
   estudiantes?: EstudianteHijo[]
+  /** The salón's open calls about my children (mis_llamados). */
+  llamados?: MiLlamado[]
 }
 
 const SIN_PRECHECKS: MisPrechecks = { servicios: [], avisos: [] }
@@ -68,6 +73,7 @@ export function MisHijos({
   prechecks = SIN_PRECHECKS,
   visitas = [],
   estudiantes = [],
+  llamados = [],
 }: Props) {
   const [hijos, setHijos] = useState(iniciales)
   const [pendientes, setPendientes] = useState(pendientesIniciales)
@@ -144,6 +150,7 @@ export function MisHijos({
           Mantén sus datos al día: el equipo de Niños los usa el domingo al recibirlos.
         </TextoSistema>
       </div>
+      {(hijos.length > 0 || llamados.length > 0) && <LlamadosHijos inicial={llamados} />}
       {(hijos.length > 0 || visitas.length > 0) && <VisitaActivaHijos inicial={visitas} />}
       {hijos.length > 0 && <VoyEnCamino hijos={hijos} prechecks={prechecks} />}
       {aviso && !aviso.desactualizado && aviso.texto && (
