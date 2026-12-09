@@ -348,12 +348,13 @@ describe('TALLERES_NAV_ITEMS — table invariants', () => {
     }
   })
 
-  it('every href is /talleres (the catalog), starts with /talleres/, or is an in-page anchor on /talleres — no /admin/talleres/... item survives T10', () => {
+  it('every href is /talleres (the catalog), starts with /talleres/, is an in-page anchor on /talleres or is the Talleres section of Pendientes (talleres-rol T5) — no /admin/talleres/... item survives T10', () => {
     for (const item of TALLERES_NAV_ITEMS) {
       expect(
         item.href === '/talleres' ||
           item.href.startsWith('/talleres/') ||
-          item.href.startsWith('/talleres#'),
+          item.href.startsWith('/talleres#') ||
+          item.href === '/pendientes/talleres',
       ).toBe(true)
     }
   })

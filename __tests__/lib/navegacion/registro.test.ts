@@ -4,6 +4,7 @@ import {
   esEntradaActiva,
   esRutaActiva,
   filtrarVisibles,
+  RUTAS_MOVIDAS,
 } from '@/lib/navegacion/registro'
 
 const todas = ENTRADAS_NAVEGACION.flatMap((entrada) => [entrada, ...(entrada.children ?? [])])
@@ -87,6 +88,15 @@ describe('navigation registry', () => {
     expect(esRutaActiva('/usersx', '/users')).toBe(false)
     expect(esRutaActiva('/dashboard/otro', '/dashboard')).toBe(false)
     expect(esRutaActiva(null, '/users')).toBe(false)
+  })
+
+  // odd/tasks/talleres-rol.md T5: the old Pendientes routes redirect into /pendientes; an entry still linking
+  // there (the Dream Team child) stays current on the new home.
+  it('treats a moved route as its new home', () => {
+    expect(RUTAS_MOVIDAS).toEqual({ '/dream-team/pendientes': '/pendientes/dream-team', '/talleres/pendientes': '/pendientes/talleres' })
+    expect(esRutaActiva('/pendientes/dream-team', '/dream-team/pendientes')).toBe(true)
+    expect(esRutaActiva('/pendientes/talleres', '/dream-team/pendientes')).toBe(false)
+    expect(esRutaActiva('/dream-team/pendientes', '/dream-team/pendientes')).toBe(true)
   })
 
   it('marks a parent active on any child route', () => {

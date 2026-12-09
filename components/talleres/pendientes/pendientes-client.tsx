@@ -2,7 +2,8 @@
 
 /**
  * R3e (odd/tasks/talleres-rediseno.md, S1, S2, S4) — client island of
- * /talleres/pendientes on the v2 list anatomy (artboard
+ * /pendientes/talleres (was /talleres/pendientes; odd/tasks/talleres-rol.md
+ * T5) on the v2 list anatomy (artboard
  * design/talleres-interior/23, hash states #lista #identidad #grupo
  * #rechazar #seleccion; approved in L6).
  *
@@ -42,6 +43,9 @@ import { approveInscripcionAction } from '@/lib/platform/talleres/inscripciones-
 import { rutaCatalogo, rutaPendientes } from '@/lib/platform/talleres/rutas'
 import { cn } from '@/lib/utils'
 
+import { PestanasPendientes } from '@/components/pendientes/pestanas-pendientes'
+import type { SeccionPendientes } from '@/components/pendientes/secciones-pendientes'
+
 import { DetallePendiente, EstadoItem, MarcasItem } from './detalle-pendiente'
 import {
   ETIQUETA_ATENCION,
@@ -68,6 +72,8 @@ export interface PendientesClientProps {
   readonly hoy: string
   readonly filtrosIniciales: FiltrosPendientes
   readonly itemInicial: string | null
+  /** The sections of Pendientes the viewer may open; with two, the switch under the hero (odd/tasks/talleres-rol.md T5). */
+  readonly secciones?: readonly SeccionPendientes[]
 }
 
 const COLUMNAS: readonly ColumnaLista[] = [
@@ -138,7 +144,7 @@ function Casilla({ marcada }: { readonly marcada: boolean }): ReactElement {
   )
 }
 
-export function PendientesClient({ items, hoy, filtrosIniciales, itemInicial }: PendientesClientProps): ReactElement {
+export function PendientesClient({ items, hoy, filtrosIniciales, itemInicial, secciones = [] }: PendientesClientProps): ReactElement {
   const router = useRouter()
   const toast = useNotificaciones()
   const pathname = usePathname() ?? rutaPendientes()
@@ -304,6 +310,7 @@ export function PendientesClient({ items, hoy, filtrosIniciales, itemInicial }: 
         <h1 className="text-2xl font-[650] leading-[1.15] tracking-[-0.02em] text-foreground">Pendientes</h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground [&_strong]:text-foreground">{textoResumen}</p>
       </div>
+      <PestanasPendientes secciones={secciones} actual="talleres" />
 
       <section aria-labelledby="pendientes-atencion" className="grid min-w-0 gap-3">
         <h2 id="pendientes-atencion" className="px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground md:px-0">

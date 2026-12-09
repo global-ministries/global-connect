@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * Dream Team — client island for /dream-team/pendientes
+ * Dream Team — client island for /pendientes/dream-team (was
+ * /dream-team/pendientes; odd/tasks/talleres-rol.md T5)
  * (odd/tasks/dream-team-pendientes-director.md, T4, S1, S2, S4, S6, S7;
  * artboards design/pendientes-director/01 desktop and 02 phone).
  *
@@ -52,6 +53,9 @@ import {
 } from '@/lib/platform/dream-team/pendientes-vista'
 import type { DreamTeamEstado, DreamTeamRol } from '@/lib/platform/dream-team/types'
 
+import { PestanasPendientes } from '@/components/pendientes/pestanas-pendientes'
+import type { SeccionPendientes } from '@/components/pendientes/secciones-pendientes'
+
 import { BarraEnOrden, RUTA_PENDIENTES } from './franja-pendientes'
 import { GrupoPendientes, type FilaGrupo } from './grupo-pendientes'
 
@@ -68,6 +72,8 @@ export interface PendientesClientProps {
   readonly rolesPorEquipo: Readonly<Record<string, readonly DreamTeamRol[]>>
   /** The metric filter of the URL. */
   readonly grupoInicial: GrupoFiltro | null
+  /** The sections of Pendientes the viewer may open; with two, the switch under the hero (odd/tasks/talleres-rol.md T5). */
+  readonly secciones?: readonly SeccionPendientes[]
 }
 
 const TIPOS_FICHA: readonly TipoFicha[] = ['sin_cedula', 'fecha_nacimiento', 'sin_telefono', 'genero_estado_civil']
@@ -155,11 +161,13 @@ export function PendientesClient({
   equiposAsignables,
   rolesPorEquipo,
   grupoInicial,
+  secciones = [],
 }: PendientesClientProps): ReactElement {
   const router = useRouter()
   const pathname = usePathname() ?? RUTA_PENDIENTES
   const toast = useNotificaciones()
   useFijarUrgentesPendientes(resumen?.urgentes ?? null)
+  const pestanas = <PestanasPendientes secciones={secciones} actual="dream-team" />
 
   const [grupo, setGrupo] = useState<GrupoFiltro | null>(grupoInicial)
   const [accion, setAccion] = useState<Accion>(null)
@@ -177,6 +185,7 @@ export function PendientesClient({
   if (!resumen) {
     return (
       <PaginaSistema breadcrumbs={<Migas />}>
+        {pestanas}
         <EstadoVacioSistema
           icono={ListChecks}
           titulo="No se pudieron cargar los pendientes"
@@ -339,6 +348,7 @@ export function PendientesClient({
         <h1 className="text-2xl font-[650] leading-[1.15] tracking-[-0.02em] text-foreground">Pendientes</h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground [&_strong]:font-semibold [&_strong]:text-foreground">{resumenTexto}</p>
       </div>
+      {pestanas}
 
       <section aria-label="Cómo está tu equipo" className="grid min-w-0 gap-2.5 md:gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
         <TarjetaSistema className="grid content-start gap-2 p-4">

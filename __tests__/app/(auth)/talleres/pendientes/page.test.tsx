@@ -1,7 +1,13 @@
 /**
  * @jest-environment node
  *
- * /talleres/pendientes — the coordinator's cross-taller inbox (T6,
+ * The Talleres section of Pendientes, /pendientes/talleres since
+ * odd/tasks/talleres-rol.md T5 (S5; /talleres/pendientes redirects there,
+ * __tests__/app/(auth)/pendientes/page.test.tsx): the route guard
+ * (metrics.read) runs first and the switch to Dream Team shows only to whoever
+ * may open it too.
+ *
+ * Before: /talleres/pendientes — the coordinator's cross-taller inbox (T6,
  * odd/tasks/talleres-consolidar-pantallas.md), rebuilt on the v2 anatomy in
  * R3e (odd/tasks/talleres-rediseno.md, S1, S2, S4; artboard
  * design/talleres-interior/23).
@@ -14,7 +20,8 @@
  * same list.
  */
 
-import PendientesPage from '@/app/(auth)/talleres/pendientes/page'
+import PendientesPage from '@/app/(auth)/pendientes/talleres/page'
+import type { SeccionPendientes } from '@/components/pendientes/secciones-pendientes'
 import { PendientesClient } from '@/components/talleres/pendientes/pendientes-client'
 import type { ItemPendiente } from '@/components/talleres/pendientes/vista-pendientes'
 import { PERMISOS_TALLER_ALL_FALSE, type PermisosTaller } from '@/lib/platform/talleres/permisos'
@@ -24,6 +31,16 @@ import type {
   PendienteSolicitudRow,
   PendientesInscripcionesResult,
 } from '@/lib/platform/talleres/pendientes'
+
+const METRICAS = { key: 'talleres_crecimiento.metrics.read' }
+const credencialesCon = (capacidades: readonly { key: string }[]) => ({
+  roles: [],
+  supportCapabilities: [],
+  platformSession: { personaId: 'p-1', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: capacidades },
+  dreamTeam: { habilitado: true, puedeRegistrar: false },
+})
+const exigirAcceso = jest.fn()
+jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 jest.mock('@/lib/platform/talleres/flags', () => ({
   isTalleresEnabled: jest.fn(),
@@ -145,6 +162,7 @@ interface SetupOpts {
 }
 
 function setup(opts: SetupOpts): void {
+  exigirAcceso.mockReset().mockResolvedValue(credencialesCon([METRICAS]))
   flagsMock.mockReset().mockReturnValue(opts.isEnabled ?? true)
 
   createSupabaseServerClientMock.mockReset().mockResolvedValue({
@@ -191,6 +209,7 @@ interface ClientElement {
     readonly hoy: string
     readonly filtrosIniciales: unknown
     readonly itemInicial: string | null
+    readonly secciones: readonly SeccionPendientes[]
   }
 }
 
@@ -201,6 +220,28 @@ async function renderClient(ctx: Parameters<typeof PendientesPage>[0] = SIN_PARA
   expect(element.type).toBe(PendientesClient)
   return element
 }
+
+describe('PendientesPage — the unified Pendientes (talleres-rol T5, S5)', () => {
+  it('runs its route guard first', async () => {
+    setup({})
+    await renderClient()
+    expect(exigirAcceso).toHaveBeenCalledWith('/pendientes/talleres')
+  })
+
+  it('stops at the guard before reading anything', async () => {
+    setup({})
+    exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
+    await expect(PendientesPage(SIN_PARAMS)).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(loadPendientesInscripcionesMock).not.toHaveBeenCalled()
+  })
+
+  it('offers the switch with Dream Team only to whoever may open Dream Team too', async () => {
+    setup({})
+    expect((await renderClient()).props.secciones.map((s) => s.id)).toEqual(['talleres'])
+    exigirAcceso.mockResolvedValue(credencialesCon([METRICAS, { key: 'dream_team.coordinate' }]))
+    expect((await renderClient()).props.secciones.map((s) => s.id)).toEqual(['dream-team', 'talleres'])
+  })
+})
 
 describe('PendientesPage — gate', () => {
   it('shows the disabled message and resolves nothing when the flag is off', async () => {

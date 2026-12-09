@@ -287,9 +287,13 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   // The leaders' notes: whoever oversees leaders, as Inicio's «Notas de líderes».
   { id: 'notas-lideres', rutas: ['/notas-lideres'], roles: ROLES_DIRECCION_ETAPA },
 
+  // Pendientes, one page for Dream Team and Talleres (odd/tasks/talleres-rol.md S5): whoever may open one of its
+  // sections, each under its own rule below (/pendientes/dream-team, /pendientes/talleres).
+  { id: 'pendientes', rutas: ['/pendientes'], acceso: ['dreamTeam.pendientes', 'talleres.metricas'] },
+
   // Dream Team (lib/platform/dream-team/navigation.ts).
   { id: 'dt-mi-equipo', rutas: ['/dream-team', '/dream-team/mi-equipo'], acceso: ['dreamTeam.miEquipo'] },
-  { id: 'dt-pendientes', rutas: ['/dream-team/pendientes'], acceso: ['dreamTeam.pendientes'] },
+  { id: 'dt-pendientes', rutas: ['/dream-team/pendientes', '/pendientes/dream-team'], acceso: ['dreamTeam.pendientes'] },
   { id: 'dt-lectura', rutas: ['/admin/dream-team'], acceso: ['dreamTeam.lectura'] },
 
   // Niños (components/ninos/ninos-menu-item.ts).
@@ -317,8 +321,19 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'mis-uno-a-uno', rutas: ['/mis-uno-a-uno'], acceso: ['unoAUno'] },
 
   // Talleres: the cross-taller inbox and reports (lib/platform/talleres/route-access.ts).
-  { id: 'talleres-metricas', rutas: ['/talleres/pendientes', '/talleres/reportes'], acceso: ['talleres.metricas'] },
+  { id: 'talleres-metricas', rutas: ['/talleres/pendientes', '/pendientes/talleres', '/talleres/reportes'], acceso: ['talleres.metricas'] },
 ]
+
+/**
+ * Routes that moved and now only redirect to their new home, which keeps the
+ * query (odd/tasks/talleres-rol.md T5: the two Pendientes became the sections of
+ * /pendientes). A menu entry still linking to the old route is current on the
+ * new one (esRutaActiva).
+ */
+export const RUTAS_MOVIDAS: Readonly<Record<string, string>> = {
+  '/dream-team/pendientes': '/pendientes/dream-team',
+  '/talleres/pendientes': '/pendientes/talleres',
+}
 
 /**
  * Routes open to any session, with the routes below them unless a more
@@ -435,10 +450,12 @@ export function filtrarVisibles<T extends SubEntradaNavegacion & { children?: Su
     )
 }
 
-/** The route is the entry or below it. /dashboard only matches itself. */
+/** The route is the entry or below it (a moved entry: its new home or below it). /dashboard only matches itself. */
 export function esRutaActiva(pathname: string | null | undefined, href: string): boolean {
   if (!pathname) return false
-  return pathname === href || (href !== '/dashboard' && pathname.startsWith(href + '/'))
+  if (pathname === href) return true
+  const destino = RUTAS_MOVIDAS[href] ?? href
+  return pathname === destino || (destino !== '/dashboard' && pathname.startsWith(destino + '/'))
 }
 
 /** A parent is active on its own route or on any child's route. */
