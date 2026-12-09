@@ -26,7 +26,8 @@ type Props = {
   readonly className?: string
 }
 
-function Dato({ icono: Icono, children }: { readonly icono: LucideIcon; readonly children: ReactNode }): ReactElement {
+/** One fact line of a group card: a muted icon and its text. */
+export function Dato({ icono: Icono, children }: { readonly icono: LucideIcon; readonly children: ReactNode }): ReactElement {
   return (
     <li className="flex min-w-0 items-start gap-2.5 text-sm text-foreground">
       <Icono aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />

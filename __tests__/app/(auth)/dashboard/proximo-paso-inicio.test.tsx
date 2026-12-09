@@ -28,6 +28,9 @@ jest.mock('@/lib/inicio/cargar-grupos-miembro', () => ({ cargarGruposMiembro: as
 jest.mock('@/lib/inicio/cargar-notas-lideres', () => ({ cargarNotasLideres: async () => [] }))
 jest.mock('@/lib/inicio/cargar-a-cargo', () => ({ ...jest.requireActual('@/lib/inicio/cargar-a-cargo'), cargarACargo: async () => [] }))
 jest.mock('@/app/(auth)/dashboard/tablero', () => ({ cargarTablero: async () => null, cargarVisionGeneral: async () => null }))
+jest.mock('@/lib/navegacion/acceso', () => ({
+  resolverCredenciales: async () => ({ ninos: { puedeOperar: false, puedeVerSalon: false }, estudiantes: { grupos: 0, lidera: false, vivo: false, gestiona: false } }),
+}))
 jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosDashboard: async () => null }))
 jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
 jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({ RegistrarAdolescenteForm: () => null }))

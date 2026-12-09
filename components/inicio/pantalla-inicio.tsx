@@ -10,6 +10,8 @@
  * numbers, «Notas de líderes» and «Próximos cumpleaños» their lists (T7,
  * hidden when empty); «Mis hijos», the children question
  * (odd/tasks/mis-hijos-unificado.md S1) and «Mis servicios» arrive as nodes.
+ * «Niños hoy» and «Tu grupo» of Estudiantes (odd/tasks/ninos-estudiantes-rol.md
+ * S2-S5) carry their counts in the section itself.
  */
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 
@@ -24,7 +26,9 @@ import { RanuraMisServicios } from './ranura-mis-servicios'
 import { SeccionesACargo } from './seccion-a-cargo'
 import { SeccionCumpleanos } from './seccion-cumpleanos'
 import { SeccionExplorar } from './seccion-explorar'
+import { SeccionGrupoEstudiantes } from './seccion-grupo-estudiantes'
 import { SeccionGrupoMiembro } from './seccion-grupo-miembro'
+import { SeccionNinosHoy } from './seccion-ninos-hoy'
 import { SeccionNotasLideres } from './seccion-notas-lideres'
 import { SeccionParaResponder } from './seccion-para-responder'
 import { SeccionProximosPasos } from './seccion-proximos-pasos'
@@ -63,7 +67,7 @@ const CLASE_ANCHO: Record<Ancho, string> = {
 }
 
 // Sections that fit half a desktop row; the rest always take the whole row.
-const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'grupo-miembro', 'cumpleanos', 'proximos-pasos', 'explorar'])
+const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'grupo-miembro', 'grupo-estudiantes', 'cumpleanos', 'proximos-pasos', 'explorar'])
 
 /** Pairs consecutive narrow sections (7 + 5); a narrow section alone takes the row. */
 function anchos(secciones: SeccionInicio[]): Ancho[] {
@@ -126,6 +130,8 @@ export function PantallaInicio({
                 {misServicios}
               </RanuraMisServicios>
             )
+          case 'ninos-hoy':
+            return <SeccionNinosHoy key={s.id} salones={s.salones} operador={s.operador} coordinador={s.coordinador} className={clase} />
           case 'mis-hijos':
             return (
               <div key={s.id} className={clase}>
@@ -161,6 +167,8 @@ export function PantallaInicio({
                 className={clase}
               />
             )
+          case 'grupo-estudiantes':
+            return <SeccionGrupoEstudiantes key={`${s.id}-${s.grupo.id}`} grupo={s.grupo} className={clase} />
           case 'vision-general':
             return (
               visionGeneral && (

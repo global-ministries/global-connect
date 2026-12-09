@@ -5,6 +5,8 @@
  * their children. Admin and pastor are the only global roles read.
  */
 
+import type { MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
+import type { MiServicioNinosHoy, ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 import type { RespuestaHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 
 export type RolEnGrupo = 'Líder' | 'Colíder' | 'Miembro'
@@ -30,6 +32,8 @@ export type PendientesInicio = {
   /** Volunteers of the person's Dream Team area without the Próximo Paso milestone. */
   marcarProximoPaso: number
   solicitudesGrupo: number
+  /** Visitors with 3+ visits in the Estudiantes groups the person leads (odd/tasks/ninos-estudiantes-rol.md S5). */
+  visitantesPorConfirmar: number
   casasPorRevisar: number
   gruposSinCasa: number
   dreamTeam: number
@@ -61,6 +65,14 @@ export type HechosInicio = {
   /** null when it could not be known (the RPC failed or is not deployed yet). */
   hizoProximoPaso: boolean | null
   pendientes: PendientesInicio
+  /** The person's Niños services today, shown inside «Mis servicios» (odd/tasks/ninos-estudiantes-rol.md S1). */
+  ninosHoy: MiServicioNinosHoy[]
+  /** Niños counts per role (S2-S4); {} without a role. */
+  ninos: ResumenNinosInicio
+  /** The Estudiantes groups the person belongs to, «Tu grupo» (S5). */
+  gruposEstudiantes: MiGrupoEstudiante[]
+  /** Estudiantes counts per role (S5); {} without a role. */
+  estudiantes: ResumenEstudiantesInicio
 }
 
 /** Every fact empty: what each source degrades to when it fails. */
@@ -83,9 +95,14 @@ export const HECHOS_VACIOS: HechosInicio = {
     lideresSinReporte: 0,
     marcarProximoPaso: 0,
     solicitudesGrupo: 0,
+    visitantesPorConfirmar: 0,
     casasPorRevisar: 0,
     gruposSinCasa: 0,
     dreamTeam: 0,
     ticketsAbiertos: 0,
   },
+  ninosHoy: [],
+  ninos: {},
+  gruposEstudiantes: [],
+  estudiantes: {},
 }

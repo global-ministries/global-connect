@@ -3,14 +3,23 @@
  * S1, S3, S6–S8, S11–S16; design/home-por-rol/00). Pure: the facts are loaded
  * by cargarHechosInicio and the screen renders whatever this returns.
  *
- * Order: Para responder → Mis servicios → Mis hijos (or the children
- * question, odd/tasks/mis-hijos-unificado.md S1) → A tu cargo → Notas de
- * líderes → Grupo donde soy miembro → Próximos cumpleaños → Visión general →
- * Próximos pasos → Explorar. The notes go right after «A tu cargo»: they are
- * what the leaders under the person wrote. The birthdays go after the groups
- * and before the campus numbers: a birthday is today or this week, the
- * campus trend can wait.
+ * Order: Para responder → Mis servicios → Niños hoy → Mis hijos (or the
+ * children question, odd/tasks/mis-hijos-unificado.md S1) → A tu cargo →
+ * Notas de líderes → Grupo donde soy miembro → Tu grupo (Estudiantes) →
+ * Próximos cumpleaños → Visión general → Próximos pasos → Explorar. The
+ * notes go right after «A tu cargo»: they are what the leaders under the
+ * person wrote. The birthdays go after the groups and before the campus
+ * numbers: a birthday is today or this week, the campus trend can wait.
+ *
+ * Niños and Estudiantes by role (odd/tasks/ninos-estudiantes-rol.md S1-S5):
+ * «Niños hoy» only for who operates, sees a salón or configures (the
+ * volunteer's own salón goes inside «Mis servicios»); the Estudiantes leader,
+ * entrenador, director and coordinador get their blocks in «A tu cargo» after
+ * Grupos de Vida and Dream Team; the student gets «Tu grupo». Counts only.
  */
+import type { GrupoLideradoEstudiantes, MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
+import type { PrechecksTurnoNinos, ResumenNinosInicio, SalonNinosHoy } from '@/lib/platform/ninos/inicio'
+
 import { tieneAreaACargo, type HechosInicio, type PendientesInicio } from './hechos'
 
 export type TipoPendiente =
@@ -18,6 +27,7 @@ export type TipoPendiente =
   | 'lideres-sin-reporte'
   | 'marcar-proximo-paso'
   | 'solicitudes-grupo'
+  | 'visitantes-por-confirmar'
   | 'casas-por-revisar'
   | 'grupos-sin-casa'
   | 'dream-team'
@@ -32,6 +42,12 @@ export type CargoInicio =
   | { tipo: 'etapa'; directorEtapaId: string }
   | { tipo: 'segmento'; segmentoId: string }
   | { tipo: 'area-dream-team'; equipoId: string; servicioId: string }
+  | { tipo: 'grupo-estudiantes'; grupo: GrupoLideradoEstudiantes }
+  | {
+      tipo: 'estudiantes-subarea'
+      subarea: NonNullable<ResumenEstudiantesInicio['subarea']>
+      coordinacion: ResumenEstudiantesInicio['coordinacion'] | null
+    }
 
 export type PasoInicio = {
   id: 'proximo-paso' | 'completar-perfil' | 'talleres'
@@ -44,11 +60,19 @@ export type TileExplorar = 'talleres'
 export type SeccionInicio =
   | { id: 'para-responder'; items: PendienteInicio[] }
   | { id: 'mis-servicios'; porConfirmar: number }
+  | {
+      id: 'ninos-hoy'
+      /** The líder de salón's rooms; empty for who operates or coordinates (they see every room). */
+      salones: SalonNinosHoy[]
+      operador: PrechecksTurnoNinos[] | null
+      coordinador: ResumenNinosInicio['coordinador'] | null
+    }
   | { id: 'mis-hijos'; cantidad: number }
   | { id: 'pregunta-hijos' }
   | { id: 'a-cargo'; cargos: CargoInicio[] }
   | { id: 'notas-lideres' }
   | { id: 'grupo-miembro'; grupoId: string; nombre: string | null; soloLectura: boolean }
+  | { id: 'grupo-estudiantes'; grupo: MiGrupoEstudiante }
   | { id: 'cumpleanos' }
   | { id: 'vision-general' }
   | { id: 'proximos-pasos'; pasos: PasoInicio[] }
@@ -60,6 +84,7 @@ const ORDEN_PENDIENTES: ReadonlyArray<[keyof PendientesInicio, TipoPendiente]> =
   ['lideresSinReporte', 'lideres-sin-reporte'],
   ['marcarProximoPaso', 'marcar-proximo-paso'],
   ['solicitudesGrupo', 'solicitudes-grupo'],
+  ['visitantesPorConfirmar', 'visitantes-por-confirmar'],
   ['casasPorRevisar', 'casas-por-revisar'],
   ['gruposSinCasa', 'grupos-sin-casa'],
   ['dreamTeam', 'dream-team'],
@@ -76,7 +101,22 @@ function cargos(h: HechosInicio): CargoInicio[] {
     ...h.serviciosActivos
       .filter(tieneAreaACargo)
       .map((s): CargoInicio => ({ tipo: 'area-dream-team', equipoId: s.equipoId, servicioId: s.servicioId })),
+    // Estudiantes (S5): each group the person leads, then their sub-área (entrenador, director, coordinador).
+    ...(h.estudiantes.lidera ?? []).map((grupo): CargoInicio => ({ tipo: 'grupo-estudiantes', grupo })),
+    ...(h.estudiantes.subarea
+      ? [{ tipo: 'estudiantes-subarea', subarea: h.estudiantes.subarea, coordinacion: h.estudiantes.coordinacion ?? null } as CargoInicio]
+      : []),
   ]
+}
+
+/** «Niños hoy» (S2, S3): the operador and coordinador see every room, so they get their totals instead of the rooms. */
+function ninosHoy({ ninos: n }: HechosInicio): Extract<SeccionInicio, { id: 'ninos-hoy' }> | null {
+  const operador = n.operador?.prechecks ?? null
+  const coordinador = n.coordinador ?? null
+  if (operador || coordinador) return { id: 'ninos-hoy', salones: [], operador, coordinador }
+  // A líder de salón with no turno today has nothing to show.
+  if (n.salones && n.salones.length > 0) return { id: 'ninos-hoy', salones: n.salones, operador: null, coordinador: null }
+  return null
 }
 
 // Whoever already serves, leads something or oversees the campus is not asked for Próximo Paso
@@ -119,6 +159,8 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   }
 
   if (sirve) secciones.push({ id: 'mis-servicios', porConfirmar: h.serviciosPorConfirmar })
+  const ninos = ninosHoy(h)
+  if (ninos) secciones.push(ninos)
   if (h.hijos > 0) secciones.push({ id: 'mis-hijos', cantidad: h.hijos })
   // mis-hijos-unificado S1: an adult with no linked children asked once; it stays until answered.
   else if (h.esMayorDeEdad && h.respuestaHijos === null) secciones.push({ id: 'pregunta-hijos' })
@@ -134,6 +176,7 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
     if (g.rol === 'Líder') continue
     secciones.push({ id: 'grupo-miembro', grupoId: g.grupoId, nombre: g.nombre, soloLectura: g.rol === 'Colíder' })
   }
+  for (const grupo of h.gruposEstudiantes) secciones.push({ id: 'grupo-estudiantes', grupo })
 
   // The leader celebrates their group, the directors their scope, admin and pastor the campus
   // (S12), members and colíderes their own group (S14a). One section for all of them.

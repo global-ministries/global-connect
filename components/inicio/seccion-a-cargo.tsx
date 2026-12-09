@@ -13,6 +13,12 @@
  *   attention or the etapas of the segmento (S7: never the campus).
  * - Director de área: Activos · Postulados · En orientación · Sin turno and
  *   «Próximo Paso de tus voluntarios» (S5).
+ * - Estudiantes (odd/tasks/ninos-estudiantes-rol.md S5), counts only, never a
+ *   student's name: the leader's group (schedule, Miembros · Visitantes · Por
+ *   confirmar, «Pasar asistencia»); the entrenador / director's sub-área (En
+ *   vivo counts or the totals, the volunteers of today's turnos, the totals
+ *   per sub-área, Reportes) and, for the coordinador, groups without a leader
+ *   and the pending promotion.
  *
  * Server-safe; only the Próximo Paso list is a client component.
  */
@@ -22,7 +28,18 @@ import { AlertTriangle, ClipboardList, Users } from 'lucide-react'
 
 import type { TonoEstado } from '@/components/ui/punto-estado'
 import { BotonSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
-import { semanaAnterior, UMBRAL_RIESGO, type DatosArea, type DatosCargo, type DatosEtapa, type DatosGrupoLider, type DatosSegmento, type GrupoAlcance, type ResumenGrupos } from '@/lib/inicio/cargar-a-cargo'
+import {
+  semanaAnterior,
+  UMBRAL_RIESGO,
+  type DatosArea,
+  type DatosCargo,
+  type DatosEstudiantes,
+  type DatosEtapa,
+  type DatosGrupoLider,
+  type DatosSegmento,
+  type GrupoAlcance,
+  type ResumenGrupos,
+} from '@/lib/inicio/cargar-a-cargo'
 import { cn } from '@/lib/utils'
 
 import { ListaFilas, type FilaInicio } from './lista-filas'
@@ -32,13 +49,21 @@ import { EncabezadoSeccion, EnlaceSeccion, Numero } from './partes-inicio'
 import {
   fechaCorta,
   hora12,
+  horarioSemanal,
   ID_PROXIMO_PASO_VOLUNTARIOS,
   listaNombres,
+  RUTA_ESTUDIANTES,
+  RUTA_ESTUDIANTES_GRUPOS,
+  RUTA_ESTUDIANTES_PROMOCION,
+  RUTA_ESTUDIANTES_REPORTES,
+  RUTA_ESTUDIANTES_VIVO,
+  RUTA_ESTUDIANTES_VOLUNTARIOS,
   RUTA_MI_EQUIPO,
   RUTA_REPORTE_SEMANAL,
   RUTA_TABLERO_GRUPOS,
   rutaAsistenciaGrupo,
   rutaGrupo,
+  rutaListaEstudiantes,
   rutaSaludGrupo,
 } from './textos-inicio'
 
@@ -71,7 +96,8 @@ function Conteos({ partes }: { readonly partes: [number, string, string][] }): R
 
 type Accion = { texto: string; href: string }
 
-function Bloque({
+/** A cargo block: heading (and its link), the card with name, counts line and actions, the metrics, then the lists. */
+export function Bloque({
   id,
   titulo,
   enlace,
@@ -84,7 +110,7 @@ function Bloque({
 }: {
   readonly id: string
   readonly titulo: string
-  readonly enlace: Accion
+  readonly enlace?: Accion
   readonly nombre: string
   readonly linea: ReactNode
   readonly acciones?: Accion[]
@@ -96,7 +122,7 @@ function Bloque({
   return (
     <section aria-labelledby={id} className={className}>
       <EncabezadoSeccion id={id} titulo={titulo}>
-        <EnlaceSeccion href={enlace.href}>{enlace.texto}</EnlaceSeccion>
+        {enlace && <EnlaceSeccion href={enlace.href}>{enlace.texto}</EnlaceSeccion>}
       </EncabezadoSeccion>
       <div className="grid gap-2.5 md:gap-3">
         <TarjetaSistema className="p-4 md:p-5">
@@ -112,7 +138,7 @@ function Bloque({
             </div>
           )}
         </TarjetaSistema>
-        <MetricasInicio metricas={metricas} etiqueta={`Métricas de ${nombre}`} />
+        {metricas.length > 0 && <MetricasInicio metricas={metricas} etiqueta={`Métricas de ${nombre}`} />}
       </div>
       {conListas.length > 0 && <div className={cn('mt-3.5 grid gap-3.5', conListas.length > 1 && 'lg:grid-cols-2')}>{conListas}</div>}
     </section>
@@ -295,6 +321,91 @@ function BloqueArea({ d, primera, className }: { readonly d: DatosArea; readonly
   )
 }
 
+function BloqueGrupoEstudiantes({ d, className }: { readonly d: Extract<DatosEstudiantes, { tipo: 'grupo-estudiantes' }>; readonly className?: string }): ReactElement {
+  const g = d.grupo
+  const nombre = g.nombre ?? 'Tu grupo'
+  const horario = horarioSemanal(g.horario)
+  return (
+    <Bloque
+      id={`inicio-cargo-estudiantes-${g.grupoId}`}
+      titulo="Grupo de estudiantes que lidero"
+      enlace={{ texto: 'Mis grupos', href: RUTA_ESTUDIANTES }}
+      nombre={nombre}
+      linea={horario && <p className="mt-0.5 text-sm text-muted-foreground">{horario}</p>}
+      acciones={[{ texto: 'Pasar asistencia', href: rutaListaEstudiantes(g.grupoId) }]}
+      metricas={[
+        { id: 'miembros', etiqueta: 'Miembros', valor: g.miembros, tono: 'muted' },
+        { id: 'visitantes', etiqueta: 'Visitantes', valor: g.visitantes, tono: 'info' },
+        { id: 'por-confirmar', etiqueta: 'Por confirmar', valor: g.visitantesPorConfirmar, tono: g.visitantesPorConfirmar > 0 ? 'warning' : 'success', pista: '3 visitas o más' },
+      ]}
+      listas={[]}
+      className={className}
+    />
+  )
+}
+
+const suma = <T,>(filas: readonly T[], valor: (f: T) => number): number => filas.reduce((total, f) => total + valor(f), 0)
+
+function BloqueSubareaEstudiantes({ d, className }: { readonly d: Extract<DatosEstudiantes, { tipo: 'estudiantes-subarea' }>; readonly className?: string }): ReactElement {
+  const { enVivo, voluntarios, totales } = d.subarea
+  const nombres = [...new Set(totales.flatMap((t) => (t.subarea ? [t.subarea] : [])))]
+  const nombre = nombres.length > 0 ? listaNombres(nombres) : 'Tu sub-área'
+  const metricas: MetricaInicio[] =
+    enVivo.length > 0
+      ? [
+          { id: 'presentes', etiqueta: 'Presentes', valor: suma(enVivo, (v) => v.presentes), tono: 'success', pista: 'En vivo hoy' },
+          { id: 'ausentes', etiqueta: 'Ausentes', valor: suma(enVivo, (v) => v.ausentes), tono: 'danger', pista: 'En vivo hoy' },
+          { id: 'visitantes', etiqueta: 'Visitantes', valor: suma(enVivo, (v) => v.visitantes), tono: 'info', pista: 'En vivo hoy' },
+          { id: 'sin-marcar', etiqueta: 'Sin marcar', valor: suma(enVivo, (v) => v.sinMarcar), tono: 'warning', pista: 'En vivo hoy' },
+        ]
+      : [
+          { id: 'grupos', etiqueta: 'Grupos', valor: suma(totales, (t) => t.grupos), tono: 'muted' },
+          { id: 'miembros', etiqueta: 'Miembros', valor: suma(totales, (t) => t.miembros), tono: 'success' },
+          { id: 'visitantes', etiqueta: 'Visitantes', valor: suma(totales, (t) => t.visitantes), tono: 'info' },
+        ]
+  const filasVoluntarios: FilaInicio[] = voluntarios.map((v) => ({
+    clave: v.turnoId,
+    titulo: [v.turno ?? 'Turno', v.hora && hora12(v.hora)].filter(Boolean).join(' · '),
+    detalle: `${v.presentes} de ${v.esperados} presentes`,
+    icono: Users,
+    estado: v.presentes < v.esperados ? { etiqueta: `${plural(v.esperados - v.presentes, 'falta', 'faltan')}`, tono: 'warning' } : { etiqueta: 'Completos', tono: 'success' },
+    href: RUTA_ESTUDIANTES_VOLUNTARIOS,
+  }))
+  const filasTotales: FilaInicio[] = totales.map((t) => ({
+    clave: `${t.subareaId}-${t.campusId ?? ''}`,
+    titulo: [t.subarea ?? 'Sub-área', t.campus].filter(Boolean).join(' · '),
+    detalle: [plural(t.grupos, 'grupo', 'grupos'), plural(t.miembros, 'miembro', 'miembros'), plural(t.visitantes, 'visitante', 'visitantes')].join(' · '),
+    icono: Users,
+  }))
+  const c = d.coordinacion
+  const filasCoordinacion: FilaInicio[] = c
+    ? [
+        ...(c.gruposSinLider > 0
+          ? [{ clave: 'sin-lider', titulo: plural(c.gruposSinLider, 'grupo sin líder', 'grupos sin líder'), detalle: 'Asigna un líder en Grupos', icono: AlertTriangle, tono: 'danger', href: RUTA_ESTUDIANTES_GRUPOS } as FilaInicio]
+          : []),
+        ...(c.promocionPendiente > 0
+          ? [{ clave: 'promocion', titulo: 'Promoción pendiente', detalle: `${plural(c.promocionPendiente, 'campus', 'campus')} sin promover en 180 días`, icono: ClipboardList, tono: 'warning', href: RUTA_ESTUDIANTES_PROMOCION } as FilaInicio]
+          : []),
+      ]
+    : []
+  return (
+    <Bloque
+      id="inicio-cargo-estudiantes-subarea"
+      titulo={`Estudiantes · ${nombre}`}
+      nombre={nombre}
+      linea={<Conteos partes={[[suma(totales, (t) => t.grupos), 'grupo', 'grupos'], [suma(totales, (t) => t.miembros), 'miembro', 'miembros']]} />}
+      acciones={[...(enVivo.length > 0 ? [{ texto: 'En vivo', href: RUTA_ESTUDIANTES_VIVO }] : []), { texto: 'Reportes', href: RUTA_ESTUDIANTES_REPORTES }]}
+      metricas={metricas}
+      listas={[
+        filasCoordinacion.length > 0 && <ListaFilas key="coordinacion" id="inicio-cargo-estudiantes-coordinacion" titulo="Coordinación" filas={filasCoordinacion} />,
+        filasVoluntarios.length > 0 && <ListaFilas key="voluntarios" id="inicio-cargo-estudiantes-voluntarios" titulo="Voluntarios de hoy" filas={filasVoluntarios} />,
+        filasTotales.length > 0 && <ListaFilas key="totales" id="inicio-cargo-estudiantes-totales" titulo="Totales por sub-área" filas={filasTotales} />,
+      ]}
+      className={className}
+    />
+  )
+}
+
 /** «Semana del 2 nov»: the week the etapa and segmento numbers read. */
 function etiquetaSemana(hoy: string): string {
   return `Semana del ${fechaCorta(semanaAnterior(hoy).desde).split(' ').slice(1).join(' ')}`
@@ -316,6 +427,10 @@ export function SeccionesACargo({ datos, hoy, className }: { readonly datos: rea
             return <BloqueSegmento key={`segmento-${d.segmentoId}`} d={d} semana={semana} className={className} />
           case 'area-dream-team':
             return <BloqueArea key={`area-${d.equipoId}`} d={d} primera={d === primeraArea} className={className} />
+          case 'grupo-estudiantes':
+            return <BloqueGrupoEstudiantes key={`estudiantes-${d.grupo.grupoId}`} d={d} className={className} />
+          case 'estudiantes-subarea':
+            return <BloqueSubareaEstudiantes key="estudiantes-subarea" d={d} className={className} />
         }
       })}
     </>
