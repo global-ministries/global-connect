@@ -23,6 +23,10 @@ const migratedToDesignSystem = [
   // Dream Team › Asistencia (odd/tasks/dream-team-asistencia.md T4): Pasar asistencia and Configuración.
   'app/(auth)/dream-team/asistencia/**',
   'components/dream-team/asistencia/**',
+  // Recién llegados (odd/tasks/recien-llegados.md T3, T4): the Inicio forms and the two inboxes
+  // (/grupos-vida/interesados is already under app/(auth)/grupos-vida/**).
+  'app/(auth)/dream-team/interesados/**',
+  'components/interes/**',
   // DPS planning (odd/tasks/dps-asistencia-pco.md, T9): Asistencia and Configuración.
   'app/(auth)/dps/**',
   'components/dps/**',

@@ -19,6 +19,7 @@ const cargarMisServiciosPanel = jest.fn()
 const cargarMiServicioDreamTeam = jest.fn()
 const cargarNotasLideres = jest.fn()
 const cargarTalleresAbiertos = jest.fn()
+const cargarExplorar = jest.fn()
 const getUser = jest.fn()
 const supabase = { auth: { getUser } }
 const redirect = jest.fn((ruta: string) => {
@@ -66,6 +67,11 @@ jest.mock('@/components/mis-servicios/tarjeta-mis-servicios', () => ({
 }))
 jest.mock('@/components/dashboard/TarjetaMisHijosDashboard', () => ({ TarjetaMisHijosDashboard: () => <h2>Mis hijos</h2> }))
 jest.mock('@/components/inicio/pregunta-hijos', () => ({ PreguntaHijos: () => <h2>Pregunta de hijos</h2> }))
+// odd/tasks/recien-llegados.md T3: the data of Explorar's «Grupo de Vida» and «Quiero servir», and their client tiles.
+jest.mock('@/lib/inicio/cargar-explorar', () => ({ cargarExplorar: (...a: unknown[]) => cargarExplorar(...a) }))
+jest.mock('@/components/inicio/tile-interes', () => ({
+  TileInteres: ({ tile, datos }: { tile: string; datos: unknown }) => <button type="button" data-datos={JSON.stringify(datos)}>{`Tile ${tile}`}</button>,
+}))
 jest.mock('@/components/navegacion/aviso-sin-acceso', () => ({ AvisoSinAcceso: () => <p data-testid="aviso-sin-acceso" /> }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ...jest.requireActual('@/components/ui/sistema-diseno'),
@@ -90,6 +96,7 @@ describe('PaginaInicio', () => {
     cargarMiServicioDreamTeam.mockResolvedValue([])
     cargarNotasLideres.mockResolvedValue([])
     cargarTalleresAbiertos.mockResolvedValue(null)
+    cargarExplorar.mockResolvedValue({ grupoVida: null, servir: null })
   })
 
   it('si las credenciales fallan, el inicio carga igual sin roles', async () => {
@@ -428,6 +435,32 @@ describe('PaginaInicio', () => {
     render(await PaginaInicio())
 
     expect(within(screen.getByRole('region', { name: 'Explorar' })).getByRole('link', { name: /Talleres/ })).toHaveTextContent('Ver talleres')
+  })
+
+  // odd/tasks/recien-llegados.md T3 (S1, S5): the tiles' data only for the tiles present, handed to each tile.
+  it('Explorar de recién llegados: carga Grupo de Vida y Quiero servir y se los pasa a sus tiles', async () => {
+    cargarHechosInicio.mockResolvedValue(hechos({ hizoProximoPaso: true }))
+    const grupoVida = { mio: null, cortoPlazo: [{ id: 't-1', slug: 'parejas', nombre: 'Parejas', abierto: true }] }
+    const servir = { mia: null, areas: [] }
+    cargarExplorar.mockResolvedValue({ grupoVida, servir })
+
+    render(await PaginaInicio())
+
+    expect(cargarExplorar).toHaveBeenCalledWith(supabase, ['talleres', 'grupo-vida', 'servir'])
+    const explorar = screen.getByRole('region', { name: 'Explorar' })
+    expect(within(explorar).getByRole('button', { name: 'Tile grupo-vida' })).toHaveAttribute('data-datos', JSON.stringify(grupoVida))
+    expect(within(explorar).getByRole('button', { name: 'Tile servir' })).toHaveAttribute('data-datos', JSON.stringify(servir))
+  })
+
+  it('Explorar: sin Próximo Paso, Quiero servir lleva allí y no lee las áreas', async () => {
+    cargarHechosInicio.mockResolvedValue(hechos({ hizoProximoPaso: false, grupos: [{ grupoId: 'g-1', nombre: 'Matrimonios', rol: 'Miembro' }] }))
+
+    render(await PaginaInicio())
+
+    expect(cargarExplorar).not.toHaveBeenCalled()
+    const explorar = screen.getByRole('region', { name: 'Explorar' })
+    expect(within(explorar).getByRole('link', { name: /Quiero servir/ })).toHaveAttribute('href', '/proximo-paso')
+    expect(within(explorar).getByRole('link', { name: /Talleres/ })).toHaveTextContent('Sugerido: Próximo Paso')
   })
 
   it('sin sesión va a / (no existe /login, S4)', async () => {

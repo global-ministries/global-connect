@@ -340,7 +340,8 @@ describe('decidirSecciones · explorar (S15)', () => {
   })
 
   // mis-hijos-unificado S1: the children question replaces «Inscribir a mis hijos»; after «No» nothing about children shows.
-  it('solo Talleres: nadie ve «Inscribir a mis hijos»', () => {
+  // recien-llegados S1, S5: besides Talleres only «Grupo de Vida» and «Quiero servir» (decidir-secciones-recien-llegados.test.ts).
+  it('nadie ve «Inscribir a mis hijos»: Talleres primero y nada de hijos', () => {
     for (const h of [
       hechos({ hizoProximoPaso: false }),
       hechos({ esMayorDeEdad: true, hijos: 0 }),
@@ -350,7 +351,9 @@ describe('decidirSecciones · explorar (S15)', () => {
       hechos({ hijos: 2 }),
       hechos({ esMayorDeEdad: false, hijos: 0 }),
     ]) {
-      expect(seccion(h, 'explorar')?.tiles).toEqual(['talleres'])
+      const tiles = seccion(h, 'explorar')?.tiles ?? []
+      expect(tiles[0]).toBe('talleres')
+      for (const tile of tiles) expect(['talleres', 'grupo-vida', 'servir', 'servir-proximo-paso']).toContain(tile)
     }
   })
 
@@ -440,9 +443,9 @@ describe('decidirSecciones · próximos cumpleaños (S12)', () => {
 
 // Facts of each design profile (design/home-por-rol/_generar.mjs, PERFILES).
 const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
-  ['01 Miembro nuevo', hechos({ hizoProximoPaso: false, perfilCompleto: false }), ['c', '6', 'x'], ['talleres']],
-  ['02 Asiste pero no sirve', hechos({ hizoProximoPaso: false, grupos: [{ grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }] }), ['4b', 'c', '6', 'x'], ['talleres']],
-  ['03 Padre o madre', hechos({ hizoProximoPaso: false, hijos: 2 }), ['3', 'c', '6', 'x'], ['talleres']],
+  ['01 Miembro nuevo', hechos({ hizoProximoPaso: false, perfilCompleto: false }), ['c', '6', 'x'], ['talleres', 'grupo-vida', 'servir-proximo-paso']],
+  ['02 Asiste pero no sirve', hechos({ hizoProximoPaso: false, grupos: [{ grupoId: 'g-mat', nombre: 'Matrimonios · Zona Este', rol: 'Miembro' }] }), ['4b', 'c', '6', 'x'], ['talleres', 'servir-proximo-paso']],
+  ['03 Padre o madre', hechos({ hizoProximoPaso: false, hijos: 2 }), ['3', 'c', '6', 'x'], ['talleres', 'grupo-vida', 'servir-proximo-paso']],
   ['04 Servidor con servicio por confirmar', hechos({
     serviciosActivos: [servicio('voluntario', 'eq-prod')], serviciosPorConfirmar: 1,
     grupos: [{ grupoId: 'g-jp', nombre: 'Jóvenes profesionales · Centro', rol: 'Miembro' }],
@@ -454,12 +457,12 @@ const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
   }), ['a', '1', '2', '4', '4b', 'c', 'x'], ['talleres']],
   ['06 Directora de área', hechos({
     serviciosActivos: [servicio('director', 'eq-ninos')], hijos: 1, pendientes: { dreamTeam: 16 },
-  }), ['1', '2', '3', '4', 'c', 'x'], ['talleres']],
+  }), ['1', '2', '3', '4', 'c', 'x'], ['talleres', 'grupo-vida']],
   ['07 Admin o pastor', hechos({
     esAdminOPastor: true, pendientes: { casasPorRevisar: 3, solicitudesGrupo: 5, reportesSinCargar: 11, ticketsAbiertos: 2 },
   }), ['1', 'n', 'c', '5', 'x'], ['talleres']],
   // Hizo Próximo Paso and has the profile complete: without «Servir en Dream Team» (S13) nothing is pending.
-  ['08 Colíder de grupo', hechos({ grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Colíder' }] }), ['4b', 'c', 'x'], ['talleres']],
+  ['08 Colíder de grupo', hechos({ grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Colíder' }] }), ['4b', 'c', 'x'], ['talleres', 'servir']],
   ['09 Directora de etapa', hechos({
     etapasDirigidas: ['sl-mujeres36'], pendientes: { reportesSinCargar: 4, solicitudesGrupo: 2, gruposSinCasa: 1 },
   }), ['1', '4', 'n', 'c', 'x'], ['talleres']],
@@ -474,7 +477,7 @@ describe('decidirSecciones · perfiles del diseño', () => {
     expect(ids(h)).toEqual(claves.map((k) => CLAVE[k]))
   })
 
-  // S15, S16 (4): Talleres for everyone, so the home is never empty.
+  // S15, S16 (4): Talleres for everyone, so the home is never empty; recien-llegados S1, S5 add Grupo de Vida and Quiero servir.
   it.each(PERFILES)('%s · Explorar', (_perfil, h, _claves, tiles) => {
     expect(seccion(h, 'explorar')?.tiles).toEqual(tiles)
   })

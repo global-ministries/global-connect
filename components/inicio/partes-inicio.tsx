@@ -16,6 +16,10 @@ export const CLASE_LISTA_INSET = 'min-w-0 overflow-hidden rounded-2xl border bor
 export const CLASE_LINEA_FILA =
   'relative before:absolute before:top-0 before:right-0 before:left-[62px] before:h-px before:bg-border/60 first:before:hidden'
 
+/** An «Explorar» tile, a link or a button that opens a panel (seccion-explorar.tsx, tile-interes.tsx). */
+export const CLASE_TILE =
+  'focus-ring flex h-full min-h-24 w-full flex-col gap-2.5 rounded-2xl border border-border/60 bg-card p-3.5 text-left touch-manipulation transition-colors active:bg-accent md:border-border md:hover:bg-accent/60'
+
 /** Desktop header crumb: the hero holds the page `h1`. */
 export function MigasInicio(): ReactElement {
   return (

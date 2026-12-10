@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
+  HandHeart,
   House,
   LifeBuoy,
   UserCheck,
@@ -18,6 +19,7 @@ import {
 
 import type { TonoEstado } from '@/components/ui/punto-estado'
 import type { PasoInicio, TileExplorar, TipoPendiente } from '@/lib/inicio/decidir-secciones'
+import { rutaProximoPaso } from '@/lib/platform/talleres/proximo-paso-registro'
 import { rutaCatalogo, rutaPendientes, rutaReportes } from '@/lib/platform/talleres/rutas'
 
 export const RUTA_TALLERES = '/talleres/explorar'
@@ -34,6 +36,8 @@ export const RUTA_PENDIENTES_DREAM_TEAM = '/pendientes/dream-team'
 export const RUTA_SUPERVISION_UNO_A_UNO = '/mis-uno-a-uno?vista=supervision'
 /** The staff support queue, filtered to its open tickets (app/(auth)/ayuda/admin). */
 export const RUTA_TICKETS_ABIERTOS = '/ayuda/admin?estado=abiertos'
+/** The inbox of «Quiero servir» requests (odd/tasks/recien-llegados.md T4, S5). */
+export const RUTA_INTERESADOS_SERVIR = '/dream-team/interesados'
 /** Anchor of the first «Próximo Paso de tus voluntarios» list. */
 export const ID_PROXIMO_PASO_VOLUNTARIOS = 'proximo-paso-voluntarios'
 
@@ -95,6 +99,7 @@ export const PENDIENTES: Record<TipoPendiente, TextoPendiente> = {
   'casas-por-revisar': { titulo: 'Casas anfitrionas por revisar', detalle: 'Propuestas por líderes', estado: 'Por revisar', tono: 'warning', cta: 'Revisar', href: '/grupos-vida/casas-anfitrionas/revision', icono: House },
   'grupos-sin-casa': { titulo: 'Grupos sin casa anfitriona', detalle: 'Necesitan un lugar para reunirse', estado: 'Sin casa', tono: 'warning', cta: 'Buscar casa', href: '/grupos-vida/casas-anfitrionas/asignar', icono: House },
   'dream-team': { titulo: 'Pendientes de Dream Team', detalle: 'Postulados y servidores de tu área', estado: 'Por revisar', tono: 'warning', cta: 'Ver pendientes', href: '/dream-team/pendientes', icono: Users },
+  'interes-servir': { titulo: 'Personas que quieren servir', detalle: 'Solicitudes de «Quiero servir» por atender', estado: 'Por atender', tono: 'warning', cta: 'Atender', href: RUTA_INTERESADOS_SERVIR, icono: HandHeart },
   'asistencias-taller': { titulo: 'Asistencias de taller por pasar', detalle: 'Clases pasadas de tus grupos de taller', estado: 'Atrasado', tono: 'danger', cta: 'Pasar asistencia', href: RUTA_MIS_GRUPOS_TALLERES, icono: ClipboardList },
   'reportes-taller-sin-enviar': { titulo: 'Reportes de taller sin enviar', detalle: 'De los grupos de taller que lideras', estado: 'Sin enviar', tono: 'warning', cta: 'Enviar reporte', href: RUTA_MIS_GRUPOS_TALLERES, icono: ClipboardList },
   'inscripciones-taller': { titulo: 'Inscripciones de talleres por aprobar', detalle: 'En los talleres que coordinas', estado: 'Por aprobar', tono: 'warning', cta: 'Revisar', href: RUTA_TALLERES_POR_APROBAR, icono: UserPlus },
@@ -116,9 +121,16 @@ export const PASOS: Record<PasoInicio['id'], TextoPaso> = {
 
 export type TextoTile = { titulo: string; detalle: string; href: string; icono: LucideIcon }
 
-/** The Talleres detail is the live count when known (SeccionExplorar); this one is its fallback. */
+/**
+ * The Talleres detail is the live count when known (SeccionExplorar); this one is its fallback. «Grupo de Vida»
+ * and «Quiero servir» open a panel (TileInteres; their detail follows the person's open interest or request);
+ * «Quiero servir» without Próximo Paso links there (odd/tasks/recien-llegados.md S1, S5).
+ */
 export const TILES: Record<TileExplorar, TextoTile> = {
   talleres: { titulo: 'Talleres', detalle: 'Ver talleres', href: RUTA_TALLERES, icono: GraduationCap },
+  'grupo-vida': { titulo: 'Grupo de Vida', detalle: 'Me interesa unirme', href: '', icono: Users },
+  servir: { titulo: 'Quiero servir', detalle: 'Elige dónde servir', href: '', icono: HandHeart },
+  'servir-proximo-paso': { titulo: 'Quiero servir', detalle: 'Empieza por Próximo Paso', href: rutaProximoPaso(), icono: HandHeart },
 }
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']

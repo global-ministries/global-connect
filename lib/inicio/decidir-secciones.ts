@@ -31,6 +31,11 @@
  * before the common sections; no visitors nor new members of the week
  * (Grupos de Vida are closed from the start, L4, L7). Their facts exist only
  * for who directs an etapa (cargarHechosInicio).
+ *
+ * Recién llegados (odd/tasks/recien-llegados.md T3; S1, S5, S6): «Explorar»
+ * adds «Grupo de Vida» and «Quiero servir» (see explorar) and suggests
+ * Próximo Paso on the Talleres tile to who has not done it; the «Quiero
+ * servir» requests to act on join «Para responder» after Dream Team.
  */
 import type { GrupoLideradoEstudiantes, MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import type { PrechecksTurnoNinos, ResumenNinosInicio, SalonNinosHoy } from '@/lib/platform/ninos/inicio'
@@ -49,6 +54,7 @@ export type TipoPendiente =
   | 'casas-por-revisar'
   | 'grupos-sin-casa'
   | 'dream-team'
+  | 'interes-servir'
   | 'asistencias-taller'
   | 'reportes-taller-sin-enviar'
   | 'inscripciones-taller'
@@ -88,7 +94,8 @@ export type PasoInicio = {
   destacado?: true
 }
 
-export type TileExplorar = 'talleres'
+/** `servir-proximo-paso`: «Quiero servir» for who has not done Próximo Paso, which it opens instead of the áreas. */
+export type TileExplorar = 'talleres' | 'grupo-vida' | 'servir' | 'servir-proximo-paso'
 
 export type SeccionInicio =
   | { id: 'pasar-asistencia'; grupos: GrupoAsistencia[] }
@@ -113,7 +120,8 @@ export type SeccionInicio =
   | { id: 'cumpleanos' }
   | { id: 'vision-general' }
   | { id: 'proximos-pasos'; pasos: PasoInicio[] }
-  | { id: 'explorar'; tiles: TileExplorar[] }
+  /** `proximoPasoSugerido` (S6): the Talleres tile names Próximo Paso first; only for who has not done it. */
+  | { id: 'explorar'; tiles: TileExplorar[]; proximoPasoSugerido?: boolean }
 
 // Most urgent first: an overdue report before approvals, tickets last.
 const ORDEN_PENDIENTES: ReadonlyArray<[keyof PendientesInicio, TipoPendiente]> = [
@@ -125,6 +133,7 @@ const ORDEN_PENDIENTES: ReadonlyArray<[keyof PendientesInicio, TipoPendiente]> =
   ['casasPorRevisar', 'casas-por-revisar'],
   ['gruposSinCasa', 'grupos-sin-casa'],
   ['dreamTeam', 'dream-team'],
+  ['interesServir', 'interes-servir'],
   ['asistenciasTaller', 'asistencias-taller'],
   ['reportesTallerSinEnviar', 'reportes-taller-sin-enviar'],
   ['inscripcionesTaller', 'inscripciones-taller'],
@@ -205,9 +214,18 @@ function pasos(h: HechosInicio, sirve: boolean, tieneCargo: boolean): PasoInicio
 
 // Only what the person can add (S15): Talleres for everyone, so the home is never empty (S16).
 // Registering children is the children question's (mis-hijos-unificado S1), not a tile here.
-// Próximo Paso has its own card, Dream Team and Grupos de Vida have no page to join from.
-function explorar(): TileExplorar[] {
-  return ['talleres']
+// Próximo Paso has its own card. Recién llegados (S1, S5): «Grupo de Vida» for an adult in no
+// current group who does not direct Grupos de Vida (interes_grupo_vida_registrar refuses a minor
+// or someone already in a running group); «Quiero servir» for an adult who neither serves nor has
+// something in charge, as Próximo Paso is asked (pidePrimerPaso), opening Próximo Paso first when
+// they have not done it (interes_servir_registrar requires it; unknown opens the form).
+function explorar(h: HechosInicio, sirve: boolean, tieneCargo: boolean): TileExplorar[] {
+  const tiles: TileExplorar[] = ['talleres']
+  if (!h.usuarioId || !h.esMayorDeEdad) return tiles
+  const dirigeGruposVida = h.esAdminOPastor || h.etapasDirigidas.length > 0 || h.segmentosDirigidos.length > 0
+  if (h.grupos.length === 0 && !dirigeGruposVida) tiles.push('grupo-vida')
+  if (!sirve && !tieneCargo && !h.esAdminOPastor) tiles.push(h.hizoProximoPaso === false ? 'servir-proximo-paso' : 'servir')
+  return tiles
 }
 
 export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
@@ -267,7 +285,6 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   const lista = pasos(h, sirve, aCargo.length > 0)
   if (lista.some((p) => !p.hecho)) secciones.push({ id: 'proximos-pasos', pasos: lista })
 
-  const tiles = explorar()
-  if (tiles.length > 0) secciones.push({ id: 'explorar', tiles })
+  secciones.push({ id: 'explorar', tiles: explorar(h, sirve, aCargo.length > 0), proximoPasoSugerido: h.hizoProximoPaso === false })
   return secciones
 }
