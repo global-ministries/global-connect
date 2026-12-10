@@ -778,8 +778,8 @@ SELECT pg_temp.assert_eq('W: nothing of ML, her line nor her people in JG''s pan
       || ',' || (pg_temp.crudo('JG', NULL) <> 'NONE')::text$q$, '0,true');
 
 SELECT pg_temp.as_persona(pg_temp.a('TD'));
-SELECT pg_temp.assert_eq('W: a supervisor who is not a pastor reads «Q1+Q2» and «Q2» and SL', $q$SELECT pg_temp.filas_txt()$q$,
-  'SL:Dream Team: ZZ T13l F|GDV: ZZ T13l G2:2:3:Coordinador; Q1+Q2:Dream Team: ZZ T13l D:1:3:Coordinador; '
+SELECT pg_temp.assert_eq('W: a supervisor who is not a pastor reads «Q1+Q2» and «Q2» and SL, SL with the Dream Team context only (por área: never SL''s G2)', $q$SELECT pg_temp.filas_txt()$q$,
+  'SL:Dream Team: ZZ T13l F:1:3:Coordinador; Q1+Q2:Dream Team: ZZ T13l D:1:3:Coordinador; '
   || 'Q2:Dream Team: ZZ T13l E:1:3:Coordinador');
 SELECT pg_temp.assert_eq('W: with their own counts and panels', $q$
   SELECT pg_temp.cuentas_txt('Q1+Q2') || ' # ' || pg_temp.cuentas_txt('Q2') || ' # '
