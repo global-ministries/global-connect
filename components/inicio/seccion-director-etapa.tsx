@@ -26,9 +26,9 @@ import { RUTA_SUPERVISION_UNO_A_UNO, RUTA_TABLERO_GRUPOS, rutaSaludGrupo } from 
 
 const MAX_FILAS = 5
 
-/** Low attendance first (lowest first), then without report (longest first). */
+/** Low attendance first (lowest first, without a percentage last), then without report (longest first). */
 function gruposMarcados(grupos: readonly GrupoSaludEtapa[]): FilaInicio[] {
-  const bajos = grupos.filter((g) => g.bajaAsistencia).sort((a, b) => (a.porcentaje ?? 0) - (b.porcentaje ?? 0))
+  const bajos = grupos.filter((g) => g.bajaAsistencia).sort((a, b) => (a.porcentaje ?? Infinity) - (b.porcentaje ?? Infinity))
   const sinReporte = grupos.filter((g) => !g.bajaAsistencia && g.semanasSinReporte > 0).sort((a, b) => b.semanasSinReporte - a.semanasSinReporte)
   return [...bajos, ...sinReporte].slice(0, MAX_FILAS).map((g): FilaInicio => {
     const titulo = g.nombre ?? 'Grupo sin nombre'

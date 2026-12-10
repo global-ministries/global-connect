@@ -82,6 +82,22 @@ describe('Salud de sus grupos', () => {
     expect(screen.queryByText('Mujeres +36 · Centro', { selector: 'li *' })).toBeNull()
   })
 
+  it('un grupo de baja asistencia sin porcentaje va después de los que lo tienen', () => {
+    const grupos = [
+      { grupoId: 'g-nu', nombre: 'Mujeres +36 · Sin dato', porcentaje: null, bajaAsistencia: true, semanasSinReporte: 0 },
+      { grupoId: 'g-50', nombre: 'Mujeres +36 · Cincuenta', porcentaje: 50, bajaAsistencia: true, semanasSinReporte: 0 },
+      { grupoId: 'g-20', nombre: 'Mujeres +36 · Veinte', porcentaje: 20, bajaAsistencia: true, semanasSinReporte: 0 },
+    ]
+    pintar(hechos({ etapasDirigidas: ['sl-1'], saludEtapa: { grupos, totales: { grupos: 3, conBajaAsistencia: 3, sinReporte: 0, nuevosSemana: 0 } } }))
+
+    const filas = within(within(region('Salud de sus grupos')).getByRole('list', { name: 'Grupos que necesitan atención' })).getAllByRole('listitem')
+    expect(filas.map((fila) => within(fila).getByRole('link').getAttribute('href'))).toEqual([
+      '/grupos-vida/g-20/salud',
+      '/grupos-vida/g-50/salud',
+      '/grupos-vida/g-nu/salud',
+    ])
+  })
+
   it('sin grupos marcados muestra los conteos sin lista', () => {
     pintar(hechos({ etapasDirigidas: ['sl-1'], saludEtapa: { grupos: [SALUD.grupos[0]], totales: { grupos: 1, conBajaAsistencia: 0, sinReporte: 0, nuevosSemana: 0 } } }))
 

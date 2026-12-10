@@ -85,8 +85,9 @@ const esPerfilDirectorEtapa = (roles: readonly string[]): boolean =>
   roles.includes('director-etapa') && !roles.some((rol) => ROLES_DIRECCION.includes(rol))
 
 /**
- * `rutasCedidas`: pages under this tab that are another tab of their own;
- * there, only that tab is current (S4: Salud under Grupos).
+ * `rutasCedidas`: pages under this tab that are another tab of their own (its
+ * href and its entry's `rutas`); there, only that tab is current (S4: Salud
+ * under Grupos, on every Salud page).
  */
 export type PestanaNavegacion<T> = T & { labelMovil: string; rutasCedidas?: string[] }
 
@@ -114,18 +115,26 @@ export function pestanasBarraInferior<T extends EntradaConSeccion>(entradas: rea
     })
     .slice(0, MAX_PESTANAS)
   return pestanas.map((pestana) => {
-    const cedidas = pestanas.filter((otra) => (pestana.children ?? []).some((hija) => hija.id === otra.id)).map((otra) => otra.href)
+    const cedidas = pestanas
+      .filter((otra) => (pestana.children ?? []).some((hija) => hija.id === otra.id))
+      .flatMap((otra) => [otra.href, ...((otra as { rutas?: readonly string[] }).rutas ?? [])])
     return cedidas.length > 0 ? { ...pestana, rutasCedidas: cedidas } : pestana
   })
 }
 
-/** A tab is active on its route, below it, or on any of its children's routes, except on a page another tab owns. */
+/**
+ * A tab is active on its route, below it, on its entry's `rutas`, or on any of its children's routes, except on a
+ * page another tab owns.
+ */
 export function esPestanaActiva(
   pathname: string | null | undefined,
-  pestana: { href: string; children?: readonly { href: string }[]; rutasCedidas?: readonly string[] },
+  pestana: { href: string; rutas?: readonly string[]; children?: readonly { href: string }[]; rutasCedidas?: readonly string[] },
 ): boolean {
   if ((pestana.rutasCedidas ?? []).some((ruta) => esRutaActiva(pathname, ruta))) return false
-  return esRutaActiva(pathname, pestana.href) || (pestana.children ?? []).some((hija) => esRutaActiva(pathname, hija.href))
+  return (
+    [pestana.href, ...(pestana.rutas ?? [])].some((ruta) => esRutaActiva(pathname, ruta)) ||
+    (pestana.children ?? []).some((hija) => esRutaActiva(pathname, hija.href))
+  )
 }
 
 /** A "Más" row: the entry without its submenu, linking to its own href (a group's root or first page). */

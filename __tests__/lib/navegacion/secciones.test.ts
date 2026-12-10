@@ -163,7 +163,13 @@ describe('bottom tab bar', () => {
       icon: 'icono-grupos',
       children: [
         { id: 'gv-mapa', label: 'Mapa', href: '/grupos-vida/mapa' },
-        { id: 'gv-riesgo', label: 'Salud de los Grupos', href: '/grupos-vida/dashboard-riesgo', icon: 'icono-salud' },
+        {
+          id: 'gv-riesgo',
+          label: 'Salud de los Grupos',
+          href: '/grupos-vida/dashboard-riesgo',
+          icon: 'icono-salud',
+          rutas: ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo'],
+        },
         { id: 'notas-lideres', label: 'Notas de líderes', href: '/notas-lideres' },
       ],
     }
@@ -198,6 +204,19 @@ describe('bottom tab bar', () => {
       expect(esPestanaActiva('/grupos-vida/g-1', grupos)).toBe(true)
     })
 
+    it('on every Salud page (its entry\'s rutas) only the Salud tab is current, from the registry', () => {
+      const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['director-etapa'], supportCapabilities: [] })
+      const pestanas = pestanasBarraInferior(visibles, ['director-etapa'])
+      const grupos = pestanas.find((p) => p.id === 'grupos-vida')!
+      const salud = pestanas.find((p) => p.id === 'gv-riesgo')!
+      for (const ruta of ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo']) {
+        expect(pestanas.filter((p) => esPestanaActiva(ruta, p)).map((p) => p.id)).toEqual(['gv-riesgo'])
+      }
+      expect(esPestanaActiva('/grupos-vida/miembros-riesgo', salud)).toBe(true)
+      expect(esPestanaActiva('/grupos-vida/mapa', grupos)).toBe(true)
+      expect(esPestanaActiva('/grupos-vida/mapa', salud)).toBe(false)
+    })
+
     // Parity: every other profile keeps its tabs exactly, whatever children Grupos de Vida carries.
     it.each([
       ['member', ['miembro'], [INICIO, GRUPOS, AYUDA], ['Inicio', 'Grupos', 'Ayuda']],
@@ -218,6 +237,15 @@ describe('bottom tab bar', () => {
     expect(esPestanaActiva('/dashboard', INICIO)).toBe(true)
     expect(esPestanaActiva('/dashboard-otra', INICIO)).toBe(false)
     expect(esPestanaActiva('/users', GRUPOS)).toBe(false)
+  })
+
+  it('another profile keeps Grupos current on the Salud pages (no Salud tab to cede to)', () => {
+    const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['admin'], supportCapabilities: [] })
+    const pestanas = pestanasBarraInferior(visibles, ['admin'])
+    expect(pestanas.map((p) => p.id)).not.toContain('gv-riesgo')
+    for (const ruta of ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo']) {
+      expect(pestanas.filter((p) => esPestanaActiva(ruta, p)).map((p) => p.id)).toEqual(['grupos-vida'])
+    }
   })
 })
 
