@@ -35,6 +35,7 @@ const RESUMEN: ResumenPendientes = {
   sinTurno: 58,
   solicitudes: 1,
   urgentes: 9,
+  urgentesTurnos: 0,
   personasTotal: 214,
   personasEnOrden: 118,
   porcentaje: 55,
@@ -50,6 +51,14 @@ describe('FranjaPendientes', () => {
     expect(within(franja).getByText('6 invitaciones vencidas')).toBeInTheDocument()
     expect(within(franja).getByText('96')).toBeInTheDocument()
     expect(within(franja).getByRole('link', { name: 'Ver pendientes, 9 urgentes' })).toHaveAttribute('href', '/dream-team/pendientes')
+  })
+
+  // odd/tasks/dream-team-asistencia.md S6: the uncovered turnos of the next 7 days are urgent too.
+  it('names the uncovered turnos among the urgentes and counts them', () => {
+    render(<FranjaPendientes resumen={{ ...RESUMEN, urgentesTurnos: 2 }} />)
+    const franja = screen.getByRole('region', { name: 'Estado de tu equipo' })
+    expect(within(franja).getByText('2 turnos sin cubrir')).toBeInTheDocument()
+    expect(within(franja).getByRole('link', { name: 'Ver pendientes, 11 urgentes' })).toBeInTheDocument()
   })
 
   it('leaves out the urgent counts at 0 and says there is nothing urgent', () => {

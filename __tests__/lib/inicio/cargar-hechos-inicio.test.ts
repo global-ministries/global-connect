@@ -287,6 +287,16 @@ describe('cargarHechosInicio', () => {
       expect(resolverCredenciales).not.toHaveBeenCalled()
     })
 
+    // odd/tasks/dream-team-asistencia.md S6: los turnos sin cubrir de los próximos 7 días suman como urgentes, como en el menú.
+    it('suma los urgentes_turnos de dream_team_cobertura_resumen', async () => {
+      const cliente = preparar({
+        tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('coordinador') },
+        rpcs: { dream_team_pendientes_resumen: RESUMEN, dream_team_cobertura_resumen: ok({ urgentes_turnos: 2 }) },
+      })
+
+      expect((await cargar(cliente)).pendientes.dreamTeam).toBe(9)
+    })
+
     it('quien registra personas sin área a cargo también lo cuenta', async () => {
       resolverCredenciales.mockResolvedValue({ dreamTeam: { habilitado: true, puedeRegistrar: true } })
       const cliente = preparar({ tablas: { ...SIN_CARGOS, dream_team_servicios: servicio('voluntario') }, rpcs: { dream_team_pendientes_resumen: RESUMEN } })

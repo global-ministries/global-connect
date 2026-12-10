@@ -176,6 +176,25 @@ describe('sidebar — Pendientes, one entry for Dream Team and Talleres', () => 
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  // odd/tasks/dream-team-asistencia.md S6: a page's summary carries the uncovered turnos too, the same count as the route.
+  it('takes the uncovered turnos of a summary a page already read as urgentes', async () => {
+    const resumen = { ...mapResumenPendientes([{ urgentes: 2, por_activar: 5 }])!, urgentesTurnos: 3 }
+    function Pagina() {
+      useFijarPendientesMenu(resumen)
+      return null
+    }
+    render(
+      conProveedor(
+        <>
+          <Pagina />
+          <SidebarModerna />
+        </>,
+      ),
+    )
+    expect(await screen.findByRole('link', { name: 'Pendientes, 10 por atender' })).toHaveTextContent('Pendientes10')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('gives a Grupos de Vida director (role only) no Pendientes and asks for nothing', async () => {
     currentSession = directorGdv
     currentRoles = ['director-etapa']

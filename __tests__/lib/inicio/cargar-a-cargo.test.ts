@@ -93,6 +93,43 @@ describe('semanaAnterior', () => {
   })
 })
 
+/** dream_team_cobertura_resumen (L6): one área of the scope (DPS) with turnos and absences inside and outside the cargo's tree. */
+const turnoSinCubrir = (subareaId: string, subarea: string) => ({
+  area_id: 'eq-dps',
+  area: 'DPS',
+  subarea_id: subareaId,
+  subarea,
+  turno_id: 't-1',
+  turno: 'Primer servicio',
+  hora: '09:00:00',
+  fecha: '2026-11-15',
+  esperados: 1,
+  minimo: 3,
+  faltan: 2,
+})
+const falta = (personas: { persona_id: string; nombre: string; apellido: string; subarea_id: string; subarea: string }[], turnoId = 't-1') => ({
+  area_id: 'eq-dps',
+  area: 'DPS',
+  turno_id: turnoId,
+  turno: 'Primer servicio',
+  hora: '09:00:00',
+  fecha: '2026-11-08',
+  ausentes: personas.length,
+  personas,
+})
+const COBERTURA = {
+  turnos_sin_cubrir: [turnoSinCubrir('eq-waumba', 'Waumba Land'), turnoSinCubrir('eq-otro', 'Bienvenida')],
+  faltas_ultimo_turno: [
+    falta([
+      { persona_id: 'p-rosa', nombre: 'Rosa', apellido: 'Díaz', subarea_id: 'eq-salon', subarea: 'Salón 6' },
+      { persona_id: 'p-otra', nombre: 'Otra', apellido: 'Persona', subarea_id: 'eq-otro', subarea: 'Bienvenida' },
+    ]),
+    falta([{ persona_id: 'p-x', nombre: 'Xiomara', apellido: 'Gil', subarea_id: 'eq-otro', subarea: 'Bienvenida' }], 't-2'),
+  ],
+  por_subarea: [],
+  urgentes_turnos: 2,
+}
+
 describe('cargarACargo', () => {
   let consola: jest.SpyInstance
 
@@ -261,6 +298,7 @@ describe('cargarACargo', () => {
         personas_con_proximo_paso: { data: ['p-hecho'] },
         proximo_paso_puede_marcar: { data: true },
         dream_team_pendientes_resumen: { data: [{ sin_turno: 3 }] },
+        dream_team_cobertura_resumen: { data: COBERTURA },
       },
     )
 
@@ -278,7 +316,36 @@ describe('cargarACargo', () => {
         { usuarioId: 'p-andrea', nombre: 'Andrea Colmenares', estado: 'postulado', equipo: 'Waumba Land' },
         { usuarioId: 'p-yus', nombre: 'Yusmary Torres', estado: 'en_orientacion', equipo: 'Dirección de Niños' },
       ],
+      // odd/tasks/dream-team-asistencia.md S7: only what falls in its own tree.
+      turnosSinCubrir: [
+        {
+          areaId: 'eq-dps',
+          area: 'DPS',
+          subareaId: 'eq-waumba',
+          subarea: 'Waumba Land',
+          turnoId: 't-1',
+          turno: 'Primer servicio',
+          hora: '09:00:00',
+          fecha: '2026-11-15',
+          esperados: 1,
+          minimo: 3,
+          faltan: 2,
+        },
+      ],
+      faltas: [
+        {
+          areaId: 'eq-dps',
+          area: 'DPS',
+          turnoId: 't-1',
+          turno: 'Primer servicio',
+          hora: '09:00:00',
+          fecha: '2026-11-08',
+          ausentes: 1,
+          personas: [{ personaId: 'p-rosa', nombre: 'Rosa Díaz', subareaId: 'eq-salon', subarea: 'Salón 6' }],
+        },
+      ],
     })
+    expect(c.rpc).toHaveBeenCalledWith('dream_team_cobertura_resumen')
     const servicios = c.consultas.find((q) => q.tabla === 'dream_team_servicios')!.llamadas
     expect(tiene(servicios, 'in', 'equipo_id', ['eq-ninos', 'eq-waumba', 'eq-salon'])).toBe(true)
     expect(tiene(servicios, 'in', 'estado', ['postulado', 'en_orientacion', 'activo'])).toBe(true)
@@ -296,7 +363,7 @@ describe('cargarACargo', () => {
 
     const [area] = await cargar(c, [{ tipo: 'area-dream-team', equipoId: 'eq-1', servicioId: 's-dir' }])
 
-    expect(area).toMatchObject({ postulados: 1, sinProximoPaso: [] })
+    expect(area).toMatchObject({ postulados: 1, sinProximoPaso: [], turnosSinCubrir: [], faltas: [] })
   })
 
   it('un cargo que falla queda null y los demás siguen', async () => {

@@ -75,7 +75,7 @@ describe('contarPendientes (S5)', () => {
     const resumen: ResumenPendientes = {
       areasSinServidores: 1, areasTotal: 9, sinCedula: 2, fechaNacimiento: 3, sinTelefono: 4, generoEstadoCivil: 5,
       fichasIncompletas: 6, sinCuenta: 7, invitacionesVencidas: 8, porActivar: 10, sinTurno: 11, solicitudes: 12,
-      urgentes: 20, personasTotal: 30, personasEnOrden: 13, porcentaje: 43,
+      urgentes: 20, urgentesTurnos: 0, personasTotal: 30, personasEnOrden: 13, porcentaje: 43,
     }
     expect(contarPendientes(resumen)).toBe(30)
   })

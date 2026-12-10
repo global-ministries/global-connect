@@ -10267,6 +10267,7 @@ export type Database = {
         Args: { p_apellido: string; p_nombre: string }
         Returns: string
       }
+      dream_team_cobertura_resumen: { Args: never; Returns: Json }
       dream_team_contactos_personas: {
         Args: { p_persona_ids: string[] }
         Returns: {

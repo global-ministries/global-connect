@@ -46,6 +46,47 @@ const AREA: DatosArea = {
     { usuarioId: 'u-j', nombre: 'Jesús Pacheco', estado: 'postulado', equipo: 'UpStreet' },
     { usuarioId: 'u-y', nombre: 'Yusmary Torres', estado: 'en_orientacion', equipo: 'Recepción de Niños' },
   ],
+  turnosSinCubrir: [],
+  faltas: [],
+}
+
+// odd/tasks/dream-team-asistencia.md S7: an área with uncovered turnos and absences (dream_team_cobertura_resumen).
+const turno = (subarea: string, turno: string, hora: string, esperados: number, minimo: number) => ({
+  areaId: 'eq-prod',
+  area: 'Producción',
+  subareaId: `eq-${subarea.toLowerCase()}`,
+  subarea,
+  turnoId: `t-${turno}`,
+  turno,
+  hora,
+  fecha: '2026-11-15',
+  esperados,
+  minimo,
+  faltan: minimo - esperados,
+})
+const persona = (nombre: string, subarea: string) => ({ personaId: `p-${nombre}`, nombre, subareaId: `eq-${subarea.toLowerCase()}`, subarea })
+const AREA_COBERTURA: DatosArea = {
+  ...AREA,
+  equipoId: 'eq-prod',
+  nombre: 'Producción',
+  sinProximoPaso: [],
+  turnosSinCubrir: [
+    turno('Sonido', 'Primer servicio', '09:00:00', 1, 3),
+    turno('Luces', 'Primer servicio', '09:00:00', 2, 3),
+    turno('Sonido', 'Segundo servicio', '11:30:00', 0, 2),
+  ],
+  faltas: [
+    {
+      areaId: 'eq-prod',
+      area: 'Producción',
+      turnoId: 't-1',
+      turno: 'Primer servicio',
+      hora: '09:00:00',
+      fecha: '2026-11-08',
+      ausentes: 3,
+      personas: [persona('Ana Pérez', 'Luces'), persona('Luis Gil', 'Sonido'), persona('Rosa Díaz', 'Sonido')],
+    },
+  ],
 }
 
 const ETAPA: DatosEtapa = {
@@ -181,6 +222,41 @@ describe('A tu cargo', () => {
 
     expect(region('Mi equipo · Dirección de Niños')).toBeInTheDocument()
     expect(screen.queryByText('Próximo Paso de tus voluntarios')).not.toBeInTheDocument()
+    // Without uncovered turnos nor absences, nothing else (S7).
+    expect(screen.queryByRole('list', { name: 'Turnos sin cubrir' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Faltaron en el último turno' })).not.toBeInTheDocument()
+  })
+
+  // odd/tasks/dream-team-asistencia.md S6, S7: urgentes arriba, agrupado por sub-área, métricas igual.
+  it('06 director de área: turnos sin cubrir y quién faltó arriba del bloque, por sub-área, hacia Pendientes', () => {
+    pintar(hechos({ serviciosActivos: [{ servicioId: 's-1', equipoId: 'eq-prod', nivel: 'director' }] }), [AREA_COBERTURA])
+
+    const area = region('Mi equipo · Producción')
+    const turnos = within(area).getByRole('list', { name: 'Turnos sin cubrir' })
+    const faltas = within(area).getByRole('list', { name: 'Faltaron en el último turno' })
+    const tarjeta = within(area).getByRole('heading', { level: 3, name: 'Producción' })
+    const antes = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(antes(turnos, faltas)).toBe(true)
+    expect(antes(faltas, tarjeta)).toBe(true)
+
+    const filas = within(turnos).getAllByRole('listitem')
+    expect(filas.map((f) => f.textContent)).toEqual([
+      'Primer servicio Domingo 15 nov · falta 1Luces · 9:00 am · 2 de 3 servidores',
+      'Primer servicio Domingo 15 nov · faltan 2Sonido · 9:00 am · 1 de 3 servidores',
+      'Segundo servicio Domingo 15 nov · faltan 2Sonido · 11:30 am · 0 de 2 servidores',
+    ])
+    for (const fila of filas) expect(within(fila).getByRole('link')).toHaveAttribute('href', '/pendientes/dream-team')
+
+    const [falta] = within(faltas).getAllByRole('listitem')
+    expect(falta).toHaveTextContent('Primer servicio Domingo 8 nov')
+    expect(falta).toHaveTextContent('3 faltaron')
+    expect(falta).toHaveTextContent('Luces: Ana Pérez · Sonido: Luis Gil y Rosa Díaz')
+    expect(within(falta).getByRole('link')).toHaveAttribute('href', '/pendientes/dream-team')
+    for (const enlace of within(area).getAllByRole('link', { name: 'Ver pendientes' })) expect(enlace).toHaveAttribute('href', '/pendientes/dream-team')
+
+    const metricas = within(area).getByRole('group', { name: 'Métricas de Producción' })
+    expect(metrica(metricas, 'Activos')).toHaveTextContent('52')
+    expect(metrica(metricas, 'Sin turno')).toHaveTextContent('3')
   })
 
   it('09 directora de etapa: su etapa, sus métricas y los grupos que necesitan atención', () => {

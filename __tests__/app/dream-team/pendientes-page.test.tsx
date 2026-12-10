@@ -59,9 +59,21 @@ const FILAS = [
   { tipo: 'area_sin_servidores', persona_id: null, equipo_id: 'eq-video', equipo_ruta: 'DPS › Producción › Mesa de video', detalle: { por_activar: 0 } },
   { tipo: 'sin_cedula', persona_id: 'p1', persona_nombre: 'Ana Pérez', equipo_id: 'eq-anf', equipo_ruta: 'DPS › Anfitriones', ficha_editable: true, detalle: {} },
 ]
+const COBERTURA = {
+  turnos_sin_cubrir: [
+    {
+      area_id: 'eq-prod', area: 'Producción', subarea_id: 'eq-sonido', subarea: 'Sonido', turno_id: 't-1', turno: 'Primer servicio',
+      hora: '09:00:00', fecha: '2026-12-13', esperados: 1, minimo: 3, faltan: 2,
+    },
+  ],
+  faltas_ultimo_turno: [],
+  por_subarea: [],
+  urgentes_turnos: 1,
+}
 const rpc = jest.fn(async (nombre: string) => {
   if (nombre === 'dream_team_pendientes_resumen') return { data: [RESUMEN], error: null }
   if (nombre === 'dream_team_pendientes') return { data: FILAS, error: null }
+  if (nombre === 'dream_team_cobertura_resumen') return { data: COBERTURA, error: null }
   return { data: null, error: { code: 'XX000' } }
 })
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc }) }))
@@ -160,6 +172,14 @@ describe('/pendientes/dream-team — what reaches the client', () => {
     expect(props.rol).toBe('director')
   })
 
+  // odd/tasks/dream-team-asistencia.md S6, S7: one coverage read for the blocks and the urgent count.
+  it('passes the coverage and counts its uncovered turnos as urgentes, reading it once', async () => {
+    const props = await renderizar()
+    expect(props.cobertura.turnosSinCubrir).toEqual([expect.objectContaining({ subarea: 'Sonido', faltan: 2 })])
+    expect(props.resumen?.urgentesTurnos).toBe(1)
+    expect(rpc.mock.calls.filter(([nombre]) => nombre === 'dream_team_cobertura_resumen')).toHaveLength(1)
+  })
+
   it('gives the assigner the áreas sin servidores and their roles', async () => {
     const props = await renderizar()
     expect(props.equiposAsignables).toEqual([{ id: 'eq-video', etiqueta: 'Mesa de video', ruta: ['DPS', 'Producción', 'Mesa de video'] }])
@@ -182,9 +202,11 @@ describe('/pendientes/dream-team — what reaches the client', () => {
 
   it('still renders when the reads fail (null summary, no rows)', async () => {
     const falla = async () => ({ data: null, error: { code: 'XX000' } })
-    rpc.mockImplementationOnce(falla).mockImplementationOnce(falla)
+    // The summary, the rows and the coverage (dream-team-asistencia T5).
+    rpc.mockImplementationOnce(falla).mockImplementationOnce(falla).mockImplementationOnce(falla)
     const props = await renderizar()
     expect(props.resumen).toBeNull()
     expect(props.filas).toEqual([])
+    expect(props.cobertura.turnosSinCubrir).toEqual([])
   })
 })
