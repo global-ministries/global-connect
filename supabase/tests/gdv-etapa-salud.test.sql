@@ -12,9 +12,8 @@
 --      presentes / marks of the week's events (a «no hubo reunión» event is a
 --      report without attendance, its marks ignored; the current week is not
 --      a complete week), con_reporte, semanas_sin_reporte (consecutive from
---      the last week), baja_asistencia (last week < 50), visitantes_semana
---      (conteo_visitantes of events dated today - 6 .. today: today - 7 is
---      out) and nuevos_semana (current members assigned on or after
+--      the last week), baja_asistencia (last week < 50), no visitors key
+--      (Grupos de Vida are closed groups) and nuevos_semana (current members assigned on or after
 --      today - 6: today - 7, a member who left and an inactive one are out).
 --      The week's «semana» is its Monday. Totals add them up.
 --   c. p_semanas: default 4; 2 gives two weeks (and bounds
@@ -113,7 +112,7 @@ EXCEPTION
 END;
 $$;
 
--- One 'Gn|weeks|semanas_sin_reporte|baja|visitantes|nuevos|id ok' per group
+-- One 'Gn|weeks|semanas_sin_reporte|baja|nuevos|id ok' per group
 -- (weeks = 'porcentaje:con_reporte' most recent first, '-' for null), groups
 -- joined with ' ; ', '' for none; the error object as text.
 CREATE OR REPLACE FUNCTION pg_temp.grupos(p jsonb) RETURNS text LANGUAGE sql STABLE AS $$
@@ -121,7 +120,7 @@ CREATE OR REPLACE FUNCTION pg_temp.grupos(p jsonb) RETURNS text LANGUAGE sql STA
            concat_ws('|', replace(g ->> 'nombre', 'ZZ EsG ', ''),
                      (SELECT string_agg(coalesce(w ->> 'porcentaje', '-') || ':' || (w ->> 'con_reporte'), ',' ORDER BY o)
                         FROM jsonb_array_elements(g -> 'asistencia') WITH ORDINALITY AS x(w, o)),
-                     g ->> 'semanas_sin_reporte', g ->> 'baja_asistencia', g ->> 'visitantes_semana',
+                     g ->> 'semanas_sin_reporte', g ->> 'baja_asistencia',
                      g ->> 'nuevos_semana',
                      CASE WHEN (g ->> 'grupo_id')::uuid = pg_temp.id('gr', right(g ->> 'nombre', 1)::int)
                           THEN 'id ok' ELSE 'id ' || (g ->> 'grupo_id') END),
@@ -129,11 +128,11 @@ CREATE OR REPLACE FUNCTION pg_temp.grupos(p jsonb) RETURNS text LANGUAGE sql STA
     FROM jsonb_array_elements(CASE WHEN p ? 'error' THEN '[]'::jsonb ELSE p -> 'grupos' END) WITH ORDINALITY AS y(g, o);
 $$;
 
--- 'grupos|con_baja_asistencia|sin_reporte|visitantes_semana|nuevos_semana'.
+-- 'grupos|con_baja_asistencia|sin_reporte|nuevos_semana'.
 CREATE OR REPLACE FUNCTION pg_temp.totales(p jsonb) RETURNS text LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN p ? 'error' THEN p::text
               ELSE concat_ws('|', p -> 'totales' ->> 'grupos', p -> 'totales' ->> 'con_baja_asistencia',
-                             p -> 'totales' ->> 'sin_reporte', p -> 'totales' ->> 'visitantes_semana',
+                             p -> 'totales' ->> 'sin_reporte',
                              p -> 'totales' ->> 'nuevos_semana') END;
 $$;
 
@@ -219,14 +218,14 @@ SELECT pg_temp.assert_eq('fixture: groups as name:activo:eliminado:temporada end
 
 SELECT pg_temp.assert_eq('a1/b1: DE1 gets G1, G2 and G7 (G1 once) with their weekly attendance and counts',
   $q$SELECT pg_temp.grupos(pg_temp.salud(1))$q$,
-  'G1|75:true,50:true,-:false,-:true|0|false|5|2|id ok'
-  || ' ; G2|33:true,-:false,-:false,-:false|0|true|0|0|id ok'
-  || ' ; G7|-:false,-:false,100:true,-:false|2|false|0|0|id ok');
+  'G1|75:true,50:true,-:false,-:true|0|false|2|id ok'
+  || ' ; G2|33:true,-:false,-:false,-:false|0|true|0|id ok'
+  || ' ; G7|-:false,-:false,100:true,-:false|2|false|0|id ok');
 SELECT pg_temp.assert_eq('a2/b2: DE1 totals leave out G3, G4, G5 and G6',
-  $q$SELECT pg_temp.totales(pg_temp.salud(1))$q$, '3|1|1|5|2');
+  $q$SELECT pg_temp.totales(pg_temp.salud(1))$q$, '3|1|1|2');
 SELECT pg_temp.assert_eq('a3: DE2 gets only G3',
   $q$SELECT pg_temp.grupos(pg_temp.salud(2)) || ' / ' || pg_temp.totales(pg_temp.salud(2))$q$,
-  'G3|100:true,-:false,-:false,-:false|0|false|9|1|id ok / 1|0|0|9|1');
+  'G3|100:true,-:false,-:false,-:false|0|false|1|id ok / 1|0|0|1');
 SELECT pg_temp.assert_eq('b3: «semana» is the Monday of each complete week, most recent first',
   $q$SELECT string_agg(w ->> 'semana', ',' ORDER BY o)
        FROM jsonb_array_elements(pg_temp.salud(1) -> 'grupos' -> 0 -> 'asistencia') WITH ORDINALITY AS x(w, o)$q$,
@@ -237,9 +236,9 @@ SELECT pg_temp.assert_eq('b3: «semana» is the Monday of each complete week, mo
 
 SELECT pg_temp.assert_eq('c1: p_semanas 2 gives two weeks and bounds semanas_sin_reporte',
   $q$SELECT pg_temp.grupos(pg_temp.salud(1, 2, true))$q$,
-  'G1|75:true,50:true|0|false|5|2|id ok'
-  || ' ; G2|33:true,-:false|0|true|0|0|id ok'
-  || ' ; G7|-:false,-:false|2|false|0|0|id ok');
+  'G1|75:true,50:true|0|false|2|id ok'
+  || ' ; G2|33:true,-:false|0|true|0|id ok'
+  || ' ; G7|-:false,-:false|2|false|0|id ok');
 SELECT pg_temp.assert_eq('c2: p_semanas 0 gives 1 week, 100 gives 12',
   $q$SELECT jsonb_array_length(pg_temp.salud(1, 0, true) -> 'grupos' -> 0 -> 'asistencia') || '/'
             || jsonb_array_length(pg_temp.salud(1, 100, true) -> 'grupos' -> 0 -> 'asistencia')$q$,
@@ -254,8 +253,8 @@ SELECT pg_temp.assert_eq('d1: exact key sets (top / group / week / totales)',
          || (SELECT string_agg(DISTINCT k, ',' ORDER BY k)
                FROM j, jsonb_array_elements(j.j -> 'grupos') g, jsonb_array_elements(g -> 'asistencia') w, jsonb_object_keys(w) AS k) || ' / '
          || (SELECT string_agg(k, ',' ORDER BY k) FROM j, jsonb_object_keys(j.j -> 'totales') AS k)$q$,
-  'grupos,totales / asistencia,baja_asistencia,grupo_id,nombre,nuevos_semana,semanas_sin_reporte,visitantes_semana'
-  || ' / con_reporte,porcentaje,semana / con_baja_asistencia,grupos,nuevos_semana,sin_reporte,visitantes_semana');
+  'grupos,totales / asistencia,baja_asistencia,grupo_id,nombre,nuevos_semana,semanas_sin_reporte'
+  || ' / con_reporte,porcentaje,semana / con_baja_asistencia,grupos,nuevos_semana,sin_reporte');
 SELECT pg_temp.assert_eq('d2: no person''s name or id in the result',
   $q$WITH j AS (SELECT pg_temp.salud(1)::text AS t)
      SELECT (j.t LIKE '%error%' OR j.t LIKE '%ZZ EsP%'
@@ -267,7 +266,7 @@ SELECT pg_temp.assert_eq('d2: no person''s name or id in the result',
 
 SELECT pg_temp.assert_eq('e1: a member without links, an admin without links and no session get the empty result',
   $q$SELECT pg_temp.salud(3)::text || ' / ' || pg_temp.salud(4)::text || ' / ' || pg_temp.salud(NULL)::text$q$,
-  (SELECT string_agg(x, ' / ') FROM (SELECT '{"grupos": [], "totales": {"grupos": 0, "sin_reporte": 0, "nuevos_semana": 0, "visitantes_semana": 0, "con_baja_asistencia": 0}}'::jsonb::text AS x
+  (SELECT string_agg(x, ' / ') FROM (SELECT '{"grupos": [], "totales": {"grupos": 0, "sin_reporte": 0, "nuevos_semana": 0, "con_baja_asistencia": 0}}'::jsonb::text AS x
                                       FROM generate_series(1, 3)) s));
 
 -- ── f. catalog ───────────────────────────────────────────────────────

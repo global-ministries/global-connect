@@ -10,10 +10,10 @@
 --       "grupo_id", "nombre",
 --       "asistencia": [{ "semana", "porcentaje", "con_reporte" }],
 --       "semanas_sin_reporte", "baja_asistencia",
---       "visitantes_semana", "nuevos_semana"
+--       "nuevos_semana"
 --     }],
 --     "totales": { "grupos", "con_baja_asistencia", "sin_reporte",
---                  "visitantes_semana", "nuevos_semana" }
+--                  "nuevos_semana" }
 --   }
 --   * Scope (S5): only the groups linked to the caller as director de etapa:
 --     director_etapa_grupos → segmento_lideres with usuario_id = caller and
@@ -38,15 +38,13 @@
 --   * baja_asistencia: the last complete week's porcentaje is below 50, the
 --     group-level «en riesgo» threshold of the home (UMBRAL_RIESGO in
 --     lib/inicio/cargar-a-cargo.ts); false without marks.
---   * visitantes_semana: sum of eventos_grupo.conteo_visitantes (the count
---     the leader records with the attendance; GdV visitors are not people)
---     of the events dated in the last 7 days (today - 6 .. today).
+--   * No visitors: Grupos de Vida are closed groups (user, L4).
 --   * nuevos_semana: current members (fecha_salida IS NULL and estado
 --     'activo' or null, any rol) whose fecha_asignacion is on or after
 --     today - 6.
 --   * totales: grupos = number of groups; con_baja_asistencia = groups with
 --     baja_asistencia; sin_reporte = groups without report in the last
---     complete week; visitantes_semana and nuevos_semana summed.
+--     complete week; nuevos_semana summed.
 --   Groups by nombre. Counts only: no person's name or id. A caller without
 --   links (or without session or usuarios row) gets
 --   {"grupos": [], "totales": {all 0}}.
@@ -110,10 +108,6 @@ AS $function$
               FROM por_semana ps WHERE ps.grupo_id = mg.id) AS semanas_sin_reporte,
            coalesce((SELECT ps.porcentaje < 50 FROM por_semana ps WHERE ps.grupo_id = mg.id AND ps.k = 1),
                     false) AS baja_asistencia,
-           (SELECT coalesce(sum(e.conteo_visitantes), 0)::int
-              FROM params p
-              JOIN public.eventos_grupo e ON e.grupo_id = mg.id
-             WHERE e.fecha BETWEEN p.hoy - 6 AND p.hoy) AS visitantes_semana,
            (SELECT count(DISTINCT gm.usuario_id)::int
               FROM params p
               JOIN public.grupo_miembros gm ON gm.grupo_id = mg.id
@@ -127,7 +121,7 @@ AS $function$
       SELECT jsonb_agg(jsonb_build_object(
                'grupo_id', r.id, 'nombre', r.nombre, 'asistencia', r.asistencia,
                'semanas_sin_reporte', r.semanas_sin_reporte, 'baja_asistencia', r.baja_asistencia,
-               'visitantes_semana', r.visitantes_semana, 'nuevos_semana', r.nuevos_semana)
+               'nuevos_semana', r.nuevos_semana)
              ORDER BY r.nombre, r.id)
         FROM resumen r), '[]'::jsonb),
     'totales', (
@@ -135,7 +129,6 @@ AS $function$
                'grupos', count(*)::int,
                'con_baja_asistencia', (count(*) FILTER (WHERE r.baja_asistencia))::int,
                'sin_reporte', (count(*) FILTER (WHERE r.semanas_sin_reporte > 0))::int,
-               'visitantes_semana', coalesce(sum(r.visitantes_semana), 0)::int,
                'nuevos_semana', coalesce(sum(r.nuevos_semana), 0)::int)
         FROM resumen r));
 $function$;
