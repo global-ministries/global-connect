@@ -248,11 +248,16 @@ describe('reads', () => {
     expect(rpc.mock.calls).toEqual([['dream_team_pendientes_resumen', undefined]])
   })
 
-  it('keeps the summary with 0 urgentes_turnos when the coverage cannot be read', async () => {
-    const rpc = jest.fn(async (fn: string) =>
-      fn === 'dream_team_pendientes_resumen' ? { data: [RESUMEN], error: null } : { data: null, error: { code: '42883' } },
+  // The menu counter is polled: a failed dream_team_cobertura_urgentes counts 0 and never rejects the summary.
+  it.each([
+    ['returns an error', () => Promise.resolve({ data: 4, error: { code: '42883' } })],
+    ['rejects', () => Promise.reject(new Error('red'))],
+  ])('keeps the summary with 0 urgentes_turnos when dream_team_cobertura_urgentes %s', async (_caso, urgentes) => {
+    const rpc = jest.fn((fn: string) =>
+      fn === 'dream_team_pendientes_resumen' ? Promise.resolve({ data: [RESUMEN], error: null }) : urgentes(),
     )
-    expect(await fetchResumenPendientes({ rpc })).toMatchObject({ urgentes: 5, urgentesTurnos: 0 })
+    await expect(fetchResumenPendientes({ rpc })).resolves.toMatchObject({ urgentes: 5, urgentesTurnos: 0 })
+    expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual(['dream_team_cobertura_urgentes', 'dream_team_pendientes_resumen'])
   })
 
   it('fails closed: an error, a throw or no rpc is no data', async () => {

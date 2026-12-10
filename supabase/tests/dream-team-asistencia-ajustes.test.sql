@@ -20,7 +20,12 @@
 --      a metrics.read grant and no session. It equals
 --      exists(dream_team_asistencia_marcables()) for every one of them except
 --      the área without turnos (true here, no marcable: the documented
---      difference).
+--      difference). An active sub-área under an inactive área (R3-001): a
+--      grant and a designation on the inactive área both answer true, as
+--      marcables (the sub-área is its own root there) and candidatos of the
+--      sub-área (its server) do: dream_team_puede_pasar_asistencia walks the
+--      ancestors active or not; candidatos of the inactive área itself is
+--      empty.
 --   c. candidatos: the active servers of the área's active subtree with name
 --      and sub-área, by name (a retired servicio, the Niños and Estudiantes
 --      servers left out); a sub-área coordinator and a designee get their
@@ -53,7 +58,9 @@
 -- 16 DIR-X (direct on X, an inactive área under R) · 17 DES-A1 (designated on
 -- A1, no grant) · 18 DES-N (designated on the Niños área) · 19 ORG
 -- (dream_team.org.manage, NULL scope) · 20 REV (direct on A, revoked) ·
--- 21 V21 retired servicio in A1 · 22 MET (dream_team.metrics.read on A).
+-- 21 V21 retired servicio in A1 · 22 MET (dream_team.metrics.read on A) ·
+-- 23 DIR-Y (direct on Y, an inactive área under R with the active sub-área
+-- Y1) · 24 DES-Y (designated on Y, no grant) · 25 V25 Y1 weekly TS.
 -- Identities of the base (usuario n = auth n): 1 DIR-A (direct on A) ·
 -- 2 COORD-A1 (coordinate on A1) · 3 DIR-R (direct on R) · 4 V4 plain server
 -- (serve on A1), A1 weekly on TS and TW, on TF chosen for h7 and f4 ·
@@ -61,8 +68,9 @@
 -- TS and TW · 8 V8 A2 weekly TS · 9 V9 B weekly TS · 10 COORD-B (coordinate on
 -- B) · 11 DIR-N (direct on the Niños área) · 12 nobody · 13 V13 Niños sala
 -- weekly TS · 14 V14 Estudiantes «Grupos de Chicas» weekly TS.
--- Tree: R → A → A1, A2; R → B; R → C; R → X (inactive); R → N (Niños, room
--- in the campus) → N1; R → E (Estudiantes ámbito) → E1 «Grupos de Chicas».
+-- Tree: R → A → A1, A2; R → B; R → C; R → X (inactive); R → Y (inactive) →
+-- Y1; R → N (Niños, room in the campus) → N1; R → E (Estudiantes ámbito) →
+-- E1 «Grupos de Chicas».
 
 BEGIN;
 
@@ -204,17 +212,17 @@ INSERT INTO t_aj_ctx (k, v) VALUES
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'aj-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 22) AS n;
+  FROM generate_series(1, 25) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, estado_civil, genero)
 SELECT pg_temp.id('us', n), pg_temp.id('au', n), 'ZZ Aj',
-       CASE WHEN n IN (1, 2, 3, 10, 11, 12, 15, 16, 17, 18, 19, 20, 22) THEN 'U' ELSE 'V' END || n,
+       CASE WHEN n IN (1, 2, 3, 10, 11, 12, 15, 16, 17, 18, 19, 20, 22, 23, 24) THEN 'U' ELSE 'V' END || n,
        'aj-' || n || '@example.test', 'No especificado'::public.enum_estado_civil, 'Otro'::public.enum_genero
-  FROM generate_series(1, 22) AS n;
+  FROM generate_series(1, 25) AS n;
 
 INSERT INTO public.campus (id, nombre, codigo) VALUES (pg_temp.id('ca', 1), 'ZZ Aj Campus', 'ZZAJ1');
 INSERT INTO public.usuario_campus (usuario_id, campus_id, es_campus_principal)
-SELECT pg_temp.id('us', n), pg_temp.id('ca', 1), true FROM generate_series(1, 22) AS n;
+SELECT pg_temp.id('us', n), pg_temp.id('ca', 1), true FROM generate_series(1, 25) AS n;
 
 INSERT INTO public.dream_team_equipos (id, experiencia, parent_equipo_id, label, activo)
 SELECT pg_temp.id('eq', n), experiencia, CASE WHEN p > 0 THEN pg_temp.id('eq', p) END, label, activo
@@ -223,12 +231,13 @@ SELECT pg_temp.id('eq', n), experiencia, CASE WHEN p > 0 THEN pg_temp.id('eq', p
                (5, 1, 'experiencia', 'ZZ Aj B', true), (6, 1, 'ninos', 'ZZ Aj Ninos', true),
                (7, 6, 'ninos', 'ZZ Aj Ninos Sala', true), (8, 1, 'estudiantes', 'ZZ Aj Transit', true),
                (9, 8, 'estudiantes', 'Grupos de Chicas', true), (10, 1, 'experiencia', 'ZZ Aj C', true),
-               (11, 1, 'experiencia', 'ZZ Aj X', false))
+               (11, 1, 'experiencia', 'ZZ Aj X', false), (12, 1, 'experiencia', 'ZZ Aj Y', false),
+               (13, 12, 'experiencia', 'ZZ Aj Y1', true))
        AS v(n, p, experiencia, label, activo);
 
 INSERT INTO public.dream_team_roles (id, equipo_id, label, activo)
 SELECT pg_temp.id('ro', n), pg_temp.id('eq', e), 'voluntario', true
-  FROM (VALUES (1, 3), (2, 4), (3, 5), (4, 7), (5, 9)) AS v(n, e);
+  FROM (VALUES (1, 3), (2, 4), (3, 5), (4, 7), (5, 9), (6, 13)) AS v(n, e);
 
 INSERT INTO public.ninos_salones (id, campus_id, equipo_id, area, nombre, capacidad, grado_min, grado_max, orden)
 VALUES (pg_temp.id('sa', 1), pg_temp.id('ca', 1), pg_temp.id('eq', 6), 'waumba', 'ZZ Aj S1', 20, NULL, NULL, 1);
@@ -244,13 +253,15 @@ SELECT pg_temp.id('tu', n), pg_temp.id('ca', 1), nombre, dia, hora::time, 900 + 
 -- Listings first (they prune assignments), with their minimums.
 INSERT INTO public.dream_team_equipo_turnos (equipo_id, turno_id, min_servidores)
 SELECT pg_temp.id('eq', e), pg_temp.id('tu', t), m
-  FROM (VALUES (2, 1, 4), (2, 2, 1), (2, 3, 1), (2, 4, 0), (4, 1, 2), (5, 1, 2), (6, 1, 5), (8, 1, 5)) AS v(e, t, m);
+  FROM (VALUES (2, 1, 4), (2, 2, 1), (2, 3, 1), (2, 4, 0), (4, 1, 2), (5, 1, 2), (6, 1, 5), (8, 1, 5), (13, 1, 0))
+       AS v(e, t, m);
 
 -- Servicio n belongs to person n: (n, equipo, rol).
 INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado, fecha_inicio, motivo_actual)
 SELECT pg_temp.id('se', n), pg_temp.id('us', n), pg_temp.id('eq', e), pg_temp.id('ro', r), 'activo'::public.dream_team_estado,
        timestamptz '2020-01-01 12:00+00', 'admin_asignacion'::public.dream_team_transicion_motivo
-  FROM (VALUES (4, 3, 1), (5, 3, 1), (6, 3, 1), (7, 3, 1), (8, 4, 2), (9, 5, 3), (13, 7, 4), (14, 9, 5)) AS v(n, e, r);
+  FROM (VALUES (4, 3, 1), (5, 3, 1), (6, 3, 1), (7, 3, 1), (8, 4, 2), (9, 5, 3), (13, 7, 4), (14, 9, 5), (25, 13, 6))
+       AS v(n, e, r);
 INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado, fecha_inicio, fecha_fin, motivo_actual)
 VALUES (pg_temp.id('se', 21), pg_temp.id('us', 21), pg_temp.id('eq', 3), pg_temp.id('ro', 1), 'retirado'::public.dream_team_estado,
         timestamptz '2020-01-01 12:00+00', now(), 'admin_asignacion'::public.dream_team_transicion_motivo);
@@ -259,7 +270,7 @@ INSERT INTO public.dream_team_servicio_turnos (servicio_id, turno_id, frecuencia
 SELECT pg_temp.id('se', s), pg_temp.id('tu', t), f, CASE WHEN f = 'quincenal' THEN pg_temp.d('ancla') END
   FROM (VALUES (4, 1, 'semanal'), (5, 1, 'quincenal'), (6, 1, 'semanal'), (7, 1, 'semanal'), (8, 1, 'semanal'),
                (9, 1, 'semanal'), (13, 1, 'semanal'), (14, 1, 'semanal'), (4, 2, 'semanal'), (7, 2, 'semanal'),
-               (4, 3, 'semanal')) AS v(s, t, f);
+               (4, 3, 'semanal'), (25, 1, 'semanal')) AS v(s, t, f);
 
 INSERT INTO public.dream_team_turno_fechas (turno_id, fecha)
 SELECT pg_temp.id('tu', 3), pg_temp.d(k) FROM unnest(ARRAY['h7', 'hoy', 'f4', 'f7']) AS k;
@@ -278,7 +289,7 @@ SELECT pg_temp.id('se', s), pg_temp.id('tu', t), pg_temp.d(k), e, true
                (4, 2, 'h7', 'ausente'), (7, 2, 'hoy', 'ausente'), (4, 3, 'h7', 'ausente')) AS v(s, t, k, e);
 
 DELETE FROM public.dream_team_capability_grants
- WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 22) n);
+ WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 25) n);
 INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, experience, scope_type, scope_id, revoked_at) VALUES
   (pg_temp.id('us', 1), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.id('eq', 2)::text, NULL),
   (pg_temp.id('us', 2), 'dream_team.coordinate', 'dream_team', 'equipo', pg_temp.id('eq', 3)::text, NULL),
@@ -290,11 +301,13 @@ INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, exp
   (pg_temp.id('us', 16), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.id('eq', 11)::text, NULL),
   (pg_temp.id('us', 19), 'dream_team.org.manage', 'dream_team', 'experience', NULL, NULL),
   (pg_temp.id('us', 20), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.id('eq', 2)::text, now()),
-  (pg_temp.id('us', 22), 'dream_team.metrics.read', 'dream_team', 'equipo', pg_temp.id('eq', 2)::text, NULL);
+  (pg_temp.id('us', 22), 'dream_team.metrics.read', 'dream_team', 'equipo', pg_temp.id('eq', 2)::text, NULL),
+  (pg_temp.id('us', 23), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.id('eq', 12)::text, NULL);
 
 INSERT INTO public.dream_team_asistencia_designados (equipo_id, usuario_id, designado_por) VALUES
   (pg_temp.id('eq', 3), pg_temp.id('us', 17), pg_temp.id('us', 1)),
-  (pg_temp.id('eq', 6), pg_temp.id('us', 18), pg_temp.id('us', 11));
+  (pg_temp.id('eq', 6), pg_temp.id('us', 18), pg_temp.id('us', 11)),
+  (pg_temp.id('eq', 12), pg_temp.id('us', 24), pg_temp.id('us', 23));
 
 GRANT INSERT, SELECT ON t_aj_failures, t_aj_ctx TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION pg_temp.fail(text, text), pg_temp.assert_eq(text, text, text),
@@ -382,6 +395,18 @@ SELECT pg_temp.as_persona(20);
 SELECT pg_temp.assert_eq('b: a revoked grant: no, as the picker', $q$SELECT pg_temp.alguna()$q$, 'false/false');
 SELECT pg_temp.as_persona(22);
 SELECT pg_temp.assert_eq('b: a metrics.read grant: no, as the picker', $q$SELECT pg_temp.alguna()$q$, 'false/false');
+-- R3-001: an active sub-área under an inactive área. The helper walks the ancestors active or not, so the
+-- grant or designation on the inactive área reaches the sub-área; marcables lists it as its own root.
+SELECT pg_temp.as_persona(23);
+SELECT pg_temp.assert_eq('b: a grant on an inactive área with an active sub-área: yes, as the picker',
+  $q$SELECT pg_temp.alguna()$q$, 'true/true');
+SELECT pg_temp.assert_eq('b: … whose picker is the active sub-área only',
+  $q$SELECT string_agg(DISTINCT m.equipo, ',') FROM public.dream_team_asistencia_marcables() m$q$, 'ZZ Aj Y1');
+SELECT pg_temp.as_persona(24);
+SELECT pg_temp.assert_eq('b: a designation on an inactive área with an active sub-área: yes, as the picker',
+  $q$SELECT pg_temp.alguna()$q$, 'true/true');
+SELECT pg_temp.assert_eq('b: … whose picker is the active sub-área only (designation)',
+  $q$SELECT string_agg(DISTINCT m.equipo, ',') FROM public.dream_team_asistencia_marcables() m$q$, 'ZZ Aj Y1');
 SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT pg_temp.assert_eq('b: no session: no, as the picker', $q$SELECT pg_temp.alguna()$q$, 'false/false');
 
@@ -427,6 +452,15 @@ SELECT pg_temp.assert_raises('c: … not a sibling sub-área',
 SELECT pg_temp.as_persona(11);
 SELECT pg_temp.assert_eq('c: the Niños área director: nothing (Niños has its own screens)',
   $q$SELECT pg_temp.cand(pg_temp.id('eq', 6))$q$, '');
+
+SELECT pg_temp.as_persona(23);
+SELECT pg_temp.assert_eq('c: a grant on an inactive área: the active sub-área''s server',
+  $q$SELECT pg_temp.cand(pg_temp.id('eq', 13))$q$, 'V25@Y1');
+SELECT pg_temp.assert_eq('c: … and nothing for the inactive área itself',
+  $q$SELECT pg_temp.cand(pg_temp.id('eq', 12))$q$, '');
+SELECT pg_temp.as_persona(24);
+SELECT pg_temp.assert_eq('c: a designation on an inactive área: the active sub-área''s server',
+  $q$SELECT pg_temp.cand(pg_temp.id('eq', 13))$q$, 'V25@Y1');
 
 SELECT pg_temp.as_persona(4);
 SELECT pg_temp.assert_raises('c: a plain server: sin_autoridad',

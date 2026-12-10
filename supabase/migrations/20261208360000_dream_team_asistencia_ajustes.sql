@@ -11,8 +11,11 @@
 --      (T1) holds, i.e. the equipo or an ancestor carries one of the caller's
 --      active dream_team.direct, .director.coordinate, .coordinate or
 --      .org.manage grants (a NULL scope reaches every equipo) or a
---      designation (dream_team_asistencia_designados) of the caller. False
---      without session.
+--      designation (dream_team_asistencia_designados) of the caller. As the
+--      helper, the ancestors count active or not: a grant or designation on
+--      an inactive área reaches its active sub-áreas, which marcables lists
+--      as their own roots and candidatos / marcar accept. False without
+--      session.
 --      It equals exists (select 1 from dream_team_asistencia_marcables())
 --      except for the turnos and dates: marcables also needs an active
 --      servicio of the área assigned to an active turno that happens today or
@@ -110,7 +113,8 @@ begin
       union
       select d.equipo_id from public.dream_team_asistencia_designados d where d.usuario_id = v_yo
     ),
-    -- An equipo qualifies when it or an ancestor (up to 16 levels, the helper's walk) is a seed.
+    -- An equipo qualifies when it or an ancestor (up to 16 levels, active or not: the helper's walk) is a seed;
+    -- only the equipo itself must be active.
     arbol as (
       select s.id, 1 as profundidad from semillas s
       union all
