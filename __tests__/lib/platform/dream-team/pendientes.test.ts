@@ -220,15 +220,25 @@ describe('reads', () => {
     ])
   })
 
-  // odd/tasks/dream-team-asistencia.md S6: the uncovered turnos of the next 7 days are urgent too.
-  it('reads the summary with the urgentes_turnos of the coverage', async () => {
+  // odd/tasks/dream-team-asistencia.md S6: the uncovered turnos of the next 7 days are urgent too. Without a coverage
+  // read to share, only their count (dream_team_cobertura_urgentes, L8 d), never the full dream_team_cobertura_resumen.
+  it('reads the summary with the count of dream_team_cobertura_urgentes', async () => {
     const rpc = jest.fn(async (fn: string) => ({
-      data: fn === 'dream_team_pendientes_resumen' ? [RESUMEN] : { urgentes_turnos: 4 },
+      data: fn === 'dream_team_pendientes_resumen' ? [RESUMEN] : 4,
       error: null,
     }))
     const resumen = await fetchResumenPendientes({ rpc })
     expect(resumen).toMatchObject({ urgentes: 5, urgentesTurnos: 4 })
-    expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual(['dream_team_cobertura_resumen', 'dream_team_pendientes_resumen'])
+    expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual(['dream_team_cobertura_urgentes', 'dream_team_pendientes_resumen'])
+  })
+
+  it.each([
+    ['not an integer', { data: { urgentes_turnos: 4 }, error: null }],
+    ['negative', { data: -1, error: null }],
+    ['null', { data: null, error: null }],
+  ])('counts 0 urgentes_turnos when dream_team_cobertura_urgentes answers %s', async (_caso, respuesta) => {
+    const rpc = jest.fn(async (fn: string) => (fn === 'dream_team_pendientes_resumen' ? { data: [RESUMEN], error: null } : respuesta))
+    expect(await fetchResumenPendientes({ rpc })).toMatchObject({ urgentes: 5, urgentesTurnos: 0 })
   })
 
   it('takes a coverage already being read instead of reading it again', async () => {

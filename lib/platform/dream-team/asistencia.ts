@@ -10,9 +10,9 @@
  * - the counts, the sub-área groups and who can still be added as an extra;
  * - the Spanish sentence of every RPC error, 42501 included;
  * - two reads with the caller's client: the active servers of an área (the
- *   extras and the people one may designate; RLS scopes the servicios and
- *   dream_team_resolver_nombres the names) and what the caller may configure
- *   on an área (the capability checks of the T1 RPCs).
+ *   extras and the people one may designate; dream_team_asistencia_candidatos,
+ *   20261208360000_dream_team_asistencia_ajustes.sql) and what the caller may
+ *   configure on an área (the capability checks of the T1 RPCs).
  *
  * The database decides who may mark, the window and who was expected; this
  * module only reads and words what it says.
@@ -21,9 +21,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { Database } from '@/lib/supabase/database.types'
 
-import { fetchPartesNombresPersonas } from './personas'
 import { etiquetaFecha } from './turno-fechas'
-import type { PersonaId } from './types'
 
 type DbClient = SupabaseClient<Database, 'public'>
 
@@ -224,41 +222,26 @@ export function candidatosExtra(activos: readonly ServidorActivo[], filas: reado
 }
 
 const ES = 'es'
-const PROFUNDIDAD_MAXIMA = 16
 
 /**
- * The active servicios of the área and its active sub-áreas the caller can
- * read (RLS on dream_team_servicios: the área's direction and coordination see
- * them all), with the names dream_team_resolver_nombres gives; a servicio
- * whose name the caller cannot resolve is left out. By name.
+ * The active servicios of the área and its active sub-áreas, Niños and
+ * Estudiantes left out (dream_team_asistencia_candidatos, odd/tasks/
+ * dream-team-asistencia.md L8 b: exactly the servicios
+ * dream_team_asistencia_marcar takes as an extra), with the person's name.
+ * The database decides who may read them (whoever may take attendance there,
+ * a designee without capabilities included) and throws sin_autoridad
+ * otherwise. A row without a name is left out. By name.
  */
 export async function servidoresActivosDeArea(client: DbClient, equipoId: string): Promise<ServidorActivo[]> {
-  const { data: equipos, error: errorEquipos } = await client.from('dream_team_equipos').select('id, parent_equipo_id, label, activo')
-  if (errorEquipos) throw errorEquipos
-  const filas = (equipos ?? []) as { id: string; parent_equipo_id: string | null; label: string; activo: boolean }[]
-  const etiquetas = new Map<string, string>()
-  let nivel = filas.filter((e) => e.id === equipoId && e.activo)
-  for (let profundidad = 0; nivel.length > 0 && profundidad <= PROFUNDIDAD_MAXIMA; profundidad++) {
-    for (const e of nivel) etiquetas.set(e.id, e.label)
-    const padres = new Set(nivel.map((e) => e.id))
-    nivel = filas.filter((e) => e.activo && e.parent_equipo_id !== null && padres.has(e.parent_equipo_id) && !etiquetas.has(e.id))
-  }
-  if (etiquetas.size === 0) return []
-
-  const { data: servicios, error } = await client
-    .from('dream_team_servicios')
-    .select('id, persona_id, equipo_id')
-    .in('equipo_id', [...etiquetas.keys()])
-    .eq('estado', 'activo')
+  const { data, error } = await client.rpc('dream_team_asistencia_candidatos', { p_equipo: equipoId })
   if (error) throw error
-  const lista = (servicios ?? []) as { id: string; persona_id: string; equipo_id: string }[]
-  const nombres = await fetchPartesNombresPersonas(client, lista.map((s) => s.persona_id as PersonaId))
-
-  return lista
-    .flatMap((s) => {
-      const partes = nombres.get(s.persona_id as PersonaId)
-      const nombre = partes ? [partes.nombre, partes.apellido].filter(Boolean).join(' ').trim() : ''
-      return nombre ? [{ servicioId: s.id, personaId: s.persona_id, nombre, subarea: etiquetas.get(s.equipo_id) ?? '' }] : []
+  if (!Array.isArray(data)) return []
+  return data
+    .flatMap((fila) => {
+      const r = registro(fila)
+      const servicioId = texto(r.servicio_id)
+      const nombre = [texto(r.nombre), texto(r.apellido)].filter(Boolean).join(' ').trim()
+      return servicioId && nombre ? [{ servicioId, personaId: texto(r.persona_id), nombre, subarea: texto(r.subarea) }] : []
     })
     .sort((a, b) => a.nombre.localeCompare(b.nombre, ES))
 }

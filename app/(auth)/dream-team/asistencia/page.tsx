@@ -3,8 +3,9 @@
  * (odd/tasks/dream-team-asistencia.md, T4, S2-S5).
  *
  * For whoever may take attendance in some área (exigirAcceso,
- * dreamTeam.asistencia: dream_team_asistencia_marcables not empty): the
- * área's direction or coordination and whoever they designate. The picker is
+ * dreamTeam.asistencia: dream_team_asistencia_puede_pasar_alguna): the
+ * área's direction or coordination and whoever they designate; an área whose
+ * servers have no turno opens the page to an empty picker. The picker is
  * dream_team_asistencia_marcables (today and the last 14 days, newest first);
  * the planilla and every mark go through the T2 RPCs, which decide who may
  * mark, who was expected and the window. «Configurar» shows for who

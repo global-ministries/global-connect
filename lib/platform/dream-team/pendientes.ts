@@ -9,7 +9,7 @@
  * email or birth date ever arrives: only that it is missing. This module maps
  * both answers; the reads fail closed, like fetchSolicitudesCambioArea.
  */
-import { fetchCobertura, type CoberturaDreamTeam } from './cobertura'
+import type { CoberturaDreamTeam } from './cobertura'
 import { DREAM_TEAM_ESTADOS, type DreamTeamEstado } from './types'
 
 /** The alert tipos, in the order the screen reads them (the RPC's order). */
@@ -65,7 +65,8 @@ export interface ResumenPendientes {
   /** Áreas sin servidores + solicitudes + invitaciones vencidas. */
   readonly urgentes: number
   /**
-   * The uncovered turnos of the next 7 days (dream_team_cobertura_resumen,
+   * The uncovered turnos of the next 7 days (urgentes_turnos of
+   * dream_team_cobertura_resumen, or dream_team_cobertura_urgentes,
    * odd/tasks/dream-team-asistencia.md S6): urgent too. 0 from the summary row
    * alone; fetchResumenPendientes fills it.
    */
@@ -245,13 +246,19 @@ export const contarPendientes = (resumen: ResumenPendientes): number => contarUr
 /**
  * The caller's summary with the urgentes_turnos of their coverage; `null`
  * when the summary read fails (a failed coverage read counts 0). A caller
- * that also shows the coverage passes the read it already started.
+ * that also shows the coverage passes the read it already started; any other
+ * (the polled menu counter) reads only the count, dream_team_cobertura_urgentes
+ * (odd/tasks/dream-team-asistencia.md L8 d: the same rule as the coverage's
+ * urgentes_turnos, without the absences).
  */
 export async function fetchResumenPendientes(
   supabase: { rpc?: unknown },
-  cobertura: Promise<CoberturaDreamTeam> = fetchCobertura(supabase),
+  cobertura?: Promise<CoberturaDreamTeam>,
 ): Promise<ResumenPendientes | null> {
-  const [data, { urgentesTurnos }] = await Promise.all([llamar(supabase, 'dream_team_pendientes_resumen'), cobertura])
+  const [data, urgentesTurnos] = await Promise.all([
+    llamar(supabase, 'dream_team_pendientes_resumen'),
+    cobertura ? cobertura.then((c) => c.urgentesTurnos) : llamar(supabase, 'dream_team_cobertura_urgentes').then(entero),
+  ])
   const resumen = mapResumenPendientes(data)
   return resumen && { ...resumen, urgentesTurnos }
 }

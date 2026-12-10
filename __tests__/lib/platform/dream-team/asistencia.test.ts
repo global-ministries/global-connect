@@ -223,50 +223,60 @@ describe('areasConfigurables', () => {
   })
 })
 
+// odd/tasks/dream-team-asistencia.md L8 (b): the candidates come from the database
+// (dream_team_asistencia_candidatos), so a designee without capabilities, whom RLS
+// shows no servicios, still gets the área's servers.
 describe('servidoresActivosDeArea', () => {
-  it('lists the active servicios of the área and its active sub-áreas, with names, by name', async () => {
-    const equipos = [
-      { id: 'a-1', parent_equipo_id: null, label: 'Producción', activo: true },
-      { id: 'e-1', parent_equipo_id: 'a-1', label: 'Cámaras', activo: true },
-      { id: 'e-2', parent_equipo_id: 'a-1', label: 'Viejo', activo: false },
-      { id: 'x-1', parent_equipo_id: null, label: 'Otra', activo: true },
-    ]
-    const servicios = [
-      { id: 's-2', persona_id: 'p-2', equipo_id: 'e-1' },
-      { id: 's-1', persona_id: 'p-1', equipo_id: 'a-1' },
-    ]
-    const consultas: Record<string, unknown[]> = {}
-    const from = jest.fn((tabla: string) => {
-      const cadena = {
-        select: () => cadena,
-        in: (columna: string, valores: unknown) => {
-          consultas[`${tabla}.${columna}`] = valores as unknown[]
-          return cadena
-        },
-        eq: (columna: string, valor: unknown) => {
-          consultas[`${tabla}.${columna}`] = [valor]
-          return cadena
-        },
-        then: (resolver: (r: unknown) => unknown) => resolver({ data: tabla === 'dream_team_equipos' ? equipos : servicios, error: null }),
-      }
-      return cadena
-    })
+  const sinTablas = jest.fn(() => {
+    throw new Error('no table reads')
+  })
+
+  it('reads dream_team_asistencia_candidatos for the área and maps its rows, by name', async () => {
     const rpc = jest.fn(async () => ({
       data: [
-        { id: 'p-1', nombre: 'Zoe', apellido: 'Ruiz' },
-        { id: 'p-2', nombre: 'Ana', apellido: 'Pérez' },
+        { servicio_id: 's-1', persona_id: 'p-1', nombre: 'Zoe', apellido: 'Ruiz', subarea_id: 'a-1', subarea: 'Producción' },
+        { servicio_id: 's-2', persona_id: 'p-2', nombre: 'Ana', apellido: 'Pérez', subarea_id: 'e-1', subarea: 'Cámaras' },
+        { servicio_id: 's-3', persona_id: 'p-3', nombre: 'Íker', apellido: null, subarea_id: 'e-1', subarea: 'Cámaras' },
       ],
       error: null,
     }))
 
-    const activos = await servidoresActivosDeArea({ from, rpc } as never, 'a-1')
+    const activos = await servidoresActivosDeArea({ from: sinTablas, rpc } as never, 'a-1')
 
-    expect(consultas['dream_team_servicios.equipo_id']).toEqual(['a-1', 'e-1'])
-    expect(consultas['dream_team_servicios.estado']).toEqual(['activo'])
-    expect(rpc).toHaveBeenCalledWith('dream_team_resolver_nombres', { p_persona_ids: ['p-2', 'p-1'] })
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('dream_team_asistencia_candidatos', { p_equipo: 'a-1' })
+    expect(sinTablas).not.toHaveBeenCalled()
     expect(activos).toEqual([
       { servicioId: 's-2', personaId: 'p-2', nombre: 'Ana Pérez', subarea: 'Cámaras' },
+      { servicioId: 's-3', personaId: 'p-3', nombre: 'Íker', subarea: 'Cámaras' },
       { servicioId: 's-1', personaId: 'p-1', nombre: 'Zoe Ruiz', subarea: 'Producción' },
     ])
+  })
+
+  it('drops malformed rows and rows without a name; no rows is an empty list', async () => {
+    const rpc = jest
+      .fn()
+      .mockResolvedValueOnce({
+        data: [
+          { servicio_id: 's-1', persona_id: 'p-1', nombre: '', apellido: null, subarea_id: 'a-1', subarea: 'Producción' },
+          { persona_id: 'p-2', nombre: 'Ana', apellido: 'Pérez', subarea: 'Cámaras' },
+          null,
+          { servicio_id: 's-4', persona_id: 'p-4', nombre: 'Luis', apellido: 'Gil', subarea_id: 'a-1', subarea: 'Producción' },
+        ],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: null })
+
+    expect(await servidoresActivosDeArea({ from: sinTablas, rpc } as never, 'a-1')).toEqual([
+      { servicioId: 's-4', personaId: 'p-4', nombre: 'Luis Gil', subarea: 'Producción' },
+    ])
+    expect(await servidoresActivosDeArea({ from: sinTablas, rpc } as never, 'a-1')).toEqual([])
+  })
+
+  it('throws the RPC error (sin_autoridad included) for the caller to word', async () => {
+    const error = { code: '42501', message: 'sin_autoridad' }
+    const rpc = jest.fn(async () => ({ data: null, error }))
+    await expect(servidoresActivosDeArea({ from: sinTablas, rpc } as never, 'a-1')).rejects.toBe(error)
+    expect(mensajeErrorAsistencia(error, 'servidores')).toBe('No puedes pasar asistencia en esta área.')
   })
 })

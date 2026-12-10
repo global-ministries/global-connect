@@ -62,8 +62,8 @@ const RESPUESTAS: Record<string, { data: unknown; error: unknown }> = {
   dps_puede_ver: { data: true, error: null },
   dps_puede_planificar: { data: false, error: null },
   dream_team_tiene_servicio: { data: true, error: null },
-  // odd/tasks/dream-team-asistencia.md T4: one (área, turno, fecha) to take attendance for.
-  dream_team_asistencia_marcables: { data: [{ equipo_id: 'a-1', turno_id: 't-1', fecha: '2026-12-06' }], error: null },
+  // odd/tasks/dream-team-asistencia.md T4, L8 (a): the light fact, never the picker (dream_team_asistencia_marcables).
+  dream_team_asistencia_puede_pasar_alguna: { data: true, error: null },
   // odd/tasks/mis-hijos-unificado.md S2: one linked child in Estudiantes, one in neither.
   mis_hijos_resumen: {
     data: { respuesta: null, hijos: [{ id: 'h-1', en_ninos: false, en_estudiantes: true }, { id: 'h-2', en_ninos: false, en_estudiantes: false }] },
@@ -176,7 +176,7 @@ describe('resolverCredenciales: Mi servicio (S4)', () => {
 
     expect(credenciales.dreamTeam).toEqual({ habilitado: false, puedeRegistrar: false, tieneServicio: false, pasaAsistencia: false })
     expect(rpc).not.toHaveBeenCalledWith('dream_team_tiene_servicio')
-    expect(rpc).not.toHaveBeenCalledWith('dream_team_asistencia_marcables')
+    expect(rpc).not.toHaveBeenCalledWith('dream_team_asistencia_puede_pasar_alguna')
   })
 
   it('/mis-servicios stays open to any session, with or without a servicio', async () => {
@@ -190,26 +190,30 @@ describe('resolverCredenciales: Mi servicio (S4)', () => {
   })
 })
 
-// odd/tasks/dream-team-asistencia.md, T4 (S2): Asistencia for whoever may take attendance in some área.
+// odd/tasks/dream-team-asistencia.md, T4 (S2): Asistencia for whoever may take attendance in some área, read with the
+// light boolean dream_team_asistencia_puede_pasar_alguna (L8 a) instead of the picker on every request.
 describe('resolverCredenciales: Dream Team › Asistencia', () => {
   const con = (respuesta: { data: unknown; error: unknown } | Error) => {
     rpc.mockImplementation(async (nombre: string) => {
-      if (nombre !== 'dream_team_asistencia_marcables') return RESPUESTAS[nombre]
+      if (nombre !== 'dream_team_asistencia_puede_pasar_alguna') return RESPUESTAS[nombre]
       if (respuesta instanceof Error) throw respuesta
       return respuesta
     })
   }
 
-  it('one row of dream_team_asistencia_marcables opens /dream-team/asistencia', async () => {
+  it('true from dream_team_asistencia_puede_pasar_alguna opens /dream-team/asistencia, without reading the picker', async () => {
     expect((await resolverCredenciales()).dreamTeam.pasaAsistencia).toBe(true)
     await expect(exigirAcceso('/dream-team/asistencia')).resolves.toBeTruthy()
     await expect(exigirAcceso('/dream-team/asistencia/configuracion')).resolves.toBeTruthy()
+    expect(rpc).toHaveBeenCalledWith('dream_team_asistencia_puede_pasar_alguna')
+    expect(rpc.mock.calls.map(([nombre]) => nombre)).not.toContain('dream_team_asistencia_marcables')
   })
 
   it.each([
-    ['an empty list', { data: [], error: null }],
+    ['false', { data: false, error: null }],
     ['an error', { data: null, error: { code: '42501', message: 'sin_autoridad' } }],
-    ['no list', { data: { equipo_id: 'a-1' }, error: null }],
+    ['not a boolean', { data: [{ equipo_id: 'a-1' }], error: null }],
+    ['null', { data: null, error: null }],
   ])('%s is no (fails closed), and the page is denied', async (_caso, respuesta) => {
     con(respuesta)
     expect((await resolverCredenciales()).dreamTeam.pasaAsistencia).toBe(false)

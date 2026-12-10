@@ -10248,6 +10248,17 @@ export type Database = {
         Args: { p_accion: string; p_grants: Json; p_persona_id: string }
         Returns: number
       }
+      dream_team_asistencia_candidatos: {
+        Args: { p_equipo: string }
+        Returns: {
+          apellido: string
+          nombre: string
+          persona_id: string
+          servicio_id: string
+          subarea: string
+          subarea_id: string
+        }[]
+      }
       dream_team_asistencia_designados: {
         Args: { p_equipo: string }
         Returns: {
@@ -10289,6 +10300,7 @@ export type Database = {
         Args: { p_equipo: string; p_fecha: string; p_turno: string }
         Returns: Json
       }
+      dream_team_asistencia_puede_pasar_alguna: { Args: never; Returns: boolean }
       dream_team_asistencia_quitar_designado: {
         Args: { p_equipo: string; p_usuario: string }
         Returns: boolean
@@ -10316,6 +10328,7 @@ export type Database = {
         Returns: string
       }
       dream_team_cobertura_resumen: { Args: never; Returns: Json }
+      dream_team_cobertura_urgentes: { Args: never; Returns: number }
       dream_team_contactos_personas: {
         Args: { p_persona_ids: string[] }
         Returns: {

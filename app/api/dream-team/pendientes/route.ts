@@ -6,8 +6,10 @@
  * dream_team_pendientes_resumen() (scoped by the database, S5): urgentes + por
  * activar (contarPendientes, odd/tasks/mi-servicio-dream-team.md S5), the
  * urgentes with the uncovered turnos of the next 7 days that
- * fetchResumenPendientes reads from dream_team_cobertura_resumen()
- * (odd/tasks/dream-team-asistencia.md S6): the number Inicio shows. The
+ * fetchResumenPendientes counts with dream_team_cobertura_urgentes() (the
+ * urgentes_turnos of dream_team_cobertura_resumen without reading the whole
+ * coverage, odd/tasks/dream-team-asistencia.md S6, L8 d): the number Inicio
+ * shows. The
  * client asks once after mount (hooks/useDreamTeamAcceso.tsx), so the (auth)
  * layout never waits for it.
  * Same gate as /dream-team/pendientes; `pendientes: null` when the summary

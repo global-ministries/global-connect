@@ -103,7 +103,10 @@ export async function marcarAsistencia(
   }
 }
 
-/** The active servers of the área the caller can read: who may be added as an extra. */
+/**
+ * The active servers of the área (dream_team_asistencia_candidatos, for whoever may take attendance there): who may
+ * be added as an extra.
+ */
 export async function cargarCandidatosExtra(input: { readonly equipoId: string }): Promise<ResultadoAsistencia<ServidorActivo[]>> {
   const cliente = await clienteConSesion()
   if (!cliente) return { ok: false, message: SIN_SESION }

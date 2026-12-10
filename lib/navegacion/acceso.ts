@@ -113,13 +113,14 @@ async function resolverTieneServicio(supabase: Cliente | null, habilitado: boole
   }
 }
 
-// Asistencia (odd/tasks/dream-team-asistencia.md, T4, S2): some área · turno · fecha to take attendance for, as the
-// page's picker reads it (dream_team_asistencia_marcables). Fails closed.
+// Asistencia (odd/tasks/dream-team-asistencia.md, T4, S2; L8 a): some área where the person may take attendance
+// (dream_team_asistencia_puede_pasar_alguna, a light boolean instead of the page's picker on every request; an área
+// without turnos opens the page to an empty picker). Fails closed.
 async function resolverPasaAsistencia(supabase: Cliente | null, habilitado: boolean): Promise<boolean> {
   if (!supabase || !habilitado) return false
   try {
-    const { data, error } = await supabase.rpc('dream_team_asistencia_marcables')
-    return !error && Array.isArray(data) && data.length > 0
+    const { data, error } = await supabase.rpc('dream_team_asistencia_puede_pasar_alguna')
+    return !error && data === true
   } catch {
     return false
   }

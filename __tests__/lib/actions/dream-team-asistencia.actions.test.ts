@@ -109,6 +109,12 @@ describe('cargarCandidatosExtra', () => {
     servidoresActivosDeArea.mockRejectedValueOnce(new Error('caída'))
     expect(await cargarCandidatosExtra({ equipoId: AREA })).toEqual({ ok: false, message: 'No se pudo cargar la lista de servidores del área.' })
   })
+
+  // L8 (b): dream_team_asistencia_candidatos refuses whoever may not take attendance in the área.
+  it('a 42501 of the candidates read is the attendance sentence', async () => {
+    servidoresActivosDeArea.mockRejectedValueOnce({ code: '42501', message: 'sin_autoridad' })
+    expect(await cargarCandidatosExtra({ equipoId: AREA })).toEqual({ ok: false, message: 'No puedes pasar asistencia en esta área.' })
+  })
 })
 
 describe('designados and mínimo', () => {
