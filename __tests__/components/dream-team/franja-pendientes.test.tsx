@@ -78,6 +78,81 @@ describe('FranjaPendientes', () => {
   })
 })
 
+// odd/tasks/en-orden-claro.md S2: under the "% en orden", how many people are not in order and why,
+// most to fewest, each reason linking to its Pendientes filter.
+describe('FranjaPendientes — what is missing to raise the % en orden', () => {
+  const SIN_NADA: ResumenPendientes = {
+    ...RESUMEN,
+    sinCedula: 0,
+    fechaNacimiento: 0,
+    sinTelefono: 0,
+    generoEstadoCivil: 0,
+    fichasIncompletas: 0,
+    sinCuenta: 0,
+    invitacionesVencidas: 0,
+    porActivar: 0,
+    sinTurno: 0,
+  }
+  // L1 of odd/tasks/en-orden-claro.md: Engels' summary in production.
+  const ENGELS: ResumenPendientes = {
+    ...SIN_NADA,
+    areasSinServidores: 0,
+    solicitudes: 0,
+    sinCuenta: 22,
+    invitacionesVencidas: 19,
+    sinTurno: 35,
+    urgentes: 20,
+    personasTotal: 88,
+    personasEnOrden: 42,
+    porcentaje: 48,
+  }
+  const motivos = () => screen.getByRole('group', { name: 'Qué falta para subir el % en orden' })
+  const enlaces = () => within(motivos()).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])
+
+  it('says how many people are not in order and lists the reasons, most first, with their filters', () => {
+    render(<FranjaPendientes resumen={ENGELS} />)
+    expect(within(motivos()).getByText((_, el) => el?.tagName === 'P' && el.textContent === '46 personas no están en orden. Para subirlo:')).toBeInTheDocument()
+    expect(enlaces()).toEqual([
+      ['35 sin turno', '/dream-team/pendientes?grupo=turno'],
+      ['22 sin cuenta', '/dream-team/pendientes?grupo=cuenta'],
+      ['19 invitaciones vencidas', '/dream-team/pendientes?grupo=cuenta'],
+    ])
+    expect(within(motivos()).getByText(/Una persona está en orden cuando no le falta nada/)).toBeInTheDocument()
+  })
+
+  it('orders every reason from most to fewest and names what the fichas lack', () => {
+    render(<FranjaPendientes resumen={RESUMEN} />)
+    expect(enlaces()).toEqual([
+      ['58 sin turno', '/dream-team/pendientes?grupo=turno'],
+      ['38 fichas incompletas', '/dream-team/pendientes?grupo=fichas'],
+      ['37 sin cuenta', '/dream-team/pendientes?grupo=cuenta'],
+      ['13 por activar', '/dream-team/pendientes'],
+      ['6 invitaciones vencidas', '/dream-team/pendientes?grupo=cuenta'],
+    ])
+    expect(
+      within(motivos()).getByText(
+        (_, el) => el?.tagName === 'SPAN' && el.textContent === 'Sin teléfono 21 · Género o estado civil 17 · Sin cédula 14 · Fecha de nacimiento 9',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('leaves out a reason at 0 and speaks of one person in the singular', () => {
+    render(<FranjaPendientes resumen={{ ...SIN_NADA, invitacionesVencidas: 1, sinCuenta: 1, personasEnOrden: 213, porcentaje: 100 }} />)
+    expect(within(motivos()).getByText((_, el) => el?.tagName === 'P' && el.textContent === '1 persona no está en orden. Para subirlo:')).toBeInTheDocument()
+    expect(enlaces()).toEqual([
+      ['1 sin cuenta', '/dream-team/pendientes?grupo=cuenta'],
+      ['1 invitación vencida', '/dream-team/pendientes?grupo=cuenta'],
+    ])
+  })
+
+  it('is hidden when everyone is in order', () => {
+    render(<FranjaPendientes resumen={{ ...SIN_NADA, personasEnOrden: 214, porcentaje: 100 }} />)
+    expect(screen.getByRole('img', { name: '100% en orden' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Qué falta para subir el % en orden' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/no están? en orden/)).not.toBeInTheDocument()
+  })
+})
+
 describe('Mi equipo — the strip on every tab', () => {
   const TLR = '00000000-0000-4000-8000-000000000010'
   const fetchMock = jest.fn()
