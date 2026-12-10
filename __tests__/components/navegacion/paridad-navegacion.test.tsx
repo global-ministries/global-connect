@@ -74,6 +74,12 @@ const PERFILES: Record<string, Perfil> = {
   miembro: { roles: ['miembro'], gruposVida: true },
   lider: { roles: ['lider'] },
   'director-etapa': { roles: ['director-etapa'] },
+  // A director de etapa with «Mi equipo» (read-only for Grupos de Vida directors): Inicio, Grupos, Equipo, Salud (odd/tasks/director-etapa.md S4).
+  'director-etapa-equipo': {
+    roles: ['director-etapa'],
+    dreamTeam: true,
+    platformSession: { ...baseSession, globalRoles: ['director-etapa'] },
+  },
   'director-general': { roles: ['director-general'] },
   pastor: { roles: ['pastor'] },
   admin: { roles: ['admin'] },
@@ -112,7 +118,8 @@ const PERFILES: Record<string, Perfil> = {
 const GRUPOS_VIDA_DIRECCION = [
   // '/grupos-vida/planificar' joined after Temporadas with the planner (odd/tasks/planner-gdv.md T9).
   '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas', '/grupos-vida/planificar',
-  '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/grupos-vida/solicitudes',
+  // '/notas-lideres' joined after Salud de los Grupos (odd/tasks/director-etapa.md S2): its page already had the direction rule.
+  '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/notas-lideres', '/grupos-vida/solicitudes',
 ]
 // Solicitudes left the director de etapa's menu with the page rule (odd/tasks/guardian-unico.md, S6): the page sends them to their own requests,
 // which the menu links as «Mis solicitudes» (odd/tasks/gdv-lider-miembro.md, S1).
@@ -132,6 +139,7 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE],
   lider: ['/dashboard', '/users', '/grupos-vida', ...PIE],
   'director-etapa': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, ...PIE],
+  'director-etapa-equipo': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, '/dream-team/mi-equipo', '/dream-team/mi-equipo', ...PIE],
   // «Configuración» left the director general's menu (odd/tasks/guardian-unico.md, S6): they open none of its pages.
   'director-general': ['/dashboard', '/users', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, ...PIE],
   // «Fusionar personas» (odd/tasks/dream-team-estructura-correcciones.md, T6) joined after Usuarios, admin and pastor only.
@@ -188,6 +196,7 @@ const SIDEBAR: Record<string, string[]> = {
   miembro: ['/dashboard', '/grupos-vida', ...PIE_SIDEBAR],
   lider: ['/dashboard', '/grupos-vida', '/users', ...PIE_SIDEBAR],
   'director-etapa': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, '/users', ...PIE_SIDEBAR],
+  'director-etapa-equipo': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_ETAPA, '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/users', ...PIE_SIDEBAR],
   'director-general': ['/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/users', ...PIE_SIDEBAR],
   pastor: [
     '/dashboard', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion',
@@ -242,6 +251,9 @@ const RAIZ_DREAM_TEAM = '/dream-team'
 const BARRA_INFERIOR_DESPUES: Record<string, string[]> = {
   ...Object.fromEntries(Object.keys(PERFILES).map((perfil) => [perfil, ['/dashboard', '/grupos-vida', '/ayuda']])),
   'admin-dream-team-ninos': ['/dashboard', '/grupos-vida', '/ninos/checkin', RAIZ_DREAM_TEAM],
+  // The director de etapa (odd/tasks/director-etapa.md S4): Inicio, Grupos, Equipo, Salud; the rest fills when Equipo is not allowed.
+  'director-etapa': ['/dashboard', '/grupos-vida', '/grupos-vida/dashboard-riesgo', '/ayuda'],
+  'director-etapa-equipo': ['/dashboard', '/grupos-vida', RAIZ_DREAM_TEAM, '/grupos-vida/dashboard-riesgo'],
   // Mi servicio after Inicio and Grupos, before Niños (S4): Equipo and Pendientes move to "Más".
   'coordinador-servidor-ninos': ['/dashboard', '/grupos-vida', '/mis-servicios', '/ninos/checkin'],
   'plataforma-grupos-pastoral': ['/dashboard', '/grupos-vida', '/talleres/explorar', '/ayuda'],

@@ -31,6 +31,12 @@
  * contarPendientes (urgentes + por activar, the menu's number); 0 otherwise or
  * when it cannot be read.
  *
+ * The director de etapa (odd/tasks/director-etapa.md T2, S1, S5): only for
+ * who directs an etapa (segmento_lideres), the health of their groups
+ * (gdv_etapa_salud) and the leaders of their chain with the 1 a 1 atrasado
+ * (uno_a_uno_supervision_lideres, counted by lib's rule, contadoresLideres,
+ * as the supervision page); both answer from the session, counts only.
+ *
  * Not loaded here (stay 0/false): DPS convocatorias / servicios por confirmar
  * (the page fills them from «Mis servicios», S2).
  */
@@ -43,6 +49,7 @@ import { esMayorDeEdad } from '@/lib/platform/ninos/mis-hijos'
 import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 import type { HechosAcceso } from '@/lib/navegacion/registro'
 import { leerMiGrupoEstudiantes, leerResumenEstudiantesInicio, type ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
+import { leerSaludEtapa, type SaludEtapa } from '@/lib/platform/grupos-vida/etapa-salud'
 import { leerMiServicioNinosHoy, leerResumenNinosInicio, type MiServicioNinosHoy, type ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 import {
   contarMisGruposTalleres,
@@ -55,6 +62,8 @@ import {
 import { SUPPORT_CAPABILITIES } from '@/lib/support/capabilities'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import type { createSupabaseServerClient } from '@/lib/supabase/server'
+import { contadoresLideres } from '@/lib/uno-a-uno/supervision'
+import { DIAS_SUPERVISION_LIDERES, parsearLideresSupervision } from '@/lib/uno-a-uno/vista'
 
 import { cargarPendientesCargo, type PendientesCargo } from './cargar-pendientes'
 import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo, type RolEnGrupo, type ServicioActivo } from './hechos'
@@ -179,6 +188,12 @@ async function pendientesDreamTeam(supabase: ClienteInicio, conAreaACargo: boole
   )
 }
 
+/** Leaders of the caller's chain with the 1 a 1 atrasado, by lib's rule (contadoresLideres), as the supervision page reads them. */
+async function contarUnoAUnoAtrasados(supabase: ClienteInicio): Promise<number> {
+  const lideres = parsearLideresSupervision(filas(await datos(supabase.rpc('uno_a_uno_supervision_lideres', { p_dias: DIAS_SUPERVISION_LIDERES }))))
+  return contadoresLideres(lideres).sinUnoAUno
+}
+
 export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id: string }, roles: RolesInicio = SIN_ROLES): Promise<HechosInicio> {
   const authId = authUser.id
   // Admin client for the own row, one row by auth_id, as cargarMisHijosDashboard.
@@ -215,6 +230,22 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     s.length > 0 ? intentar('ninos_mi_servicio_hoy', () => leerMiServicioNinosHoy(supabase), []) : ([] as MiServicioNinosHoy[]),
   )
 
+  const etapasPromesa = intentar(
+    'segmento_lideres',
+    async () => ids(await datos(supabase.from('segmento_lideres').select('id').eq('usuario_id', usuarioId).eq('tipo_lider', 'director_etapa')), 'id'),
+    [],
+  )
+  // director-etapa S1: only who directs an etapa; both RPCs read the caller from the session.
+  const directorEtapaPromesa = etapasPromesa.then(
+    (etapas): Promise<[SaludEtapa | null, number]> =>
+      etapas.length > 0
+        ? Promise.all([
+            intentar('gdv_etapa_salud', () => leerSaludEtapa(supabase), null),
+            intentar('uno_a_uno_supervision_lideres', () => contarUnoAUnoAtrasados(supabase), 0),
+          ])
+        : Promise.resolve([null, 0]),
+  )
+
   // S2: only who is in a taller grupo (líder or voluntario) can lead one; the count is shared with the menu.
   const talleresLideraPromesa = contarMisGruposTalleres(usuarioId).then((n) =>
     n > 0 ? intentar('talleres_mi_liderazgo_resumen', () => leerLiderazgoTalleres(supabase), []) : ([] as GrupoLideradoTaller[]),
@@ -224,6 +255,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     [esAdminOPastor, grupos, etapasDirigidas, segmentosDirigidos, serviciosActivos, resumenHijos, hizoProximoPaso, solicitudesGrupo, casasPorRevisar, gruposSinCasa, tickets],
     [ninosHoy, ninos, gruposEstudiantes, estudiantes],
     [misTalleres, talleresLidera, pendientesTalleres],
+    [saludEtapa, unoAUnoAtrasados],
   ] = await Promise.all([
     Promise.all([
       intentar('es_admin_o_pastor', async () => (await datos(supabase.rpc('es_admin_o_pastor', { p_auth_id: authId }))) === true, false),
@@ -241,11 +273,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
           ),
         [],
       ),
-      intentar(
-        'segmento_lideres',
-        async () => ids(await datos(supabase.from('segmento_lideres').select('id').eq('usuario_id', usuarioId).eq('tipo_lider', 'director_etapa')), 'id'),
-        [],
-      ),
+      etapasPromesa,
       intentar(
         'director_general_segmentos',
         async () => ids(await datos(supabase.from('director_general_segmentos').select('segmento_id').eq('usuario_id', usuarioId)), 'segmento_id'),
@@ -299,6 +327,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
         ? intentar('talleres_pendientes_resumen', () => leerPendientesTalleres(supabase), null)
         : Promise.resolve<PendientesTalleresInicio | null>(null),
     ]),
+    directorEtapaPromesa,
   ])
 
   const pedidoCargo = {
@@ -353,5 +382,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     estudiantes,
     misTalleres,
     talleresLidera,
+    saludEtapa,
+    unoAUnoAtrasados,
   }
 }

@@ -156,12 +156,96 @@ describe('bottom tab bar', () => {
     expect(talleres).toMatchObject({ label: 'Talleres — de-hombre-a-hombre', labelMovil: 'Talleres' })
   })
 
+  // odd/tasks/director-etapa.md, S4: Inicio, Grupos, Equipo, Salud; Talleres moves to «Más».
+  describe('director de etapa', () => {
+    const GRUPOS_DE = {
+      ...GRUPOS,
+      icon: 'icono-grupos',
+      children: [
+        { id: 'gv-mapa', label: 'Mapa', href: '/grupos-vida/mapa' },
+        {
+          id: 'gv-riesgo',
+          label: 'Salud de los Grupos',
+          href: '/grupos-vida/dashboard-riesgo',
+          icon: 'icono-salud',
+          rutas: ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo'],
+        },
+        { id: 'notas-lideres', label: 'Notas de líderes', href: '/notas-lideres' },
+      ],
+    }
+    const pestanasDe = (entradas: Entrada[], roles: string[]) => pestanasBarraInferior(entradas, roles)
+    const TODAS = [INICIO, UNO_A_UNO, MI_SERVICIO, USUARIOS, GRUPOS_DE, DREAM_TEAM, NINOS, TALLERES, ACTUALIZACIONES, AYUDA, PERFIL]
+
+    it('takes Inicio, Grupos, Equipo and Salud, and leaves Talleres, Mi servicio and Niños to «Más»', () => {
+      const tabs = pestanasDe(TODAS, ['director-etapa'])
+      expect(tabs.map((p) => p.labelMovil)).toEqual(['Inicio', 'Grupos', 'Equipo', 'Salud'])
+      const salud = tabs[3]
+      expect(salud).toMatchObject({ id: 'gv-riesgo', label: 'Salud de los Grupos', href: '/grupos-vida/dashboard-riesgo', seccion: 'ministerios', icon: 'icono-salud' })
+      expect(salud).not.toHaveProperty('children')
+      const mas = contenidoMas(TODAS, tabs)
+      expect(filasDeMas(mas).map((fila) => fila.href)).toEqual(expect.arrayContaining(['/talleres/explorar', '/mis-servicios']))
+    })
+
+    it('without Equipo the next priority fills the fourth tab', () => {
+      expect(pestanasDe([INICIO, GRUPOS_DE, TALLERES, AYUDA], ['director-etapa']).map((p) => p.labelMovil)).toEqual(['Inicio', 'Grupos', 'Salud', 'Talleres'])
+      expect(pestanasDe([INICIO, GRUPOS_DE, AYUDA], ['director-etapa']).map((p) => p.labelMovil)).toEqual(['Inicio', 'Grupos', 'Salud', 'Ayuda'])
+    })
+
+    it('«Más» lists Salud de los Grupos no more: its tab opens it; the rest of the block stays', () => {
+      const entradas = [INICIO, GRUPOS_DE, DREAM_TEAM, AYUDA]
+      expect(bloques(contenidoMas(entradas, pestanasDe(entradas, ['director-etapa'])))).toEqual([['grupos-vida', ['/grupos-vida/mapa', '/notas-lideres']]])
+    })
+
+    it('on the Salud route only the Salud tab is current, not Grupos', () => {
+      const [, grupos, , salud] = pestanasDe([INICIO, GRUPOS_DE, DREAM_TEAM, AYUDA], ['director-etapa'])
+      expect(esPestanaActiva('/grupos-vida/dashboard-riesgo', salud)).toBe(true)
+      expect(esPestanaActiva('/grupos-vida/dashboard-riesgo', grupos)).toBe(false)
+      expect(esPestanaActiva('/grupos-vida/mapa', grupos)).toBe(true)
+      expect(esPestanaActiva('/grupos-vida/g-1', grupos)).toBe(true)
+    })
+
+    it('on every Salud page (its entry\'s rutas) only the Salud tab is current, from the registry', () => {
+      const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['director-etapa'], supportCapabilities: [] })
+      const pestanas = pestanasBarraInferior(visibles, ['director-etapa'])
+      const grupos = pestanas.find((p) => p.id === 'grupos-vida')!
+      const salud = pestanas.find((p) => p.id === 'gv-riesgo')!
+      for (const ruta of ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo']) {
+        expect(pestanas.filter((p) => esPestanaActiva(ruta, p)).map((p) => p.id)).toEqual(['gv-riesgo'])
+      }
+      expect(esPestanaActiva('/grupos-vida/miembros-riesgo', salud)).toBe(true)
+      expect(esPestanaActiva('/grupos-vida/mapa', grupos)).toBe(true)
+      expect(esPestanaActiva('/grupos-vida/mapa', salud)).toBe(false)
+    })
+
+    // Parity: every other profile keeps its tabs exactly, whatever children Grupos de Vida carries.
+    it.each([
+      ['member', ['miembro'], [INICIO, GRUPOS, AYUDA], ['Inicio', 'Grupos', 'Ayuda']],
+      ['leader', ['lider'], [INICIO, USUARIOS, GRUPOS, TALLERES, AYUDA], ['Inicio', 'Grupos', 'Talleres', 'Ayuda']],
+      ['Dream Team server', ['miembro'], [INICIO, MI_SERVICIO, GRUPOS, DREAM_TEAM, NINOS, AYUDA], ['Inicio', 'Grupos', 'Mi servicio', 'Niños']],
+      ['admin', ['admin'], [INICIO, UNO_A_UNO, USUARIOS, GRUPOS_DE, DREAM_TEAM, NINOS, TALLERES, CONFIG, AYUDA, PERFIL], ['Inicio', 'Grupos', 'Niños', 'Equipo']],
+      ['admin who also directs an etapa', ['admin', 'director-etapa'], [INICIO, GRUPOS_DE, DREAM_TEAM, TALLERES, AYUDA], ['Inicio', 'Grupos', 'Equipo', 'Talleres']],
+      ['director general', ['director-general'], [INICIO, GRUPOS_DE, TALLERES, AYUDA], ['Inicio', 'Grupos', 'Talleres', 'Ayuda']],
+    ])('%s keeps its tabs', (_perfil, roles, entradas, esperadas) => {
+      expect(pestanasDe(entradas as Entrada[], roles).map((p) => p.labelMovil)).toEqual(esperadas)
+      expect(pestanasDe(entradas as Entrada[], roles)).toEqual(pestanasBarraInferior(entradas as Entrada[]))
+    })
+  })
+
   it('marks a tab active on its route, below it, or on any child route', () => {
     expect(esPestanaActiva('/grupos-vida/123', GRUPOS)).toBe(true)
     expect(esPestanaActiva('/admin/dream-team/servidores', DREAM_TEAM)).toBe(true)
     expect(esPestanaActiva('/dashboard', INICIO)).toBe(true)
     expect(esPestanaActiva('/dashboard-otra', INICIO)).toBe(false)
     expect(esPestanaActiva('/users', GRUPOS)).toBe(false)
+  })
+
+  it('another profile keeps Grupos current on the Salud pages (no Salud tab to cede to)', () => {
+    const visibles = filtrarVisibles(ENTRADAS_NAVEGACION, { roles: ['admin'], supportCapabilities: [] })
+    const pestanas = pestanasBarraInferior(visibles, ['admin'])
+    expect(pestanas.map((p) => p.id)).not.toContain('gv-riesgo')
+    for (const ruta of ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo']) {
+      expect(pestanas.filter((p) => esPestanaActiva(ruta, p)).map((p) => p.id)).toEqual(['grupos-vida'])
+    }
   })
 })
 

@@ -289,6 +289,32 @@ describe('navigation registry', () => {
     })
   })
 
+  // odd/tasks/director-etapa.md, S2: the page already had its rule (REGLAS_RUTAS); now the menu links it under Grupos de Vida.
+  describe('«Notas de líderes» under Grupos de Vida', () => {
+    const gruposVida = ENTRADAS_NAVEGACION.filter((entrada) => entrada.id === 'grupos-vida')
+    const hijas = (roles: string[], extra: Partial<Parameters<typeof filtrarVisibles>[1]> = {}) =>
+      (filtrarVisibles(gruposVida, { roles, supportCapabilities: [], ...extra })[0]?.children ?? []).map((h) => h.id)
+
+    it('links /notas-lideres right after Salud de los Grupos', () => {
+      const ids = (gruposVida[0].children ?? []).map((h) => h.id)
+      expect(gruposVida[0].children?.find((h) => h.id === 'notas-lideres')).toMatchObject({ label: 'Notas de líderes', href: '/notas-lideres' })
+      expect(ids.indexOf('notas-lideres')).toBe(ids.indexOf('gv-riesgo') + 1)
+    })
+
+    it.each(['admin', 'pastor', 'director-general', 'director-etapa'])('%s sees it, as the page rule admits', (rol) => {
+      expect(hijas([rol])).toContain('notas-lideres')
+    })
+
+    it('a líder or a member does not, with or without a group they lead', () => {
+      expect(hijas(['lider'], { gruposVida: { pertenece: true, lidera: true } })).not.toContain('notas-lideres')
+      expect(hijas(['miembro'], { gruposVida: { pertenece: true, lidera: true } })).not.toContain('notas-lideres')
+    })
+
+    it('the route keeps its rule: director de etapa and above', () => {
+      expect(reglaDeRuta('/notas-lideres')).toMatchObject({ id: 'notas-lideres', roles: ['admin', 'pastor', 'director-general', 'director-etapa'] })
+    })
+  })
+
   // odd/tasks/mi-servicio-dream-team.md, S4.
   describe('«Mi servicio» for whoever has an active Dream Team servicio', () => {
     const miServicio = (credenciales: Parameters<typeof filtrarVisibles>[1]) =>

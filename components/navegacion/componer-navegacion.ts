@@ -113,7 +113,8 @@ export function componerNavegacion({
   const pie = filtrarVisibles<EntradaMenu>(entradasDeSecciones('pie'), credenciales)
   const cuenta = filtrarVisibles<EntradaMenu>(entradasDeSecciones('cuenta'), credenciales)
   const todas = [...principales, ...pie, ...cuenta]
-  const pestanas = pestanasBarraInferior(todas)
+  // The director de etapa gets their own tabs (odd/tasks/director-etapa.md S4).
+  const pestanas = pestanasBarraInferior(todas, credenciales.roles)
 
   return {
     principales,

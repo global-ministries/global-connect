@@ -181,7 +181,7 @@ describe('the "Más" sheet', () => {
       '/perfil', '/pendientes', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno',
       '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas',
       '/grupos-vida/planificar', '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo',
-      '/grupos-vida/solicitudes', '/grupos-vida/configuracion',
+      '/notas-lideres', '/grupos-vida/solicitudes', '/grupos-vida/configuracion',
       '/configuracion',
       '/actualizaciones', '/ayuda',
     ])
@@ -244,12 +244,13 @@ describe('the "Más" sub-page blocks (S10)', () => {
 
     const grupos = within(hoja.getByRole('region', { name: 'Grupos de Vida' }))
     // No Solicitudes: the page sends a director de etapa to their own requests (odd/tasks/guardian-unico.md, S6),
-    // linked as «Mis solicitudes» (odd/tasks/gdv-lider-miembro.md, S1).
+    // linked as «Mis solicitudes» (odd/tasks/gdv-lider-miembro.md, S1). Salud de los Grupos is their Salud tab and
+    // Notas de líderes joins the block (odd/tasks/director-etapa.md S2, S4).
     expect(hrefs(grupos)).toEqual([
       '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/planificar', '/grupos-vida/mapa',
-      '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/grupos-vida/solicitudes/mis-solicitudes',
+      '/grupos-vida/reportes/asistencia-semanal', '/notas-lideres', '/grupos-vida/solicitudes/mis-solicitudes',
     ])
-    expect(grupos.getByRole('link', { name: 'Salud de los Grupos' })).toHaveClass('min-h-[52px]')
+    expect(grupos.getByRole('link', { name: 'Notas de líderes' })).toHaveClass('min-h-[52px]')
   })
 
   it('has no block for a member, who sees no sub-page', () => {

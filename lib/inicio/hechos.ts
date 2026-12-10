@@ -6,6 +6,7 @@
  */
 
 import type { MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
+import type { SaludEtapa } from '@/lib/platform/grupos-vida/etapa-salud'
 import type { MiServicioNinosHoy, ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 import type { RespuestaHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
 import type { GrupoLideradoTaller, MisTalleresInicio } from '@/lib/platform/talleres/inicio'
@@ -88,6 +89,10 @@ export type HechosInicio = {
   misTalleres: MisTalleresInicio
   /** The taller grupos the person leads (S2); [] without one. */
   talleresLidera: GrupoLideradoTaller[]
+  /** The health of the director de etapa's groups (odd/tasks/director-etapa.md S1); null without an etapa or when unread. */
+  saludEtapa: SaludEtapa | null
+  /** Leaders of the director de etapa's chain with their 1 a 1 atrasado (S1); 0 without an etapa or when unread. */
+  unoAUnoAtrasados: number
 }
 
 /** Every fact empty: what each source degrades to when it fails. */
@@ -129,4 +134,6 @@ export const HECHOS_VACIOS: HechosInicio = {
   estudiantes: {},
   misTalleres: { talleres: [], certificados: [] },
   talleresLidera: [],
+  saludEtapa: null,
+  unoAUnoAtrasados: 0,
 }
