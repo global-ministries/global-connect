@@ -572,7 +572,8 @@ describe('cargarHechosInicio · Talleres por rol', () => {
 
 // The director de etapa (odd/tasks/director-etapa.md T2, S1, S5): gdv_etapa_salud and
 // uno_a_uno_supervision_lideres only for who directs an etapa (segmento_lideres); both answer
-// from the session (no identity argument). Counts only, never a person's name; no visitors (L4).
+// from the session (no identity argument). Counts only, never a person's name; no visitors (L4)
+// nor new members of the week (L7): an older payload's nuevos_semana is not read.
 describe('cargarHechosInicio · director de etapa', () => {
   const SIN_ETAPA = { segmento_lideres: ok([]) }
   const llamadas = (cliente: ReturnType<typeof clienteSesion>) => cliente.rpc.mock.calls.map(([nombre]) => nombre)
@@ -642,7 +643,7 @@ describe('cargarHechosInicio · director de etapa', () => {
         { grupoId: 'g-1', nombre: 'Mujeres +36 · El Ujano', porcentaje: 42, bajaAsistencia: true, semanasSinReporte: 0 },
         { grupoId: 'g-2', nombre: 'Mujeres +36 · Santa Rosa', porcentaje: null, bajaAsistencia: false, semanasSinReporte: 2 },
       ],
-      totales: { grupos: 2, conBajaAsistencia: 1, sinReporte: 1, nuevosSemana: 1 },
+      totales: { grupos: 2, conBajaAsistencia: 1, sinReporte: 1 },
     })
     expect(hechos.unoAUnoAtrasados).toBe(2)
     expect(consoleError).not.toHaveBeenCalled()

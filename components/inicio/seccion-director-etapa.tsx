@@ -6,9 +6,9 @@
  *   flagged groups (low attendance first, then the longest without report),
  *   each to its salud page;
  * - «1 a 1 atrasados»: how many leaders of their chain are behind, to the
- *   supervision of Mis 1 a 1;
- * - «Nuevos de la semana»: the members who joined their groups in the last 7
- *   days (no visitors: Grupos de Vida are closed groups, L4).
+ *   supervision of Mis 1 a 1.
+ * No visitors nor new members of the week: Grupos de Vida are closed from the
+ * start (L4, L7).
  *
  * Server-safe: no hooks, no handlers.
  */
@@ -103,20 +103,6 @@ export function SeccionUnoAUnoAtrasados({ cantidad, className }: { readonly cant
           </Link>
         </li>
       </ul>
-    </section>
-  )
-}
-
-export function SeccionNuevosSemana({ cantidad, className }: { readonly cantidad: number; readonly className?: string }): ReactElement {
-  const id = 'inicio-nuevos-semana'
-  return (
-    <section aria-labelledby={id} className={className}>
-      <EncabezadoSeccion id={id} titulo="Nuevos de la semana" />
-      <MetricasInicio
-        etiqueta="Nuevos de la semana"
-        className="lg:grid-cols-2"
-        metricas={[{ id: 'nuevos', etiqueta: 'Nuevos', valor: cantidad, tono: 'info', pista: 'Últimos 7 días, en tus grupos' }]}
-      />
     </section>
   )
 }

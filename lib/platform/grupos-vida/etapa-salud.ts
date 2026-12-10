@@ -5,8 +5,8 @@
  * answers only for the groups linked to the caller as director de etapa.
  *
  * Only group ids and names and counts survive the parse: the RPC has no
- * person's name. No visitors: Grupos de Vida are closed groups (L4), so the
- * visitor counts are neither read nor typed.
+ * person's name. No visitors nor new members of the week: Grupos de Vida are
+ * closed from the start (L4, L7), so neither is read nor typed.
  */
 
 /** One running group of the director's etapas. */
@@ -28,8 +28,6 @@ export type SaludEtapa = {
     conBajaAsistencia: number
     /** Groups without report in the last complete week. */
     sinReporte: number
-    /** Current members who joined in the last 7 days. */
-    nuevosSemana: number
   }
 }
 
@@ -66,7 +64,6 @@ export function parseSaludEtapa(data: unknown): SaludEtapa | null {
       grupos: conteo(t.grupos),
       conBajaAsistencia: conteo(t.con_baja_asistencia),
       sinReporte: conteo(t.sin_reporte),
-      nuevosSemana: conteo(t.nuevos_semana),
     },
   }
 }

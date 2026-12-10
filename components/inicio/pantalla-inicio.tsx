@@ -13,8 +13,8 @@
  * «Niños hoy» and «Tu grupo» of Estudiantes (odd/tasks/ninos-estudiantes-rol.md
  * S2-S5) carry their counts in the section itself, as «Mis talleres»
  * (odd/tasks/talleres-rol.md S1) its talleres and certificates. The director
- * de etapa's «Salud de sus grupos», «1 a 1 atrasados» and «Nuevos de la
- * semana» (odd/tasks/director-etapa.md S1) carry theirs too; with «Salud»
+ * de etapa's «Salud de sus grupos» and «1 a 1 atrasados»
+ * (odd/tasks/director-etapa.md S1) carry theirs too; with «Salud»
  * shown, the etapa block leaves the groups' health to it (one place).
  */
 import { Fragment, type ReactElement, type ReactNode } from 'react'
@@ -29,7 +29,7 @@ import { HeroInicio, resumenInicio } from './hero-inicio'
 import { RanuraMisServicios } from './ranura-mis-servicios'
 import { SeccionesACargo } from './seccion-a-cargo'
 import { SeccionCumpleanos } from './seccion-cumpleanos'
-import { SeccionNuevosSemana, SeccionSaludGrupos, SeccionUnoAUnoAtrasados } from './seccion-director-etapa'
+import { SeccionSaludGrupos, SeccionUnoAUnoAtrasados } from './seccion-director-etapa'
 import { SeccionExplorar } from './seccion-explorar'
 import { SeccionGrupoEstudiantes } from './seccion-grupo-estudiantes'
 import { SeccionGrupoMiembro } from './seccion-grupo-miembro'
@@ -74,7 +74,7 @@ const CLASE_ANCHO: Record<Ancho, string> = {
 }
 
 // Sections that fit half a desktop row; the rest always take the whole row.
-const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'uno-a-uno-atrasados', 'nuevos-semana', 'grupo-miembro', 'grupo-estudiantes', 'mis-talleres', 'cumpleanos', 'proximos-pasos', 'explorar'])
+const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'uno-a-uno-atrasados', 'grupo-miembro', 'grupo-estudiantes', 'mis-talleres', 'cumpleanos', 'proximos-pasos', 'explorar'])
 
 /** Pairs consecutive narrow sections (7 + 5); a narrow section alone takes the row. */
 function anchos(secciones: SeccionInicio[]): Ancho[] {
@@ -167,8 +167,6 @@ export function PantallaInicio({
             return <SeccionNotasLideres key={s.id} notas={notasLideres} hoy={hoy} className={clase} />
           case 'uno-a-uno-atrasados':
             return <SeccionUnoAUnoAtrasados key={s.id} cantidad={s.cantidad} className={clase} />
-          case 'nuevos-semana':
-            return <SeccionNuevosSemana key={s.id} cantidad={s.cantidad} className={clase} />
           case 'cumpleanos':
             return <SeccionCumpleanos key={s.id} cumpleanos={cumpleanos} hoy={hoy} className={clase} />
           case 'grupo-miembro':

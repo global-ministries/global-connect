@@ -27,10 +27,10 @@
  *
  * The director de etapa (odd/tasks/director-etapa.md S1, D7): «Salud de sus
  * grupos» right after «Para responder» (with groups assigned), then the
- * etapa in «A tu cargo» and the notes, then «1 a 1 atrasados» (when any) and
- * «Nuevos de la semana» (when any; no visitors, Grupos de Vida are closed,
- * L4), before the common sections. Their facts exist only for who directs an
- * etapa (cargarHechosInicio).
+ * etapa in «A tu cargo» and the notes, then «1 a 1 atrasados» (when any),
+ * before the common sections; no visitors nor new members of the week
+ * (Grupos de Vida are closed from the start, L4, L7). Their facts exist only
+ * for who directs an etapa (cargarHechosInicio).
  */
 import type { GrupoLideradoEstudiantes, MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import type { PrechecksTurnoNinos, ResumenNinosInicio, SalonNinosHoy } from '@/lib/platform/ninos/inicio'
@@ -107,7 +107,6 @@ export type SeccionInicio =
   | { id: 'a-cargo'; cargos: CargoInicio[] }
   | { id: 'notas-lideres' }
   | { id: 'uno-a-uno-atrasados'; cantidad: number }
-  | { id: 'nuevos-semana'; cantidad: number }
   | { id: 'grupo-miembro'; grupoId: string; nombre: string | null; soloLectura: boolean }
   | { id: 'grupo-estudiantes'; grupo: MiGrupoEstudiante }
   | { id: 'mis-talleres'; talleres: MiTallerEnCurso[]; certificados: CertificadoNuevoTaller[] }
@@ -248,7 +247,6 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   const superviseLideres = h.etapasDirigidas.length > 0 || h.segmentosDirigidos.length > 0 || h.esAdminOPastor
   if (superviseLideres) secciones.push({ id: 'notas-lideres' })
   if (h.unoAUnoAtrasados > 0) secciones.push({ id: 'uno-a-uno-atrasados', cantidad: h.unoAUnoAtrasados })
-  if (salud && salud.totales.nuevosSemana > 0) secciones.push({ id: 'nuevos-semana', cantidad: salud.totales.nuevosSemana })
 
   for (const g of h.grupos) {
     if (g.rol === 'Líder') continue

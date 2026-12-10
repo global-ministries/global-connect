@@ -2,7 +2,7 @@
  * The director de etapa's home (odd/tasks/director-etapa.md T2, S1, S5): «Salud
  * de sus grupos» with the counts of gdv_etapa_salud and only the flagged
  * groups, each to its salud page; «1 a 1 atrasados» to the supervision of Mis
- * 1 a 1; «Nuevos de la semana» as a count (no visitors: Grupos de Vida are closed, L4). Counts and group names
+ * 1 a 1; no «Nuevos de la semana» nor visitors (Grupos de Vida are closed from the start, L4, L7). Counts and group names
  * only, never a person's name. The etapa block keeps its card and actions but
  * leaves the health numbers and the groups list to «Salud» (one place).
  * The sections come from decidirSecciones, as on the page. Every person is fictitious.
@@ -13,7 +13,7 @@ import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import type { DatosCargo, DatosEtapa } from '@/lib/inicio/cargar-a-cargo'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { HECHOS_VACIOS, type HechosInicio } from '@/lib/inicio/hechos'
-import type { SaludEtapa } from '@/lib/platform/grupos-vida/etapa-salud'
+import { parseSaludEtapa, type SaludEtapa } from '@/lib/platform/grupos-vida/etapa-salud'
 
 const hechos = (h: Partial<HechosInicio>): HechosInicio => ({ ...HECHOS_VACIOS, usuarioId: 'u-1', hizoProximoPaso: true, ...h })
 
@@ -40,7 +40,7 @@ const SALUD: SaludEtapa = {
     { grupoId: 'g-ri', nombre: 'Mujeres +36 · El Ujano', porcentaje: 42, bajaAsistencia: true, semanasSinReporte: 0 },
     { grupoId: 'g-s1', nombre: 'Mujeres +36 · Patarata', porcentaje: null, bajaAsistencia: false, semanasSinReporte: 1 },
   ],
-  totales: { grupos: 4, conBajaAsistencia: 1, sinReporte: 2, nuevosSemana: 1 },
+  totales: { grupos: 4, conBajaAsistencia: 1, sinReporte: 2 },
 }
 
 const DIRECTORA = hechos({ etapasDirigidas: ['sl-1'], saludEtapa: SALUD, unoAUnoAtrasados: 3 })
@@ -88,7 +88,7 @@ describe('Salud de sus grupos', () => {
       { grupoId: 'g-50', nombre: 'Mujeres +36 · Cincuenta', porcentaje: 50, bajaAsistencia: true, semanasSinReporte: 0 },
       { grupoId: 'g-20', nombre: 'Mujeres +36 · Veinte', porcentaje: 20, bajaAsistencia: true, semanasSinReporte: 0 },
     ]
-    pintar(hechos({ etapasDirigidas: ['sl-1'], saludEtapa: { grupos, totales: { grupos: 3, conBajaAsistencia: 3, sinReporte: 0, nuevosSemana: 0 } } }))
+    pintar(hechos({ etapasDirigidas: ['sl-1'], saludEtapa: { grupos, totales: { grupos: 3, conBajaAsistencia: 3, sinReporte: 0 } } }))
 
     const filas = within(within(region('Salud de sus grupos')).getByRole('list', { name: 'Grupos que necesitan atención' })).getAllByRole('listitem')
     expect(filas.map((fila) => within(fila).getByRole('link').getAttribute('href'))).toEqual([
@@ -99,7 +99,7 @@ describe('Salud de sus grupos', () => {
   })
 
   it('sin grupos marcados muestra los conteos sin lista', () => {
-    pintar(hechos({ etapasDirigidas: ['sl-1'], saludEtapa: { grupos: [SALUD.grupos[0]], totales: { grupos: 1, conBajaAsistencia: 0, sinReporte: 0, nuevosSemana: 0 } } }))
+    pintar(hechos({ etapasDirigidas: ['sl-1'], saludEtapa: { grupos: [SALUD.grupos[0]], totales: { grupos: 1, conBajaAsistencia: 0, sinReporte: 0 } } }))
 
     const salud = region('Salud de sus grupos')
     expect(metrica(within(salud).getByRole('group'), 'Baja asistencia')).toHaveTextContent('0')
@@ -145,14 +145,14 @@ describe('1 a 1 atrasados', () => {
   })
 })
 
-describe('Nuevos de la semana', () => {
-  it('muestra solo el conteo de nuevos, sin visitantes ni enlaces', () => {
-    pintar({ ...DIRECTORA, saludEtapa: { ...SALUD, totales: { ...SALUD.totales, nuevosSemana: 3 } } })
+describe('Sin nuevos de la semana (L7: grupos cerrados desde el inicio)', () => {
+  it('no muestra «Nuevos de la semana» ni visitantes aunque la respuesta traiga nuevos_semana', () => {
+    const salud = parseSaludEtapa({ grupos: [], totales: { grupos: 4, con_baja_asistencia: 1, sin_reporte: 2, nuevos_semana: 3 } })
+    pintar({ ...DIRECTORA, saludEtapa: salud })
 
-    const bloque = region('Nuevos de la semana')
-    const metricas = within(bloque).getByRole('group', { name: 'Nuevos de la semana' })
-    expect(metrica(metricas, 'Nuevos')).toHaveTextContent('3')
-    expect(within(bloque).queryByRole('link')).toBeNull()
+    expect(region('Salud de sus grupos')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Nuevos de la semana' })).toBeNull()
+    expect(screen.queryByText(/nuevos de la semana/i)).toBeNull()
     expect(screen.queryByText(/visitante/i)).toBeNull()
   })
 })

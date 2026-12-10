@@ -9,11 +9,9 @@
 --     "grupos": [{
 --       "grupo_id", "nombre",
 --       "asistencia": [{ "semana", "porcentaje", "con_reporte" }],
---       "semanas_sin_reporte", "baja_asistencia",
---       "nuevos_semana"
+--       "semanas_sin_reporte", "baja_asistencia"
 --     }],
---     "totales": { "grupos", "con_baja_asistencia", "sin_reporte",
---                  "nuevos_semana" }
+--     "totales": { "grupos", "con_baja_asistencia", "sin_reporte" }
 --   }
 --   * Scope (S5): only the groups linked to the caller as director de etapa:
 --     director_etapa_grupos → segmento_lideres with usuario_id = caller and
@@ -38,13 +36,11 @@
 --   * baja_asistencia: the last complete week's porcentaje is below 50, the
 --     group-level «en riesgo» threshold of the home (UMBRAL_RIESGO in
 --     lib/inicio/cargar-a-cargo.ts); false without marks.
---   * No visitors: Grupos de Vida are closed groups (user, L4).
---   * nuevos_semana: current members (fecha_salida IS NULL and estado
---     'activo' or null, any rol) whose fecha_asignacion is on or after
---     today - 6.
+--   * No visitors nor new members of the week: Grupos de Vida are closed
+--     from the start, nobody joins once they begin (user, L4, L7).
 --   * totales: grupos = number of groups; con_baja_asistencia = groups with
 --     baja_asistencia; sin_reporte = groups without report in the last
---     complete week; nuevos_semana summed.
+--     complete week.
 --   Groups by nombre. Counts only: no person's name or id. A caller without
 --   links (or without session or usuarios row) gets
 --   {"grupos": [], "totales": {all 0}}.
@@ -107,34 +103,26 @@ AS $function$
            (SELECT coalesce(min(ps.k) FILTER (WHERE ps.con_reporte) - 1, max(ps.k))
               FROM por_semana ps WHERE ps.grupo_id = mg.id) AS semanas_sin_reporte,
            coalesce((SELECT ps.porcentaje < 50 FROM por_semana ps WHERE ps.grupo_id = mg.id AND ps.k = 1),
-                    false) AS baja_asistencia,
-           (SELECT count(DISTINCT gm.usuario_id)::int
-              FROM params p
-              JOIN public.grupo_miembros gm ON gm.grupo_id = mg.id
-             WHERE gm.fecha_salida IS NULL
-               AND coalesce(gm.estado, 'activo') = 'activo'
-               AND gm.fecha_asignacion >= p.hoy - 6) AS nuevos_semana
+                    false) AS baja_asistencia
       FROM mis_grupos mg
   )
   SELECT jsonb_build_object(
     'grupos', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
                'grupo_id', r.id, 'nombre', r.nombre, 'asistencia', r.asistencia,
-               'semanas_sin_reporte', r.semanas_sin_reporte, 'baja_asistencia', r.baja_asistencia,
-               'nuevos_semana', r.nuevos_semana)
+               'semanas_sin_reporte', r.semanas_sin_reporte, 'baja_asistencia', r.baja_asistencia)
              ORDER BY r.nombre, r.id)
         FROM resumen r), '[]'::jsonb),
     'totales', (
       SELECT jsonb_build_object(
                'grupos', count(*)::int,
                'con_baja_asistencia', (count(*) FILTER (WHERE r.baja_asistencia))::int,
-               'sin_reporte', (count(*) FILTER (WHERE r.semanas_sin_reporte > 0))::int,
-               'nuevos_semana', coalesce(sum(r.nuevos_semana), 0)::int)
+               'sin_reporte', (count(*) FILTER (WHERE r.semanas_sin_reporte > 0))::int)
         FROM resumen r));
 $function$;
 
 COMMENT ON FUNCTION public.gdv_etapa_salud(integer) IS
-  'T1 (director-etapa, S1/S5): for the running groups linked to the caller as director de etapa (director_etapa_grupos), attendance per complete week (last p_semanas, 1..12), consecutive weeks without report, baja_asistencia (last week < 50%), visitors and new members of the last 7 days, and totals. Counts only. Authenticated only.';
+  'T1 (director-etapa, S1/S5): for the running groups linked to the caller as director de etapa (director_etapa_grupos), attendance per complete week (last p_semanas, 1..12), consecutive weeks without report, baja_asistencia (last week < 50%), and totals. No visitors nor new members (closed groups). Counts only. Authenticated only.';
 
 REVOKE ALL ON FUNCTION public.gdv_etapa_salud(integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.gdv_etapa_salud(integer) TO authenticated;
