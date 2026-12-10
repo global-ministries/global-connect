@@ -6,7 +6,7 @@
  * screen — which tipos each metric filter leaves, the ficha list per tipo and
  * the labels. Who sees what is the database's.
  */
-import { TIPOS_FICHA, type FilaPendiente, type TipoPendiente } from './pendientes'
+import { TIPOS_FICHA, type FilaPendiente, type ResumenPendientes, type TipoPendiente } from './pendientes'
 
 /** The metrics that filter the page, as `?grupo=` (artboard 01 "Cómo está tu equipo"). */
 export const GRUPOS_PENDIENTES = ['puestos', 'fichas', 'cuenta', 'turno'] as const
@@ -32,6 +32,54 @@ export const TITULO_PENDIENTE: Readonly<Record<TipoPendiente, string>> = {
   sin_cuenta: 'Sin cuenta',
   por_activar: 'Por activar',
   sin_turno: 'Sin turno',
+}
+
+/** One reason a person is not "en orden" (odd/tasks/en-orden-claro.md S2). */
+export interface MotivoSinOrden {
+  readonly clave: 'sin_turno' | 'sin_cuenta' | 'invitacion_vencida' | 'fichas' | 'por_activar'
+  readonly cantidad: number
+  /** "sin turno", "invitaciones vencidas": what follows the count. */
+  readonly texto: string
+  /** The Pendientes filter that lists them; `null` when none does (por activar). */
+  readonly grupo: GrupoPendientes | null
+  /** For the fichas: what they lack, most first, without the gaps at 0. */
+  readonly detalle: readonly { readonly tipo: TipoFicha; readonly cantidad: number }[]
+}
+
+const porCantidad = <T extends { readonly cantidad: number }>(lista: readonly T[]): T[] =>
+  lista.filter((x) => x.cantidad > 0).sort((a, b) => b.cantidad - a.cantidad)
+
+/**
+ * Why people are not "en orden", most first (ties keep this order), without
+ * the reasons at 0: the person-level alerts dream_team_pendientes_resumen()
+ * subtracts from personas_en_orden. A person may have several reasons.
+ */
+export function motivosSinOrden(resumen: ResumenPendientes): MotivoSinOrden[] {
+  const motivo = (
+    clave: MotivoSinOrden['clave'],
+    cantidad: number,
+    texto: string,
+    grupo: GrupoPendientes | null,
+    detalle: MotivoSinOrden['detalle'] = [],
+  ): MotivoSinOrden => ({ clave, cantidad, texto, grupo, detalle })
+  return porCantidad([
+    motivo('sin_turno', resumen.sinTurno, 'sin turno', 'turno'),
+    motivo('sin_cuenta', resumen.sinCuenta, 'sin cuenta', 'cuenta'),
+    motivo('invitacion_vencida', resumen.invitacionesVencidas, resumen.invitacionesVencidas === 1 ? 'invitación vencida' : 'invitaciones vencidas', 'cuenta'),
+    motivo(
+      'fichas',
+      resumen.fichasIncompletas,
+      resumen.fichasIncompletas === 1 ? 'ficha incompleta' : 'fichas incompletas',
+      'fichas',
+      porCantidad([
+        { tipo: 'sin_cedula', cantidad: resumen.sinCedula },
+        { tipo: 'fecha_nacimiento', cantidad: resumen.fechaNacimiento },
+        { tipo: 'sin_telefono', cantidad: resumen.sinTelefono },
+        { tipo: 'genero_estado_civil', cantidad: resumen.generoEstadoCivil },
+      ] as const),
+    ),
+    motivo('por_activar', resumen.porActivar, 'por activar', null),
+  ])
 }
 
 /** The `?grupo=` of the URL; anything else is no filter. */

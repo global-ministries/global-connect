@@ -8,7 +8,8 @@
  *
  * Top to bottom: breadcrumbs "Dream Team / Pendientes", the hero (people,
  * urgentes, people with something pending), "Cómo está tu equipo" (the "% en
- * orden" and the four attention metrics, which filter: `?grupo=`), the
+ * orden" with what is missing to raise it, odd/tasks/en-orden-claro.md S2,
+ * and the four attention metrics, which filter: `?grupo=`), the
  * "Urgente" section (puestos sin servidores, cambio-de-área requests,
  * invitaciones vencidas) and "Para mantener todo en orden" (fichas
  * incompletas with a pill per gap, por activar, sin cuenta, sin turno).
@@ -64,7 +65,7 @@ import { coberturaTurno, fechaCorta, tituloTurnoSinCubrir } from '@/components/i
 import { PestanasPendientes } from '@/components/pendientes/pestanas-pendientes'
 import type { SeccionPendientes } from '@/components/pendientes/secciones-pendientes'
 
-import { BarraEnOrden, RUTA_PENDIENTES } from './franja-pendientes'
+import { BarraEnOrden, MotivosSinOrden, RUTA_PENDIENTES } from './franja-pendientes'
 import { GrupoPendientes, type FilaGrupo } from './grupo-pendientes'
 
 export interface PendientesClientProps {
@@ -210,10 +211,12 @@ export function PendientesClient({
     )
   }
 
-  function filtrar(id: string): void {
-    const siguiente = grupo === id ? null : (id as GrupoFiltro)
+  function elegir(siguiente: GrupoFiltro | null): void {
     setGrupo(siguiente)
     router.replace(siguiente ? `${pathname}?grupo=${siguiente}` : pathname, { scroll: false })
+  }
+  function filtrar(id: string): void {
+    elegir(grupo === id ? null : (id as GrupoFiltro))
   }
 
   function hecho(): void {
@@ -405,6 +408,7 @@ export function PendientesClient({
                 <span className="font-mono tabular-nums">{total}</span> personas sin ningún pendiente. Sube con cada uno que
                 resuelves.
               </p>
+              <MotivosSinOrden resumen={resumen} onElegir={elegir} className="mt-1 border-t border-border/60 pt-2" />
             </>
           ) : (
             <p className="text-sm text-muted-foreground">Todavía no hay personas en tu equipo.</p>
