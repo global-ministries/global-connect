@@ -20,10 +20,12 @@
 --      destino leaders, the requester and anyone else see none before sending.
 --   e. Only the DT director sends (destino_invalido, solicitud_no_encontrada,
 --      estado_invalido), one to each destino, and may close a nuevo one.
---   f. Each destino leader sees only what was sent to their destino; nobody
---      else sees anything.
---   g. Only the leaders of the request's destino (or the DT director) mark
---      contactado (only from enviado) and cerrar; the others are refused and
+--   f. Each destino leader sees only what was sent to their destino from
+--      people who share one of their campuses (R1-001): a leader of the same
+--      destino in another campus sees nothing; nobody else sees anything.
+--   g. Only the leaders of the request's destino who share a campus with the
+--      requester (or the DT director) mark contactado (only from enviado) and
+--      cerrar; the others, the other-campus leader included, are refused and
 --      nothing changes. After cerrado the person may register a new request,
 --      which a leader cannot close before it is sent.
 --
@@ -42,7 +44,10 @@
 --   · 7 LÍDER DPS (dream_team.direct on DPS) · 8 LÍDER ESTUDIANTES
 --   (dream_team.direct on ZZ Is Est Área, campus C1) · 9 LÍDER NIÑOS
 --   (dream_team.coordinate on ZZ Is Niños Área, which has a salón) · 10 OTRO
---   (nothing) · 11 PERSONA (did PP; the DT director closes their nuevo one).
+--   (nothing) · 11 PERSONA (did PP; the DT director closes their nuevo one)
+--   · 12 LÍDER DPS OTRO CAMPUS (dream_team.direct on DPS, campus C2).
+-- Campus: 1, 2, 3, 7, 8, 9 and 11 in C1 (ZZ Is Campus 1); 12 in C2.
+-- The DT director (6) has no campus.
 -- Equipos: 1 ZZ Is DPS Área (under DPS) · 2 ZZ Is Est Área (under Dirección
 -- de Estudiantes) · 3 Grupos de Chicas (under 2, level 3) · 4 ZZ Is Niños Área
 -- (under Dirección de Niños) · 5 ZZ Is Inactiva (under DPS, inactive).
@@ -111,10 +116,10 @@ CREATE OR REPLACE FUNCTION pg_temp.r(p_k text) RETURNS uuid LANGUAGE sql STABLE 
   SELECT pg_temp.ctx(p_k)::uuid;
 $$;
 
--- 'U1'…'U11' for a fixture usuario, '-' for NULL, '?' for anyone else.
+-- 'U1'…'U12' for a fixture usuario, '-' for NULL, '?' for anyone else.
 CREATE OR REPLACE FUNCTION pg_temp.nom(p uuid) RETURNS text LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN p IS NULL THEN '-'
-              ELSE coalesce((SELECT 'U' || n FROM generate_series(1, 11) AS n WHERE pg_temp.id('us', n) = p), '?') END;
+              ELSE coalesce((SELECT 'U' || n FROM generate_series(1, 12) AS n WHERE pg_temp.id('us', n) = p), '?') END;
 $$;
 
 -- The «nombre» (and «destino» when present) of each object of a jsonb array, sorted: 'a,b' or '-'.
@@ -192,20 +197,23 @@ SELECT v.k, (SELECT d.id::text
   FROM (VALUES ('dps', 'DPS', 'dps'), ('est', 'Dirección de Estudiantes', 'estudiantes'),
                ('nin', 'Dirección de Niños', 'ninos'), ('dt', 'Dream Team', 'dream_team')) AS v(k, label, experiencia);
 
-INSERT INTO public.campus (id, nombre, codigo) VALUES (pg_temp.id('ca', 1), 'ZZ Is Campus 1', 'ZZIS1');
+INSERT INTO public.campus (id, nombre, codigo) VALUES
+  (pg_temp.id('ca', 1), 'ZZ Is Campus 1', 'ZZIS1'),
+  (pg_temp.id('ca', 2), 'ZZ Is Campus 2', 'ZZIS2');
 
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'is-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 11) AS n;
+  FROM generate_series(1, 12) AS n;
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, telefono, estado_civil, genero, fecha_nacimiento)
 SELECT pg_temp.id('us', n), pg_temp.id('au', n), 'ZZ Is', 'U' || n, 'is-' || n || '@example.test', '555-01' || lpad(n::text, 2, '0'),
        'Soltero'::public.enum_estado_civil, 'Otro'::public.enum_genero,
        CASE n WHEN 1 THEN DATE '1990-01-01'
               WHEN 5 THEN ((now() AT TIME ZONE 'America/Caracas')::date - interval '15 years')::date END
-  FROM generate_series(1, 11) AS n;
+  FROM generate_series(1, 12) AS n;
 INSERT INTO public.usuario_campus (usuario_id, campus_id, es_campus_principal)
-VALUES (pg_temp.id('us', 8), pg_temp.id('ca', 1), true);
+SELECT pg_temp.id('us', n), pg_temp.id('ca', CASE n WHEN 12 THEN 2 ELSE 1 END), true
+  FROM unnest(ARRAY[1, 2, 3, 7, 8, 9, 11, 12]) AS n;
 INSERT INTO public.personas_proximo_paso (usuario_id)
 SELECT pg_temp.id('us', n) FROM unnest(ARRAY[1, 2, 3, 5, 11]) AS n;
 
@@ -221,7 +229,8 @@ INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, exp
   (pg_temp.id('us', 6), 'dream_team.director.coordinate', 'dream_team', 'equipo', pg_temp.ctx('dt')),
   (pg_temp.id('us', 7), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.ctx('dps')),
   (pg_temp.id('us', 8), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.id('eq', 2)::text),
-  (pg_temp.id('us', 9), 'dream_team.coordinate', 'dream_team', 'equipo', pg_temp.id('eq', 4)::text);
+  (pg_temp.id('us', 9), 'dream_team.coordinate', 'dream_team', 'equipo', pg_temp.id('eq', 4)::text),
+  (pg_temp.id('us', 12), 'dream_team.direct', 'dream_team', 'equipo', pg_temp.ctx('dps'));
 
 GRANT INSERT, SELECT, UPDATE ON t_is_failures, t_is_ctx TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION pg_temp.fail(text, text), pg_temp.assert_eq(text, text, text),
@@ -444,6 +453,10 @@ SELECT pg_temp.assert_eq('f: the DT director follows the sent requests',
 SELECT pg_temp.as_persona(7);
 SELECT pg_temp.assert_eq('f: the DPS leader sees only U1', 'SELECT pg_temp.bandeja()', 'U1:enviado:dps');
 SELECT pg_temp.assert_eq('f: … with the contact', 'SELECT pg_temp.ficha(1)', 'ZZ Is U1/555-0101/is-1@example.test/ZZ Is DPS Área:dps');
+SELECT pg_temp.as_persona(12);
+SELECT pg_temp.assert_eq('f: the DPS leader of another campus handles dps', 'SELECT pg_temp.quien()', 'false/["dps"]');
+SELECT pg_temp.assert_eq('f: … and sees nothing of U1 (sent to dps, campus C1)', 'SELECT pg_temp.bandeja()', '-');
+SELECT pg_temp.assert_eq('f: … nor U1''s contact', 'SELECT coalesce(pg_temp.ficha(1), ''-'')', '-');
 SELECT pg_temp.as_persona(8);
 SELECT pg_temp.assert_eq('f: the Estudiantes leader sees only U2', 'SELECT pg_temp.bandeja()', 'U2:enviado:estudiantes');
 SELECT pg_temp.as_persona(9);
@@ -474,6 +487,11 @@ SELECT pg_temp.assert_raises('g: … and an unknown request is refused',
 SELECT pg_temp.as_persona(8);
 SELECT pg_temp.assert_raises('g: the Estudiantes leader cannot mark a request sent to dps',
   $q$SELECT public.interes_servir_contactado(pg_temp.r('r1'))$q$, '42501', 'sin_autoridad');
+SELECT pg_temp.as_persona(12);
+SELECT pg_temp.assert_raises('g: the DPS leader of another campus cannot mark U1 contactado',
+  $q$SELECT public.interes_servir_contactado(pg_temp.r('r1'))$q$, '42501', 'sin_autoridad');
+SELECT pg_temp.assert_raises('g: … nor close it',
+  $q$SELECT public.interes_servir_cerrar(pg_temp.r('r1'))$q$, '42501', 'sin_autoridad');
 RESET ROLE;
 SELECT pg_temp.assert_eq('g: the refusals changed nothing',
   'SELECT pg_temp.filas()',

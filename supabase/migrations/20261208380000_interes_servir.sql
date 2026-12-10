@@ -42,10 +42,17 @@
 --                     sub-área of a campus they see);
 --       ninos       → ninos_puede_configurar_algun_area() (coordinators and up
 --                     of an área with an active salón).
+--   · A destino leader's scope (R1-001; the user's rule: "cada persona solo ve
+--     sus areas no lo de los demas"): only the requests of people who share
+--     one of the leader's campuses (usuario_campus, the campus half of the
+--     directory rule puede_ver_usuario, without its pastor / director-general
+--     gate, which these leaders seldom hold). A requester with no campus in
+--     common, or with no campus at all, is outside it. The DT director (admin
+--     and pastor included) keeps every campus.
 --   · Contact shown to whoever handles the request: the requester's nombre,
---     apellido, telefono and email (usuarios). No directory rule exists in the
---     schema; the person filled the form to be contacted, and only the DT
---     director and the destino's leaders read it.
+--     apellido, telefono and email (usuarios). The person filled the form to
+--     be contacted, and only the DT director and the destino's leaders in
+--     scope read it.
 --
 -- What:
 --   1. public.interes_servir: one row per request — usuario_id, areas (uuid[]
@@ -67,17 +74,18 @@
 --   5. interes_servir_bandeja() → {director_dream_team, destinos, solicitudes}.
 --      The DT director sees every open request (nuevo to send, enviado and
 --      contactado to follow); a destino's leader sees the open requests sent
---      to their destino. Anyone else gets an empty list. Each solicitud: {id,
+--      to their destino from people in their scope (shared campus). Anyone
+--      else gets an empty list. Each solicitud: {id,
 --      estado, destino, comentario, created_at, enviado_at, contactado_at,
 --      persona: {id, nombre, apellido, telefono, email}, areas: [{id, nombre,
 --      destino}]}, oldest first.
 --   6. interes_servir_enviar(p_id, p_destino) → {id, estado, destino}: DT
 --      director only; nuevo → enviado with the destino.
 --   7. interes_servir_contactado(p_id) / interes_servir_cerrar(p_id) → {id,
---      estado, destino}: the leaders of the request's destino or the DT
---      director. contactado only from enviado; cerrar from any open estado
---      (the DT director may close a nuevo one; a leader only what was sent to
---      their destino).
+--      estado, destino}: the leaders of the request's destino whose scope
+--      holds the requester, or the DT director. contactado only from enviado;
+--      cerrar from any open estado (the DT director may close a nuevo one; a
+--      leader only what was sent to their destino, in their scope).
 --   EXECUTE on 2-7: authenticated only (not PUBLIC, not anon). The helpers
 --   (anclas, nodo, es_director, destinos, marcar) run for no API role.
 --
@@ -92,8 +100,9 @@
 --   contactado / cerrar, in order: sin_autoridad 42501 (neither DT director
 --     nor leader of any destino); solicitud_no_encontrada 22023;
 --     sin_autoridad 42501 (not the DT director and the request is not sent to
---     one of the caller's destinos); estado_invalido 22023 (contactado: not
---     enviado; cerrar: already cerrado).
+--     one of the caller's destinos, or its requester shares no campus with
+--     the caller); estado_invalido 22023 (contactado: not enviado; cerrar:
+--     already cerrado).
 --
 -- Not done here: push / email notices (the bandeja is the inbox, T4 shows it).
 --
@@ -339,11 +348,12 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 DECLARE
+  v_yo uuid := public.ninos_usuario_actual();
   v_dt boolean;
   v_destinos text[];
   v_solicitudes jsonb;
 BEGIN
-  IF public.ninos_usuario_actual() IS NULL THEN
+  IF v_yo IS NULL THEN
     RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
   END IF;
   v_dt := public.interes_servir_es_director();
@@ -365,7 +375,12 @@ BEGIN
     FROM public.interes_servir s
     JOIN public.usuarios u ON u.id = s.usuario_id
    WHERE s.estado <> 'cerrado'
-     AND (v_dt OR s.destino = ANY (v_destinos));
+     AND (v_dt
+          OR (s.destino = ANY (v_destinos)
+              AND EXISTS (SELECT 1
+                            FROM public.usuario_campus mi
+                            JOIN public.usuario_campus su ON su.campus_id = mi.campus_id
+                           WHERE mi.usuario_id = v_yo AND su.usuario_id = s.usuario_id)));
 
   RETURN jsonb_build_object('director_dream_team', v_dt, 'destinos', to_jsonb(v_destinos),
                             'solicitudes', v_solicitudes);
@@ -374,7 +389,8 @@ $function$;
 
 COMMENT ON FUNCTION public.interes_servir_bandeja() IS
   'The «Quiero servir» requests the caller handles: every open one for the Dream Team director, the open '
-  'ones sent to their destino for a DPS / Estudiantes / Niños leader, none otherwise.';
+  'ones sent to their destino from people who share one of their campuses for a DPS / Estudiantes / Niños '
+  'leader, none otherwise.';
 
 REVOKE ALL ON FUNCTION public.interes_servir_bandeja() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.interes_servir_bandeja() TO authenticated;
@@ -440,11 +456,16 @@ BEGIN
   IF NOT v_dt AND cardinality(v_destinos) = 0 THEN
     RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
   END IF;
-  SELECT s.estado, s.destino INTO v_s FROM public.interes_servir s WHERE s.id = p_id FOR UPDATE;
+  SELECT s.estado, s.destino, s.usuario_id INTO v_s FROM public.interes_servir s WHERE s.id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'solicitud_no_encontrada' USING ERRCODE = '22023';
   END IF;
-  IF NOT (v_dt OR coalesce(v_s.destino = ANY (v_destinos), false)) THEN
+  IF NOT (v_dt
+          OR (coalesce(v_s.destino = ANY (v_destinos), false)
+              AND EXISTS (SELECT 1
+                            FROM public.usuario_campus mi
+                            JOIN public.usuario_campus su ON su.campus_id = mi.campus_id
+                           WHERE mi.usuario_id = v_yo AND su.usuario_id = v_s.usuario_id))) THEN
     RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
   END IF;
 
@@ -482,8 +503,8 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION public.interes_servir_contactado(uuid) IS
-  'A leader of the request''s destino (or the Dream Team director) marks a sent «Quiero servir» request '
-  'as contactado.';
+  'A leader of the request''s destino who shares a campus with the requester (or the Dream Team director) '
+  'marks a sent «Quiero servir» request as contactado.';
 
 REVOKE ALL ON FUNCTION public.interes_servir_contactado(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.interes_servir_contactado(uuid) TO authenticated;
@@ -498,8 +519,8 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION public.interes_servir_cerrar(uuid) IS
-  'A leader of the request''s destino (or the Dream Team director, also for a nuevo one) closes an open '
-  '«Quiero servir» request.';
+  'A leader of the request''s destino who shares a campus with the requester (or the Dream Team director, '
+  'also for a nuevo one) closes an open «Quiero servir» request.';
 
 REVOKE ALL ON FUNCTION public.interes_servir_cerrar(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.interes_servir_cerrar(uuid) TO authenticated;
