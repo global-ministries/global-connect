@@ -36,7 +36,7 @@ describe('TarjetaTuEquipo', () => {
   it('shows each servicio: equipo, route, rol and the next dates, with the link to Mi servicio', () => {
     render(<TarjetaTuEquipo servicios={SERVICIOS} hoy={HOY} fechas={3} enlace />)
 
-    const seccion = screen.getByRole('region', { name: 'Tu equipo' })
+    const seccion = screen.getByRole('region', { name: 'Próximos turnos del equipo' })
     expect(within(seccion).getByRole('link', { name: 'Ver mi servicio' })).toHaveAttribute('href', '/mis-servicios')
 
     const camaras = within(seccion).getByRole('article', { name: 'Cámaras' })
@@ -48,8 +48,9 @@ describe('TarjetaTuEquipo', () => {
       expect.stringContaining('Domingo 20 dic'),
       expect.stringContaining('Domingo 27 dic'),
     ])
-    expect(fechas[0]).toHaveTextContent('9:00')
-    expect(fechas[0]).toHaveTextContent('Primer servicio')
+    expect(fechas[0]).toHaveTextContent('Domingo 13 dic · 9:00 · Primer servicio')
+    // A voluntario reads the dates: none opens the attendance (feedback-engels S3).
+    expect(within(camaras).queryByRole('link')).toBeNull()
 
     const bienvenida = within(seccion).getByRole('article', { name: 'Bienvenida' })
     expect(bienvenida).toHaveTextContent('Hospitalidad')
@@ -62,6 +63,57 @@ describe('TarjetaTuEquipo', () => {
 
     expect(within(screen.getByRole('article', { name: 'Cámaras' })).getAllByRole('listitem')).toHaveLength(8)
     expect(screen.queryByRole('link', { name: 'Ver mi servicio' })).toBeNull()
+  })
+
+  // odd/tasks/feedback-engels.md, S3: a clear title, no repeated day or hour, and the attendance of a date reached.
+  describe('the dates of who directs or coordinates', () => {
+    const EQUIPO = '88888888-8888-4888-8888-888888888888'
+    const TURNO = '99999999-9999-4999-8999-999999999999'
+    const servicio = (nivel: string, turno: { nombre: string; dia_semana: number; hora: string }) =>
+      mapMiServicio([
+        {
+          servicio_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          equipo: { id: EQUIPO, nombre: 'Dirección de Estudiantes', ruta: ['Estudiantes', 'Dirección de Estudiantes'] },
+          rol: { nombre: 'Director', nivel },
+          turnos: [{ id: TURNO, tipo: 'semanal', frecuencia: 'semanal', fechas: [], ...turno }],
+          companeros: [],
+        },
+      ])
+
+    it.each(['director', 'coordinador'])('a %s opens the attendance of today; the next dates stay as information', (nivel) => {
+      render(<TarjetaTuEquipo servicios={servicio(nivel, { nombre: 'Martes 7:00 pm', dia_semana: 2, hora: '19:00' })} hoy={HOY} fechas={3} />)
+
+      const fechas = within(screen.getByRole('article', { name: 'Dirección de Estudiantes' })).getAllByRole('listitem')
+      const hoy = within(fechas[0]).getByRole('link')
+      expect(hoy).toHaveAttribute('href', `/dream-team/asistencia?area=${EQUIPO}&turno=${TURNO}&fecha=2026-12-08`)
+      expect(hoy).toHaveTextContent('8 dic · Martes 7:00 pm')
+      expect(hoy).toHaveTextContent('Pasar asistencia')
+      expect(within(fechas[1]).queryByRole('link')).toBeNull()
+      expect(within(fechas[2]).queryByRole('link')).toBeNull()
+      expect(fechas[1]).toHaveTextContent('15 dic · Martes 7:00 pm')
+    })
+
+    it('a líder or voluntario reads the dates without links', () => {
+      render(<TarjetaTuEquipo servicios={servicio('lider', { nombre: 'Martes 7:00 pm', dia_semana: 2, hora: '19:00' })} hoy={HOY} fechas={3} />)
+      expect(screen.queryByRole('link')).toBeNull()
+    })
+
+    it('does not repeat the day or the hour the turno name already says', () => {
+      const linea = (nombre: string, hora = '09:00') => {
+        const { unmount } = render(<TarjetaTuEquipo servicios={servicio('voluntario', { nombre, dia_semana: 0, hora })} hoy={HOY} fechas={1} />)
+        const texto = screen.getByRole('listitem').textContent
+        unmount()
+        return texto
+      }
+      expect(linea('Domingo 9:00 am')).toBe('13 dic · Domingo 9:00 am')
+      expect(linea('Domingo')).toBe('13 dic · 9:00 · Domingo')
+      expect(linea('Servicio de las 09:00')).toBe('Domingo 13 dic · Servicio de las 09:00')
+      expect(linea('Domingo 7 pm', '19:00')).toBe('13 dic · Domingo 7 pm')
+      expect(linea('Culto 7:00 p. m.', '19:00')).toBe('Domingo 13 dic · Culto 7:00 p. m.')
+      expect(linea('Domingo 2do servicio')).toBe('13 dic · 9:00 · Domingo 2do servicio')
+      expect(linea('Primer servicio')).toBe('Domingo 13 dic · 9:00 · Primer servicio')
+      expect(linea('')).toBe('Domingo 13 dic · 9:00')
+    })
   })
 
   it('renders nothing without servicios', () => {

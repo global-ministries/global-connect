@@ -89,13 +89,16 @@
 --  11 MX1  lider in D1 and in D2
 --  12 MX2  lider in D1 and in D3
 --  13 SUB  director of D1A (a sub-equipo of D1), campus C1
---  14 LX   Líder of the GDV group G1 where PAS is Miembro (LX leads PAS)
+--  14 LX   Líder of the GDV group G1 where PAS is Miembro and director of DL
+--           where PAS is lider (LX leads PAS in both áreas: since
+--           20261208390000 a GDV link alone opens no Dream Team chain)
 --  15 LY   Líder of the GDV group G2 where PA2 is Miembro (LY leads PA2)
 --  16 PA2  pastor, campus C2: his line is FX only; no other role
 --  17 DI1  director of D1 with a servicio en_pausa, campus C1
 --  18 DI2  director of D4 (inactive root), campus C1
 --  19 PA3  pastor with no campus, Líder of the GDV group G3 where LY is Miembro
--- Equipos: D1, D2, D3 active roots; D1A child of D1; D4 inactive root.
+-- Equipos: D1, D2, D3 active roots; D1A child of D1; D4 inactive root; DL
+-- active root of LX (not in t_u13b_eq: the configuration cases ignore it).
 
 BEGIN;
 
@@ -526,6 +529,17 @@ INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, esta
   (pg_temp.id('sv', 11), pg_temp.u('CO'),  pg_temp.id('eq', 3), pg_temp.id('ro', 8), 'activo'),
   (pg_temp.id('sv', 12), pg_temp.u('DI1'), pg_temp.id('eq', 1), pg_temp.id('ro', 1), 'en_pausa'),
   (pg_temp.id('sv', 13), pg_temp.u('DI2'), pg_temp.id('eq', 5), pg_temp.id('ro', 9), 'activo');
+
+-- LX leads PAS in Dream Team too (DL), so the B and S13.24 cases read PAS's
+-- D3 chain through the same área (odd/tasks/uno-a-uno-por-area.md, S2).
+INSERT INTO public.dream_team_equipos (id, experiencia, parent_equipo_id, label, activo) VALUES
+  (pg_temp.id('eq', 6), 'dps', NULL, 'ZZ T13b DL', true);
+INSERT INTO public.dream_team_roles (id, equipo_id, label, nivel) VALUES
+  (pg_temp.id('ro', 10), pg_temp.id('eq', 6), 'ZZ T13b director DL', 'director'),
+  (pg_temp.id('ro', 11), pg_temp.id('eq', 6), 'ZZ T13b lider DL', 'lider');
+INSERT INTO public.dream_team_servicios (id, persona_id, equipo_id, rol_id, estado) VALUES
+  (pg_temp.id('sv', 15), pg_temp.u('LX'),  pg_temp.id('eq', 6), pg_temp.id('ro', 10), 'activo'),
+  (pg_temp.id('sv', 16), pg_temp.u('PAS'), pg_temp.id('eq', 6), pg_temp.id('ro', 11), 'activo');
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.u('ADM'), id FROM public.roles_sistema WHERE nombre_interno = 'admin'

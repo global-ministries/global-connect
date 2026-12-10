@@ -40,6 +40,56 @@ export const mesYDia = (fecha: string): { mes: string; dia: number } => {
 /** "09:00" → "9:00". */
 export const horaCorta = (hora: string): string => hora.replace(/^0(\d)/, '$1')
 
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'] as const
+
+const sinAcentos = (texto: string): string =>
+  texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/** The turno name says the weekday of `fecha` («Domingo 9:00» on a Sunday). */
+function nombraDia(nombre: string, fecha: string): boolean {
+  const dia = DIAS_SEMANA[new Date(`${fecha}T00:00:00Z`).getUTCDay()]
+  return !!dia && sinAcentos(nombre).split(/[^a-z]+/).includes(dia)
+}
+
+// An hour in a name, after «p. m.» becomes «pm»: «9:00», «09:00», «19.30», «7 pm», «7:00pm», «9am».
+const HORA_EN_NOMBRE = /\b(\d\d?)(?:[:.](\d\d))? ?([ap]m)?\b/g
+
+/** The turno name says this "HH:MM": «9:00», «09:00», «9 am» for 09:00; «19:00», «7:00 pm», «7 p. m.» for 19:00. */
+function nombraHora(nombre: string, hora: string): boolean {
+  const [h, m] = hora.split(':').map(Number)
+  if (!Number.isInteger(h) || !Number.isInteger(m)) return false
+  const texto = sinAcentos(nombre).replace(/\b([ap])\.\s?m\.?/g, '$1m')
+  return [...texto.matchAll(HORA_EN_NOMBRE)].some(([, hh, mm, ap]) => {
+    // A bare number («Servicio 2») is not an hour.
+    if (mm === undefined && ap === undefined) return false
+    const hora24 = ap === undefined ? Number(hh) : (Number(hh) % 12) + (ap === 'pm' ? 12 : 0)
+    return hora24 === h && Number(mm ?? 0) === m
+  })
+}
+
+/**
+ * A next turno date in parts, without repeating what the turno name already
+ * says (odd/tasks/feedback-engels.md, S3): «13 dic» when it names the
+ * weekday, no hour when it names the hour. "Domingo 13 dic", "9:00",
+ * "Primer servicio" otherwise.
+ */
+export function partesFechaTurno(f: { readonly fecha: string; readonly hora: string; readonly turnoNombre: string }): {
+  readonly fecha: string
+  readonly hora: string | null
+  readonly turno: string | null
+} {
+  const turno = f.turnoNombre.trim() || null
+  const { dia, mes } = partes(f.fecha)
+  return {
+    fecha: turno && nombraDia(turno, f.fecha) ? `${dia} ${mes}` : fechaFila(f.fecha),
+    hora: turno && nombraHora(turno, f.hora) ? null : horaCorta(f.hora),
+    turno,
+  }
+}
+
 export const textoHorarios = (horarios: readonly string[]): string => horariosTexto(horarios)
 
 /** "Comunicador", "Host y Cantantes". */

@@ -8,7 +8,9 @@
  *
  * Top to bottom: the header band (crumbs "Estudiantes › <ámbito> ›
  * <sub-área>" in the desktop header; phone "‹ origin" and Filtros; the date
- * pill stepping between the meetings of the ámbito; the live indicator, G4;
+ * pill stepping between the meetings of the ámbito and «Elegir reunión» to
+ * jump to any of them, past ones included (odd/tasks/feedback-engels.md,
+ * S1); the live indicator, G4;
  * "N en el salón: … · K de M marcados" with its bar; the Ámbito tabs from md
  * with more than one), then the side bar (Resumen: the four metrics that
  * filter; "Visitantes de hoy", G2; the sub-área cards) — on top in two
@@ -47,8 +49,10 @@ import {
   elegirOpcion,
   mensajesNuevosVisitantes,
   opcionesAmbito,
+  opcionesReunion,
   pasosVivo,
   valorAmbito,
+  valorReunion,
   type FiltrosVivo,
   type MetricaVivo,
   type OrdenVivo,
@@ -187,7 +191,12 @@ function VivoReunion({ opciones, opcion, datos: datosIniciales, error, filtrosIn
     irA(elegirOpcion(opciones, { ambito, campus }, hoyEnCaracas()))
   }
 
+  function irReunion(valor: string): void {
+    irA(opciones.find((o) => valorAmbito(o) === valorAmbito(opcion) && valorReunion(o) === valor))
+  }
+
   const ambitos = opcionesAmbito(opciones)
+  const reuniones = opcionesReunion(opciones, opcion)
   const pasos = pasosVivo(opciones, opcion)
   const area = vista.filtros.area
   const abrir = (grupoId: string): void => setDetalle({ grupoId, abierto: true })
@@ -235,6 +244,16 @@ function VivoReunion({ opciones, opcion, datos: datosIniciales, error, filtrosIn
           >
             {pasos.etiqueta}
           </PastillaFecha>
+          {reuniones.length > 1 && (
+            <div className="w-full sm:w-64">
+              <SelectSistema
+                aria-label="Elegir reunión"
+                opciones={reuniones}
+                value={valorReunion(opcion)}
+                onValueChange={(valor) => valor !== valorReunion(opcion) && irReunion(valor)}
+              />
+            </div>
+          )}
           <IndicadorEnVivo actualizadoAt={vivo.actualizadoAt} oculto={vivo.oculto} fallo={vivo.fallo} />
         </LineaFecha>
         <Resumen vista={vista} />

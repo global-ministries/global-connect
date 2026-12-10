@@ -70,7 +70,7 @@ describe('/mis-servicios', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Mi servicio' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Mis servicios · 2' })).toBeInTheDocument()
 
-    const equipo = screen.getByRole('region', { name: 'Tu equipo' })
+    const equipo = screen.getByRole('region', { name: 'Próximos turnos del equipo' })
     expect(within(equipo).getByRole('article', { name: 'Cámaras' })).toHaveTextContent('Operador de cámara')
     expect(within(equipo).getAllByRole('listitem')).toHaveLength(8)
     expect(within(equipo).queryByRole('link', { name: 'Ver mi servicio' })).toBeNull()
@@ -84,7 +84,7 @@ describe('/mis-servicios', () => {
 
     expect(screen.getByText('Todavía no sirves en un equipo')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a Inicio' })).toHaveAttribute('href', '/dashboard')
-    expect(screen.queryByRole('region', { name: 'Tu equipo' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Próximos turnos del equipo' })).toBeNull()
   })
 
   it('only a DPS convocation: the DPS card and no empty state', async () => {

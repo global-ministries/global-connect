@@ -219,6 +219,26 @@ describe('PendientesClient — what the director sees', () => {
     expect(resumen).toBe('214 personas · 3 urgentes · 36 con algo pendiente')
   })
 
+  // odd/tasks/en-orden-claro.md S2: under the "% en orden", what is missing to raise it.
+  it('says under the "% en orden" how many people are not in order and why, most first, each reason filtering the page', async () => {
+    render(<PendientesClient {...props()} />)
+    const motivos = screen.getByRole('group', { name: 'Qué falta para subir el % en orden' })
+    expect(within(motivos).getByText((_, el) => el?.tagName === 'P' && el.textContent === '36 personas no están en orden. Para subirlo:')).toBeInTheDocument()
+    expect(within(motivos).getByText(/Una persona está en orden cuando no le falta nada/)).toBeInTheDocument()
+    expect(within(motivos).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['6 sin turno', '/dream-team/pendientes?grupo=turno'],
+      ['2 sin cuenta', '/dream-team/pendientes?grupo=cuenta'],
+      ['2 fichas incompletas', '/dream-team/pendientes?grupo=fichas'],
+      ['1 invitación vencida', '/dream-team/pendientes?grupo=cuenta'],
+      ['1 por activar', '/dream-team/pendientes'],
+    ])
+
+    await user.click(within(motivos).getByRole('link', { name: '6 sin turno' }))
+    expect(replace).toHaveBeenLastCalledWith('/dream-team/pendientes?grupo=turno', { scroll: false })
+    expect(within(screen.getByRole('group', { name: 'Filtrar por grupo' })).getByRole('button', { name: /Sin turno/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('region', { name: 'Urgente' })).not.toBeInTheDocument()
+  })
+
   // odd/tasks/talleres-rol.md T5 (S5): the switch to the other section of the unified Pendientes, under the hero.
   it('shows the switch to Talleres when the viewer may open both sections, also when the summary could not be read', () => {
     const actual = () => within(screen.getByRole('navigation', { name: 'Secciones de Pendientes' })).getByRole('link', { current: 'page' })
@@ -475,5 +495,7 @@ describe('PendientesClient — empty states', () => {
     render(<PendientesClient {...props({ resumen: vacio, filas: [], solicitudes: [] })} />)
     expect(screen.getByText('Todo en orden')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Urgente' })).not.toBeInTheDocument()
+    // odd/tasks/en-orden-claro.md S2: nothing to raise at 100%.
+    expect(screen.queryByRole('group', { name: 'Qué falta para subir el % en orden' })).not.toBeInTheDocument()
   })
 })

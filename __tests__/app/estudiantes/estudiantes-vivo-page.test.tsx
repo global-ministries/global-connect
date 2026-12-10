@@ -103,6 +103,17 @@ describe('/estudiantes/vivo', () => {
     expect(elemento.key).toBe('a-t|c1|2026-10-18|t1')
   })
 
+  // odd/tasks/feedback-engels.md, S1: the data stays, so the past meetings can be consulted.
+  it('offers the meetings of the last 60 days, the most the RPC allows', async () => {
+    respuestas = {
+      estudiantes_vivo_opciones: { data: OPCIONES, error: null },
+      estudiantes_acceso: { data: { grupos: 6, lidera: false, vivo: true, gestiona: true }, error: null },
+      estudiantes_en_vivo: { data: EN_VIVO, error: null },
+    }
+    await EstudiantesVivoPage({})
+    expect(rpc).toHaveBeenCalledWith('estudiantes_vivo_opciones', { p_dias: 60 })
+  })
+
   // Today has Inside Out and Transit: Transit opens, the first ámbito of S20 (the RPC sorts A–Z).
   it('opens today by default and keeps the page when the live data fails', async () => {
     respuestas = {
