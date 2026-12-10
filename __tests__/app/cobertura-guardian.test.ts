@@ -39,6 +39,12 @@ describe('access rule coverage of app/(auth) (S9)', () => {
     expect(paginas.map(rutaDePagina)).toContain('/estudiantes/solicitudes-padres')
     expect(reglaDeRuta('/estudiantes/solicitudes-padres')).toMatchObject({ id: 'estudiantes-grupos', acceso: ['estudiantes.grupos'] })
   })
+
+  it('Dream Team › Asistencia and its configuración have the attendance rule, not Mi equipo\'s (dream-team-asistencia T4)', () => {
+    expect(paginas.map(rutaDePagina)).toEqual(expect.arrayContaining(['/dream-team/asistencia', '/dream-team/asistencia/configuracion']))
+    expect(reglaDeRuta('/dream-team/asistencia')).toMatchObject({ id: 'dt-asistencia', acceso: ['dreamTeam.asistencia'] })
+    expect(reglaDeRuta('/dream-team/asistencia/configuracion')).toMatchObject({ id: 'dt-asistencia', acceso: ['dreamTeam.asistencia'] })
+  })
 })
 
 describe('no /login under app/(auth) (S4)', () => {

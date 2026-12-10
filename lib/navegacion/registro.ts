@@ -82,6 +82,7 @@ export type ClaveAcceso =
   | 'dreamTeam.miEquipo'
   | 'dreamTeam.pendientes'
   | 'dreamTeam.miServicio'
+  | 'dreamTeam.asistencia'
   | 'dps.ver'
   | 'dps.planificar'
   | 'dps.asistencia'
@@ -137,8 +138,12 @@ export interface HechosAcceso {
   estudiantes: AccesoEstudiantes
   unoAUno: AccesoUnoAUno
   dps: DpsAcceso
-  /** `tieneServicio`: an active servicio of their own (dream_team_tiene_servicio; odd/tasks/mi-servicio-dream-team.md, S4). */
-  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean }
+  /**
+   * `tieneServicio`: an active servicio of their own (dream_team_tiene_servicio; odd/tasks/mi-servicio-dream-team.md, S4).
+   * `pasaAsistencia`: some área · turno · fecha to take attendance for (dream_team_asistencia_marcables not empty;
+   * odd/tasks/dream-team-asistencia.md, T4, S2); left out is no.
+   */
+  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean; pasaAsistencia?: boolean }
   /** Whether the person belongs or belonged to a group (guardian-unico S8) and leads one now (gdv-lider-miembro S1); lib/navegacion/grupos-vida.ts. */
   gruposVida: AccesoGruposVida
   /** Linked children who attend Niños or Estudiantes (mis_hijos_resumen; odd/tasks/mis-hijos-unificado.md S2). */
@@ -338,6 +343,9 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'dt-mi-equipo', rutas: ['/dream-team', '/dream-team/mi-equipo'], acceso: ['dreamTeam.miEquipo'] },
   { id: 'dt-pendientes', rutas: ['/dream-team/pendientes', '/pendientes/dream-team'], acceso: ['dreamTeam.pendientes'] },
   { id: 'dt-lectura', rutas: ['/admin/dream-team'], acceso: ['dreamTeam.lectura'] },
+  // Attendance of any área and its configuración (odd/tasks/dream-team-asistencia.md, T4, S2): whoever may take
+  // attendance somewhere, a designated server included; each page and RPC decides per área and action.
+  { id: 'dt-asistencia', rutas: ['/dream-team/asistencia'], acceso: ['dreamTeam.asistencia'] },
 
   // Niños (components/ninos/ninos-menu-item.ts).
   { id: 'ninos-operar', rutas: ['/ninos/checkin', '/ninos/familias', '/ninos/cartel'], acceso: ['ninos.operar'] },
@@ -465,6 +473,7 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
     h.dreamTeam?.habilitado === true &&
     ((!!h.platformSession && hasDreamTeamPendientesAccess(h.platformSession)) || h.dreamTeam.puedeRegistrar),
   'dreamTeam.miServicio': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.tieneServicio === true,
+  'dreamTeam.asistencia': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.pasaAsistencia === true,
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
