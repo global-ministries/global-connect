@@ -336,7 +336,7 @@ export function PendientesClient({
           falta.personas.map((persona) => ({ ...persona, areaId: falta.areaId, area: falta.area, turnoId: falta.turnoId, turno: falta.turno, fecha: falta.fecha })),
         ),
       ).map((persona) => ({
-        clave: `${persona.areaId}-${persona.turnoId}-${persona.fecha}-${persona.personaId}`,
+        clave: `${persona.areaId}-${persona.subareaId}-${persona.turnoId}-${persona.fecha}-${persona.personaId}`,
         titulo: persona.nombre,
         subtitulo: rutaSubarea(persona),
         detalle: `${persona.turno} ${fechaCorta(persona.fecha)}`,
