@@ -24,9 +24,17 @@
  * gets each taller grupo in «A tu cargo» and their past clases without
  * attendance and unsent reports in «Para responder» (to the grupo's page when
  * only one has them); coordination gets its non-zero counts there too.
+ *
+ * The director de etapa (odd/tasks/director-etapa.md S1, D7): «Salud de sus
+ * grupos» right after «Para responder» (with groups assigned), then the
+ * etapa in «A tu cargo» and the notes, then «1 a 1 atrasados» (when any) and
+ * «Nuevos de la semana» (when any; no visitors, Grupos de Vida are closed,
+ * L4), before the common sections. Their facts exist only for who directs an
+ * etapa (cargarHechosInicio).
  */
 import type { GrupoLideradoEstudiantes, MiGrupoEstudiante, ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import type { PrechecksTurnoNinos, ResumenNinosInicio, SalonNinosHoy } from '@/lib/platform/ninos/inicio'
+import type { SaludEtapa } from '@/lib/platform/grupos-vida/etapa-salud'
 import type { CertificadoNuevoTaller, GrupoLideradoTaller, MiTallerEnCurso } from '@/lib/platform/talleres/inicio'
 import { rutaGrupo } from '@/lib/platform/talleres/rutas'
 
@@ -85,6 +93,7 @@ export type TileExplorar = 'talleres'
 export type SeccionInicio =
   | { id: 'pasar-asistencia'; grupos: GrupoAsistencia[] }
   | { id: 'para-responder'; items: PendienteInicio[] }
+  | { id: 'salud-grupos'; salud: SaludEtapa }
   | { id: 'mis-servicios'; porConfirmar: number }
   | {
       id: 'ninos-hoy'
@@ -97,6 +106,8 @@ export type SeccionInicio =
   | { id: 'pregunta-hijos' }
   | { id: 'a-cargo'; cargos: CargoInicio[] }
   | { id: 'notas-lideres' }
+  | { id: 'uno-a-uno-atrasados'; cantidad: number }
+  | { id: 'nuevos-semana'; cantidad: number }
   | { id: 'grupo-miembro'; grupoId: string; nombre: string | null; soloLectura: boolean }
   | { id: 'grupo-estudiantes'; grupo: MiGrupoEstudiante }
   | { id: 'mis-talleres'; talleres: MiTallerEnCurso[]; certificados: CertificadoNuevoTaller[] }
@@ -219,6 +230,10 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
     secciones.push({ id: 'para-responder', items: pendientes })
   }
 
+  // director-etapa S1: the health of the groups assigned to them, right after what to answer.
+  const salud = h.saludEtapa && h.saludEtapa.totales.grupos > 0 ? h.saludEtapa : null
+  if (salud) secciones.push({ id: 'salud-grupos', salud })
+
   if (sirve) secciones.push({ id: 'mis-servicios', porConfirmar: h.serviciosPorConfirmar })
   const ninos = ninosHoy(h)
   if (ninos) secciones.push(ninos)
@@ -232,6 +247,8 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   // Whoever oversees leaders reads their notes, in the scope obtener_eventos_con_notas decides (S11).
   const superviseLideres = h.etapasDirigidas.length > 0 || h.segmentosDirigidos.length > 0 || h.esAdminOPastor
   if (superviseLideres) secciones.push({ id: 'notas-lideres' })
+  if (h.unoAUnoAtrasados > 0) secciones.push({ id: 'uno-a-uno-atrasados', cantidad: h.unoAUnoAtrasados })
+  if (salud && salud.totales.nuevosSemana > 0) secciones.push({ id: 'nuevos-semana', cantidad: salud.totales.nuevosSemana })
 
   for (const g of h.grupos) {
     if (g.rol === 'Líder') continue

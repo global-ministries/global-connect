@@ -11014,6 +11014,7 @@ export type Database = {
         Args: { p_grupo_id: string; p_usuario_id: string }
         Returns: boolean
       }
+      gdv_etapa_salud: { Args: { p_semanas?: number }; Returns: Json }
       gdv_mi_proxima_reunion: {
         Args: never
         Returns: {

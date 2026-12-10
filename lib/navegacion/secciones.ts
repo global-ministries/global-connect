@@ -1,4 +1,4 @@
-import { esRutaActiva } from '@/lib/navegacion/registro'
+import { esRutaActiva, ROLES_DIRECCION } from '@/lib/navegacion/registro'
 
 /**
  * The app shell's navigation layout (odd/tasks/sistema-diseno-v2.md, S9;
@@ -56,37 +56,75 @@ export const MAX_PESTANAS = 4
 // then filled with Talleres (its own entry, odd/tasks/proximo-paso.md T6, or
 // the platform item) and Ayuda. `labelMovil` is the tab text when the entry
 // has none (a scoped Talleres item is labelled "Talleres — <scope>").
-const PRIORIDAD_PESTANAS: readonly { es: (entrada: { id: string }) => boolean; labelMovil?: string }[] = [
-  { es: (entrada) => entrada.id === 'dashboard' },
-  { es: (entrada) => entrada.id === 'grupos-vida' },
-  { es: (entrada) => entrada.id === 'mi-servicio' },
-  { es: (entrada) => entrada.id === 'ninos' },
-  { es: (entrada) => entrada.id === 'dream-team' },
-  { es: (entrada) => entrada.id === 'pendientes' },
-  { es: (entrada) => entrada.id === 'talleres' || entrada.id.startsWith('platform-talleres_participation-'), labelMovil: 'Talleres' },
-  { es: (entrada) => entrada.id === 'ayuda' },
-]
+// `hijaDe`: the tab is a page under that entry (its `children`), not an entry.
+type PrioridadPestana = { es: (entrada: { id: string }) => boolean; labelMovil?: string; hijaDe?: string }
 
-export type PestanaNavegacion<T> = T & { labelMovil: string }
+const conId = (id: string): PrioridadPestana => ({ es: (entrada) => entrada.id === id })
+const INICIO = conId('dashboard')
+const GRUPOS = conId('grupos-vida')
+const MI_SERVICIO = conId('mi-servicio')
+const NINOS = conId('ninos')
+const EQUIPO = conId('dream-team')
+const PENDIENTES = conId('pendientes')
+const TALLERES: PrioridadPestana = {
+  es: (entrada) => entrada.id === 'talleres' || entrada.id.startsWith('platform-talleres_participation-'),
+  labelMovil: 'Talleres',
+}
+const AYUDA = conId('ayuda')
+// «Salud de los Grupos», a page under Grupos de Vida.
+const SALUD: PrioridadPestana = { es: (entrada) => entrada.id === 'gv-riesgo', labelMovil: 'Salud', hijaDe: 'grupos-vida' }
+
+const PRIORIDAD_PESTANAS: readonly PrioridadPestana[] = [INICIO, GRUPOS, MI_SERVICIO, NINOS, EQUIPO, PENDIENTES, TALLERES, AYUDA]
+
+// The director de etapa (odd/tasks/director-etapa.md S4): Inicio, Grupos, Equipo (Mi equipo) and Salud,
+// then the usual fill; Talleres moves to "Más". Only for who directs an etapa and holds no wider
+// direction role (admin, pastor and director general keep their tabs).
+const PRIORIDAD_DIRECTOR_ETAPA: readonly PrioridadPestana[] = [INICIO, GRUPOS, EQUIPO, SALUD, MI_SERVICIO, NINOS, PENDIENTES, TALLERES, AYUDA]
+
+const esPerfilDirectorEtapa = (roles: readonly string[]): boolean =>
+  roles.includes('director-etapa') && !roles.some((rol) => ROLES_DIRECCION.includes(rol))
 
 /**
- * The phone tab bar: up to MAX_PESTANAS of the visible entries, by priority.
- * Fewer when fewer qualify; the "Más" button always follows them.
+ * `rutasCedidas`: pages under this tab that are another tab of their own;
+ * there, only that tab is current (S4: Salud under Grupos).
  */
-export function pestanasBarraInferior<T extends EntradaConSeccion>(entradas: readonly T[]): PestanaNavegacion<T>[] {
-  return PRIORIDAD_PESTANAS
-    .flatMap(({ es, labelMovil }) => {
-      const entrada = entradas.find(es)
+export type PestanaNavegacion<T> = T & { labelMovil: string; rutasCedidas?: string[] }
+
+/** A page under `padreId` as a tab entry: its parent's section (and icon unless it has one), no submenu. */
+function hijaComoEntrada<T extends EntradaConSeccion>(entradas: readonly T[], padreId: string, es: PrioridadPestana['es']): T | undefined {
+  const padre = entradas.find((entrada) => entrada.id === padreId)
+  const hija = padre?.children?.find(es)
+  if (!padre || !hija) return undefined
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the parent's submenu, tab text and root page are not the child's
+  const { children, labelMovil, hrefRaiz, ...base } = padre as EntradaConSeccion & { hrefRaiz?: string }
+  return { ...base, ...hija } as unknown as T
+}
+
+/**
+ * The phone tab bar: up to MAX_PESTANAS of the visible entries, by priority
+ * (the director de etapa's own when `roles` make them one). Fewer when fewer
+ * qualify; the "Más" button always follows them.
+ */
+export function pestanasBarraInferior<T extends EntradaConSeccion>(entradas: readonly T[], roles: readonly string[] = []): PestanaNavegacion<T>[] {
+  const prioridad = esPerfilDirectorEtapa(roles) ? PRIORIDAD_DIRECTOR_ETAPA : PRIORIDAD_PESTANAS
+  const pestanas = prioridad
+    .flatMap(({ es, labelMovil, hijaDe }) => {
+      const entrada = hijaDe ? hijaComoEntrada(entradas, hijaDe, es) : entradas.find(es)
       return entrada ? [{ ...entrada, labelMovil: entrada.labelMovil ?? labelMovil ?? entrada.label }] : []
     })
     .slice(0, MAX_PESTANAS)
+  return pestanas.map((pestana) => {
+    const cedidas = pestanas.filter((otra) => (pestana.children ?? []).some((hija) => hija.id === otra.id)).map((otra) => otra.href)
+    return cedidas.length > 0 ? { ...pestana, rutasCedidas: cedidas } : pestana
+  })
 }
 
-/** A tab is active on its route, below it, or on any of its children's routes. */
+/** A tab is active on its route, below it, or on any of its children's routes, except on a page another tab owns. */
 export function esPestanaActiva(
   pathname: string | null | undefined,
-  pestana: { href: string; children?: readonly { href: string }[] },
+  pestana: { href: string; children?: readonly { href: string }[]; rutasCedidas?: readonly string[] },
 ): boolean {
+  if ((pestana.rutasCedidas ?? []).some((ruta) => esRutaActiva(pathname, ruta))) return false
   return esRutaActiva(pathname, pestana.href) || (pestana.children ?? []).some((hija) => esRutaActiva(pathname, hija.href))
 }
 
@@ -136,12 +174,14 @@ export function contenidoMas<T extends EntradaConSeccion>(
   const ids = new Set(pestanas.map((pestana) => pestana.id))
   const hrefs = new Set(pestanas.map((pestana) => pestana.href))
   const esPestana = (entrada: { id: string; href: string }) => ids.has(entrada.id) || hrefs.has(entrada.href)
+  // A sub-page that is a tab of its own (the director de etapa's Salud) is not listed again.
+  const hijasDe = (entrada: T) => [...(entrada.children ?? [])].filter((hija) => !ids.has(hija.id)) as HijaDe<T>[]
   // In the sidebar's section order.
   const conBloque = agruparPorSeccion(
     entradas.filter(
       (entrada) =>
         SECCIONES_PRINCIPALES.includes(entrada.seccion) &&
-        (entrada.children?.length ?? 0) > 0 &&
+        hijasDe(entrada).length > 0 &&
         !(esPestana(entrada) && raizListaSusPaginas(entrada)),
     ),
   ).flatMap((grupo) => grupo.entradas)
@@ -152,7 +192,7 @@ export function contenidoMas<T extends EntradaConSeccion>(
     cuenta: filas.filter((fila) => fila.seccion === 'cuenta'),
     secciones: agruparPorSeccion(filas.filter((fila) => SECCIONES_PRINCIPALES.includes(fila.seccion))),
     subpaginas: conBloque.map((entrada) => {
-      const hijas = [...(entrada.children ?? [])] as HijaDe<T>[]
+      const hijas = hijasDe(entrada)
       const cubierta = esPestana(entrada) || hijas.some((hija) => (hija as { href: string }).href === entrada.href)
       return { grupo: sinSubmenu(entrada), paginas: cubierta ? hijas : [sinSubmenu(entrada), ...hijas] }
     }),

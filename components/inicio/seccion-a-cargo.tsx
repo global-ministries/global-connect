@@ -10,7 +10,9 @@
  *   own section (seccion-cumpleanos).
  * - Directora de etapa / director general: their etapa or segmento only,
  *   Grupos · Asistencia · En riesgo · Sin reporte, and the groups that need
- *   attention or the etapas of the segmento (S7: never the campus).
+ *   attention or the etapas of the segmento (S7: never the campus). With
+ *   «Salud de sus grupos» on the home (odd/tasks/director-etapa.md S1), the
+ *   etapa keeps Grupos · Asistencia and its actions: the health is told once.
  * - Director de área: Activos · Postulados · En orientación · Sin turno and
  *   «Próximo Paso de tus voluntarios» (S5).
  * - Estudiantes (odd/tasks/ninos-estudiantes-rol.md S5), counts only, never a
@@ -229,9 +231,21 @@ function gruposConAtencion(grupos: GrupoAlcance[]): FilaInicio[] {
   })
 }
 
-function BloqueEtapa({ d, semana, className }: { readonly d: DatosEtapa; readonly semana: string; readonly className?: string }): ReactElement {
+function BloqueEtapa({
+  d,
+  semana,
+  conSalud,
+  className,
+}: {
+  readonly d: DatosEtapa
+  readonly semana: string
+  /** «Salud de sus grupos» is shown: it owns en riesgo, sin reporte and the groups that need attention. */
+  readonly conSalud: boolean
+  readonly className?: string
+}): ReactElement {
   const nombre = d.nombre ?? 'Tu etapa'
-  const filas = gruposConAtencion(d.grupos)
+  const filas = conSalud ? [] : gruposConAtencion(d.grupos)
+  const metricas = metricasAlcance(d, semana)
   return (
     <Bloque
       id={`inicio-cargo-etapa-${d.directorEtapaId}`}
@@ -243,7 +257,11 @@ function BloqueEtapa({ d, semana, className }: { readonly d: DatosEtapa; readonl
         { texto: 'Abrir tablero de la etapa', href: RUTA_TABLERO_GRUPOS },
         { texto: 'Reportes', href: RUTA_REPORTE_SEMANAL },
       ]}
-      metricas={metricasAlcance(d, semana)}
+      metricas={
+        conSalud
+          ? metricas.flatMap((m) => (m.id === 'grupos' ? [{ ...m, pista: undefined }] : m.id === 'asistencia' ? [m] : []))
+          : metricas
+      }
       listas={[
         filas.length > 0 && (
           <ListaFilas key="atencion" id={`inicio-cargo-etapa-${d.directorEtapaId}-atencion`} titulo="Grupos que necesitan atención" filas={filas} enlace={{ texto: 'Ver todos', href: '/grupos-vida' }} />
@@ -444,7 +462,18 @@ function etiquetaSemana(hoy: string): string {
   return `Semana del ${fechaCorta(semanaAnterior(hoy).desde).split(' ').slice(1).join(' ')}`
 }
 
-export function SeccionesACargo({ datos, hoy, className }: { readonly datos: readonly (DatosCargo | null)[]; readonly hoy: string; readonly className?: string }): ReactElement {
+export function SeccionesACargo({
+  datos,
+  hoy,
+  conSalud = false,
+  className,
+}: {
+  readonly datos: readonly (DatosCargo | null)[]
+  readonly hoy: string
+  /** The director de etapa's «Salud de sus grupos» is on the home (odd/tasks/director-etapa.md S1). */
+  readonly conSalud?: boolean
+  readonly className?: string
+}): ReactElement {
   const semana = etiquetaSemana(hoy)
   const primeraArea = datos.find((d) => d?.tipo === 'area-dream-team' && d.sinProximoPaso.length > 0)
   return (
@@ -455,7 +484,7 @@ export function SeccionesACargo({ datos, hoy, className }: { readonly datos: rea
           case 'grupo-lider':
             return <BloqueGrupoLider key={`grupo-${d.grupoId}`} d={d} className={className} />
           case 'etapa':
-            return <BloqueEtapa key={`etapa-${d.directorEtapaId}`} d={d} semana={semana} className={className} />
+            return <BloqueEtapa key={`etapa-${d.directorEtapaId}`} d={d} semana={semana} conSalud={conSalud} className={className} />
           case 'segmento':
             return <BloqueSegmento key={`segmento-${d.segmentoId}`} d={d} semana={semana} className={className} />
           case 'area-dream-team':

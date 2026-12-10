@@ -200,7 +200,8 @@ describe('shell navigation per role', () => {
       ['Grupos de Vida', [
         '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas',
         '/grupos-vida/planificar', '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo',
-        '/grupos-vida/solicitudes', '/grupos-vida/configuracion',
+        // Notas de líderes under Grupos de Vida (odd/tasks/director-etapa.md S2).
+        '/notas-lideres', '/grupos-vida/solicitudes', '/grupos-vida/configuracion',
       ]],
       ['Talleres', paginasTalleres([]).map((pagina) => pagina.href)],
       ['Configuración', ['/configuracion']],

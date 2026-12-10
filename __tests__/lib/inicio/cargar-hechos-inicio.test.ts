@@ -569,3 +569,109 @@ describe('cargarHechosInicio · Talleres por rol', () => {
     expect(hechos.pendientes).toEqual({ ...HECHOS_VACIOS.pendientes, solicitudesGrupo: 2 })
   })
 })
+
+// The director de etapa (odd/tasks/director-etapa.md T2, S1, S5): gdv_etapa_salud and
+// uno_a_uno_supervision_lideres only for who directs an etapa (segmento_lideres); both answer
+// from the session (no identity argument). Counts only, never a person's name; no visitors (L4).
+describe('cargarHechosInicio · director de etapa', () => {
+  const SIN_ETAPA = { segmento_lideres: ok([]) }
+  const llamadas = (cliente: ReturnType<typeof clienteSesion>) => cliente.rpc.mock.calls.map(([nombre]) => nombre)
+
+  const SALUD_RAW = {
+    grupos: [
+      {
+        grupo_id: 'g-1',
+        nombre: 'Mujeres +36 · El Ujano',
+        asistencia: [
+          { semana: '2026-11-30', porcentaje: 42, con_reporte: true },
+          { semana: '2026-11-23', porcentaje: 80, con_reporte: true },
+        ],
+        semanas_sin_reporte: 0,
+        baja_asistencia: true,
+        nuevos_semana: 1,
+      },
+      {
+        grupo_id: 'g-2',
+        nombre: 'Mujeres +36 · Santa Rosa',
+        asistencia: [{ semana: '2026-11-30', porcentaje: null, con_reporte: false }],
+        semanas_sin_reporte: 2,
+        baja_asistencia: false,
+        nuevos_semana: 0,
+      },
+      { nombre: 'sin id' },
+    ],
+    totales: { grupos: 2, con_baja_asistencia: 1, sin_reporte: 1, nuevos_semana: 1 },
+  }
+  const LIDER = (usuario_id: string, atrasado: boolean) => ({ usuario_id, nombre: 'Rosa', apellido: 'Pérez', atrasado, realizados: 0, dias_esperados: 30 })
+
+  let consoleError: jest.SpyInstance
+  beforeEach(() => {
+    jest.clearAllMocks()
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    obtenerCasasRevisionPendiente.mockResolvedValue({ success: true, data: [] })
+    obtenerGruposSinCasaAnfitriona.mockResolvedValue({ success: true, data: [] })
+    cargarPendientesCargo.mockResolvedValue({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 })
+    contarMisGruposTalleres.mockResolvedValue(0)
+  })
+  afterEach(() => consoleError.mockRestore())
+
+  it('sin etapa asignada no llama a gdv_etapa_salud ni a uno_a_uno_supervision_lideres', async () => {
+    const cliente = preparar({ tablas: SIN_ETAPA, rpcs: { gdv_etapa_salud: ok(SALUD_RAW), uno_a_uno_supervision_lideres: ok([LIDER('u-a', true)]) } })
+
+    const hechos = await cargar(cliente)
+
+    expect(llamadas(cliente)).not.toContain('gdv_etapa_salud')
+    expect(llamadas(cliente)).not.toContain('uno_a_uno_supervision_lideres')
+    expect(hechos).toMatchObject({ saludEtapa: null, unoAUnoAtrasados: 0 })
+  })
+
+  it('con etapa lee la salud de sus grupos y cuenta los líderes con 1 a 1 atrasado', async () => {
+    const cliente = preparar({
+      rpcs: {
+        gdv_etapa_salud: ok(SALUD_RAW),
+        uno_a_uno_supervision_lideres: ok([LIDER('u-a', true), LIDER('u-b', false), LIDER('u-c', true)]),
+      },
+    })
+
+    const hechos = await cargar(cliente)
+
+    expect(cliente.rpc).toHaveBeenCalledWith('gdv_etapa_salud')
+    expect(cliente.rpc).toHaveBeenCalledWith('uno_a_uno_supervision_lideres', { p_dias: 30 })
+    expect(hechos.saludEtapa).toEqual({
+      grupos: [
+        { grupoId: 'g-1', nombre: 'Mujeres +36 · El Ujano', porcentaje: 42, bajaAsistencia: true, semanasSinReporte: 0 },
+        { grupoId: 'g-2', nombre: 'Mujeres +36 · Santa Rosa', porcentaje: null, bajaAsistencia: false, semanasSinReporte: 2 },
+      ],
+      totales: { grupos: 2, conBajaAsistencia: 1, sinReporte: 1, nuevosSemana: 1 },
+    })
+    expect(hechos.unoAUnoAtrasados).toBe(2)
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it('una respuesta sin totales es sin dato', async () => {
+    const hechos = await cargar(preparar({ rpcs: { gdv_etapa_salud: ok({ grupos: [] }) } }))
+    expect(hechos.saludEtapa).toBeNull()
+  })
+
+  it('si una de las dos falla queda vacía sin romper la otra ni los demás hechos', async () => {
+    const cliente = preparar({
+      rpcs: { gdv_etapa_salud: fallo('function gdv_etapa_salud does not exist'), uno_a_uno_supervision_lideres: ok([LIDER('u-a', true)]) },
+    })
+    const hechos = await cargar(cliente)
+    expect(hechos).toMatchObject({ saludEtapa: null, unoAUnoAtrasados: 1, etapasDirigidas: ['sl-1'] })
+    expect(hechos.pendientes.solicitudesGrupo).toBe(2)
+
+    const otro = preparar({
+      rpcs: {
+        gdv_etapa_salud: ok(SALUD_RAW),
+        uno_a_uno_supervision_lideres: () => {
+          throw new Error('timeout')
+        },
+      },
+    })
+    const otros = await cargar(otro)
+    expect(otros.unoAUnoAtrasados).toBe(0)
+    expect(otros.saludEtapa?.totales.grupos).toBe(2)
+    expect(consoleError).toHaveBeenCalledTimes(2)
+  })
+})

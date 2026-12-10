@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarRange,
   ClipboardList,
+  FileText,
   GitMerge,
   HandHeart,
   HelpCircle,
@@ -243,6 +244,8 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
         roles: ROLES_DIRECCION_ETAPA,
         rutas: ['/grupos-vida/dashboard-riesgo', '/grupos-vida/miembros-riesgo'],
       },
+      // The leaders' notes (odd/tasks/director-etapa.md S2): whoever oversees leaders, as Inicio's «Notas de líderes».
+      { id: 'notas-lideres', label: 'Notas de líderes', href: '/notas-lideres', icon: FileText, roles: ROLES_DIRECCION_ETAPA, rutas: ['/notas-lideres'] },
       // The page sends a director de etapa to their own requests (guardian-unico S6): direction only.
       { id: 'gv-solicitudes', label: 'Solicitudes', href: '/grupos-vida/solicitudes', icon: ClipboardList, roles: ROLES_DIRECCION, rutas: ['/grupos-vida/solicitudes'] },
       // Their own requests, for whoever creates requests but cannot approve them (gdv-lider-miembro S1); its
@@ -326,8 +329,6 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'gv-planificar-temporada', rutas: ['/grupos-vida/planificar/nueva', '/grupos-vida/planificar/publicar'], roles: ROLES_DIRECCION },
   // Whoever asked: the page lists only their own requests.
   { id: 'gv-mis-solicitudes', rutas: ['/grupos-vida/solicitudes/mis-solicitudes'] },
-  // The leaders' notes: whoever oversees leaders, as Inicio's «Notas de líderes».
-  { id: 'notas-lideres', rutas: ['/notas-lideres'], roles: ROLES_DIRECCION_ETAPA },
   // One person's ficha and its edit page: the page checks that person (cargarFichaPersona,
   // puede_editar_usuario: oneself, family fichas one created, whom one leads). The welcome
   // flow and Mi familia open them for any member (guardian-unico S2, T2).

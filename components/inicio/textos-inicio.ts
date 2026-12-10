@@ -29,6 +29,8 @@ export const RUTA_NOTAS_LIDERES = '/notas-lideres'
 export const RUTA_REPORTE_SEMANAL = '/grupos-vida/reportes/asistencia-semanal'
 export const RUTA_TABLERO_GRUPOS = '/grupos-vida/dashboard-riesgo'
 export const RUTA_MI_EQUIPO = '/dream-team/mi-equipo'
+/** The «Supervisión» tab of Mis 1 a 1 (components/uno-a-uno/pestanas-uno-a-uno.tsx). */
+export const RUTA_SUPERVISION_UNO_A_UNO = '/mis-uno-a-uno?vista=supervision'
 /** The staff support queue, filtered to its open tickets (app/(auth)/ayuda/admin). */
 export const RUTA_TICKETS_ABIERTOS = '/ayuda/admin?estado=abiertos'
 /** Anchor of the first «Próximo Paso de tus voluntarios» list. */

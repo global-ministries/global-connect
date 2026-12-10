@@ -12,7 +12,10 @@
  * (odd/tasks/mis-hijos-unificado.md S1) and «Mis servicios» arrive as nodes.
  * «Niños hoy» and «Tu grupo» of Estudiantes (odd/tasks/ninos-estudiantes-rol.md
  * S2-S5) carry their counts in the section itself, as «Mis talleres»
- * (odd/tasks/talleres-rol.md S1) its talleres and certificates.
+ * (odd/tasks/talleres-rol.md S1) its talleres and certificates. The director
+ * de etapa's «Salud de sus grupos», «1 a 1 atrasados» and «Nuevos de la
+ * semana» (odd/tasks/director-etapa.md S1) carry theirs too; with «Salud»
+ * shown, the etapa block leaves the groups' health to it (one place).
  */
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 
@@ -26,6 +29,7 @@ import { HeroInicio, resumenInicio } from './hero-inicio'
 import { RanuraMisServicios } from './ranura-mis-servicios'
 import { SeccionesACargo } from './seccion-a-cargo'
 import { SeccionCumpleanos } from './seccion-cumpleanos'
+import { SeccionNuevosSemana, SeccionSaludGrupos, SeccionUnoAUnoAtrasados } from './seccion-director-etapa'
 import { SeccionExplorar } from './seccion-explorar'
 import { SeccionGrupoEstudiantes } from './seccion-grupo-estudiantes'
 import { SeccionGrupoMiembro } from './seccion-grupo-miembro'
@@ -70,7 +74,7 @@ const CLASE_ANCHO: Record<Ancho, string> = {
 }
 
 // Sections that fit half a desktop row; the rest always take the whole row.
-const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'grupo-miembro', 'grupo-estudiantes', 'mis-talleres', 'cumpleanos', 'proximos-pasos', 'explorar'])
+const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'uno-a-uno-atrasados', 'nuevos-semana', 'grupo-miembro', 'grupo-estudiantes', 'mis-talleres', 'cumpleanos', 'proximos-pasos', 'explorar'])
 
 /** Pairs consecutive narrow sections (7 + 5); a narrow section alone takes the row. */
 function anchos(secciones: SeccionInicio[]): Ancho[] {
@@ -117,6 +121,7 @@ export function PantallaInicio({
   // The contexts go with the campus view, else after the cargos.
   const contextosEn = visibles.some((s) => s.id === 'vision-general') ? 'vision-general' : 'a-cargo'
   const conCargo = secciones.some((s) => s.id === 'a-cargo')
+  const conSalud = visibles.some((s) => s.id === 'salud-grupos')
   const ancho = anchos(visibles)
 
   return (
@@ -129,6 +134,8 @@ export function PantallaInicio({
             return <SeccionPasarAsistencia key={s.id} grupos={s.grupos} className={clase} />
           case 'para-responder':
             return <SeccionParaResponder key={s.id} items={s.items} className={clase} />
+          case 'salud-grupos':
+            return <SeccionSaludGrupos key={s.id} salud={s.salud} className={clase} />
           case 'mis-servicios':
             return (
               <RanuraMisServicios key={s.id} className={clase}>
@@ -152,12 +159,16 @@ export function PantallaInicio({
           case 'a-cargo':
             return (
               <Fragment key={s.id}>
-                <SeccionesACargo datos={aCargo} hoy={hoy} className={clase} />
+                <SeccionesACargo datos={aCargo} hoy={hoy} conSalud={conSalud} className={clase} />
                 {contextos && contextosEn === 'a-cargo' && <div className={clase}>{contextos}</div>}
               </Fragment>
             )
           case 'notas-lideres':
             return <SeccionNotasLideres key={s.id} notas={notasLideres} hoy={hoy} className={clase} />
+          case 'uno-a-uno-atrasados':
+            return <SeccionUnoAUnoAtrasados key={s.id} cantidad={s.cantidad} className={clase} />
+          case 'nuevos-semana':
+            return <SeccionNuevosSemana key={s.id} cantidad={s.cantidad} className={clase} />
           case 'cumpleanos':
             return <SeccionCumpleanos key={s.id} cumpleanos={cumpleanos} hoy={hoy} className={clase} />
           case 'grupo-miembro':
