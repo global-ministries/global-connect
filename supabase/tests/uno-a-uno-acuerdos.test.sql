@@ -824,8 +824,8 @@ SELECT pg_temp.capture('S13.3: MY records a 1:1 with VZ with an acuerdo', 'k9', 
            p_acuerdos => jsonb_build_array(jsonb_build_object('texto', 'De MY')))$q$);
 SELECT pg_temp.assert_eq('S13.3: only MY and VZ take part in k9', $q$SELECT pg_temp.personas_txt(pg_temp.k('k9'))$q$, 'MY/VZ');
 SELECT pg_temp.as_persona(pg_temp.a('MB'));
-SELECT pg_temp.assert_eq('S13.21: MB''s supervision holds the 1:1 of MB''s chain (k9) and not k2 nor k8, led by MB''s spouse without MB', $q$SELECT pg_temp.sup_txt()$q$, 'k9');
-SELECT pg_temp.assert_eq('S13.3/S13.21: MB''s chain reads k9''s acuerdos', $q$SELECT pg_temp.sup_ac_txt(pg_temp.k('k9'))$q$, 'De MY||-|pendiente|false');
+SELECT pg_temp.assert_eq('S13.21/por área: MB''s supervision holds neither k2 nor k8 (led by MB''s spouse without MB) nor k9 (MB leads MY in Grupos de Vida, MY leads VZ in Dream Team)', $q$SELECT pg_temp.sup_txt()$q$, '');
+SELECT pg_temp.assert_eq('S13.3/por área: MB''s chain does not read k9 nor its acuerdos', $q$SELECT coalesce(pg_temp.sup_ac_txt(pg_temp.k('k9')), 'NONE')$q$, 'NONE');
 SELECT pg_temp.as_persona(pg_temp.a('L2'));
 SELECT pg_temp.assert_eq('S13.15: MX''s current leader finds in supervision only the 1:1 of L2''s chain (k9), not k1 nor k2 with MX', $q$SELECT pg_temp.sup_txt()$q$, 'k9');
 

@@ -399,7 +399,23 @@ INSERT INTO t_u1_funciones (firma, esperado) VALUES
   ('public.uno_a_uno_linea_pastor_ajustar(uuid,uuid,boolean)', 'false/true/true'),
   -- T13j (20261202100000): the leader panel of Supervisión; T13l (20261204100000) adds p_fila.
   ('public.uno_a_uno_supervision_lider(uuid,integer,text)', 'false/true/true'),
-  ('public.uno_a_uno_supervision_cargos(uuid,boolean)', 'false/false/true');
+  ('public.uno_a_uno_supervision_cargos(uuid,boolean)', 'false/false/true'),
+  -- 20261024220000 / 20261024240000: the reminder queue (worker only).
+  ('public.uno_a_uno_recordatorios_encolar(timestamp with time zone)', 'false/false/true'),
+  ('public.uno_a_uno_recordatorios_reclamar(integer,integer)', 'false/false/true'),
+  ('public.uno_a_uno_recordatorios_resultado(uuid,boolean,text)', 'false/false/true'),
+  -- 20261208390000: the chain per área.
+  ('public.uno_a_uno_supervisados_por_area(uuid)', 'false/false/true');
+
+-- 20261208390000: the área of a context, a plain immutable helper (not security
+-- definer, so it is checked apart from t_u1_funciones).
+SELECT pg_temp.assert_eq('j: uno_a_uno_contexto_area is internal, immutable and not security definer', $q$
+  SELECT has_function_privilege('anon', p.oid, 'EXECUTE')::text || '/'
+      || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text || '/'
+      || has_function_privilege('service_role', p.oid, 'EXECUTE')::text || '/'
+      || p.prosecdef::text || '/' || p.provolatile::text
+    FROM pg_proc p WHERE p.oid = 'public.uno_a_uno_contexto_area(text)'::regprocedure
+$q$, 'false/false/true/false/i');
 
 SELECT pg_temp.assert_eq('j: execute privileges of ' || f.firma, format($q$
   SELECT has_function_privilege('anon', %1$L, 'EXECUTE')::text || '/'
@@ -426,6 +442,7 @@ SELECT pg_temp.assert_eq('j: no other uno_a_uno function exists', $q$
    WHERE p.pronamespace = 'public'::regnamespace
      AND (p.proname LIKE 'uno\_a\_uno%' OR p.proname IN ('mis_dirigidos', 'mis_uno_a_uno', 'mis_acuerdos'))
      AND p.oid NOT IN (SELECT firma::regprocedure::oid FROM t_u1_funciones)
+     AND p.oid <> 'public.uno_a_uno_contexto_area(text)'::regprocedure
 $q$, '0');
 
 -- ── k. table checks (as postgres) ───────────────────────────────────
