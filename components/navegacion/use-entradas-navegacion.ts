@@ -15,7 +15,8 @@ import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useDreamTeamAcceso } from '@/hooks/useDreamTeamAcceso'
 import { useGruposVidaAcceso } from '@/hooks/useGruposVidaAcceso'
 import { useMisHijosAcceso } from '@/hooks/useMisHijosAcceso'
-import type { CredencialesNavegacion, HechosAcceso } from '@/lib/navegacion/registro'
+import { useTalleresMisGruposAcceso } from '@/hooks/useTalleresMisGruposAcceso'
+import { permiteRegla, type CredencialesNavegacion, type HechosAcceso } from '@/lib/navegacion/registro'
 import { isDreamTeamEnabledClient } from '@/lib/platform/dream-team/navigation'
 
 export type { EntradaMenu }
@@ -24,19 +25,36 @@ export { esEntradaTalleres } from '@/components/ui/talleres-menu-item'
 /**
  * The signed-in user's roles and support capabilities, keeping the last known
  * set while the session reloads (hooks/useCachedAccessCredentials), plus the
- * server-fed Mis hijos fact (hooks/useMisHijosAcceso) the registry entry reads.
+ * facts the registry entries read: the server-fed Mis hijos fact
+ * (hooks/useMisHijosAcceso), the platform session and the Dream Team flag with
+ * who may register people, for «Pendientes» (odd/tasks/talleres-rol.md S5,
+ * T5b), and who has an active servicio, for «Mi servicio»
+ * (odd/tasks/mi-servicio-dream-team.md, S4), both server-fed
+ * (hooks/useDreamTeamAcceso). Without a session those facts are a no.
  */
-export function useCredencialesNavegacion(): CredencialesNavegacion & Pick<HechosAcceso, 'misHijos'> {
-  const { usuario, roles, supportCapabilities = [], loading } = useCurrentUser()
+export function useCredencialesNavegacion(): CredencialesNavegacion &
+  Pick<HechosAcceso, 'misHijos' | 'platformSession' | 'dreamTeam'> {
+  const { usuario, roles, supportCapabilities = [], platformSession = null, loading } = useCurrentUser()
   const rolesEfectivos = useCachedAccessCredentials({ values: roles, loading, isSignedIn: !!usuario })
   const capacidadesEfectivas = useCachedAccessCredentials({ values: supportCapabilities, loading, isSignedIn: !!usuario })
   // Keyed on the contents, not the array identity: callers may hand a fresh
   // array on every render (the `= []` default above does), and the entry lists
   // derived from these credentials feed effects that set state.
   const misHijos = useMisHijosAcceso()
-  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}`
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the contents change (see above)
-  return useMemo(() => ({ roles: rolesEfectivos, supportCapabilities: capacidadesEfectivas, misHijos }), [clave])
+  const habilitado = isDreamTeamEnabledClient()
+  const { puedeRegistrar, tieneServicio } = useDreamTeamAcceso()
+  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}|${habilitado}|${puedeRegistrar}|${tieneServicio}`
+  return useMemo(
+    () => ({
+      roles: rolesEfectivos,
+      supportCapabilities: capacidadesEfectivas,
+      misHijos,
+      platformSession,
+      dreamTeam: { habilitado, puedeRegistrar, tieneServicio },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the contents or the session change (see above)
+    [clave, platformSession],
+  )
 }
 
 /**
@@ -50,13 +68,7 @@ export function useEntradasNavegacion() {
   const credencialesSesion = useCredencialesNavegacion()
   // Server-fed (hooks/useGruposVidaAcceso): «Grupos de Vida» for a member who belongs or belonged to a group.
   const gruposVida = useGruposVidaAcceso()
-  // Server-fed (hooks/useDreamTeamAcceso): «Mi servicio» for whoever has an active servicio (odd/tasks/mi-servicio-dream-team.md, S4).
-  const { puedeRegistrar, tieneServicio } = useDreamTeamAcceso()
-  const habilitado = isDreamTeamEnabledClient()
-  const credenciales = useMemo(
-    () => ({ ...credencialesSesion, gruposVida, dreamTeam: { habilitado, puedeRegistrar, tieneServicio } }),
-    [credencialesSesion, gruposVida, habilitado, puedeRegistrar, tieneServicio],
-  )
+  const credenciales = useMemo(() => ({ ...credencialesSesion, gruposVida }), [credencialesSesion, gruposVida])
   const plataforma = usePlatformNavigationViewItems(platformSession)
   const dreamTeam = useDreamTeamMenuItem(platformSession)
   const ninos = useNinosMenuItem()
@@ -68,15 +80,19 @@ export function useEntradasNavegacion() {
   const unoAUno = useUnoAUnoMenuItem()
   // Talleres' own flags (NEXT_PUBLIC_TALLERES_*), not the platform navigation flag: any signed-in user.
   const talleresMenu = useTalleresMenuItem(!!usuario || !!platformSession)
+  // Server-fed fact (hooks/useTalleresMisGruposAcceso): "Mis grupos" only for who is in a taller grupo.
+  const misGruposTalleres = useTalleresMisGruposAcceso()
   const talleres = useMemo(
-    () => paginasTalleres((platformSession?.capabilities ?? []).map((capacidad) => capacidad.key)),
-    [platformSession],
+    () => paginasTalleres((platformSession?.capabilities ?? []).map((capacidad) => capacidad.key), misGruposTalleres),
+    [platformSession, misGruposTalleres],
   )
 
   const navegacion = useMemo(
     () => componerNavegacion({ credenciales, dreamTeam, ninos, estudiantes, dps, unoAUno, talleresMenu, plataforma, talleres }),
     [credenciales, dreamTeam, ninos, estudiantes, dps, unoAUno, talleresMenu, plataforma, talleres],
   )
+  // Pendientes carries the Dream Team urgentes count only for who sees its Dream Team section; Talleres has none.
+  const urgentesDreamTeam = useMemo(() => permiteRegla({ acceso: ['dreamTeam.pendientes'] }, credenciales), [credenciales])
 
-  return { ...navegacion, platformSession }
+  return { ...navegacion, platformSession, urgentesDreamTeam }
 }

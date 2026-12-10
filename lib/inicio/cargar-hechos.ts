@@ -19,9 +19,15 @@
  * in Dream Team; «Tu grupo» always (a plain student has no menu fact; the
  * RPC answers only the caller's own groups).
  *
+ * Talleres by role (odd/tasks/talleres-rol.md T3, S1-S3): «Mis talleres»
+ * always (the RPC answers only the caller's own rows); the leader summary
+ * only with taller grupos (contarMisGruposTalleres, the per-request count
+ * the menu's «Mis grupos» reads, S4); the coordination counts only with the
+ * capabilities talleres_pendientes_resumen itself checks.
+ *
  * The pendientes of Dream Team (odd/tasks/mi-servicio-dream-team.md, S5) only
  * for who has an área a cargo or may register people (the gate of
- * /dream-team/pendientes): dream_team_pendientes_resumen counted by
+ * /pendientes/dream-team): dream_team_pendientes_resumen counted by
  * contarPendientes (urgentes + por activar, the menu's number); 0 otherwise or
  * when it cannot be read.
  *
@@ -38,6 +44,14 @@ import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-h
 import type { HechosAcceso } from '@/lib/navegacion/registro'
 import { leerMiGrupoEstudiantes, leerResumenEstudiantesInicio, type ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import { leerMiServicioNinosHoy, leerResumenNinosInicio, type MiServicioNinosHoy, type ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
+import {
+  contarMisGruposTalleres,
+  leerLiderazgoTalleres,
+  leerMisTalleresInicio,
+  leerPendientesTalleres,
+  type GrupoLideradoTaller,
+  type PendientesTalleresInicio,
+} from '@/lib/platform/talleres/inicio'
 import { SUPPORT_CAPABILITIES } from '@/lib/support/capabilities'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import type { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -47,8 +61,8 @@ import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo,
 
 export type ClienteInicio = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
-/** The Niños and Estudiantes credentials resolverCredenciales already read for the menu. */
-export type RolesInicio = Pick<HechosAcceso, 'ninos' | 'estudiantes'>
+/** The Niños and Estudiantes credentials and the session resolverCredenciales already read for the menu. */
+export type RolesInicio = Pick<HechosAcceso, 'ninos' | 'estudiantes'> & Partial<Pick<HechosAcceso, 'platformSession'>>
 
 const SIN_ROLES: RolesInicio = {
   ninos: { puedeOperar: false, puedeVerSalon: false },
@@ -59,6 +73,14 @@ const SIN_ROLES: RolesInicio = {
 const conRolNinos = ({ ninos: n }: RolesInicio): boolean => n.puedeOperar || n.puedeVerSalon || n.puedeConfigurar === true
 // lidera (A tu cargo), vivo / reportes (sub-área level ≥ 2), gestiona (coordinación): the keys of estudiantes_inicio_resumen.
 const conRolEstudiantes = ({ estudiantes: e }: RolesInicio): boolean => e.lidera || e.vivo || e.gestiona || e.reportes === true
+// The capabilities talleres_pendientes_resumen scopes by (20261208290000): without one it answers '{}'.
+const CAPACIDADES_COORDINACION_TALLERES = new Set([
+  'talleres_crecimiento.coordinator.read',
+  'talleres_crecimiento.director.read',
+  'talleres_crecimiento.admin.manage',
+])
+const coordinaTalleres = ({ platformSession }: RolesInicio): boolean =>
+  platformSession?.capabilities.some((c) => CAPACIDADES_COORDINACION_TALLERES.has(c.key)) ?? false
 
 const TIEMPO_MAXIMO_MS = 3000
 const ROLES_GRUPO = new Set<string>(['Líder', 'Colíder', 'Miembro'])
@@ -193,9 +215,15 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     s.length > 0 ? intentar('ninos_mi_servicio_hoy', () => leerMiServicioNinosHoy(supabase), []) : ([] as MiServicioNinosHoy[]),
   )
 
+  // S2: only who is in a taller grupo (líder or voluntario) can lead one; the count is shared with the menu.
+  const talleresLideraPromesa = contarMisGruposTalleres(usuarioId).then((n) =>
+    n > 0 ? intentar('talleres_mi_liderazgo_resumen', () => leerLiderazgoTalleres(supabase), []) : ([] as GrupoLideradoTaller[]),
+  )
+
   const [
     [esAdminOPastor, grupos, etapasDirigidas, segmentosDirigidos, serviciosActivos, resumenHijos, hizoProximoPaso, solicitudesGrupo, casasPorRevisar, gruposSinCasa, tickets],
     [ninosHoy, ninos, gruposEstudiantes, estudiantes],
+    [misTalleres, talleresLidera, pendientesTalleres],
   ] = await Promise.all([
     Promise.all([
       intentar('es_admin_o_pastor', async () => (await datos(supabase.rpc('es_admin_o_pastor', { p_auth_id: authId }))) === true, false),
@@ -264,6 +292,13 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
         ? intentar('estudiantes_inicio_resumen', () => leerResumenEstudiantesInicio(supabase), {})
         : Promise.resolve<ResumenEstudiantesInicio>({}),
     ]),
+    Promise.all([
+      intentar('talleres_mis_talleres_inicio', () => leerMisTalleresInicio(supabase), { talleres: [], certificados: [] }),
+      talleresLideraPromesa,
+      coordinaTalleres(roles)
+        ? intentar('talleres_pendientes_resumen', () => leerPendientesTalleres(supabase), null)
+        : Promise.resolve<PendientesTalleresInicio | null>(null),
+    ]),
   ])
 
   const pedidoCargo = {
@@ -300,6 +335,13 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
       ...deCargo,
       solicitudesGrupo,
       visitantesPorConfirmar: (estudiantes.lidera ?? []).reduce((suma, g) => suma + g.visitantesPorConfirmar, 0),
+      asistenciasTaller: talleresLidera.reduce((suma, g) => suma + g.asistenciasPendientes, 0),
+      reportesTallerSinEnviar: talleresLidera.reduce((suma, g) => suma + g.reportesSinFirmar, 0),
+      inscripcionesTaller: pendientesTalleres?.inscripcionesPorAprobar ?? 0,
+      retirosTaller: pendientesTalleres?.retirosPendientes ?? 0,
+      aprobadosSinGrupoTaller: pendientesTalleres?.aprobadosSinGrupo ?? 0,
+      reportesTallerPorRevisar: pendientesTalleres?.reportesPorRevisar ?? 0,
+      edicionesAbiertasTaller: pendientesTalleres?.edicionesAbiertas ?? 0,
       casasPorRevisar,
       gruposSinCasa,
       dreamTeam,
@@ -309,5 +351,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     ninos,
     gruposEstudiantes,
     estudiantes,
+    misTalleres,
+    talleresLidera,
   }
 }

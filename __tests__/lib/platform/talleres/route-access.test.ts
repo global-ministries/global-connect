@@ -141,11 +141,17 @@ describe('TALLERES_CAPABILITY_KEYS — canonical live capability list', () => {
   })
 })
 
-// ─── T6 — /talleres/pendientes nav item ────────────────────────────────
+// ─── T6 — the Pendientes nav item (since talleres-rol T5: /pendientes/talleres) ─
 
-describe('TALLERES_NAV_ITEMS — /talleres/pendientes (T6)', () => {
+describe('TALLERES_NAV_ITEMS — Pendientes (T6; talleres-rol T5, S5)', () => {
+  it('points at the Talleres section of the unified Pendientes, not at the old route that now redirects', () => {
+    const item = TALLERES_NAV_ITEMS.find((i) => i.id === 'talleres_pendientes')
+    expect(item?.href).toBe('/pendientes/talleres')
+    expect(TALLERES_NAV_ITEMS.some((i) => i.href === '/talleres/pendientes')).toBe(false)
+  })
+
   it('is declared, capability-gated (never null — RLS alone is not enough for a menu entry) and not shown to any authenticated user', () => {
-    const item = TALLERES_NAV_ITEMS.find((i) => i.href === '/talleres/pendientes')
+    const item = TALLERES_NAV_ITEMS.find((i) => i.id === 'talleres_pendientes')
     expect(item).toBeDefined()
     expect(item?.requiredCapability).not.toBeNull()
     // Coordinador and director are both auto-granted metrics.read
@@ -206,7 +212,7 @@ describe('TALLERES_ROUTE_CAPABILITY_MAP / getRequiredCapabilityForRoute — rout
   })
 
   it('getRequiredCapabilityForRoute returns the mapped capability for a known route', () => {
-    expect(getRequiredCapabilityForRoute('/talleres/pendientes')).toBe(
+    expect(getRequiredCapabilityForRoute('/pendientes/talleres')).toBe(
       'talleres_crecimiento.metrics.read',
     )
     expect(getRequiredCapabilityForRoute('/talleres/explorar')).toBeNull()

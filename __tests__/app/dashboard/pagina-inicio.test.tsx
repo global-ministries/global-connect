@@ -327,6 +327,28 @@ describe('PaginaInicio', () => {
     expect(cargarTablero).not.toHaveBeenCalled()
   })
 
+  // odd/tasks/talleres-rol.md T3 (S2): the taller group brings its own counts.
+  it('un líder solo de un grupo de taller carga su cargo sin leer el tablero (S2)', async () => {
+    const grupo = {
+      grupoId: 'g-1',
+      grupo: 'Grupo A',
+      taller: 'Matrimonios',
+      tallerSlug: 'matrimonios',
+      edicionId: 'e-1',
+      edicion: 'Ene 2027',
+      proximaClase: '2026-12-10',
+      participantes: 12,
+      asistenciasPendientes: 0,
+      reportesSinFirmar: 0,
+    }
+    cargarHechosInicio.mockResolvedValue(hechos({ talleresLidera: [grupo] }))
+
+    render(await PaginaInicio())
+
+    expect(cargarACargo).toHaveBeenCalledWith(supabase, expect.objectContaining({ cargos: [{ tipo: 'grupo-taller', grupo }] }))
+    expect(cargarTablero).not.toHaveBeenCalled()
+  })
+
   // odd/tasks/mi-servicio-dream-team.md, S3: «Tu equipo» next to the DPS card, only with an active servicio.
   describe('«Tu equipo» (S3)', () => {
     const SERVICIO_ACTIVO = { servicioId: '11111111-1111-4111-8111-111111111111', equipoId: '22222222-2222-4222-8222-222222222222', nivel: 'voluntario' }

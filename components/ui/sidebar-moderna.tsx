@@ -134,13 +134,16 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
 
   // Every entry, its section, its order and who sees it come from the
   // navigation registry (lib/navegacion/registro.ts, lib/navegacion/secciones.ts).
-  const { secciones, platformSession } = useEntradasNavegacion()
+  const { secciones, platformSession, urgentesDreamTeam } = useEntradasNavegacion()
   const cuerpo = useMemo(() => secciones.filter((grupo) => SECCIONES_PRINCIPALES.includes(grupo.seccion)), [secciones])
   const pie = useMemo(() => secciones.find((grupo) => grupo.seccion === 'pie')?.entradas ?? [], [secciones])
   const grupos = useMemo(() => cuerpo.flatMap((grupo) => grupo.entradas).filter(esGrupo), [cuerpo])
   const idGrupoActual = grupos.find((entrada) => grupoContiene(pathname, entrada))?.id ?? null
-  // The count of "Pendientes" (Dream Team: urgentes + por activar), read once after mount when the entry shows.
-  const urgentes = useUrgentesPendientes(grupos.some((entrada) => (entrada.children ?? []).some((hija) => hija.id === ID_PENDIENTES)))
+  // The Dream Team count of "Pendientes" (urgentes + por activar), read once after mount when the entry shows to
+  // who sees its Dream Team section.
+  const urgentes = useUrgentesPendientes(
+    urgentesDreamTeam && cuerpo.some((grupo) => grupo.entradas.some((entrada) => entrada.id === ID_PENDIENTES)),
+  )
 
   // On every navigation the group of the current page opens (closing the
   // others) and any rail flyout closes. Adjusted during render, not in an
@@ -216,18 +219,24 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
   const renderEnlace = (entrada: EntradaMenu) => {
     const Icono = entrada.icon
     const activo = esRutaActiva(pathname, entrada.href)
+    const contador = entrada.id === ID_PENDIENTES && urgentes ? urgentes : null
     return (
       <li key={entrada.id}>
         <Link
           href={entrada.href}
           prefetch={false}
           aria-current={activo ? 'page' : undefined}
-          aria-label={riel ? entrada.label : undefined}
+          aria-label={contador !== null ? etiquetaContador(entrada.label, contador) : riel ? entrada.label : undefined}
           className={cn(claseEntradaSidebar(activo), riel && 'justify-center px-0')}
           {...manejadoresTooltip(entrada.id, entrada.label)}
         >
           <Icono aria-hidden="true" className={cn('shrink-0', riel ? 'size-5' : 'size-[18px]')} />
           {!riel && <span className="min-w-0 flex-1 truncate">{entrada.label}</span>}
+          {!riel && contador !== null && (
+            <span aria-hidden="true" data-slot="contador-pendientes" className={CLASE_CONTADOR_MENU}>
+              {contador > 99 ? '99+' : contador}
+            </span>
+          )}
         </Link>
       </li>
     )
@@ -244,22 +253,15 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
       <ul className={cn('grid', riel ? 'gap-0.5' : 'mt-0.5 mb-1.5 ml-5 border-l border-sidebar-border pl-2.5')}>
         {(entrada.children ?? []).map((hija) => {
           const activa = esRutaActiva(pathname, hija.href)
-          const contador = hija.id === ID_PENDIENTES && urgentes ? urgentes : null
           return (
             <li key={hija.id}>
               <Link
                 href={hija.href}
                 prefetch={false}
                 aria-current={activa ? 'page' : undefined}
-                aria-label={contador !== null ? etiquetaContador(hija.label, contador) : undefined}
                 className={claseSubEntradaSidebar(activa)}
               >
                 <span className="min-w-0 flex-1 truncate">{hija.label}</span>
-                {contador !== null && (
-                  <span aria-hidden="true" data-slot="contador-pendientes" className={CLASE_CONTADOR_MENU}>
-                    {contador > 99 ? '99+' : contador}
-                  </span>
-                )}
               </Link>
             </li>
           )

@@ -45,6 +45,7 @@ jest.mock('@/hooks/use-notificaciones', () => ({
 }))
 
 import { PendientesClient, type PendientesClientProps } from '@/components/talleres/pendientes/pendientes-client'
+import { SECCIONES_PENDIENTES } from '@/components/pendientes/secciones-pendientes'
 import { FILTROS_INICIALES, type ItemPendiente } from '@/components/talleres/pendientes/vista-pendientes'
 
 function item(o: Partial<ItemPendiente>): ItemPendiente {
@@ -135,6 +136,16 @@ describe('list', () => {
       'Abrir Yorbelis Mujica',
     ])
     expect(document.body.textContent).not.toMatch(VOSEO)
+  })
+
+  // odd/tasks/talleres-rol.md T5 (S5): the switch to the other section of the unified Pendientes, under the hero.
+  it('shows the switch to Dream Team only when the viewer may open both sections', () => {
+    const { unmount } = render(<PendientesClient {...props({ secciones: SECCIONES_PENDIENTES })} />)
+    const nav = screen.getByRole('navigation', { name: 'Secciones de Pendientes' })
+    expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Talleres')
+    unmount()
+    render(<PendientesClient {...props({ secciones: SECCIONES_PENDIENTES.slice(1) })} />)
+    expect(screen.queryByRole('navigation', { name: 'Secciones de Pendientes' })).not.toBeInTheDocument()
   })
 
   it('a metric filters the list and the URL; a second press clears it', () => {

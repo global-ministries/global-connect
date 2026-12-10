@@ -85,6 +85,7 @@ describe('navigation sections', () => {
       dashboard: 'general',
       'mi-servicio': 'general',
       'mis-hijos': 'general',
+      pendientes: 'general',
       usuarios: 'administracion',
       'fusionar-personas': 'administracion',
       'configuracion-uno-a-uno': 'administracion',

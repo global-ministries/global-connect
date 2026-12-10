@@ -11,6 +11,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { PendientesClient, type PendientesClientProps } from '@/components/dream-team/pendientes/pendientes-client'
+import { SECCIONES_PENDIENTES } from '@/components/pendientes/secciones-pendientes'
 import { mapFilasPendientes, type ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
 import type { SolicitudCambioArea } from '@/lib/platform/dream-team/cambiar-area'
 
@@ -176,6 +177,21 @@ describe('PendientesClient — what the director sees', () => {
     expect(screen.getByRole('img', { name: '83% en orden' })).toBeInTheDocument()
     const resumen = screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent
     expect(resumen).toBe('214 personas · 3 urgentes · 36 con algo pendiente')
+  })
+
+  // odd/tasks/talleres-rol.md T5 (S5): the switch to the other section of the unified Pendientes, under the hero.
+  it('shows the switch to Talleres when the viewer may open both sections, also when the summary could not be read', () => {
+    const actual = () => within(screen.getByRole('navigation', { name: 'Secciones de Pendientes' })).getByRole('link', { current: 'page' })
+    const { unmount } = render(<PendientesClient {...props({ secciones: SECCIONES_PENDIENTES })} />)
+    expect(actual()).toHaveTextContent('Dream Team')
+    unmount()
+    render(<PendientesClient {...props({ secciones: SECCIONES_PENDIENTES, resumen: null })} />)
+    expect(actual()).toHaveTextContent('Dream Team')
+  })
+
+  it('shows no switch with Dream Team alone', () => {
+    render(<PendientesClient {...props({ secciones: SECCIONES_PENDIENTES.slice(0, 1) })} />)
+    expect(screen.queryByRole('navigation', { name: 'Secciones de Pendientes' })).not.toBeInTheDocument()
   })
 
   it('lists the Urgente section and one group per alert type', () => {

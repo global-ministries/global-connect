@@ -165,6 +165,49 @@ describe('permiteRegla', () => {
     expect(permite('/talleres', sinHechos)).toBe(true)
   })
 
+  // odd/tasks/talleres-rol.md S5 (T5): one Pendientes for Dream Team and Talleres. /pendientes admits exactly the
+  // union of the two audiences; the Dream Team section keeps its own audience and the Talleres one is open to any
+  // session, as every Talleres page (guardian-unico L5; talleres-rol L9).
+  describe('Pendientes unificado', () => {
+    const soloDreamTeam = con({ platformSession: sesion(['dream_team.coordinate']) })
+    const soloRegistra = con({ dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: false } })
+    const soloTalleres = con({ platformSession: sesion(['talleres_crecimiento.metrics.read']) })
+    const ambos = con({ platformSession: sesion(['dream_team.coordinate', 'talleres_crecimiento.metrics.read']) })
+
+    it('/pendientes admits a Dream Team coordinator, whoever registers people, a Talleres coordinator and both', () => {
+      expect(reglaDeRuta('/pendientes')?.id).toBe('pendientes')
+      for (const credenciales of [soloDreamTeam, soloRegistra, soloTalleres, ambos]) {
+        expect(permite('/pendientes', credenciales)).toBe(true)
+      }
+    })
+
+    it('/pendientes refuses whoever has neither audience: no facts, a Grupos de Vida director, Dream Team off', () => {
+      expect(permite('/pendientes', sinHechos)).toBe(false)
+      expect(permite('/pendientes', con({ platformSession: sesion([], ['director-general']) }))).toBe(false)
+      expect(permite('/pendientes', con({ platformSession: sesion(['dream_team.coordinate']), dreamTeam: { habilitado: false, puedeRegistrar: true, tieneServicio: false } }))).toBe(false)
+    })
+
+    it('the Dream Team section keeps its own audience, never widened', () => {
+      expect(reglaDeRuta('/pendientes/dream-team')?.id).toBe('dt-pendientes')
+      expect(permite('/pendientes/dream-team', soloDreamTeam)).toBe(true)
+      expect(permite('/pendientes/dream-team', soloRegistra)).toBe(true)
+      expect(permite('/pendientes/dream-team', soloTalleres)).toBe(false)
+      expect(permite('/pendientes/dream-team', ambos)).toBe(true)
+    })
+
+    it('the Talleres section is open to any session: the page and RLS decide (talleres-rol L9)', () => {
+      expect(reglaDeRuta('/pendientes/talleres')).toEqual({ id: 'pendientes-talleres' })
+      for (const credenciales of [sinHechos, soloDreamTeam, soloRegistra, soloTalleres, ambos]) {
+        expect(permite('/pendientes/talleres', credenciales)).toBe(true)
+      }
+    })
+
+    it('the old routes keep their rules (they only redirect)', () => {
+      expect(reglaDeRuta('/dream-team/pendientes')?.id).toBe('dt-pendientes')
+      expect(reglaDeRuta('/talleres/pendientes')?.id).toBe('abierta')
+    })
+  })
+
   it('a rule with a named key is closed when the credentials do not carry that fact', () => {
     expect(permite('/ninos/checkin', { roles: ['admin'], supportCapabilities: [] })).toBe(false)
   })

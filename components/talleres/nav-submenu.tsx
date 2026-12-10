@@ -29,7 +29,7 @@ import { BadgeSistema } from '@/components/ui/sistema-diseno'
 import { usePathname } from 'next/navigation'
 
 import {
-  getTalleresNavItems,
+  getTalleresSubmenuItems,
   type TalleresNavItem,
 } from '@/lib/platform/talleres/route-access'
 import {
@@ -211,9 +211,12 @@ export function TalleresNavSubmenu({ sessionCapabilities, counters: propCounters
     // `requireParticipante()` (participante.ts) — which already folds
     // in `killSwitch` — so when the kill switch is ON every page 404s
     // and the menu should show nothing at all, with no exception.
+    //
+    // odd/tasks/talleres-rol.md T5b (S5) — Pendientes is one menu entry of
+    // its own for Dream Team and Talleres, so it is not listed here.
     const flags = getTalleresFlags()
     if (flags.killSwitch) return []
-    return getTalleresNavItems(sessionCapabilities, { isEnabled: true, hasMisGrupos })
+    return getTalleresSubmenuItems(sessionCapabilities, { isEnabled: true, hasMisGrupos })
   }, [sessionCapabilities, hasMisGrupos])
 
   const groups = useMemo(() => groupTalleresNavItems(items), [items])

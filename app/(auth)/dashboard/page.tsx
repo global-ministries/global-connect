@@ -26,6 +26,10 @@
  * service. The tablero stays for Grupos de Vida and Dream Team cargos: the
  * Estudiantes blocks bring their own counts.
  *
+ * Talleres by role (odd/tasks/talleres-rol.md T3, S1-S3): the facts bring
+ * the participant's talleres, the leader's grupos and coordination's counts;
+ * a taller grupo in «A tu cargo» needs no tablero either.
+ *
  * «Tu equipo» (odd/tasks/mi-servicio-dream-team.md S3): only for who has an
  * active Dream Team servicio, their equipo, rol and next 3 dates
  * (dream_team_mi_servicio) next to the DPS card in the «Mis servicios» slot;
@@ -129,7 +133,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         })
       : Promise.resolve(null)
   // The tablero has birthdays only for who leads or oversees, and they all have a cargo or the campus view.
-  const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea') ?? false
+  const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea' && c.tipo !== 'grupo-taller') ?? false
   const tableroPromesa = cargoTablero || conVision ? cargarTablero() : Promise.resolve(null)
   const ninosHoy = hechos.ninosHoy
   const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo] = await Promise.all([

@@ -1,7 +1,7 @@
 import { insertDpsMenuItem, type DpsMenuItem } from '@/components/dps/dps-menu-item'
 import { insertEstudiantesMenuItem, type EstudiantesMenuItem } from '@/components/estudiantes/estudiantes-menu-item'
 import { insertNinosMenuItem, type NinosMenuItem } from '@/components/ninos/ninos-menu-item'
-import { ID_PENDIENTES, insertDreamTeamMenuItem, type DreamTeamMenuItem } from '@/components/ui/dream-team-menu-item'
+import { insertDreamTeamMenuItem, type DreamTeamMenuItem } from '@/components/ui/dream-team-menu-item'
 import {
   seccionDePlatformNavigationViewItem,
   type PlatformNavigationViewItem,
@@ -18,7 +18,7 @@ import {
 } from '@/lib/navegacion/registro'
 import { getTalleresFlags } from '@/lib/platform/talleres/flags'
 import { groupTalleresNavItems } from '@/lib/platform/talleres/navigation'
-import { getTalleresNavItems } from '@/lib/platform/talleres/route-access'
+import { getTalleresSubmenuItems } from '@/lib/platform/talleres/route-access'
 import {
   agruparPorSeccion,
   contenidoMas,
@@ -33,7 +33,10 @@ export type EntradaMenu = Pick<
 >
 
 export interface FuentesNavegacion {
-  /** Roles and capabilities, and the server-fed facts the registry rules read (Grupos de Vida, S8 of odd/tasks/guardian-unico.md). */
+  /**
+   * Roles, support capabilities and the facts the registry's named keys read (Grupos de Vida, S8 of
+   * odd/tasks/guardian-unico.md; Pendientes, odd/tasks/talleres-rol.md T5b); a fact left out is a no.
+   */
   credenciales: CredencialesNavegacion & Partial<HechosAcceso>
   dreamTeam: DreamTeamMenuItem | null
   ninos: NinosMenuItem | null
@@ -55,25 +58,16 @@ export interface FuentesNavegacion {
 /**
  * The pages under the Talleres entry, as the sidebar's TalleresNavSubmenu
  * (components/talleres/nav-submenu.tsx) lists them: none with the kill switch
- * on, else by capability and in role-group order. "Mis grupos" is data-gated
- * there and the sidebar passes no counters, so it is left out here too.
+ * on, else by capability and in role-group order, without Pendientes (its own
+ * menu entry, getTalleresSubmenuItems). "Mis grupos" is data-gated:
+ * only with `hasMisGrupos`, the server-side count of the person's taller
+ * grupos (odd/tasks/talleres-rol.md S4, hooks/useTalleresMisGruposAcceso).
  */
-export function paginasTalleres(capacidades: readonly string[]): SubEntradaNavegacion[] {
+export function paginasTalleres(capacidades: readonly string[], hasMisGrupos = false): SubEntradaNavegacion[] {
   if (getTalleresFlags().killSwitch) return []
-  return groupTalleresNavItems(getTalleresNavItems(capacidades, { isEnabled: true }))
+  return groupTalleresNavItems(getTalleresSubmenuItems(capacidades, { isEnabled: true, hasMisGrupos }))
     .flatMap((grupo) => grupo.items)
     .map(({ id, label, href }) => ({ id, label, href }))
-}
-
-/**
- * "Pendientes" as a phone tab of its own (odd/tasks/dream-team-pendientes-director.md,
- * T4, artboard 02): a candidate for the tab bar only, from the Dream Team
- * child the user already sees — the sidebar keeps it under Dream Team.
- */
-function pestanaPendientes(dreamTeam: DreamTeamMenuItem | null): EntradaMenu[] {
-  const hija = dreamTeam?.children.find((h) => h.id === ID_PENDIENTES)
-  if (!dreamTeam || !hija) return []
-  return [{ id: hija.id, label: hija.label, href: hija.href, icon: hija.icon ?? dreamTeam.icon, seccion: 'dream-team' }]
 }
 
 /**
@@ -85,8 +79,8 @@ function pestanaPendientes(dreamTeam: DreamTeamMenuItem | null): EntradaMenu[] {
  *   has its own entry) — each filtered by the registry role rule;
  * - pie and cuenta: the footer and account links;
  * - secciones: every visible entry grouped by section (lib/navegacion/secciones.ts);
- * - pestanas and mas: the phone tab bar (where Pendientes may take a tab of
- *   its own) and the "Más" sheet (where a Talleres item carries its
+ * - pestanas and mas: the phone tab bar (where Pendientes, a General entry,
+ *   may take a tab) and the "Más" sheet (where a Talleres item carries its
  *   `talleres` pages, so it gets a block when not a tab).
  */
 export function componerNavegacion({
@@ -119,7 +113,7 @@ export function componerNavegacion({
   const pie = filtrarVisibles<EntradaMenu>(entradasDeSecciones('pie'), credenciales)
   const cuenta = filtrarVisibles<EntradaMenu>(entradasDeSecciones('cuenta'), credenciales)
   const todas = [...principales, ...pie, ...cuenta]
-  const pestanas = pestanasBarraInferior([...todas, ...pestanaPendientes(dreamTeam)])
+  const pestanas = pestanasBarraInferior(todas)
 
   return {
     principales,

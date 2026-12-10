@@ -4,11 +4,13 @@
  */
 import {
   CalendarCheck,
+  ClipboardCheck,
   ClipboardList,
   GraduationCap,
   House,
   LifeBuoy,
   UserCheck,
+  UserMinus,
   UserPlus,
   Users,
   type LucideIcon,
@@ -16,6 +18,7 @@ import {
 
 import type { TonoEstado } from '@/components/ui/punto-estado'
 import type { PasoInicio, TileExplorar, TipoPendiente } from '@/lib/inicio/decidir-secciones'
+import { rutaCatalogo, rutaPendientes, rutaReportes } from '@/lib/platform/talleres/rutas'
 
 export const RUTA_TALLERES = '/talleres/explorar'
 export const RUTA_PERFIL = '/perfil'
@@ -52,6 +55,15 @@ export const RUTA_ESTUDIANTES_VOLUNTARIOS = '/estudiantes/voluntarios'
 /** The leader's list of the group, where attendance is taken. */
 export const rutaListaEstudiantes = (grupoId: string) => `/estudiantes/grupos/${encodeURIComponent(grupoId)}`
 
+// Talleres (odd/tasks/talleres-rol.md S2, S3): the catálogo's «Mis grupos» section (the menu's
+// «Mis grupos») and the coordination pages, each on the filter of its count.
+export const RUTA_MIS_GRUPOS_TALLERES = `${rutaCatalogo()}#mis-grupos-heading`
+export const RUTA_TALLERES_POR_APROBAR = `${rutaPendientes()}?atencion=aprobar`
+export const RUTA_TALLERES_RETIROS = `${rutaPendientes()}?atencion=retiro`
+export const RUTA_TALLERES_SIN_GRUPO = `${rutaPendientes()}?atencion=sin-grupo`
+export const RUTA_TALLERES_EDICIONES_ABIERTAS = `${rutaCatalogo()}?atencion=abiertas`
+export const RUTA_TALLERES_REPORTES_GRUPOS = `${rutaReportes()}?vista=grupos`
+
 export const rutaGrupo = (grupoId: string) => `/grupos-vida/${grupoId}`
 export const rutaAsistenciaGrupo = (grupoId: string) => `/grupos-vida/${grupoId}/asistencia`
 export const rutaSaludGrupo = (grupoId: string) => `/grupos-vida/${grupoId}/salud`
@@ -80,6 +92,13 @@ export const PENDIENTES: Record<TipoPendiente, TextoPendiente> = {
   'casas-por-revisar': { titulo: 'Casas anfitrionas por revisar', detalle: 'Propuestas por líderes', estado: 'Por revisar', tono: 'warning', cta: 'Revisar', href: '/grupos-vida/casas-anfitrionas/revision', icono: House },
   'grupos-sin-casa': { titulo: 'Grupos sin casa anfitriona', detalle: 'Necesitan un lugar para reunirse', estado: 'Sin casa', tono: 'warning', cta: 'Buscar casa', href: '/grupos-vida/casas-anfitrionas/asignar', icono: House },
   'dream-team': { titulo: 'Pendientes de Dream Team', detalle: 'Postulados y servidores de tu área', estado: 'Por revisar', tono: 'warning', cta: 'Ver pendientes', href: '/dream-team/pendientes', icono: Users },
+  'asistencias-taller': { titulo: 'Asistencias de taller por pasar', detalle: 'Clases pasadas de tus grupos de taller', estado: 'Atrasado', tono: 'danger', cta: 'Pasar asistencia', href: RUTA_MIS_GRUPOS_TALLERES, icono: ClipboardList },
+  'reportes-taller-sin-enviar': { titulo: 'Reportes de taller sin enviar', detalle: 'De los grupos de taller que lideras', estado: 'Sin enviar', tono: 'warning', cta: 'Enviar reporte', href: RUTA_MIS_GRUPOS_TALLERES, icono: ClipboardList },
+  'inscripciones-taller': { titulo: 'Inscripciones de talleres por aprobar', detalle: 'En los talleres que coordinas', estado: 'Por aprobar', tono: 'warning', cta: 'Revisar', href: RUTA_TALLERES_POR_APROBAR, icono: UserPlus },
+  'retiros-taller': { titulo: 'Solicitudes de retiro de talleres', detalle: 'Participantes que piden salir', estado: 'Por resolver', tono: 'warning', cta: 'Resolver', href: RUTA_TALLERES_RETIROS, icono: UserMinus },
+  'aprobados-sin-grupo-taller': { titulo: 'Aprobados sin grupo', detalle: 'En talleres abiertos o en curso', estado: 'Sin grupo', tono: 'warning', cta: 'Asignar grupo', href: RUTA_TALLERES_SIN_GRUPO, icono: Users },
+  'reportes-taller-por-revisar': { titulo: 'Reportes de taller por revisar', detalle: 'Enviados por los líderes', estado: 'Por revisar', tono: 'warning', cta: 'Revisar', href: RUTA_TALLERES_REPORTES_GRUPOS, icono: ClipboardCheck },
+  'ediciones-abiertas-taller': { titulo: 'Ediciones con inscripción abierta', detalle: 'De los talleres que coordinas', estado: 'Abiertas', tono: 'info', cta: 'Ver ediciones', href: RUTA_TALLERES_EDICIONES_ABIERTAS, icono: GraduationCap },
   tickets: { titulo: 'Tickets de soporte', detalle: 'Sin resolver en la cola de soporte', estado: 'Abiertos', tono: 'info', cta: 'Responder', href: RUTA_TICKETS_ABIERTOS, icono: LifeBuoy },
   'servicios-por-confirmar': { titulo: 'Confirmar tus servicios', detalle: 'Responde en Mis servicios', estado: 'Pendiente', tono: 'warning', cta: 'Ir a Mis servicios', href: '#mis-servicios', icono: CalendarCheck },
 }

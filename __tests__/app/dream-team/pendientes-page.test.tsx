@@ -1,5 +1,10 @@
 /**
- * /dream-team/pendientes (RSC), odd/tasks/dream-team-pendientes-director.md T4
+ * The Dream Team section of Pendientes, /pendientes/dream-team since
+ * odd/tasks/talleres-rol.md T5 (S5; /dream-team/pendientes redirects there,
+ * __tests__/app/(auth)/pendientes/page.test.tsx). The route guard runs first
+ * and the switch to Talleres shows only to whoever may open it too.
+ *
+ * Before: /dream-team/pendientes (RSC), odd/tasks/dream-team-pendientes-director.md T4
  * (S4, S5, S6): who opens it (the Mi equipo authorities: a Dream Team reader,
  * an area coordinator, whoever registers people; not a Grupos de Vida director
  * by role alone), and what reaches the client island — the mapped summary and
@@ -18,6 +23,16 @@ const redirect = jest.fn((to: string) => {
 })
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
 
+const SIN_HECHOS = {
+  roles: [],
+  supportCapabilities: [],
+  platformSession: null,
+  dreamTeam: { habilitado: true, puedeRegistrar: true },
+}
+const conCapacidades = (keys: string[]) => ({
+  ...SIN_HECHOS,
+  platformSession: { personaId: 'yo', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: keys.map((key) => ({ key })) },
+})
 const exigirAcceso = jest.fn()
 jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
@@ -66,7 +81,8 @@ jest.mock('@/lib/platform/dream-team/repository-supabase', () => ({
   createSupabaseDreamTeamRepository: () => ({ listRolesPorEquipo }),
 }))
 
-import DreamTeamPendientesPage from '@/app/(auth)/dream-team/pendientes/page'
+import DreamTeamPendientesPage from '@/app/(auth)/pendientes/dream-team/page'
+import type { SeccionPendientes } from '@/components/pendientes/secciones-pendientes'
 import type { PendientesClientProps } from '@/components/dream-team/pendientes/pendientes-client'
 
 async function renderizar(searchParams: Record<string, string> = {}): Promise<PendientesClientProps> {
@@ -76,14 +92,35 @@ async function renderizar(searchParams: Record<string, string> = {}): Promise<Pe
 
 beforeEach(() => {
   jest.clearAllMocks()
+  exigirAcceso.mockResolvedValue(SIN_HECHOS)
   isDreamTeamEnabled.mockReturnValue(true)
-  exigirAcceso.mockResolvedValue({ roles: [] })
   requireDreamTeamSession.mockResolvedValue({ personaId: 'yo', globalRoles: [], capabilities: [] })
   hasDreamTeamWriteCapability.mockReturnValue(true)
   puedeRegistrar = false
 })
 
-describe('/dream-team/pendientes — who opens it', () => {
+describe('/pendientes/dream-team — the unified Pendientes (talleres-rol T5, S5)', () => {
+  const ids = (props: PendientesClientProps) => (props.secciones ?? []).map((seccion: SeccionPendientes) => seccion.id)
+
+  it('runs its route guard', async () => {
+    await renderizar()
+    expect(exigirAcceso).toHaveBeenCalledWith('/pendientes/dream-team')
+  })
+
+  it('stops at the guard before reading anything', async () => {
+    exigirAcceso.mockImplementation(async () => redirect('/dashboard?sin-acceso=1'))
+    await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('offers the switch with Talleres only to whoever may open Talleres too', async () => {
+    expect(ids(await renderizar())).toEqual(['dream-team'])
+    exigirAcceso.mockResolvedValue(conCapacidades(['talleres_crecimiento.metrics.read']))
+    expect(ids(await renderizar())).toEqual(['dream-team', 'talleres'])
+  })
+})
+
+describe('/pendientes/dream-team — who opens it', () => {
   it('is a 404 with Dream Team off, before the guard', async () => {
     isDreamTeamEnabled.mockReturnValue(false)
     await expect(renderizar()).rejects.toThrow('NEXT_NOT_FOUND')
@@ -98,7 +135,7 @@ describe('/dream-team/pendientes — who opens it', () => {
   it('asks exigirAcceso for its route; a denial is the guard\'s redirect and reads nothing', async () => {
     exigirAcceso.mockRejectedValue(new Error('NEXT_REDIRECT:/dashboard?sin-acceso=1'))
     await expect(renderizar()).rejects.toThrow('NEXT_REDIRECT:/dashboard?sin-acceso=1')
-    expect(exigirAcceso).toHaveBeenCalledWith('/dream-team/pendientes')
+    expect(exigirAcceso).toHaveBeenCalledWith('/pendientes/dream-team')
     expect(rpc).not.toHaveBeenCalled()
   })
 
@@ -109,7 +146,7 @@ describe('/dream-team/pendientes — who opens it', () => {
   })
 })
 
-describe('/dream-team/pendientes — what reaches the client', () => {
+describe('/pendientes/dream-team — what reaches the client', () => {
   it('passes the mapped summary and rows, and only the requests the viewer resolves', async () => {
     const props = await renderizar()
     expect(props.resumen).toEqual(expect.objectContaining({ urgentes: 2, porcentaje: 90, personasTotal: 10, areasSinServidores: 1 }))

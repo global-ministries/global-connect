@@ -11,7 +11,8 @@
  * hidden when empty); «Mis hijos», the children question
  * (odd/tasks/mis-hijos-unificado.md S1) and «Mis servicios» arrive as nodes.
  * «Niños hoy» and «Tu grupo» of Estudiantes (odd/tasks/ninos-estudiantes-rol.md
- * S2-S5) carry their counts in the section itself.
+ * S2-S5) carry their counts in the section itself, as «Mis talleres»
+ * (odd/tasks/talleres-rol.md S1) its talleres and certificates.
  */
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 
@@ -28,6 +29,7 @@ import { SeccionCumpleanos } from './seccion-cumpleanos'
 import { SeccionExplorar } from './seccion-explorar'
 import { SeccionGrupoEstudiantes } from './seccion-grupo-estudiantes'
 import { SeccionGrupoMiembro } from './seccion-grupo-miembro'
+import { SeccionMisTalleres } from './seccion-mis-talleres'
 import { SeccionNinosHoy } from './seccion-ninos-hoy'
 import { SeccionNotasLideres } from './seccion-notas-lideres'
 import { SeccionParaResponder } from './seccion-para-responder'
@@ -68,7 +70,7 @@ const CLASE_ANCHO: Record<Ancho, string> = {
 }
 
 // Sections that fit half a desktop row; the rest always take the whole row.
-const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'grupo-miembro', 'grupo-estudiantes', 'cumpleanos', 'proximos-pasos', 'explorar'])
+const ANGOSTAS = new Set<SeccionInicio['id']>(['mis-hijos', 'pregunta-hijos', 'notas-lideres', 'grupo-miembro', 'grupo-estudiantes', 'mis-talleres', 'cumpleanos', 'proximos-pasos', 'explorar'])
 
 /** Pairs consecutive narrow sections (7 + 5); a narrow section alone takes the row. */
 function anchos(secciones: SeccionInicio[]): Ancho[] {
@@ -172,6 +174,8 @@ export function PantallaInicio({
             )
           case 'grupo-estudiantes':
             return <SeccionGrupoEstudiantes key={`${s.id}-${s.grupo.id}`} grupo={s.grupo} className={clase} />
+          case 'mis-talleres':
+            return <SeccionMisTalleres key={s.id} talleres={s.talleres} certificados={s.certificados} className={clase} />
           case 'vision-general':
             return (
               visionGeneral && (

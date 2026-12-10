@@ -1,5 +1,5 @@
 /**
- * Loading frame of /talleres/pendientes (R3e, odd/tasks/talleres-rediseno.md):
+ * Loading frame of /pendientes/talleres (was /talleres/pendientes; R3e, odd/tasks/talleres-rediseno.md):
  * the v2 shape — hero, the four attention metrics and the list rows.
  */
 import { PaginaSistema, SkeletonSistema } from '@/components/ui/sistema-diseno'

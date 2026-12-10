@@ -12645,7 +12645,9 @@ export type Database = {
           nombre: string
         }[]
       }
+      talleres_mi_liderazgo_resumen: { Args: never; Returns: Json }
       talleres_mis_permisos: { Args: { p_equipo_id: string }; Returns: Json }
+      talleres_mis_talleres_inicio: { Args: never; Returns: Json }
       talleres_mover_plantilla_clase: {
         Args: { p_clase_id: string; p_direccion: string }
         Returns: Json
@@ -12662,6 +12664,7 @@ export type Database = {
         }
         Returns: string
       }
+      talleres_pendientes_resumen: { Args: never; Returns: Json }
       talleres_persona_activa_en_edicion: {
         Args: { p_edicion_id: string; p_persona_id: string }
         Returns: boolean

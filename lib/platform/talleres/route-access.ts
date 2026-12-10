@@ -215,11 +215,15 @@ export const TALLERES_NAV_ITEMS: readonly NavItemSpec[] = [
   // and per that same migration, a director/coordinador role assignment
   // is mutually exclusive (a persona is granted one row's capability set,
   // never both), so this never doubles up with a same-href duplicate the
-  // way two separate coordinator/director-keyed entries would. The page
-  // itself gates on flag+session only (RLS decides content per docs/
-  // talleres-de-punta-a-punta.md §9's "el rol deja de vivir en la URL");
-  // this capability only controls the MENU entry's visibility.
-  { id: 'talleres_pendientes', label: 'Pendientes', href: '/talleres/pendientes', requiredCapability: 'talleres_crecimiento.metrics.read' },
+  // way two separate coordinator/director-keyed entries would. RLS decides
+  // content per docs/talleres-de-punta-a-punta.md §9's "el rol deja de
+  // vivir en la URL".
+  // odd/tasks/talleres-rol.md T5 (S5): the inbox is now the Talleres section
+  // of the unified Pendientes, /pendientes/talleres, open to any session as
+  // every Talleres page (its flag+session gate and RLS decide); this item's
+  // rule is the talleres.pendientes key of the one Pendientes menu entry
+  // (lib/navegacion/registro.ts, L9); /talleres/pendientes only redirects.
+  { id: 'talleres_pendientes', label: 'Pendientes', href: '/pendientes/talleres', requiredCapability: 'talleres_crecimiento.metrics.read' },
   // T7 — /talleres/reportes. Same reasoning as talleres_pendientes above
   // (one href -> one requiredCapability; metrics.read is the one
   // capability both coordinador and director are auto-granted).
@@ -322,5 +326,19 @@ export function getTalleresNavItems(
     href: item.href,
     requiredCapability: item.requiredCapability,
   }))
+}
+
+/**
+ * The pages the Talleres submenu lists (the sidebar's TalleresNavSubmenu and
+ * the "Más" block): getTalleresNavItems without Pendientes, which is one menu
+ * entry of its own for Dream Team and Talleres (lib/navegacion/registro.ts;
+ * odd/tasks/talleres-rol.md S5, T5b). The catalog's tabs keep reading
+ * getTalleresNavItems.
+ */
+export function getTalleresSubmenuItems(
+  sessionCapabilities: readonly string[],
+  options?: Parameters<typeof getTalleresNavItems>[1],
+): TalleresNavItem[] {
+  return getTalleresNavItems(sessionCapabilities, options).filter((item) => item.id !== 'talleres_pendientes')
 }
 

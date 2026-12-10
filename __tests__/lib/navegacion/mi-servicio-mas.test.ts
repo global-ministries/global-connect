@@ -46,14 +46,14 @@ describe('Mi servicio in the phone navigation (S4)', () => {
   it('lists every Dream Team page in "Más" when Equipo is pushed out of the tabs', () => {
     const { pestanas, mas } = navegacion({ ninos: true })
     expect(pestanas.map((pestana) => pestana.id)).not.toContain('dream-team')
+    // Pendientes left the group for one General entry for Dream Team and Talleres (odd/tasks/talleres-rol.md T5b).
     expect(hrefsDreamTeam).toEqual([
       '/dream-team/mi-equipo',
-      '/dream-team/pendientes',
       '/admin/dream-team/servidores',
       '/admin/dream-team/estructura',
     ])
     const hrefsMas = filasDeMas(mas).map((fila) => (fila as { href: string }).href)
-    for (const href of hrefsDreamTeam) expect(hrefsMas).toContain(href)
+    for (const href of [...hrefsDreamTeam, '/pendientes']) expect(hrefsMas).toContain(href)
   })
 
   it('gives Dream Team no block in "Más" when Equipo is a tab', () => {

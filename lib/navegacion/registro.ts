@@ -12,6 +12,7 @@ import {
   Home,
   House,
   Inbox,
+  ListChecks,
   MapPin,
   Megaphone,
   Settings,
@@ -35,6 +36,8 @@ import {
 import { puedeAbrirAsistenciaDps, type DpsAcceso } from '@/lib/platform/dps/acceso'
 import type { AccesoEstudiantes } from '@/lib/platform/estudiantes/acceso'
 import type { PlatformSession } from '@/lib/platform/session/types'
+import { getTalleresFlags } from '@/lib/platform/talleres/flags'
+import { getTalleresNavItems } from '@/lib/platform/talleres/route-access'
 import type { AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 
 /**
@@ -84,6 +87,7 @@ export type ClaveAcceso =
   | 'gruposVida.ver'
   | 'gruposVida.lidera'
   | 'gruposVida.misSolicitudes'
+  | 'talleres.pendientes'
   | 'misHijos'
 
 /** Who passes: all three that are set must hold (canAccess for roles and capabilities). */
@@ -155,6 +159,19 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
   // Only with linked children in Niños or Estudiantes (odd/tasks/mis-hijos-unificado.md S2); the page is
   // Mi perfil's «Mis hijos» tab, open to any session, so the entry protects no route of its own.
   { id: 'mis-hijos', label: 'Mis hijos', icon: Baby, href: DESTINO_MIS_HIJOS, seccion: 'general', acceso: ['misHijos'] },
+  // One Pendientes for Dream Team and Talleres (odd/tasks/talleres-rol.md S5, T5b): whoever sees one of its
+  // sections (components/pendientes/secciones-pendientes.ts): Dream Team by its route rule, Talleres as the Talleres
+  // submenu showed its item (talleres.pendientes; its route is open, L9). The menus carry the Dream Team count on
+  // it (components/ui/dream-team-menu-item.ts, ID_PENDIENTES).
+  {
+    id: 'pendientes',
+    label: 'Pendientes',
+    icon: ListChecks,
+    href: '/pendientes',
+    seccion: 'general',
+    acceso: ['dreamTeam.pendientes', 'talleres.pendientes'],
+    rutas: ['/pendientes'],
+  },
   {
     id: 'usuarios',
     label: 'Usuarios',
@@ -318,7 +335,7 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
 
   // Dream Team (lib/platform/dream-team/navigation.ts).
   { id: 'dt-mi-equipo', rutas: ['/dream-team', '/dream-team/mi-equipo'], acceso: ['dreamTeam.miEquipo'] },
-  { id: 'dt-pendientes', rutas: ['/dream-team/pendientes'], acceso: ['dreamTeam.pendientes'] },
+  { id: 'dt-pendientes', rutas: ['/dream-team/pendientes', '/pendientes/dream-team'], acceso: ['dreamTeam.pendientes'] },
   { id: 'dt-lectura', rutas: ['/admin/dream-team'], acceso: ['dreamTeam.lectura'] },
 
   // Niños (components/ninos/ninos-menu-item.ts).
@@ -341,7 +358,22 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'dps', rutas: ['/dps'], acceso: ['dps.ver'] },
   { id: 'dps-asistencia', rutas: ['/dps/asistencia'], acceso: ['dps.asistencia'] },
   { id: 'dps-configuracion', rutas: ['/dps/configuracion'], acceso: ['dps.planificar'] },
+
+  // The Talleres section of Pendientes: open to any session as every Talleres page (guardian-unico L5); the page
+  // keeps its flag+session gate and RLS decides which rows come back (odd/tasks/talleres-rol.md L9).
+  { id: 'pendientes-talleres', rutas: ['/pendientes/talleres'] },
 ]
+
+/**
+ * Routes that moved and now only redirect to their new home, which keeps the
+ * query (odd/tasks/talleres-rol.md T5: the two Pendientes became the sections of
+ * /pendientes). A menu entry still linking to the old route is current on the
+ * new one (esRutaActiva).
+ */
+export const RUTAS_MOVIDAS: Readonly<Record<string, string>> = {
+  '/dream-team/pendientes': '/pendientes/dream-team',
+  '/talleres/pendientes': '/pendientes/talleres',
+}
 
 /**
  * Routes open to any session, with the routes below them unless a more
@@ -442,6 +474,16 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   // (admin, pastor and director general have Solicitudes).
   'gruposVida.misSolicitudes': (h) =>
     (h.gruposVida?.lidera === true || (h.roles ?? []).includes('director-etapa')) && !(h.roles ?? []).some((rol) => ROLES_DIRECCION.includes(rol)),
+  // The Talleres section of Pendientes, as the Talleres submenu showed its item (components/talleres/nav-submenu.tsx):
+  // the kill switch off and the item's capability (talleres_crecimiento.metrics.read). Only the menu entry and the
+  // section switch read it: the route is open and its page decides (odd/tasks/talleres-rol.md L9).
+  'talleres.pendientes': (h) =>
+    !!h.platformSession &&
+    !getTalleresFlags().killSwitch &&
+    getTalleresNavItems(
+      h.platformSession.capabilities.map((c) => c.key),
+      { isEnabled: true },
+    ).some((item) => item.id === 'talleres_pendientes'),
   misHijos: (h) => h.misHijos === true,
 }
 
@@ -487,10 +529,12 @@ export function filtrarVisibles<T extends SubEntradaNavegacion & { children?: Su
     })
 }
 
-/** The route is the entry or below it. /dashboard only matches itself. */
+/** The route is the entry or below it (a moved entry: its new home or below it). /dashboard only matches itself. */
 export function esRutaActiva(pathname: string | null | undefined, href: string): boolean {
   if (!pathname) return false
-  return pathname === href || (href !== '/dashboard' && pathname.startsWith(href + '/'))
+  if (pathname === href) return true
+  const destino = RUTAS_MOVIDAS[href] ?? href
+  return pathname === destino || (destino !== '/dashboard' && pathname.startsWith(destino + '/'))
 }
 
 /** A parent is active on its own route or on any child's route. */

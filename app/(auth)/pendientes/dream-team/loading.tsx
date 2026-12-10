@@ -1,5 +1,5 @@
 /**
- * Dream Team — loading skeleton for /dream-team/pendientes.
+ * Dream Team — loading skeleton for /pendientes/dream-team (was /dream-team/pendientes).
  *
  * Keeps the frame of the real screen (components/dream-team/pendientes/): the
  * hero, the "% en orden" card with the four metrics, and two groups with
