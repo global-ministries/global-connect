@@ -9,6 +9,7 @@ import {
   contarLista,
   destinoAtras,
   elegirSesion,
+  enlaceTotalesDia,
   estadoFila,
   fechaCorta,
   fechaLarga,
@@ -25,7 +26,7 @@ import {
   subtituloFila,
   type FilaVista,
 } from '@/lib/platform/estudiantes/lista-vista'
-import type { GrupoMio, Historial, PersonaLista, Sesion } from '@/lib/platform/estudiantes/lista-datos'
+import type { GrupoLista, GrupoMio, Historial, PersonaLista, Sesion } from '@/lib/platform/estudiantes/lista-datos'
 
 const T9 = 't-9'
 const T11 = 't-11'
@@ -313,5 +314,19 @@ describe('grupoUnico', () => {
     expect(grupoUnico([mio('g2', true)])).toBeNull()
     expect(grupoUnico([mio('g2'), mio('g3')])).toBeNull()
     expect(grupoUnico([])).toBeNull()
+  })
+})
+
+// odd/tasks/feedback-engels.md, S1: the group planilla opens En vivo at its meeting.
+describe('enlaceTotalesDia', () => {
+  const grupo = (experiencia: GrupoLista['experiencia']): Pick<GrupoLista, 'ambitoId' | 'campusId' | 'experiencia'> => ({ ambitoId: 'a-t', campusId: 'c1', experiencia })
+
+  it('opens En vivo of the group\'s ámbito and campus at this meeting', () => {
+    expect(enlaceTotalesDia({ grupo: grupo('estudiantes'), fecha: '2026-10-25', turnoId: 't1' })).toBe('/estudiantes/vivo?ambito=a-t&campus=c1&fecha=2026-10-25&turno=t1')
+  })
+
+  it('has none for The Living Room or a meeting without turno: En vivo does not show them', () => {
+    expect(enlaceTotalesDia({ grupo: grupo('the_living_room'), fecha: '2026-10-29', turnoId: null })).toBeNull()
+    expect(enlaceTotalesDia({ grupo: grupo('estudiantes'), fecha: '2026-10-25', turnoId: null })).toBeNull()
   })
 })

@@ -372,7 +372,7 @@ describe('PaginaInicio', () => {
       expect(cargarMiServicioDreamTeam).toHaveBeenCalledWith(supabase)
       const ranura = container.querySelector('#mis-servicios') as HTMLElement
       expect(within(ranura).getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
-      const equipo = within(ranura).getByRole('region', { name: 'Tu equipo' })
+      const equipo = within(ranura).getByRole('region', { name: 'Próximos turnos del equipo' })
       expect(within(equipo).getByRole('article', { name: 'Cámaras' })).toHaveTextContent('Operador de cámara')
       expect(within(equipo).getAllByRole('listitem')).toHaveLength(3)
       expect(within(equipo).getByRole('link', { name: 'Ver mi servicio' })).toHaveAttribute('href', '/mis-servicios')
@@ -386,7 +386,7 @@ describe('PaginaInicio', () => {
       render(await PaginaInicio())
 
       expect(cargarMiServicioDreamTeam).not.toHaveBeenCalled()
-      expect(screen.queryByRole('region', { name: 'Tu equipo' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Próximos turnos del equipo' })).toBeNull()
     })
 
     it('si no carga, no hay tarjeta y la de DPS sigue', async () => {
@@ -396,7 +396,7 @@ describe('PaginaInicio', () => {
 
       render(await PaginaInicio())
 
-      expect(screen.queryByRole('region', { name: 'Tu equipo' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Próximos turnos del equipo' })).toBeNull()
       expect(screen.getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
     })
   })

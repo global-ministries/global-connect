@@ -21,7 +21,7 @@
  *   (`?desde=`).
  */
 import type { Experiencia } from './grupos-datos'
-import type { GrupoMio, Historial, Marca, PersonaLista, Sesion } from './lista-datos'
+import type { GrupoLista, GrupoMio, Historial, Marca, PersonaLista, Sesion } from './lista-datos'
 
 const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/
 const ZONA = 'America/Caracas'
@@ -307,6 +307,22 @@ export function destinoAtras({
     return { etiqueta: 'En vivo', href: `/estudiantes/vivo?${new URLSearchParams({ fecha: sesion.fecha, turno: sesion.turnoId }).toString()}` }
   }
   return esRaiz ? null : { etiqueta: 'Estudiantes', href: '/estudiantes' }
+}
+
+/**
+ * «Ver totales del día» (odd/tasks/feedback-engels.md, S1): En vivo of the
+ * group's ámbito and campus at this meeting, with the totals per group,
+ * sub-área and ámbito. `null` for The Living Room and a meeting without
+ * turno: En vivo shows only Transit and Inside Out turnos.
+ */
+export function enlaceTotalesDia(lista: {
+  readonly grupo: Pick<GrupoLista, 'ambitoId' | 'campusId' | 'experiencia'>
+  readonly fecha: string
+  readonly turnoId: string | null
+}): string | null {
+  if (lista.grupo.experiencia !== 'estudiantes' || !lista.turnoId) return null
+  const consulta = new URLSearchParams({ ambito: lista.grupo.ambitoId, campus: lista.grupo.campusId, fecha: lista.fecha, turno: lista.turnoId })
+  return `/estudiantes/vivo?${consulta.toString()}`
 }
 
 /**

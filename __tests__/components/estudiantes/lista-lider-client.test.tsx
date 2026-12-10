@@ -205,6 +205,17 @@ beforeEach(() => {
 })
 
 describe('the list', () => {
+  // odd/tasks/feedback-engels.md, S1: from the planilla to the totals of the day.
+  it('links «Ver totales del día» to En vivo at this meeting for whoever can open it', () => {
+    render(<ListaLiderClient datos={datos()} puedeVerTotales />)
+    expect(screen.getByRole('link', { name: 'Ver totales del día' })).toHaveAttribute('href', '/estudiantes/vivo?ambito=a-transit&campus=c1&fecha=2026-10-25&turno=t9')
+  })
+
+  it('has no «Ver totales del día» for whoever cannot open En vivo', () => {
+    render(<ListaLiderClient datos={datos()} />)
+    expect(screen.queryByRole('link', { name: 'Ver totales del día' })).toBeNull()
+  })
+
   it('shows the meeting, the counts and both sections in A–Z order', () => {
     render(<ListaLiderClient datos={datos()} />)
     expect(screen.getByRole('heading', { level: 1, name: '2do año · Chicas' })).toBeInTheDocument()

@@ -3,7 +3,9 @@
  * odd/tasks/estudiantes-fase-b.md) with the session client.
  *
  * In parallel: the meetings the caller may open (estudiantes_vivo_opciones,
- * last 14 days) and the menu facts (estudiantes_acceso). Without a meeting and
+ * the last DIAS_VIVO days, the most it allows: the marks stay, so a past
+ * meeting can be consulted, odd/tasks/feedback-engels.md S1) and the menu
+ * facts (estudiantes_acceso). Without a meeting and
  * without the live view (`vivo`), the caller gets `null` and the page answers
  * with the app's not-found state; a director with no meeting in those days
  * gets the empty state. The chosen meeting (vivo-vista.ts) gives the live
@@ -30,8 +32,14 @@ export interface DatosPaginaVivo {
   readonly error: string | null
 }
 
+/** estudiantes_vivo_opciones clamps its window to 1..60 days. */
+const DIAS_VIVO = 60
+
 export async function cargarVivo(supabase: Cliente, pedido: PedidoVivo): Promise<DatosPaginaVivo | null> {
-  const [opcionesRes, accesoRes] = await Promise.all([supabase.rpc('estudiantes_vivo_opciones'), supabase.rpc('estudiantes_acceso')])
+  const [opcionesRes, accesoRes] = await Promise.all([
+    supabase.rpc('estudiantes_vivo_opciones', { p_dias: DIAS_VIVO }),
+    supabase.rpc('estudiantes_acceso'),
+  ])
   if (opcionesRes.error) throw new Error(`estudiantes_vivo_opciones: ${opcionesRes.error.message}`)
   if (accesoRes.error) console.error('[estudiantes/vivo] estudiantes_acceso failed', accesoRes.error)
 
