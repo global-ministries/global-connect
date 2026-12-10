@@ -43,6 +43,19 @@ describe('GET /api/dream-team/pendientes', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
   })
 
+  // odd/tasks/dream-team-asistencia.md S6: plus the uncovered turnos of the next 7 days, as Inicio. The polled route
+  // reads only their count (dream_team_cobertura_urgentes, L8 d), never the full coverage.
+  it('adds the count of dream_team_cobertura_urgentes without reading dream_team_cobertura_resumen', async () => {
+    rpc.mockImplementation(async (nombre: string) =>
+      nombre === 'dream_team_cobertura_urgentes'
+        ? { data: 2, error: null }
+        : { data: [{ urgentes: 9, por_activar: 4, sin_turno: 6, personas_total: 3 }], error: null },
+    )
+    expect(await (await GET()).json()).toEqual({ pendientes: 15 })
+    expect(rpc).toHaveBeenCalledWith('dream_team_cobertura_urgentes', undefined)
+    expect(rpc.mock.calls.map(([nombre]) => nombre)).not.toContain('dream_team_cobertura_resumen')
+  })
+
   it('answers null when the summary cannot be read', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'XX000' } })
     expect(await (await GET()).json()).toEqual({ pendientes: null })

@@ -28,8 +28,10 @@
  * The pendientes of Dream Team (odd/tasks/mi-servicio-dream-team.md, S5) only
  * for who has an área a cargo or may register people (the gate of
  * /pendientes/dream-team): dream_team_pendientes_resumen counted by
- * contarPendientes (urgentes + por activar, the menu's number); 0 otherwise or
- * when it cannot be read.
+ * contarPendientes (urgentes + por activar, the menu's number), the urgentes
+ * with the uncovered turnos of dream_team_cobertura_resumen
+ * (odd/tasks/dream-team-asistencia.md S6; the coverage read the área blocks
+ * share, coberturaInicio); 0 otherwise or when it cannot be read.
  *
  * The director de etapa (odd/tasks/director-etapa.md T2, S1, S5): only for
  * who directs an etapa (segmento_lideres), the health of their groups
@@ -65,6 +67,7 @@ import type { createSupabaseServerClient } from '@/lib/supabase/server'
 import { contadoresLideres } from '@/lib/uno-a-uno/supervision'
 import { DIAS_SUPERVISION_LIDERES, parsearLideresSupervision } from '@/lib/uno-a-uno/vista'
 
+import { coberturaInicio } from './cargar-a-cargo'
 import { cargarPendientesCargo, type PendientesCargo } from './cargar-pendientes'
 import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo, type RolEnGrupo, type ServicioActivo } from './hechos'
 
@@ -181,7 +184,7 @@ async function pendientesDreamTeam(supabase: ClienteInicio, conAreaACargo: boole
   return intentar(
     'dream_team_pendientes_resumen',
     async () => {
-      const resumen = await fetchResumenPendientes(supabase)
+      const resumen = await fetchResumenPendientes(supabase, coberturaInicio(supabase))
       return resumen ? contarPendientes(resumen) : 0
     },
     0,

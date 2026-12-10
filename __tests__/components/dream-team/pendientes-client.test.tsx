@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event'
 import { PendientesClient, type PendientesClientProps } from '@/components/dream-team/pendientes/pendientes-client'
 import { SECCIONES_PENDIENTES } from '@/components/pendientes/secciones-pendientes'
 import { mapFilasPendientes, type ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
+import { COBERTURA_VACIA, mapCobertura } from '@/lib/platform/dream-team/cobertura'
 import type { SolicitudCambioArea } from '@/lib/platform/dream-team/cambiar-area'
 
 const replace = jest.fn()
@@ -115,6 +116,7 @@ const RESUMEN: ResumenPendientes = {
   sinTurno: 6,
   solicitudes: 1,
   urgentes: 3,
+  urgentesTurnos: 0,
   personasTotal: 214,
   personasEnOrden: 178,
   porcentaje: 83,
@@ -164,9 +166,47 @@ function props(overrides: Partial<PendientesClientProps> = {}): PendientesClient
     equiposAsignables: [{ id: 'eq-video', etiqueta: 'Mesa de video', ruta: ['DPS', 'Producción', 'Mesa de video'] }],
     rolesPorEquipo: {},
     grupoInicial: null,
+    cobertura: COBERTURA_VACIA,
     ...overrides,
   }
 }
+
+// odd/tasks/dream-team-asistencia.md S6, S7: dream_team_cobertura_resumen (L6) of two áreas.
+const turnoSinCubrir = (area: string, subarea: string, turno: string, hora: string, esperados: number, minimo: number) => ({
+  area_id: `eq-${area}`,
+  area,
+  subarea_id: `eq-${subarea}`,
+  subarea,
+  turno_id: `t-${turno}`,
+  turno,
+  hora,
+  fecha: '2026-12-13',
+  esperados,
+  minimo,
+  faltan: minimo - esperados,
+})
+const ausente = (nombre: string, apellido: string, subarea: string) => ({ persona_id: `p-${nombre}`, nombre, apellido, subarea_id: `eq-${subarea}`, subarea })
+const COBERTURA = mapCobertura({
+  turnos_sin_cubrir: [
+    turnoSinCubrir('Producción', 'Sonido', 'Primer servicio', '09:00:00', 1, 3),
+    turnoSinCubrir('Producción', 'Luces', 'Primer servicio', '09:00:00', 2, 3),
+    turnoSinCubrir('Bienvenida', 'Bienvenida', 'Segundo servicio', '11:30:00', 0, 2),
+  ],
+  faltas_ultimo_turno: [
+    {
+      area_id: 'eq-Producción',
+      area: 'Producción',
+      turno_id: 't-1',
+      turno: 'Primer servicio',
+      hora: '09:00:00',
+      fecha: '2026-12-06',
+      ausentes: 2,
+      personas: [ausente('Luis', 'Gil', 'Sonido'), ausente('Ana', 'Pérez', 'Luces')],
+    },
+  ],
+  por_subarea: [],
+  urgentes_turnos: 3,
+})
 
 const grupo = (titulo: string) => screen.getByRole('region', { name: (nombre) => nombre.startsWith(titulo) })
 
@@ -226,6 +266,59 @@ describe('PendientesClient — what the director sees', () => {
     expect(within(turnos).getAllByRole('button', { name: /^Turnos de / })).toHaveLength(5)
     await user.click(within(turnos).getByRole('button', { name: 'Ver las 6' }))
     expect(within(turnos).getAllByRole('button', { name: /^Turnos de / })).toHaveLength(6)
+  })
+})
+
+describe('PendientesClient — coverage of the áreas (dream-team-asistencia S6, S7)', () => {
+  it('counts the uncovered turnos among the urgentes of the hero', () => {
+    render(<PendientesClient {...props({ resumen: { ...RESUMEN, urgentesTurnos: 3 }, cobertura: COBERTURA })} />)
+    const resumen = screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent
+    expect(resumen).toBe('214 personas · 6 urgentes · 36 con algo pendiente')
+  })
+
+  it('opens Urgente with «Turnos sin cubrir», grouped by sub-área', () => {
+    render(<PendientesClient {...props({ resumen: { ...RESUMEN, urgentesTurnos: 3 }, cobertura: COBERTURA })} />)
+    const urgente = screen.getByRole('region', { name: 'Urgente' })
+    const titulos = within(urgente).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(titulos[0]).toBe('Turnos sin cubrir3')
+    const turnos = grupo('Turnos sin cubrir')
+    expect(within(turnos).getAllByRole('listitem').map((f) => f.textContent)).toEqual([
+      'Segundo servicio Domingo 13 dic · faltan 2Bienvenida11:30 am · 0 de 2 servidores',
+      'Primer servicio Domingo 13 dic · falta 1Producción › Luces9:00 am · 2 de 3 servidores',
+      'Primer servicio Domingo 13 dic · faltan 2Producción › Sonido9:00 am · 1 de 3 servidores',
+    ])
+  })
+
+  it('then «Faltaron en el último turno», one row per person grouped by sub-área, before the rest', () => {
+    render(<PendientesClient {...props({ cobertura: COBERTURA })} />)
+    const faltas = grupo('Faltaron en el último turno')
+    expect(within(faltas).getAllByRole('listitem').map((f) => f.textContent)).toEqual([
+      'Ana PérezProducción › LucesPrimer servicio Domingo 6 dic',
+      'Luis GilProducción › SonidoPrimer servicio Domingo 6 dic',
+    ])
+    const urgente = screen.getByRole('region', { name: 'Urgente' })
+    const orden = screen.getByRole('region', { name: 'Para mantener todo en orden' })
+    expect(urgente.compareDocumentPosition(faltas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(faltas.compareDocumentPosition(orden) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows them even when nothing else is pending, instead of «Todo en orden»', () => {
+    render(<PendientesClient {...props({ filas: [], solicitudes: [], cobertura: COBERTURA })} />)
+    expect(screen.queryByText('Todo en orden')).not.toBeInTheDocument()
+    expect(grupo('Turnos sin cubrir')).toBeInTheDocument()
+    expect(grupo('Faltaron en el último turno')).toBeInTheDocument()
+  })
+
+  it('hides them while a metric filters the list', () => {
+    render(<PendientesClient {...props({ grupoInicial: 'fichas', cobertura: COBERTURA })} />)
+    expect(screen.queryByRole('region', { name: /^Turnos sin cubrir/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Faltaron en el último turno/ })).not.toBeInTheDocument()
+  })
+
+  it('shows nothing of it without coverage', () => {
+    render(<PendientesClient {...props()} />)
+    expect(screen.queryByRole('region', { name: /^Turnos sin cubrir/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Faltaron en el último turno/ })).not.toBeInTheDocument()
   })
 })
 

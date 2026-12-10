@@ -13,6 +13,12 @@
  * invitaciones vencidas) and "Para mantener todo en orden" (fichas
  * incompletas with a pill per gap, por activar, sin cuenta, sin turno).
  *
+ * The coverage of the áreas (odd/tasks/dream-team-asistencia.md T5, S6, S7,
+ * dream_team_cobertura_resumen): «Turnos sin cubrir» of the next 7 days opens
+ * "Urgente" and counts among the hero's urgentes; «Faltaron en el último
+ * turno» follows in "Asistencia", before the rest. Both grouped by sub-área,
+ * read only (no row action), and hidden while a metric filters the list.
+ *
  * Each row opens the existing action, never a copy: AsignadorServicioDialog,
  * EditarFichaPanel (with "1 de N" and "Guardar y siguiente" over the pill's
  * list), InvitarCuentaPanel, AvanceEtapaControl, TurnosServicioDialog and
@@ -42,7 +48,8 @@ import { formatearFecha } from '@/components/dream-team/detalle-persona'
 import { ESTADO_LABELS } from '@/components/dream-team/labels'
 import { permisosMiEquipo, type RolMiEquipo } from '@/lib/platform/dream-team/acciones-servicio'
 import type { SolicitudCambioArea } from '@/lib/platform/dream-team/cambiar-area'
-import type { FilaPendiente, ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
+import { ordenarPorSubarea, type CoberturaDreamTeam } from '@/lib/platform/dream-team/cobertura'
+import { contarUrgentes, type FilaPendiente, type ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
 import {
   TITULO_PENDIENTE,
   fichasDeTipo,
@@ -53,6 +60,7 @@ import {
 } from '@/lib/platform/dream-team/pendientes-vista'
 import type { DreamTeamEstado, DreamTeamRol } from '@/lib/platform/dream-team/types'
 
+import { coberturaTurno, fechaCorta, tituloTurnoSinCubrir } from '@/components/inicio/textos-inicio'
 import { PestanasPendientes } from '@/components/pendientes/pestanas-pendientes'
 import type { SeccionPendientes } from '@/components/pendientes/secciones-pendientes'
 
@@ -74,6 +82,8 @@ export interface PendientesClientProps {
   readonly grupoInicial: GrupoFiltro | null
   /** The sections of Pendientes the viewer may open; with two, the switch under the hero (odd/tasks/talleres-rol.md T5). */
   readonly secciones?: readonly SeccionPendientes[]
+  /** dream_team_cobertura_resumen(); the empty coverage when the read failed. */
+  readonly cobertura: CoberturaDreamTeam
 }
 
 const TIPOS_FICHA: readonly TipoFicha[] = ['sin_cedula', 'fecha_nacimiento', 'sin_telefono', 'genero_estado_civil']
@@ -94,6 +104,9 @@ interface SerieAbierta {
 
 const plural = (n: number, uno: string, varios: string): string => (n === 1 ? uno : varios)
 const nombreDe = (fila: FilaPendiente): string => fila.personaNombre ?? 'Persona sin nombre'
+/** «Producción › Sonido», or the área alone when the minimum or the person is on it. */
+const rutaSubarea = (x: { readonly areaId: string; readonly area: string; readonly subareaId: string; readonly subarea: string }): string =>
+  x.subareaId === x.areaId ? x.area : `${x.area} › ${x.subarea}`
 
 function Migas(): ReactElement {
   return (
@@ -117,11 +130,12 @@ function Migas(): ReactElement {
 
 function Resumen({ resumen }: { readonly resumen: ResumenPendientes }): ReactElement {
   const conPendientes = resumen.personasTotal - resumen.personasEnOrden
+  const urgentes = contarUrgentes(resumen)
   return (
     <>
       <strong className="font-mono tabular-nums">{resumen.personasTotal}</strong>{' '}
-      {plural(resumen.personasTotal, 'persona', 'personas')} · <strong className="font-mono tabular-nums">{resumen.urgentes}</strong>{' '}
-      {plural(resumen.urgentes, 'urgente', 'urgentes')} · <strong className="font-mono tabular-nums">{conPendientes}</strong> con algo
+      {plural(resumen.personasTotal, 'persona', 'personas')} · <strong className="font-mono tabular-nums">{urgentes}</strong>{' '}
+      {plural(urgentes, 'urgente', 'urgentes')} · <strong className="font-mono tabular-nums">{conPendientes}</strong> con algo
       pendiente
     </>
   )
@@ -162,6 +176,7 @@ export function PendientesClient({
   rolesPorEquipo,
   grupoInicial,
   secciones = [],
+  cobertura,
 }: PendientesClientProps): ReactElement {
   const router = useRouter()
   const pathname = usePathname() ?? RUTA_PENDIENTES
@@ -305,6 +320,28 @@ export function PendientesClient({
         : undefined,
   }))
 
+  // ─── Coverage of the áreas (S6, S7), grouped by sub-área ───
+  const turnosSinCubrir: FilaGrupo[] = completo
+    ? []
+    : ordenarPorSubarea(cobertura.turnosSinCubrir).map((turno) => ({
+        clave: `${turno.subareaId}-${turno.turnoId}-${turno.fecha}`,
+        titulo: tituloTurnoSinCubrir(turno),
+        subtitulo: rutaSubarea(turno),
+        detalle: coberturaTurno(turno),
+      }))
+  const faltaron: FilaGrupo[] = completo
+    ? []
+    : ordenarPorSubarea(
+        cobertura.faltasUltimoTurno.flatMap((falta) =>
+          falta.personas.map((persona) => ({ ...persona, areaId: falta.areaId, area: falta.area, turnoId: falta.turnoId, turno: falta.turno, fecha: falta.fecha })),
+        ),
+      ).map((persona) => ({
+        clave: `${persona.areaId}-${persona.subareaId}-${persona.turnoId}-${persona.fecha}-${persona.personaId}`,
+        titulo: persona.nombre,
+        subtitulo: rutaSubarea(persona),
+        detalle: `${persona.turno} ${fechaCorta(persona.fecha)}`,
+      }))
+
   // ─── Fichas: one list per gap, fixed one after another ───
   const fichas = tipoFicha && tipoVisible(tipoFicha, grupo) ? (fichasPorTipo.get(tipoFicha) ?? []) : []
   const serieDeFichas = fichas.filter((persona) => persona.editable && permisos.editarFicha)
@@ -331,9 +368,10 @@ export function PendientesClient({
   const personaSerie = serie ? serie.lista[serie.indice] : undefined
 
   const verSolicitudes = solicitudes.length > 0 && tipoVisible('solicitud_cambio_area', grupo)
-  const hayUrgente = areas.length > 0 || verSolicitudes || vencidas.length > 0
+  const hayUrgente = turnosSinCubrir.length > 0 || areas.length > 0 || verSolicitudes || vencidas.length > 0
   const hayOrden = filasFichas.length > 0 || porActivar.length > 0 || sinCuenta.length > 0 || sinTurno.length > 0
-  const nadaPendiente = filas.length === 0 && solicitudes.length === 0
+  const nadaPendiente =
+    filas.length === 0 && solicitudes.length === 0 && cobertura.turnosSinCubrir.length === 0 && cobertura.faltasUltimoTurno.length === 0
   const total = resumen.personasTotal
 
   const resumenTexto = <Resumen resumen={resumen} />
@@ -420,7 +458,7 @@ export function PendientesClient({
 
       {nadaPendiente ? (
         <EstadoVacioSistema icono={ListChecks} titulo="Todo en orden" subtitulo="Cuando falte algo en tu equipo, lo verás aquí." />
-      ) : !hayUrgente && !hayOrden ? (
+      ) : !hayUrgente && !hayOrden && faltaron.length === 0 ? (
         <EstadoVacioSistema
           icono={ListChecks}
           titulo="Nada pendiente en este grupo"
@@ -436,6 +474,16 @@ export function PendientesClient({
       {hayUrgente && (
         <Seccion id="pendientes-urgente" titulo="Urgente" pista="Afecta el próximo culto o ya venció" className="grid min-w-0 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
           {[
+            turnosSinCubrir.length > 0 ? (
+              <GrupoPendientes
+                key="turnos-sin-cubrir"
+                titulo="Turnos sin cubrir"
+                cantidad={turnosSinCubrir.length}
+                tono="danger"
+                descripcion="En los próximos 7 días tienen menos servidores que el mínimo del área."
+                filas={turnosSinCubrir}
+              />
+            ) : null,
             areas.length > 0 ? (
               <GrupoPendientes
                 key="areas"
@@ -462,6 +510,18 @@ export function PendientesClient({
               />
             ) : null,
           ].filter((elemento): elemento is ReactElement => elemento !== null)}
+        </Seccion>
+      )}
+
+      {faltaron.length > 0 && (
+        <Seccion id="pendientes-asistencia" titulo="Asistencia" pista="El último turno de cada área" className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
+          <GrupoPendientes
+            titulo="Faltaron en el último turno"
+            cantidad={faltaron.length}
+            tono="warning"
+            descripcion="Marcados como ausentes en el último turno de cada área."
+            filas={faltaron}
+          />
         </Seccion>
       )}
 

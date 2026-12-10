@@ -1537,16 +1537,19 @@ export type Database = {
         Row: {
           created_at: string
           equipo_id: string
+          min_servidores: number
           turno_id: string
         }
         Insert: {
           created_at?: string
           equipo_id: string
+          min_servidores?: number
           turno_id: string
         }
         Update: {
           created_at?: string
           equipo_id?: string
+          min_servidores?: number
           turno_id?: string
         }
         Relationships: [
@@ -10245,6 +10248,63 @@ export type Database = {
         Args: { p_accion: string; p_grants: Json; p_persona_id: string }
         Returns: number
       }
+      dream_team_asistencia_candidatos: {
+        Args: { p_equipo: string }
+        Returns: {
+          apellido: string
+          nombre: string
+          persona_id: string
+          servicio_id: string
+          subarea: string
+          subarea_id: string
+        }[]
+      }
+      dream_team_asistencia_designados: {
+        Args: { p_equipo: string }
+        Returns: {
+          apellido: string
+          created_at: string
+          designado_por: string
+          nombre: string
+          usuario_id: string
+        }[]
+      }
+      dream_team_asistencia_designar: {
+        Args: { p_equipo: string; p_usuario: string }
+        Returns: boolean
+      }
+      dream_team_asistencia_marcables: {
+        Args: never
+        Returns: {
+          campus: string
+          campus_id: string
+          equipo: string
+          equipo_id: string
+          fecha: string
+          hora: string
+          turno: string
+          turno_id: string
+        }[]
+      }
+      dream_team_asistencia_marcar: {
+        Args: {
+          p_equipo: string
+          p_estado: string
+          p_fecha: string
+          p_servicio: string
+          p_turno: string
+        }
+        Returns: Json
+      }
+      dream_team_asistencia_planilla: {
+        Args: { p_equipo: string; p_fecha: string; p_turno: string }
+        Returns: Json
+      }
+      dream_team_asistencia_puede_pasar_alguna: { Args: never; Returns: boolean }
+      dream_team_asistencia_quitar_designado: {
+        Args: { p_equipo: string; p_usuario: string }
+        Returns: boolean
+      }
       dream_team_cargar_voluntarios: {
         Args: {
           p_actor: string
@@ -10267,6 +10327,8 @@ export type Database = {
         Args: { p_apellido: string; p_nombre: string }
         Returns: string
       }
+      dream_team_cobertura_resumen: { Args: never; Returns: Json }
+      dream_team_cobertura_urgentes: { Args: never; Returns: number }
       dream_team_contactos_personas: {
         Args: { p_persona_ids: string[] }
         Returns: {
@@ -10413,6 +10475,10 @@ export type Database = {
       }
       dream_team_turno_fecha_servidores_fijar: {
         Args: { p_servicio_ids: string[]; p_turno_fecha_id: string }
+        Returns: number
+      }
+      dream_team_turno_minimo_fijar: {
+        Args: { p_equipo: string; p_minimo: number; p_turno: string }
         Returns: number
       }
       dream_team_turno_sirve_en: {

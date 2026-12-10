@@ -9,7 +9,10 @@
  * The database decides scope and alerts: dream_team_pendientes_resumen() and
  * dream_team_pendientes() (lib/platform/dream-team/pendientes.ts), both fail
  * closed. The pending cambio-de-área requests come from the same read as Mi
- * equipo (fetchSolicitudesCambioArea), only those the viewer resolves.
+ * equipo (fetchSolicitudesCambioArea), only those the viewer resolves. The
+ * coverage of the áreas (dream_team_cobertura_resumen, fetchCobertura;
+ * odd/tasks/dream-team-asistencia.md T5, S6, S7) is read once: its blocks
+ * and the uncovered turnos the summary counts as urgentes.
  *
  * Who opens it: the Mi equipo authorities whose scope the RPC reads — a Dream
  * Team reader or an area coordinator (hasDreamTeamPendientesAccess) — and
@@ -30,6 +33,7 @@ import {
 } from '@/lib/platform/dream-team/route-access'
 import { puedeRegistrarParaNavegacion } from '@/lib/platform/dream-team/ficha-persona'
 import { fetchSolicitudesCambioArea } from '@/lib/platform/dream-team/cambiar-area'
+import { fetchCobertura } from '@/lib/platform/dream-team/cobertura'
 import { fetchPendientes, fetchResumenPendientes } from '@/lib/platform/dream-team/pendientes'
 import { leerGrupoPendientes } from '@/lib/platform/dream-team/pendientes-vista'
 import { permisosMiEquipo } from '@/lib/platform/dream-team/acciones-servicio'
@@ -55,10 +59,12 @@ export default async function DreamTeamPendientesPage({ searchParams }: Pendient
   const supabase = await createSupabaseServerClient()
   const puedeRegistrar = await puedeRegistrarParaNavegacion(supabase, true)
 
-  const [resumen, filas, solicitudes] = await Promise.all([
-    fetchResumenPendientes(supabase),
+  const lecturaCobertura = fetchCobertura(supabase)
+  const [resumen, filas, solicitudes, cobertura] = await Promise.all([
+    fetchResumenPendientes(supabase, lecturaCobertura),
     fetchPendientes(supabase),
     fetchSolicitudesCambioArea(supabase),
+    lecturaCobertura,
   ])
   const rol = rolMiEquipo({ puedeEditar: hasDreamTeamWriteCapability(session), puedeRegistrar })
 
@@ -88,6 +94,7 @@ export default async function DreamTeamPendientesPage({ searchParams }: Pendient
       rolesPorEquipo={rolesPorEquipo}
       grupoInicial={leerGrupoPendientes((await searchParams)?.grupo)}
       secciones={seccionesVisibles(credenciales)}
+      cobertura={cobertura}
     />
   )
 }

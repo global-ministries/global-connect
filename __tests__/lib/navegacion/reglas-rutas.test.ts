@@ -165,6 +165,31 @@ describe('permiteRegla', () => {
     expect(permite('/talleres', sinHechos)).toBe(true)
   })
 
+  // odd/tasks/dream-team-asistencia.md T4, S2: whoever may take attendance in some área (dream_team_asistencia_marcables
+  // not empty, resolved server-side) opens Asistencia and its Configuración; nobody else, and never with Dream Team off.
+  describe('Dream Team › Asistencia', () => {
+    const pasa = (habilitado = true) => con({ dreamTeam: { habilitado, puedeRegistrar: false, tieneServicio: false, pasaAsistencia: true } })
+
+    it('one rule for the planilla and the configuración', () => {
+      expect(reglaDeRuta('/dream-team/asistencia')).toMatchObject({ id: 'dt-asistencia', acceso: ['dreamTeam.asistencia'] })
+      expect(reglaDeRuta('/dream-team/asistencia/configuracion')?.id).toBe('dt-asistencia')
+    })
+
+    it('admits whoever takes attendance somewhere, a designated server without any capability included', () => {
+      expect(permite('/dream-team/asistencia', pasa())).toBe(true)
+      expect(permite('/dream-team/asistencia/configuracion', pasa())).toBe(true)
+      // Being designated opens nothing else of Dream Team.
+      expect(permite('/dream-team/mi-equipo', pasa())).toBe(false)
+      expect(permite('/dream-team', pasa())).toBe(false)
+    })
+
+    it('refuses without the fact (an area director without turnos to mark included) and with Dream Team off', () => {
+      expect(permite('/dream-team/asistencia', sinHechos)).toBe(false)
+      expect(permite('/dream-team/asistencia', con({ platformSession: sesion(['dream_team.direct']) }))).toBe(false)
+      expect(permite('/dream-team/asistencia', pasa(false))).toBe(false)
+    })
+  })
+
   // odd/tasks/talleres-rol.md S5 (T5): one Pendientes for Dream Team and Talleres. /pendientes admits exactly the
   // union of the two audiences; the Dream Team section keeps its own audience and the Talleres one is open to any
   // session, as every Talleres page (guardian-unico L5; talleres-rol L9).

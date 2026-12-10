@@ -19,6 +19,12 @@ import { contarPendientes, type ResumenPendientes } from '@/lib/platform/dream-t
  * credential of the «Mi servicio» menu entry; computed by the same layout read
  * (resolverCredenciales). Outside the provider it is false.
  *
+ * `pasaAsistencia`: whether the user may take Dream Team attendance in some
+ * área (dream_team_asistencia_marcables not empty,
+ * odd/tasks/dream-team-asistencia.md T4, S2), the credential of the
+ * «Asistencia» child of Dream Team; computed by the same layout read. Outside
+ * the provider it is false.
+ *
  * The "Pendientes" count (odd/tasks/dream-team-pendientes-director.md, T4) of
  * the menu badge: urgentes + por activar (contarPendientes,
  * odd/tasks/mi-servicio-dream-team.md S5), the number Inicio shows. Read ONCE
@@ -31,6 +37,7 @@ import { contarPendientes, type ResumenPendientes } from '@/lib/platform/dream-t
 interface DreamTeamAcceso {
   readonly puedeRegistrar: boolean
   readonly tieneServicio: boolean
+  readonly pasaAsistencia: boolean
   readonly urgentes: number | null
   readonly cargarUrgentes: () => void
   readonly fijarUrgentes: (urgentes: number | null) => void
@@ -40,6 +47,7 @@ const sinEfecto = (): void => undefined
 const DreamTeamAccesoContext = createContext<DreamTeamAcceso>({
   puedeRegistrar: false,
   tieneServicio: false,
+  pasaAsistencia: false,
   urgentes: null,
   cargarUrgentes: sinEfecto,
   fijarUrgentes: sinEfecto,
@@ -61,10 +69,12 @@ async function leerUrgentes(): Promise<number | null> {
 export function DreamTeamAccesoProvider({
   puedeRegistrar,
   tieneServicio = false,
+  pasaAsistencia = false,
   children,
 }: {
   readonly puedeRegistrar: boolean
   readonly tieneServicio?: boolean
+  readonly pasaAsistencia?: boolean
   readonly children: ReactNode
 }) {
   const [urgentes, setUrgentes] = useState<number | null>(null)
@@ -91,8 +101,8 @@ export function DreamTeamAccesoProvider({
   }, [])
 
   const valor = useMemo(
-    () => ({ puedeRegistrar, tieneServicio, urgentes, cargarUrgentes, fijarUrgentes }),
-    [puedeRegistrar, tieneServicio, urgentes, cargarUrgentes, fijarUrgentes],
+    () => ({ puedeRegistrar, tieneServicio, pasaAsistencia, urgentes, cargarUrgentes, fijarUrgentes }),
+    [puedeRegistrar, tieneServicio, pasaAsistencia, urgentes, cargarUrgentes, fijarUrgentes],
   )
   return <DreamTeamAccesoContext.Provider value={valor}>{children}</DreamTeamAccesoContext.Provider>
 }

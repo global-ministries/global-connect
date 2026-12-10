@@ -1,12 +1,13 @@
 "use client"
 
 import { useMemo } from 'react'
+import { ClipboardCheck } from 'lucide-react'
 
 import { useDpsMenuItem } from '@/components/dps/dps-menu-item'
 import { useEstudiantesMenuItem } from '@/components/estudiantes/estudiantes-menu-item'
 import { componerNavegacion, paginasTalleres, type EntradaMenu } from '@/components/navegacion/componer-navegacion'
 import { useNinosMenuItem } from '@/components/ninos/ninos-menu-item'
-import { useDreamTeamMenuItem } from '@/components/ui/dream-team-menu-item'
+import { buildDreamTeamMenuItem, useDreamTeamMenuItem, type DreamTeamMenuItem } from '@/components/ui/dream-team-menu-item'
 import { usePlatformNavigationViewItems } from '@/components/ui/platform-navigation-view-items'
 import { useTalleresMenuItem } from '@/components/ui/talleres-menu-item'
 import { useUnoAUnoMenuItem } from '@/components/uno-a-uno/uno-a-uno-menu-item'
@@ -17,6 +18,7 @@ import { useGruposVidaAcceso } from '@/hooks/useGruposVidaAcceso'
 import { useMisHijosAcceso } from '@/hooks/useMisHijosAcceso'
 import { useTalleresMisGruposAcceso } from '@/hooks/useTalleresMisGruposAcceso'
 import { permiteRegla, type CredencialesNavegacion, type HechosAcceso } from '@/lib/navegacion/registro'
+import { RUTA_ASISTENCIA } from '@/lib/platform/dream-team/asistencia'
 import { isDreamTeamEnabledClient } from '@/lib/platform/dream-team/navigation'
 
 export type { EntradaMenu }
@@ -29,8 +31,9 @@ export { esEntradaTalleres } from '@/components/ui/talleres-menu-item'
  * (hooks/useMisHijosAcceso), the platform session and the Dream Team flag with
  * who may register people, for «Pendientes» (odd/tasks/talleres-rol.md S5,
  * T5b), and who has an active servicio, for «Mi servicio»
- * (odd/tasks/mi-servicio-dream-team.md, S4), both server-fed
- * (hooks/useDreamTeamAcceso). Without a session those facts are a no.
+ * (odd/tasks/mi-servicio-dream-team.md, S4), and who may take attendance in
+ * some área, for «Asistencia» (odd/tasks/dream-team-asistencia.md, T4), all
+ * server-fed (hooks/useDreamTeamAcceso). Without a session those facts are a no.
  */
 export function useCredencialesNavegacion(): CredencialesNavegacion &
   Pick<HechosAcceso, 'misHijos' | 'platformSession' | 'dreamTeam'> {
@@ -42,19 +45,41 @@ export function useCredencialesNavegacion(): CredencialesNavegacion &
   // derived from these credentials feed effects that set state.
   const misHijos = useMisHijosAcceso()
   const habilitado = isDreamTeamEnabledClient()
-  const { puedeRegistrar, tieneServicio } = useDreamTeamAcceso()
-  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}|${habilitado}|${puedeRegistrar}|${tieneServicio}`
+  const { puedeRegistrar, tieneServicio, pasaAsistencia } = useDreamTeamAcceso()
+  const clave = `${rolesEfectivos.join(',')}|${capacidadesEfectivas.join(',')}|${misHijos}|${habilitado}|${puedeRegistrar}|${tieneServicio}|${pasaAsistencia}`
   return useMemo(
     () => ({
       roles: rolesEfectivos,
       supportCapabilities: capacidadesEfectivas,
       misHijos,
       platformSession,
-      dreamTeam: { habilitado, puedeRegistrar, tieneServicio },
+      dreamTeam: { habilitado, puedeRegistrar, tieneServicio, pasaAsistencia },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed only when the contents or the session change (see above)
     [clave, platformSession],
   )
+}
+
+/** «Asistencia» under Dream Team (odd/tasks/dream-team-asistencia.md, T4, S2). */
+const HIJA_ASISTENCIA = {
+  id: 'dt-asistencia',
+  label: 'Asistencia',
+  href: RUTA_ASISTENCIA,
+  icon: ClipboardCheck,
+  descripcion: 'Pasa asistencia de los servidores de tu área',
+}
+
+/**
+ * The Dream Team group with «Asistencia» last when the person may take
+ * attendance somewhere. Someone only designated (no other Dream Team page)
+ * gets a group of its own whose root is the attendance page: they cannot open
+ * /dream-team.
+ */
+export function conAsistencia(dreamTeam: DreamTeamMenuItem | null, pasaAsistencia: boolean): DreamTeamMenuItem | null {
+  if (!pasaAsistencia) return dreamTeam
+  if (dreamTeam) return { ...dreamTeam, children: [...dreamTeam.children, HIJA_ASISTENCIA] }
+  const soloAsistencia = buildDreamTeamMenuItem([HIJA_ASISTENCIA])
+  return soloAsistencia && { ...soloAsistencia, hrefRaiz: RUTA_ASISTENCIA, children: [HIJA_ASISTENCIA] }
 }
 
 /**
@@ -70,7 +95,10 @@ export function useEntradasNavegacion() {
   const gruposVida = useGruposVidaAcceso()
   const credenciales = useMemo(() => ({ ...credencialesSesion, gruposVida }), [credencialesSesion, gruposVida])
   const plataforma = usePlatformNavigationViewItems(platformSession)
-  const dreamTeam = useDreamTeamMenuItem(platformSession)
+  const dreamTeamBase = useDreamTeamMenuItem(platformSession)
+  // Server-fed (hooks/useDreamTeamAcceso), behind the registry key so Dream Team off hides it too.
+  const pasaAsistencia = useMemo(() => permiteRegla({ acceso: ['dreamTeam.asistencia'] }, credenciales), [credenciales])
+  const dreamTeam = useMemo(() => conAsistencia(dreamTeamBase, pasaAsistencia), [dreamTeamBase, pasaAsistencia])
   const ninos = useNinosMenuItem()
   // Server-fed facts (hooks/useEstudiantesAcceso): Mi grupo · En vivo · Grupos.
   const estudiantes = useEstudiantesMenuItem()

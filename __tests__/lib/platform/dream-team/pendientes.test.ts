@@ -3,9 +3,11 @@
  * the mappers and reads of lib/platform/dream-team/pendientes.ts over the rows
  * of dream_team_pendientes_resumen() and dream_team_pendientes().
  */
+import { COBERTURA_VACIA } from '@/lib/platform/dream-team/cobertura'
 import {
   TIPOS_PENDIENTE,
   contarPendientes,
+  contarUrgentes,
   esTipoPendiente,
   fetchPendientes,
   fetchResumenPendientes,
@@ -64,6 +66,7 @@ describe('mapResumenPendientes', () => {
       sinTurno: 3,
       solicitudes: 2,
       urgentes: 5,
+      urgentesTurnos: 0,
       personasTotal: 14,
       personasEnOrden: 3,
       porcentaje: 21,
@@ -209,14 +212,52 @@ describe('reads', () => {
       error: null,
     }))
     const supabase = { rpc }
-    expect((await fetchResumenPendientes(supabase))?.urgentes).toBe(5)
     expect(await fetchPendientes(supabase)).toHaveLength(1)
     await fetchPendientes(supabase, 'sin_cedula')
     expect(rpc.mock.calls).toEqual([
-      ['dream_team_pendientes_resumen', undefined],
       ['dream_team_pendientes', undefined],
       ['dream_team_pendientes', { p_tipo: 'sin_cedula' }],
     ])
+  })
+
+  // odd/tasks/dream-team-asistencia.md S6: the uncovered turnos of the next 7 days are urgent too. Without a coverage
+  // read to share, only their count (dream_team_cobertura_urgentes, L8 d), never the full dream_team_cobertura_resumen.
+  it('reads the summary with the count of dream_team_cobertura_urgentes', async () => {
+    const rpc = jest.fn(async (fn: string) => ({
+      data: fn === 'dream_team_pendientes_resumen' ? [RESUMEN] : 4,
+      error: null,
+    }))
+    const resumen = await fetchResumenPendientes({ rpc })
+    expect(resumen).toMatchObject({ urgentes: 5, urgentesTurnos: 4 })
+    expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual(['dream_team_cobertura_urgentes', 'dream_team_pendientes_resumen'])
+  })
+
+  it.each([
+    ['not an integer', { data: { urgentes_turnos: 4 }, error: null }],
+    ['negative', { data: -1, error: null }],
+    ['null', { data: null, error: null }],
+  ])('counts 0 urgentes_turnos when dream_team_cobertura_urgentes answers %s', async (_caso, respuesta) => {
+    const rpc = jest.fn(async (fn: string) => (fn === 'dream_team_pendientes_resumen' ? { data: [RESUMEN], error: null } : respuesta))
+    expect(await fetchResumenPendientes({ rpc })).toMatchObject({ urgentes: 5, urgentesTurnos: 0 })
+  })
+
+  it('takes a coverage already being read instead of reading it again', async () => {
+    const rpc = jest.fn(async () => ({ data: [RESUMEN], error: null }))
+    const resumen = await fetchResumenPendientes({ rpc }, Promise.resolve({ ...COBERTURA_VACIA, urgentesTurnos: 2 }))
+    expect(resumen?.urgentesTurnos).toBe(2)
+    expect(rpc.mock.calls).toEqual([['dream_team_pendientes_resumen', undefined]])
+  })
+
+  // The menu counter is polled: a failed dream_team_cobertura_urgentes counts 0 and never rejects the summary.
+  it.each([
+    ['returns an error', () => Promise.resolve({ data: 4, error: { code: '42883' } })],
+    ['rejects', () => Promise.reject(new Error('red'))],
+  ])('keeps the summary with 0 urgentes_turnos when dream_team_cobertura_urgentes %s', async (_caso, urgentes) => {
+    const rpc = jest.fn((fn: string) =>
+      fn === 'dream_team_pendientes_resumen' ? Promise.resolve({ data: [RESUMEN], error: null }) : urgentes(),
+    )
+    await expect(fetchResumenPendientes({ rpc })).resolves.toMatchObject({ urgentes: 5, urgentesTurnos: 0 })
+    expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual(['dream_team_cobertura_urgentes', 'dream_team_pendientes_resumen'])
   })
 
   it('fails closed: an error, a throw or no rpc is no data', async () => {
@@ -241,5 +282,12 @@ describe('contarPendientes', () => {
     const resumen = mapResumenPendientes([RESUMEN])!
     expect(contarPendientes(resumen)).toBe(7)
     expect(contarPendientes({ ...resumen, urgentes: 0, porActivar: 0, sinTurno: 9, fichasIncompletas: 4 })).toBe(0)
+  })
+
+  // odd/tasks/dream-team-asistencia.md S6.
+  it('adds the uncovered turnos of the next 7 days as urgentes', () => {
+    const resumen = mapResumenPendientes([RESUMEN])!
+    expect(contarPendientes({ ...resumen, urgentesTurnos: 3 })).toBe(10)
+    expect(contarUrgentes({ ...resumen, urgentesTurnos: 3 })).toBe(8)
   })
 })

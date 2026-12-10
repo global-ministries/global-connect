@@ -14,7 +14,11 @@
  *   «Salud de sus grupos» on the home (odd/tasks/director-etapa.md S1), the
  *   etapa keeps Grupos · Asistencia and its actions: the health is told once.
  * - Director de área: Activos · Postulados · En orientación · Sin turno and
- *   «Próximo Paso de tus voluntarios» (S5).
+ *   «Próximo Paso de tus voluntarios» (S5). Urgent first
+ *   (odd/tasks/dream-team-asistencia.md S7), above the card: «Turnos sin
+ *   cubrir» of the next 7 days («Primer servicio Domingo 13 dic · faltan 2»)
+ *   grouped by sub-área, and «Faltaron en el último turno» (count and names by
+ *   sub-área), each row to Pendientes; nothing when there is neither.
  * - Estudiantes (odd/tasks/ninos-estudiantes-rol.md S5), counts only, never a
  *   student's name: the leader's group (schedule, Miembros · Visitantes · Por
  *   confirmar, «Pasar asistencia»); the entrenador / director's sub-área (En
@@ -29,7 +33,7 @@
  */
 import type { ReactElement, ReactNode } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, ClipboardList, Users } from 'lucide-react'
+import { AlertTriangle, ClipboardList, UserMinus, Users } from 'lucide-react'
 
 import type { TonoEstado } from '@/components/ui/punto-estado'
 import { BotonSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
@@ -47,6 +51,7 @@ import {
   type ResumenGrupos,
 } from '@/lib/inicio/cargar-a-cargo'
 import { rutaGrupoTaller } from '@/lib/inicio/decidir-secciones'
+import { ordenarPorSubarea, type PersonaFalta } from '@/lib/platform/dream-team/cobertura'
 import { cn } from '@/lib/utils'
 
 import { ListaFilas, type FilaInicio } from './lista-filas'
@@ -54,6 +59,7 @@ import { ListaProximoPaso } from './lista-proximo-paso'
 import { MetricasInicio, type MetricaInicio } from './metricas-inicio'
 import { EncabezadoSeccion, EnlaceSeccion, Numero } from './partes-inicio'
 import {
+  coberturaTurno,
   fechaCorta,
   hora12,
   horarioSemanal,
@@ -67,12 +73,14 @@ import {
   RUTA_ESTUDIANTES_VOLUNTARIOS,
   RUTA_MI_EQUIPO,
   RUTA_MIS_GRUPOS_TALLERES,
+  RUTA_PENDIENTES_DREAM_TEAM,
   RUTA_REPORTE_SEMANAL,
   RUTA_TABLERO_GRUPOS,
   rutaAsistenciaGrupo,
   rutaGrupo,
   rutaListaEstudiantes,
   rutaSaludGrupo,
+  tituloTurnoSinCubrir,
 } from './textos-inicio'
 
 const MAX_FILAS = 5
@@ -104,7 +112,7 @@ function Conteos({ partes }: { readonly partes: [number, string, string][] }): R
 
 type Accion = { texto: string; href: string }
 
-/** A cargo block: heading (and its link), the card with name, counts line and actions, the metrics, then the lists. */
+/** A cargo block: heading (and its link), the urgent lists, the card with name, counts line and actions, the metrics, then the lists. */
 export function Bloque({
   id,
   titulo,
@@ -113,6 +121,7 @@ export function Bloque({
   linea,
   acciones = [],
   metricas,
+  urgentes = [],
   listas,
   className,
 }: {
@@ -123,15 +132,19 @@ export function Bloque({
   readonly linea: ReactNode
   readonly acciones?: Accion[]
   readonly metricas: MetricaInicio[]
+  /** Lists that go above the card (S7 of odd/tasks/dream-team-asistencia.md: urgentes arriba). */
+  readonly urgentes?: ReactNode[]
   readonly listas: ReactNode[]
   readonly className?: string
 }): ReactElement {
+  const conUrgentes = urgentes.filter(Boolean)
   const conListas = listas.filter(Boolean)
   return (
     <section aria-labelledby={id} className={className}>
       <EncabezadoSeccion id={id} titulo={titulo}>
         {enlace && <EnlaceSeccion href={enlace.href}>{enlace.texto}</EnlaceSeccion>}
       </EncabezadoSeccion>
+      {conUrgentes.length > 0 && <div className={cn('mb-3.5 grid gap-3.5', conUrgentes.length > 1 && 'lg:grid-cols-2')}>{conUrgentes}</div>}
       <div className="grid gap-2.5 md:gap-3">
         <TarjetaSistema className="p-4 md:p-5">
           <h3 className="text-[17px] font-semibold leading-tight tracking-[-0.01em] text-foreground">{nombre}</h3>
@@ -314,8 +327,40 @@ function BloqueSegmento({ d, semana, className }: { readonly d: DatosSegmento; r
   )
 }
 
+/** «Ana Pérez» or, across sub-áreas, «Luces: Ana Pérez · Sonido: Luis Gil y Rosa Díaz». */
+function nombresPorSubarea(personas: readonly PersonaFalta[]): string {
+  const porSubarea = new Map<string, { subarea: string; nombres: string[] }>()
+  for (const p of personas) {
+    const grupo = porSubarea.get(p.subareaId) ?? { subarea: p.subarea, nombres: [] }
+    grupo.nombres.push(p.nombre)
+    porSubarea.set(p.subareaId, grupo)
+  }
+  const grupos = [...porSubarea.values()]
+  return grupos.length === 1 ? listaNombres(grupos[0].nombres) : grupos.map((g) => `${g.subarea}: ${listaNombres(g.nombres)}`).join(' · ')
+}
+
 function BloqueArea({ d, primera, className }: { readonly d: DatosArea; readonly primera: boolean; readonly className?: string }): ReactElement {
   const nombre = d.nombre ?? 'Tu área'
+  const pendientes = { texto: 'Ver pendientes', href: RUTA_PENDIENTES_DREAM_TEAM }
+  const turnos: FilaInicio[] = ordenarPorSubarea(d.turnosSinCubrir)
+    .slice(0, MAX_FILAS)
+    .map((t) => ({
+      clave: `${t.subareaId}-${t.turnoId}-${t.fecha}`,
+      titulo: tituloTurnoSinCubrir(t),
+      detalle: `${t.subarea || nombre} · ${coberturaTurno(t)}`,
+      icono: AlertTriangle,
+      tono: 'danger',
+      href: RUTA_PENDIENTES_DREAM_TEAM,
+    }))
+  const faltas: FilaInicio[] = d.faltas.slice(0, MAX_FILAS).map((f) => ({
+    clave: `${f.areaId}-${f.turnoId}-${f.fecha}`,
+    titulo: `${f.turno} ${fechaCorta(f.fecha)}`,
+    detalle: nombresPorSubarea(f.personas),
+    icono: UserMinus,
+    tono: 'danger',
+    estado: { etiqueta: `${f.ausentes} ${f.ausentes === 1 ? 'faltó' : 'faltaron'}`, tono: 'danger' },
+    href: RUTA_PENDIENTES_DREAM_TEAM,
+  }))
   const metricas: MetricaInicio[] = [
     { id: 'activos', etiqueta: 'Activos', valor: d.activos, tono: 'success' },
     { id: 'postulados', etiqueta: 'Postulados', valor: d.postulados, tono: d.postulados > 0 ? 'warning' : 'muted', pista: 'Por orientar' },
@@ -330,6 +375,12 @@ function BloqueArea({ d, primera, className }: { readonly d: DatosArea; readonly
       nombre={nombre}
       linea={<Conteos partes={[[d.activos, 'servidor activo', 'servidores activos']]} />}
       metricas={metricas}
+      urgentes={[
+        turnos.length > 0 && <ListaFilas key="turnos" id={`inicio-cargo-area-${d.equipoId}-turnos`} titulo="Turnos sin cubrir" filas={turnos} enlace={pendientes} />,
+        faltas.length > 0 && (
+          <ListaFilas key="faltas" id={`inicio-cargo-area-${d.equipoId}-faltas`} titulo="Faltaron en el último turno" filas={faltas} enlace={pendientes} />
+        ),
+      ]}
       listas={[
         d.sinProximoPaso.length > 0 && (
           <ListaProximoPaso

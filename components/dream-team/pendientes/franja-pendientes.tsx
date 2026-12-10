@@ -17,7 +17,7 @@ import { ChevronRight } from 'lucide-react'
 
 import { BotonSistema, TarjetaSistema } from '@/components/ui/sistema-diseno'
 import { PuntoEstado, type TonoEstado } from '@/components/ui/punto-estado'
-import type { ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
+import { contarUrgentes, type ResumenPendientes } from '@/lib/platform/dream-team/pendientes'
 
 export const RUTA_PENDIENTES = '/dream-team/pendientes'
 
@@ -34,6 +34,10 @@ export function urgentesDe(resumen: ResumenPendientes): { readonly texto: string
   }
   if (resumen.invitacionesVencidas > 0) {
     urgentes.push({ texto: plural(resumen.invitacionesVencidas, 'invitación vencida', 'invitaciones vencidas'), tono: 'warning' })
+  }
+  // odd/tasks/dream-team-asistencia.md S6: the next 7 days below the área's minimum.
+  if (resumen.urgentesTurnos > 0) {
+    urgentes.push({ texto: plural(resumen.urgentesTurnos, 'turno sin cubrir', 'turnos sin cubrir'), tono: 'danger' })
   }
   return urgentes
 }
@@ -52,8 +56,9 @@ export function BarraEnOrden({ porcentaje, className }: { readonly porcentaje: n
 
 export function FranjaPendientes({ resumen }: { readonly resumen: ResumenPendientes | null | undefined }): ReactElement | null {
   // Nothing to say without people and without urgentes.
-  if (!resumen || (resumen.personasTotal === 0 && resumen.urgentes === 0)) return null
+  if (!resumen || (resumen.personasTotal === 0 && contarUrgentes(resumen) === 0)) return null
   const urgentes = urgentesDe(resumen)
+  const totalUrgentes = contarUrgentes(resumen)
   const conPendientes = resumen.personasTotal - resumen.personasEnOrden
 
   return (
@@ -93,7 +98,7 @@ export function FranjaPendientes({ resumen }: { readonly resumen: ResumenPendien
         <BotonSistema asChild variante="outline" tamaño="sm" className="md:shrink-0">
           <Link
             href={RUTA_PENDIENTES}
-            aria-label={resumen.urgentes > 0 ? `Ver pendientes, ${plural(resumen.urgentes, 'urgente', 'urgentes')}` : 'Ver pendientes'}
+            aria-label={totalUrgentes > 0 ? `Ver pendientes, ${plural(totalUrgentes, 'urgente', 'urgentes')}` : 'Ver pendientes'}
           >
             Ver pendientes
             <ChevronRight aria-hidden="true" className="size-4" />

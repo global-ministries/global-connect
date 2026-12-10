@@ -9,6 +9,7 @@
  * email or birth date ever arrives: only that it is missing. This module maps
  * both answers; the reads fail closed, like fetchSolicitudesCambioArea.
  */
+import type { CoberturaDreamTeam } from './cobertura'
 import { DREAM_TEAM_ESTADOS, type DreamTeamEstado } from './types'
 
 /** The alert tipos, in the order the screen reads them (the RPC's order). */
@@ -63,6 +64,13 @@ export interface ResumenPendientes {
   readonly solicitudes: number
   /** Áreas sin servidores + solicitudes + invitaciones vencidas. */
   readonly urgentes: number
+  /**
+   * The uncovered turnos of the next 7 days (urgentes_turnos of
+   * dream_team_cobertura_resumen, or dream_team_cobertura_urgentes,
+   * odd/tasks/dream-team-asistencia.md S6): urgent too. 0 from the summary row
+   * alone; fetchResumenPendientes fills it.
+   */
+  readonly urgentesTurnos: number
   readonly personasTotal: number
   /** People in scope with no person-level alert. */
   readonly personasEnOrden: number
@@ -142,6 +150,7 @@ export function mapResumenPendientes(data: unknown): ResumenPendientes | null {
     sinTurno: entero(f.sin_turno),
     solicitudes: entero(f.solicitudes),
     urgentes: entero(f.urgentes),
+    urgentesTurnos: 0,
     personasTotal: entero(f.personas_total),
     personasEnOrden: entero(f.personas_en_orden),
     porcentaje: porcentaje !== null && porcentaje >= 0 && porcentaje <= 100 ? porcentaje : null,
@@ -223,16 +232,35 @@ async function llamar(supabase: { rpc?: unknown }, fn: string, args?: Record<str
   }
 }
 
+/** Every urgent item: the summary's urgentes and the uncovered turnos (odd/tasks/dream-team-asistencia.md S6). */
+export const contarUrgentes = (resumen: ResumenPendientes): number => resumen.urgentes + resumen.urgentesTurnos
+
 /**
  * The number of "Pendientes" (odd/tasks/mi-servicio-dream-team.md, S5): the
- * urgentes plus the people por activar. One sum for Inicio
- * (pendientes.dreamTeam) and the menu badge; Próximo Paso has its own count.
+ * urgentes (uncovered turnos included, odd/tasks/dream-team-asistencia.md S6)
+ * plus the people por activar. One sum for Inicio (pendientes.dreamTeam) and
+ * the menu badge; Próximo Paso has its own count.
  */
-export const contarPendientes = (resumen: ResumenPendientes): number => resumen.urgentes + resumen.porActivar
+export const contarPendientes = (resumen: ResumenPendientes): number => contarUrgentes(resumen) + resumen.porActivar
 
-/** The caller's summary; `null` when the read fails. */
-export async function fetchResumenPendientes(supabase: { rpc?: unknown }): Promise<ResumenPendientes | null> {
-  return mapResumenPendientes(await llamar(supabase, 'dream_team_pendientes_resumen'))
+/**
+ * The caller's summary with the urgentes_turnos of their coverage; `null`
+ * when the summary read fails (a failed coverage read counts 0). A caller
+ * that also shows the coverage passes the read it already started; any other
+ * (the polled menu counter) reads only the count, dream_team_cobertura_urgentes
+ * (odd/tasks/dream-team-asistencia.md L8 d: the same rule as the coverage's
+ * urgentes_turnos, without the absences).
+ */
+export async function fetchResumenPendientes(
+  supabase: { rpc?: unknown },
+  cobertura?: Promise<CoberturaDreamTeam>,
+): Promise<ResumenPendientes | null> {
+  const [data, urgentesTurnos] = await Promise.all([
+    llamar(supabase, 'dream_team_pendientes_resumen'),
+    cobertura ? cobertura.then((c) => c.urgentesTurnos) : llamar(supabase, 'dream_team_cobertura_urgentes').then(entero),
+  ])
+  const resumen = mapResumenPendientes(data)
+  return resumen && { ...resumen, urgentesTurnos }
 }
 
 /** The caller's alert rows (all, or one tipo); none when the read fails. */

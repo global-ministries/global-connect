@@ -29,6 +29,7 @@ export const RUTA_NOTAS_LIDERES = '/notas-lideres'
 export const RUTA_REPORTE_SEMANAL = '/grupos-vida/reportes/asistencia-semanal'
 export const RUTA_TABLERO_GRUPOS = '/grupos-vida/dashboard-riesgo'
 export const RUTA_MI_EQUIPO = '/dream-team/mi-equipo'
+export const RUTA_PENDIENTES_DREAM_TEAM = '/pendientes/dream-team'
 /** The «Supervisión» tab of Mis 1 a 1 (components/uno-a-uno/pestanas-uno-a-uno.tsx). */
 export const RUTA_SUPERVISION_UNO_A_UNO = '/mis-uno-a-uno?vista=supervision'
 /** The staff support queue, filtered to its open tickets (app/(auth)/ayuda/admin). */
@@ -180,4 +181,14 @@ export const primerNombre = (nombre: string | null): string => nombre?.trim().sp
 export function listaNombres(nombres: string[]): string {
   if (nombres.length <= 1) return nombres[0] ?? ''
   return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+}
+
+/** An uncovered turno (odd/tasks/dream-team-asistencia.md S1, S7): «Primer servicio Domingo 13 dic · faltan 2». */
+export function tituloTurnoSinCubrir(t: { readonly turno: string; readonly fecha: string; readonly faltan: number }): string {
+  return `${t.turno} ${fechaCorta(t.fecha)} · ${t.faltan === 1 ? 'falta' : 'faltan'} ${t.faltan}`
+}
+
+/** Its hour and coverage: «9:00 am · 1 de 3 servidores». */
+export function coberturaTurno(t: { readonly hora: string | null; readonly esperados: number; readonly minimo: number }): string {
+  return [t.hora && hora12(t.hora), `${t.esperados} de ${t.minimo} servidores`].filter(Boolean).join(' · ')
 }

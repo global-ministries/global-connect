@@ -20,6 +20,9 @@ const migratedToDesignSystem = [
   'components/dream-team/pendientes/**',
   'app/(auth)/admin/dream-team/estructura/**',
   'components/dream-team/estructura/**',
+  // Dream Team › Asistencia (odd/tasks/dream-team-asistencia.md T4): Pasar asistencia and Configuración.
+  'app/(auth)/dream-team/asistencia/**',
+  'components/dream-team/asistencia/**',
   // DPS planning (odd/tasks/dps-asistencia-pco.md, T9): Asistencia and Configuración.
   'app/(auth)/dps/**',
   'components/dps/**',

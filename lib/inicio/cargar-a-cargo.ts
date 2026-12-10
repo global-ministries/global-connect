@@ -16,7 +16,12 @@
  *   week read is the last complete one (Monday to Sunday before today).
  * - area-dream-team: the area and every equipo under it; the volunteers
  *   (postulado, en orientación, activo) without Próximo Paso, shown only when
- *   the person may mark them (proximo_paso_puede_marcar).
+ *   the person may mark them (proximo_paso_puede_marcar); and, of the
+ *   coverage (dream_team_cobertura_resumen, odd/tasks/dream-team-asistencia.md
+ *   S7), the uncovered turnos of the next 7 days and who missed the last
+ *   turno, only those of equipos in that tree. The coverage is read once per
+ *   request (coberturaInicio), shared with the Pendientes counter of
+ *   cargar-hechos.
  * - grupo-estudiantes / estudiantes-subarea (odd/tasks/ninos-estudiantes-rol.md
  *   S5): nothing to load, their counts came with the facts
  *   (estudiantes_inicio_resumen); the cargo is its own data.
@@ -30,6 +35,13 @@
  */
 import { cache } from 'react'
 
+import {
+  COBERTURA_VACIA,
+  fetchCobertura,
+  type CoberturaDreamTeam,
+  type FaltaUltimoTurno,
+  type TurnoSinCubrir,
+} from '@/lib/platform/dream-team/cobertura'
 import { fetchResumenPendientes } from '@/lib/platform/dream-team/pendientes'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 
@@ -100,6 +112,10 @@ export type DatosArea = {
   sinTurno: number | null
   /** Without Próximo Paso; empty when the person may not mark them. */
   sinProximoPaso: Voluntario[]
+  /** S7: next 7 days, below the minimum, in this area's tree. */
+  turnosSinCubrir: TurnoSinCubrir[]
+  /** S7: who missed each turno's last occurrence, only the people of this area's tree. */
+  faltas: FaltaUltimoTurno[]
 }
 
 /** The Estudiantes cargos carry their counts already (cargarHechosInicio). */
@@ -490,6 +506,11 @@ const ORDEN_ESTADO: Record<EstadoVoluntario, number> = { postulado: 0, en_orient
 
 const esEstado = (v: unknown): v is EstadoVoluntario => typeof v === 'string' && (ESTADOS_VOLUNTARIO as readonly string[]).includes(v)
 
+/** The caller's Dream Team coverage, read once per request (the área blocks and the Pendientes counter); empty on failure. */
+export const coberturaInicio = cache(
+  (supabase: ClienteInicio): Promise<CoberturaDreamTeam> => intentar('dream_team_cobertura_resumen', () => fetchCobertura(supabase), COBERTURA_VACIA),
+)
+
 export const cargarArea = cache(async (supabase: ClienteInicio, equipoId: string, unaArea: boolean): Promise<DatosArea> => {
   const equipos = await paginado((desde, hasta) => supabase.from('dream_team_equipos').select('id, label, parent_equipo_id, activo').order('id').range(desde, hasta))
   const hijos = new Map<string, string[]>()
@@ -509,7 +530,8 @@ export const cargarArea = cache(async (supabase: ClienteInicio, equipoId: string
     pendientes.push(...(hijos.get(id) ?? []))
   }
 
-  const [servicios, sinTurno] = await Promise.all([
+  const cobertura = coberturaInicio(supabase)
+  const [servicios, sinTurno, { turnosSinCubrir, faltasUltimoTurno }] = await Promise.all([
     porLotes(arbol, (lote) =>
       paginado((desde, hasta) =>
         supabase
@@ -521,8 +543,10 @@ export const cargarArea = cache(async (supabase: ClienteInicio, equipoId: string
           .range(desde, hasta),
       ),
     ),
-    unaArea ? intentar('dream_team_pendientes_resumen', async () => (await fetchResumenPendientes(supabase))?.sinTurno ?? null, null) : Promise.resolve(null),
+    unaArea ? intentar('dream_team_pendientes_resumen', async () => (await fetchResumenPendientes(supabase, cobertura))?.sinTurno ?? null, null) : Promise.resolve(null),
+    cobertura,
   ])
+  const enArbol = new Set(arbol)
 
   // One row per person, with their earliest estado (postulado before activo).
   const porPersona = new Map<string, Voluntario>()
@@ -562,6 +586,11 @@ export const cargarArea = cache(async (supabase: ClienteInicio, equipoId: string
     enOrientacion: cuenta.en_orientacion,
     sinTurno,
     sinProximoPaso,
+    turnosSinCubrir: turnosSinCubrir.filter((t) => enArbol.has(t.subareaId)),
+    faltas: faltasUltimoTurno.flatMap((f) => {
+      const personas = f.personas.filter((p) => enArbol.has(p.subareaId))
+      return personas.length > 0 ? [{ ...f, personas, ausentes: personas.length }] : []
+    }),
   }
 })
 
