@@ -9,7 +9,9 @@
  * Top to bottom: the header band (crumbs "Estudiantes › <ámbito> › <grupo>"
  * in the desktop header; phone "‹ origin" from `?desde=` and the eyebrow;
  * the date pill stepping between the meetings that exist, The Living Room's
- * "Otra fecha" and inline "Lugar"; the meta "9:00 · líder …"; "N de M
+ * "Otra fecha" and inline "Lugar"; «Ver totales del día» to En vivo at this
+ * meeting for whoever may open it (odd/tasks/feedback-engels.md, S1); the
+ * meta "9:00 · líder …"; "N de M
  * marcados · …" with its bar; the entrenador's group selector and "Agregar
  * visitante" from md), the toolbar (Todos / Sin marcar / Presentes / Ausentes
  * with counts, the search, the autosave status), the entrenador notice (S4)
@@ -27,8 +29,9 @@
  * lives in the URL (`?fecha=&turno=`), so another meeting is a navigation.
  */
 import { useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactElement } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { CalendarDays, CalendarX2, Clock, MapPin, Search, Star, UserPlus, UsersRound } from 'lucide-react'
+import { BarChart3, CalendarDays, CalendarX2, Clock, MapPin, Search, Star, UserPlus, UsersRound } from 'lucide-react'
 
 import { BadgeSistema, BotonSistema, InputSistema, SelectSistema } from '@/components/ui/sistema-diseno'
 import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
@@ -45,6 +48,7 @@ import {
   FILTROS_LISTA,
   contarLista,
   destinoAtras,
+  enlaceTotalesDia,
   estadoFila,
   fechaCorta,
   fechaLarga,
@@ -105,6 +109,8 @@ export interface ListaLiderClientProps {
   readonly datos: DatosListaLider
   /** `?desde=` (grupos | vivo): where the back control goes. */
   readonly desde?: string
+  /** The caller may open En vivo (its route rule): «Ver totales del día». */
+  readonly puedeVerTotales?: boolean
 }
 
 /** "2do año" in Transit / Inside Out, "21 años" in The Living Room. */
@@ -129,7 +135,7 @@ interface Respuesta {
   readonly sugerirConfirmar: boolean
 }
 
-export function ListaLiderClient({ datos, desde }: ListaLiderClientProps): ReactElement {
+export function ListaLiderClient({ datos, desde, puedeVerTotales = false }: ListaLiderClientProps): ReactElement {
   const router = useRouter()
   const pathname = usePathname() ?? ''
   const toast = useNotificaciones()
@@ -293,6 +299,7 @@ export function ListaLiderClient({ datos, desde }: ListaLiderClientProps): React
   // The detail's "Hoy" / "Reunión" card: "Domingo 25 oct · 9:00", "Jueves 29 oct · Casa de Adrián".
   const reunionDetalle = lista ? [fechaLarga(lista.fecha), tlr ? lugar.trim() || null : horaCorta(horaSesion)].filter(Boolean).join(' · ') : ''
   const pastillas = lista && tlr ? pastillasReunion(sesiones, hoy) : []
+  const totalesHref = lista && puedeVerTotales ? enlaceTotalesDia(lista) : null
   const pasos = lista ? pasosReunion({ sesiones, actual: { fecha: lista.fecha, turnoId: lista.turnoId }, experiencia: mio.experiencia, hoy }) : null
   const meta = lista
     ? [tlr ? pistaDia(lista.grupo.diaSemana) : null, horaCorta(tlr ? lista.grupo.hora : horaSesion), textoLideres(mio.lideres)].filter(Boolean).join(' · ')
@@ -431,6 +438,12 @@ export function ListaLiderClient({ datos, desde }: ListaLiderClientProps): React
                     className="absolute inset-0 size-full cursor-pointer opacity-0"
                   />
                 </label>
+              )}
+              {totalesHref && (
+                <Link href={totalesHref} className={CLASE_ACCION_TEXTO}>
+                  <BarChart3 aria-hidden="true" className="size-3.5" />
+                  Ver totales del día
+                </Link>
               )}
               {meta && <MetaFecha icono={Clock}>{meta}</MetaFecha>}
             </LineaFecha>

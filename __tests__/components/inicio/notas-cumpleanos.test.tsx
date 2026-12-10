@@ -4,6 +4,7 @@
  * on the page; each one is hidden when its data is empty.
  */
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import type { Cumpleanos } from '@/lib/inicio/cargar-cumpleanos'
@@ -95,8 +96,9 @@ describe('Próximos cumpleaños (S12)', () => {
     expect(within(filas[1]).getByText('Mañana')).toBeInTheDocument()
     expect(within(filas[2]).getByText('jue 12 nov')).toBeInTheDocument()
     expect(filas[2]).toHaveTextContent('AM')
-    // No page lists every birthday: no «Ver todos».
+    // Five or fewer: the section already shows them all, no «Ver todos».
     expect(within(seccion).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(seccion).queryByRole('button', { name: /Ver todos/ })).not.toBeInTheDocument()
   })
 
   it('muestra hasta 5', () => {
@@ -104,6 +106,36 @@ describe('Próximos cumpleaños (S12)', () => {
     pintar(DIRECTORA, { cumpleanos: muchos })
 
     expect(within(screen.getByRole('region', { name: 'Próximos cumpleaños' })).getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  // odd/tasks/feedback-engels.md, S2: the five of the home, and «Ver todos» for the rest.
+  it('con más de 5, «Ver todos» abre la lista completa con su etiqueta y sin año', async () => {
+    const tipos = ['grupo_vida', 'estudiante', 'voluntario'] as const
+    const todos = Array.from({ length: 7 }, (_, i): Cumpleanos => ({
+      id: `u-${i}`,
+      nombre: `Persona ${i}`,
+      fecha: `2026-11-${10 + i}`,
+      contexto: i === 6 ? 'Cámaras' : null,
+      tipo: i === 6 ? 'voluntario' : tipos[i % 3],
+      actual: true,
+    }))
+    pintar(DIRECTORA, { cumpleanos: todos })
+
+    const seccion = screen.getByRole('region', { name: 'Próximos cumpleaños' })
+    expect(within(seccion).getAllByRole('listitem')).toHaveLength(5)
+    await userEvent.click(within(seccion).getByRole('button', { name: 'Ver todos los cumpleaños' }))
+
+    const panel = screen.getByRole('dialog', { name: 'Próximos cumpleaños' })
+    const filas = within(panel).getAllByRole('listitem')
+    expect(filas).toHaveLength(7)
+    expect(filas[0]).toHaveTextContent('Persona 0')
+    expect(filas[0]).toHaveTextContent('Grupo de Vida')
+    expect(filas[0]).toHaveTextContent('Mañana')
+    expect(filas[4]).toHaveTextContent('Estudiante')
+    expect(filas[6]).toHaveTextContent('Persona 6')
+    expect(filas[6]).toHaveTextContent('Voluntario · Cámaras')
+    expect(filas[6]).toHaveTextContent('lun 16 nov')
+    expect(within(panel).getByRole('list', { name: 'Todos los cumpleaños' })).not.toHaveTextContent(/\d{4}|años/)
   })
 
   it('sin cumpleaños no aparece', () => {

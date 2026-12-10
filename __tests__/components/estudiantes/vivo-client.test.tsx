@@ -160,6 +160,22 @@ describe('<VivoClient>', () => {
     expect(replace).toHaveBeenCalledWith('/estudiantes/vivo?ambito=a-t&campus=c1&fecha=2026-10-18&turno=t1', { scroll: false })
   })
 
+  // odd/tasks/feedback-engels.md, S1: any past meeting, not only one step at a time.
+  it('opens any past meeting of the ámbito from «Elegir reunión», keeping the sub-área', async () => {
+    const opciones: OpcionVivo[] = [OPCION, { ...OPCION, fecha: '2026-10-18' }, { ...OPCION, fecha: '2026-09-06' }]
+    pintar({ opciones, filtrosIniciales: { ...FILTROS_VIVO_INICIALES, area: 'Grupos de Chicas' } })
+    const selector = screen.getByRole('combobox', { name: 'Elegir reunión' })
+    expect(selector).toHaveValue('2026-10-25|t1')
+    expect(within(selector).getAllByRole('option').map((o) => o.textContent)).toEqual(['Domingo 25 oct · 9:00', 'Domingo 18 oct · 9:00', 'Domingo 6 sep · 9:00'])
+    await user.selectOptions(selector, '2026-09-06|t1')
+    expect(replace).toHaveBeenCalledWith('/estudiantes/vivo?ambito=a-t&campus=c1&fecha=2026-09-06&turno=t1&area=Grupos+de+Chicas', { scroll: false })
+  })
+
+  it('has no «Elegir reunión» with a single meeting', () => {
+    pintar()
+    expect(screen.queryByRole('combobox', { name: 'Elegir reunión' })).toBeNull()
+  })
+
   it('counts the seconds since the last refresh', async () => {
     pintar()
     refrescar.mockResolvedValue({ ok: true, data: DATOS })

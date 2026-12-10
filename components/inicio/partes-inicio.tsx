@@ -54,10 +54,13 @@ export function EncabezadoSeccion({
   )
 }
 
+/** The look of a section heading's trailing link, also for a button that opens a panel («Ver todos»). */
+export const CLASE_ENLACE_SECCION = 'focus-ring inline-flex min-h-11 shrink-0 items-center rounded-lg px-1 text-[15px] font-medium text-brand-text touch-manipulation'
+
 /** The trailing «Ver grupo» kind of link of a section heading. */
 export function EnlaceSeccion({ href, children }: { readonly href: string; readonly children: ReactNode }): ReactElement {
   return (
-    <Link href={href} className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-lg px-1 text-[15px] font-medium text-brand-text touch-manipulation">
+    <Link href={href} className={CLASE_ENLACE_SECCION}>
       {children}
     </Link>
   )

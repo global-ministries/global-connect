@@ -12,6 +12,9 @@
  *
  * Dates are ISO "YYYY-MM-DD" calendar days computed in UTC, as
  * frecuencia-turno.ts does, so a timezone never shifts a day.
+ *
+ * rutaAsistencia (odd/tasks/feedback-engels.md, S3): the attendance planilla
+ * of a date already reached, for who directs or coordinates the equipo.
  */
 import { esUuid } from './alta-persona'
 import { FRECUENCIA_SEMANAL, sirveEnDomingo, validarFrecuencia, type FrecuenciaTurno } from './frecuencia-turno'
@@ -181,4 +184,25 @@ export function proximasFechas(turnos: readonly TurnoMiServicio[], hoy: string, 
   return todas
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora) || a.turnoNombre.localeCompare(b.turnoNombre, 'es'))
     .slice(0, n)
+}
+
+// ── Attendance ───────────────────────────────────────────────────────────
+
+/** The levels that take the attendance of their equipo (dream-team-asistencia: direction and coordination). */
+const NIVELES_ASISTENCIA: ReadonlySet<DreamTeamNivelRol> = new Set<DreamTeamNivelRol>(['director', 'coordinador'])
+
+/**
+ * /dream-team/asistencia at this equipo, turno and date when the date is
+ * today or past (`hoy` in Caracas) and the rol directs or coordinates; null
+ * otherwise (a future date stays information). The page and its RPCs decide
+ * again who may mark.
+ */
+export function rutaAsistencia(
+  servicio: Pick<MiServicioDreamTeam, 'equipo' | 'rol'>,
+  fecha: Pick<ProximaFecha, 'turnoId' | 'fecha'>,
+  hoy: string,
+): string | null {
+  if (!NIVELES_ASISTENCIA.has(servicio.rol.nivel) || fecha.fecha > hoy) return null
+  const consulta = new URLSearchParams({ area: servicio.equipo.id, turno: fecha.turnoId, fecha: fecha.fecha })
+  return `/dream-team/asistencia?${consulta.toString()}`
 }

@@ -14,10 +14,14 @@
  *
  * URL: `?fecha=&turno=` (the meeting; the newest one by default) and
  * `?desde=grupos|vivo` (where the back control goes).
+ *
+ * «Ver totales del día» (odd/tasks/feedback-engels.md, S1) shows to whoever
+ * the En vivo route rule lets in (permiteRuta, the estudiantes.vivo fact).
  */
 import { notFound, redirect } from 'next/navigation'
 
 import { exigirAcceso } from '@/lib/navegacion/acceso'
+import { permiteRuta } from '@/lib/navegacion/registro'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { cargarListaLider } from '@/lib/platform/estudiantes/lista-servidor'
 import { ListaLiderClient } from '@/components/estudiantes/lista/lista-lider-client'
@@ -36,7 +40,7 @@ export interface ListaGrupoPageProps {
 }
 
 export default async function ListaGrupoPage({ params, searchParams }: ListaGrupoPageProps) {
-  await exigirAcceso('/estudiantes/grupos/[grupoId]')
+  const credenciales = await exigirAcceso('/estudiantes/grupos/[grupoId]')
   const { grupoId } = await params
   if (!UUID_RE.test(grupoId)) notFound()
 
@@ -56,5 +60,5 @@ export default async function ListaGrupoPage({ params, searchParams }: ListaGrup
 
   // A new meeting starts a fresh island (filters, pending marks, the place).
   const clave = `${datos.sesion?.fecha ?? 'sin'}|${datos.sesion?.turnoId ?? ''}`
-  return <ListaLiderClient key={clave} datos={datos} desde={primero(parametros.desde)} />
+  return <ListaLiderClient key={clave} datos={datos} desde={primero(parametros.desde)} puedeVerTotales={permiteRuta('/estudiantes/vivo', credenciales)} />
 }

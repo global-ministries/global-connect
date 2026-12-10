@@ -14,7 +14,8 @@ const redirect = jest.fn((to: string) => {
 })
 jest.mock('next/navigation', () => ({ notFound: () => notFound(), redirect: (to: string) => redirect(to) }))
 // The guard (odd/tasks/guardian-unico.md, S2): without a session it sends to /; the page rule itself is the registry's.
-const exigirAcceso = jest.fn(async (_ruta: string) => (usuario ? { roles: [] } : redirect('/')))
+let credenciales: Record<string, unknown> = { roles: [] }
+const exigirAcceso = jest.fn(async (_ruta: string) => (usuario ? credenciales : redirect('/')))
 jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 
 type Respuesta = { data: unknown; error: null | { message: string } }
@@ -34,7 +35,7 @@ jest.mock('@/components/estudiantes/mis-grupos-client', () => ({
   MisGruposClient: (props: { grupos: unknown[]; puedeGestionar: boolean }) => <div data-props={JSON.stringify(props)} />,
 }))
 jest.mock('@/components/estudiantes/lista/lista-lider-client', () => ({
-  ListaLiderClient: (props: { datos: unknown; desde?: string }) => <div data-props={JSON.stringify(props)} />,
+  ListaLiderClient: (props: { datos: unknown; desde?: string; puedeVerTotales?: boolean }) => <div data-props={JSON.stringify(props)} />,
 }))
 
 import EstudiantesPage from '@/app/(auth)/estudiantes/page'
@@ -75,6 +76,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   usuario = { id: 'auth-1' }
   respuestas = {}
+  credenciales = { roles: [] }
 })
 
 describe('/estudiantes', () => {
@@ -141,5 +143,16 @@ describe('/estudiantes/grupos/[grupoId]', () => {
     const props = propsDe(elemento)
     expect(props.desde).toBe('grupos')
     expect(props.datos).toMatchObject({ sesion: { fecha: '2026-10-25', turnoId: 't9' }, esRaiz: true, generoVisor: 'Femenino' })
+  })
+
+  // odd/tasks/feedback-engels.md, S1: «Ver totales del día» follows the En vivo route rule (estudiantes.vivo).
+  it('lets whoever can open En vivo see the totals of the day, and nobody else', async () => {
+    respuestas = {
+      estudiantes_mis_grupos: { data: [fila(G2, '2do año · Chicas')], error: null },
+      estudiantes_grupo_sesiones: { data: [], error: null },
+    }
+    expect(propsDe((await pagina(G2)) as React.ReactElement).puedeVerTotales).toBe(false)
+    credenciales = { roles: [], supportCapabilities: [], estudiantes: { grupos: 6, lidera: false, vivo: true, gestiona: false } }
+    expect(propsDe((await pagina(G2)) as React.ReactElement).puedeVerTotales).toBe(true)
   })
 })

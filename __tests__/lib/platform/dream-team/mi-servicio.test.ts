@@ -3,7 +3,7 @@
  * the mapper of dream_team_mi_servicio() and the next service dates of the
  * caller's turnos.
  */
-import { mapMiServicio, proximasFechas, type TurnoMiServicio } from '@/lib/platform/dream-team/mi-servicio'
+import { mapMiServicio, proximasFechas, rutaAsistencia, type TurnoMiServicio } from '@/lib/platform/dream-team/mi-servicio'
 
 const S1 = '00000000-0000-4000-8000-000000000001'
 const S2 = '00000000-0000-4000-8000-000000000002'
@@ -197,5 +197,24 @@ describe('proximasFechas', () => {
     expect(proximasFechas([], HOY, 3)).toEqual([])
     expect(proximasFechas([turno({ id: 'dom' })], HOY, 0)).toEqual([])
     expect(proximasFechas([turno({ id: 'dom' })], '2026-13-01', 3)).toEqual([])
+  })
+})
+
+// odd/tasks/feedback-engels.md, S3: a date reached opens its attendance planilla for who directs or coordinates.
+describe('rutaAsistencia', () => {
+  const servicio = (nivel: string) => mapMiServicio([{ ...FILA, rol: { nombre: 'Director', nivel } }])[0]
+  const fecha = (dia: string) => ({ turnoId: T1, fecha: dia })
+
+  it('links today and past dates for a director or coordinador', () => {
+    for (const nivel of ['director', 'coordinador']) {
+      expect(rutaAsistencia(servicio(nivel), fecha('2026-12-08'), '2026-12-08')).toBe(`/dream-team/asistencia?area=${E1}&turno=${T1}&fecha=2026-12-08`)
+      expect(rutaAsistencia(servicio(nivel), fecha('2026-12-06'), '2026-12-08')).toBe(`/dream-team/asistencia?area=${E1}&turno=${T1}&fecha=2026-12-06`)
+    }
+  })
+
+  it('has none for a future date, or for a líder or voluntario', () => {
+    expect(rutaAsistencia(servicio('director'), fecha('2026-12-09'), '2026-12-08')).toBeNull()
+    expect(rutaAsistencia(servicio('lider'), fecha('2026-12-08'), '2026-12-08')).toBeNull()
+    expect(rutaAsistencia(servicio('voluntario'), fecha('2026-12-08'), '2026-12-08')).toBeNull()
   })
 })
