@@ -461,7 +461,7 @@ BEGIN
       SELECT DISTINCT ON (c.nino_id) c.nino_id, c.fecha, c.salon_id
         FROM public.ninos_checkins c
        WHERE c.nino_id IN (SELECT x.nino_id FROM checkins x)
-       ORDER BY c.nino_id, c.fecha, c.entrada_at
+       ORDER BY c.nino_id, c.fecha, c.entrada_at, c.id
     ), nuevos AS MATERIALIZED (
       SELECT p.fecha, sa.area, p.nino_id
         FROM primera p
