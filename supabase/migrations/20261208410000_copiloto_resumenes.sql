@@ -213,8 +213,9 @@ BEGIN
         JOIN public.temporadas t ON t.id = g.temporada_id
        WHERE g.activo = true
          AND g.eliminado = false
-         AND t.fecha_inicio <= CURRENT_DATE
-         AND t.fecha_fin >= CURRENT_DATE
+         -- Season must overlap the last complete week (church-local dates), the week totals are read from.
+         AND t.fecha_inicio <= (SELECT p.hoy - extract(isodow FROM p.hoy)::int FROM params p)
+         AND t.fecha_fin >= (SELECT p.hoy - extract(isodow FROM p.hoy)::int - 6 FROM params p)
          AND (p_segmento IS NULL OR g.segmento_id = p_segmento)
          AND (v_alcance = 'iglesia'
               OR g.id IN (SELECT v.id FROM public.gdv_dg_grupos_visibles(v_yo) AS v(id)))
@@ -517,7 +518,7 @@ BEGIN
     WITH inscripciones AS (
       SELECT i.estado, i.grupo_id, i.taller_id AS edicion_id
         FROM public.taller_inscripciones i
-        JOIN public.talleres_crecimiento_cohortes c ON c.id = i.cohorte_id
+        LEFT JOIN public.talleres_crecimiento_cohortes c ON c.id = i.cohorte_id
        WHERE v_alcance = 'iglesia' OR c.dream_team_equipo_id = ANY (v_equipos)
     )
     SELECT jsonb_build_object(
@@ -623,8 +624,8 @@ BEGIN
     SELECT jsonb_build_object(
              'alcance', v_alcance,
              'lideres', count(*)::int,
-             'al_dia', (count(*) FILTER (WHERE NOT l.atrasado))::int,
-             'atrasados', (count(*) FILTER (WHERE l.atrasado))::int)
+             'al_dia', (count(*) FILTER (WHERE NOT coalesce(l.atrasado, false)))::int,
+             'atrasados', (count(*) FILTER (WHERE coalesce(l.atrasado, false)))::int)
       FROM public.uno_a_uno_supervision_lideres() l
   );
 END;
