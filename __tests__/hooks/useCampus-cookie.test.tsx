@@ -67,14 +67,16 @@ describe('CampusProvider cookie mirrors the selection', () => {
     mockCreateClient.mockReset()
   })
 
-  it('cookie mirrors the selection restored from localStorage', async () => {
+  it('drops a selection saved before the selector was removed, and clears the cookie', async () => {
     localStorage.setItem(STORAGE_KEY_CAMPUS, 'campus-1')
+    document.cookie = `${CAMPUS_COOKIE}=campus-1; path=/`
     mockCreateClient.mockReturnValue(createSupabaseMock())
 
     render(<CampusProvider><CampusProbe /></CampusProvider>)
 
-    expect(await screen.findByText('campus:campus-1')).toBeInTheDocument()
-    expect(readCampusCookie()).toBe('campus-1')
+    expect(await screen.findByText('campus:none')).toBeInTheDocument()
+    expect(readCampusCookie()).toBeUndefined()
+    expect(localStorage.getItem(STORAGE_KEY_CAMPUS)).toBeNull()
   })
 
   it('cookie mirrors the selection when it changes and is removed when it is cleared', async () => {
@@ -106,10 +108,12 @@ describe('CampusProvider cookie mirrors the selection', () => {
   })
 
   it('cookie mirrors the selection reset on sign-out', async () => {
-    localStorage.setItem(STORAGE_KEY_CAMPUS, 'campus-1')
     mockCreateClient.mockReturnValue(createSupabaseMock())
     const { rerender } = render(<CampusProvider><CampusProbe /></CampusProvider>)
-    expect(await screen.findByText('campus:campus-1')).toBeInTheDocument()
+    expect(await screen.findByText('campus:none')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('select campus-2'))
+    expect(await screen.findByText('campus:campus-2')).toBeInTheDocument()
+    expect(readCampusCookie()).toBe('campus-2')
 
     mockCurrentUser = { authUserId: null, roles: [], loading: false }
     rerender(<CampusProvider><CampusProbe /></CampusProvider>)

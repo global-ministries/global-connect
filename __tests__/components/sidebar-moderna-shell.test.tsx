@@ -191,14 +191,14 @@ describe('sections', () => {
     expect(within(raiz).getByRole('link', { name: 'Usuarios', hidden: true })).toHaveClass('bg-brand-tint', 'text-foreground')
   })
 
-  it('puts the campus selector right under the logo', () => {
+  // odd/tasks/copiloto.md L4: no campus selector in the sidebar, even with several campus.
+  it('has no campus selector, even with several campus', () => {
     campusDisponibles = [{ id: 'c1', nombre: 'Barquisimeto' }, { id: 'c2', nombre: 'Cabudare' }]
     render(conGrupo(<SidebarModerna />))
     const raiz = navegacion().parentElement as HTMLElement
 
-    const campus = within(raiz).getByRole('combobox', { name: 'Seleccionar campus', hidden: true })
-    expect(campus.compareDocumentPosition(navegacion()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(campus).toHaveClass('min-h-11')
+    expect(within(raiz).queryByRole('combobox', { name: 'Seleccionar campus', hidden: true })).not.toBeInTheDocument()
+    expect(within(raiz).queryByText('Barquisimeto')).not.toBeInTheDocument()
   })
 })
 
@@ -301,15 +301,12 @@ describe('rail', () => {
     expect(boton).toHaveFocus()
   })
 
-  it('opens the campus selector in a flyout', () => {
+  it('has no campus button in the rail (L4)', () => {
     simularAncho(900)
     campusDisponibles = [{ id: 'c1', nombre: 'Barquisimeto' }, { id: 'c2', nombre: 'Cabudare' }]
     render(conGrupo(<SidebarModerna />))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Campus: Barquisimeto', hidden: true }))
-
-    const panel = screen.getByRole('dialog', { name: 'Campus', hidden: true })
-    expect(within(panel).getByRole('combobox', { name: 'Seleccionar campus', hidden: true })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /^Campus/, hidden: true })).not.toBeInTheDocument()
   })
 
   it('shows the entry name in a tooltip on keyboard focus', () => {

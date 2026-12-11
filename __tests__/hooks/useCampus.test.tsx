@@ -140,12 +140,13 @@ describe('CampusProvider', () => {
   })
 
   it('resets the campus state to its initial values when the user signs out', async () => {
-    window.localStorage.setItem('gc_campus_activo', 'campus-1')
     currentUser = { authUserId: 'auth-1', roles: ['admin'], loading: false }
     setupSupabaseClient()
 
     const { result, rerender } = renderHook(() => useCampus(), { wrapper })
 
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => result.current.seleccionarCampus('campus-1'))
     await waitFor(() => expect(result.current.campusId).toBe('campus-1'))
     expect(result.current.esSuperadmin).toBe(true)
 

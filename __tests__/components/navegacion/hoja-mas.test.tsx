@@ -9,8 +9,8 @@ import type { PlatformSession } from '@/lib/platform/session/types'
 
 /**
  * The phone "Más" sheet (odd/tasks/sistema-diseno-v2.md, S9.6 and S9.8): the
- * tab bar's "Más" button opens a bottom sheet with the account, the campus
- * selector, every visible section the tabs do not open (without submenus),
+ * tab bar's "Más" button opens a bottom sheet with the account (no campus
+ * selector, odd/tasks/copiloto.md L4), every visible section the tabs do not open (without submenus),
  * a block per group with its sub-pages (S10), the footer links, the theme and
  * "Cerrar sesión" behind a confirmation.
  */
@@ -118,13 +118,14 @@ describe('the "Más" sheet', () => {
     expect(cuenta).toHaveTextContent('Administrador · Mi perfil')
   })
 
-  it('shows the campus selector when there is more than one campus', () => {
+  // odd/tasks/copiloto.md L4: no campus selector until a second campus is in use.
+  it('has no campus selector, even with more than one campus', () => {
     currentCampus = [{ id: 'c1', nombre: 'Barquisimeto' }, { id: 'c2', nombre: 'Cabudare' }]
     renderBarra()
     const hoja = abrirMas()
 
-    expect(hoja.getByRole('heading', { name: 'Campus' })).toBeInTheDocument()
-    expect(hoja.getByRole('combobox', { name: 'Seleccionar campus' })).toBeInTheDocument()
+    expect(hoja.queryByRole('heading', { name: 'Campus' })).not.toBeInTheDocument()
+    expect(hoja.queryByRole('combobox', { name: 'Seleccionar campus' })).not.toBeInTheDocument()
   })
 
   it('hides the campus block with a single campus', () => {
