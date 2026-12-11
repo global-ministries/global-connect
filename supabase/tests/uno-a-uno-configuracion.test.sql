@@ -612,8 +612,8 @@ SELECT pg_temp.assert_eq('Prev: supervision_lideres keeps its argument and colum
 $q$, 'p_dias integer DEFAULT 30 -> '
   || 'TABLE(usuario_id uuid, nombre text, apellido text, contextos text[], dirigidos integer, realizados integer, '
   || 'agendados integer, ultimo_realizado timestamp with time zone, ubicaciones jsonb, pareja jsonb, rango integer, '
-  -- T13l (20261204100000) appends fila_id.
-  || 'rol text, acuerdos_pendientes integer, acuerdos_vencidos integer, dias_esperados integer, atrasado boolean, fila_id text)');
+  -- T13l (20261204100000) appends fila_id; T13m (20261205100000) appends acuerdos_vencidos_ids.
+  || 'rol text, acuerdos_pendientes integer, acuerdos_vencidos integer, dias_esperados integer, atrasado boolean, fila_id text, acuerdos_vencidos_ids uuid[])');
 
 SELECT pg_temp.assert_eq('Prev: dirigidos_de and relaciones keep their columns', $q$
   SELECT pg_get_function_result('public.uno_a_uno_dirigidos_de(uuid)'::regprocedure) || ' / '
@@ -1168,7 +1168,7 @@ SELECT pg_temp.assert_eq('S12/T13b: a pastor with a line is rango 0 Pastor, also
 SELECT pg_temp.assert_eq('S12/T13b: the rango 0 rows come before the directores generales', $q$
   WITH x AS (SELECT * FROM public.uno_a_uno_supervision_lideres() WITH ORDINALITY AS x(usuario_id, nombre, apellido, contextos,
                dirigidos, realizados, agendados, ultimo_realizado, ubicaciones, pareja, rango, rol, acuerdos_pendientes,
-               acuerdos_vencidos, dias_esperados, atrasado, fila_id, n))
+               acuerdos_vencidos, dias_esperados, atrasado, fila_id, acuerdos_vencidos_ids, n))
   SELECT ((SELECT max(n) FROM x WHERE rango = 0) < (SELECT min(n) FROM x WHERE rango > 0))::text$q$, 'true');
 
 RESET ROLE;

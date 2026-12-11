@@ -94,7 +94,7 @@ function Heroe({ resumen }: { resumen?: ReactNode }): ReactElement {
  * «Tu cadena: 85 líderes · 23 sin 1 a 1 en 30 días · 14 acuerdos vencidos» (design 08), over the
  * same rows and rules as the cards of «Líderes»; «atrasados» when the leaders expect different days.
  * T13l: «líderes» and «sin 1 a 1» count leadership units, not rows (resumenDeCadena): the rows that
- * share a person are one líder; the acuerdos vencidos are summed over the rows.
+ * share a person are one líder; S13.31: each acuerdo vencido counts once even when two rows count it.
  */
 function resumenCadena(lideres: readonly LiderSupervisado[]): ReactNode {
   if (lideres.length === 0) return undefined
