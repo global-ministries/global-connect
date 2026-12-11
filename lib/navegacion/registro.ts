@@ -21,6 +21,7 @@ import {
   User,
   UserCheck,
   UserCog,
+  UserPlus,
   Users,
 } from 'lucide-react'
 
@@ -83,6 +84,7 @@ export type ClaveAcceso =
   | 'dreamTeam.pendientes'
   | 'dreamTeam.miServicio'
   | 'dreamTeam.asistencia'
+  | 'dreamTeam.interesServir'
   | 'dps.ver'
   | 'dps.planificar'
   | 'dps.asistencia'
@@ -142,8 +144,10 @@ export interface HechosAcceso {
    * `tieneServicio`: an active servicio of their own (dream_team_tiene_servicio; odd/tasks/mi-servicio-dream-team.md, S4).
    * `pasaAsistencia`: some área · turno · fecha to take attendance for (dream_team_asistencia_marcables not empty;
    * odd/tasks/dream-team-asistencia.md, T4, S2); left out is no.
+   * `atiendeInteresServir`: handles «Quiero servir» requests, as the Dream Team director or a DPS / Estudiantes /
+   * Niños leader (odd/tasks/recien-llegados.md, T4, S5; resolverCredenciales); left out is no.
    */
-  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean; pasaAsistencia?: boolean }
+  dreamTeam: { habilitado: boolean; puedeRegistrar: boolean; tieneServicio: boolean; pasaAsistencia?: boolean; atiendeInteresServir?: boolean }
   /** Whether the person belongs or belonged to a group (guardian-unico S8) and leads one now (gdv-lider-miembro S1); lib/navegacion/grupos-vida.ts. */
   gruposVida: AccesoGruposVida
   /** Linked children who attend Niños or Estudiantes (mis_hijos_resumen; odd/tasks/mis-hijos-unificado.md S2). */
@@ -262,6 +266,16 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
         icon: ClipboardList,
         acceso: ['gruposVida.misSolicitudes'],
       },
+      // Who registered interest in a Grupo de Vida and the funnel (odd/tasks/recien-llegados.md T4, S3, S4): dirección
+      // sees the list and marks it; a director de etapa sees only the funnel of their scope.
+      {
+        id: 'gv-interesados',
+        label: 'Interesados',
+        href: '/grupos-vida/interesados',
+        icon: UserPlus,
+        roles: ROLES_DIRECCION_ETAPA,
+        rutas: ['/grupos-vida/interesados'],
+      },
       { id: 'gv-config', label: 'Configuración', href: '/grupos-vida/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR, rutas: ['/grupos-vida/configuracion'] },
     ],
   },
@@ -346,6 +360,10 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   // Attendance of any área and its configuración (odd/tasks/dream-team-asistencia.md, T4, S2): whoever may take
   // attendance somewhere, a designated server included; each page and RPC decides per área and action.
   { id: 'dt-asistencia', rutas: ['/dream-team/asistencia'], acceso: ['dreamTeam.asistencia'] },
+  // «Quiero servir» requests (odd/tasks/recien-llegados.md, T4, S5): the Dream Team director and the DPS / Estudiantes /
+  // Niños leaders; the page shows each one what interes_servir_bandeja returns them. Its menu entry is a Dream Team
+  // child (components/navegacion/use-entradas-navegacion.ts).
+  { id: 'dt-interesados', rutas: ['/dream-team/interesados'], acceso: ['dreamTeam.interesServir'] },
 
   // Niños (components/ninos/ninos-menu-item.ts).
   { id: 'ninos-operar', rutas: ['/ninos/checkin', '/ninos/familias', '/ninos/cartel'], acceso: ['ninos.operar'] },
@@ -474,6 +492,7 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
     ((!!h.platformSession && hasDreamTeamPendientesAccess(h.platformSession)) || h.dreamTeam.puedeRegistrar),
   'dreamTeam.miServicio': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.tieneServicio === true,
   'dreamTeam.asistencia': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.pasaAsistencia === true,
+  'dreamTeam.interesServir': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.atiendeInteresServir === true,
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),

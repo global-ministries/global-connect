@@ -686,3 +686,56 @@ describe('cargarHechosInicio · director de etapa', () => {
     expect(consoleError).toHaveBeenCalledTimes(2)
   })
 })
+
+// odd/tasks/recien-llegados.md T4, S5: the «Quiero servir» requests waiting for the person, read only for who handles
+// them (the credentials' dreamTeam.atiendeInteresServir, resolved once per request by the layout).
+describe('cargarHechosInicio · Quiero servir por atender', () => {
+  const NINGUNO = { puedeOperar: false, puedeVerSalon: false, puedeConfigurar: false, puedeMarcarVoluntarios: false }
+  const SIN_ESTUDIANTES = { grupos: 0, lidera: false, vivo: false, gestiona: false }
+  const roles = (atiendeInteresServir: boolean) => ({
+    ninos: NINGUNO,
+    estudiantes: SIN_ESTUDIANTES,
+    dreamTeam: { habilitado: true, puedeRegistrar: false, tieneServicio: false, atiendeInteresServir },
+  })
+  const BANDEJA = ok({
+    director_dream_team: true,
+    destinos: [],
+    solicitudes: [
+      { id: 's-1', estado: 'nuevo', persona: { id: 'p-1' } },
+      { id: 's-2', estado: 'nuevo', persona: { id: 'p-2' } },
+      { id: 's-3', estado: 'enviado', destino: 'dps', persona: { id: 'p-3' } },
+    ],
+  })
+
+  let consoleError: jest.SpyInstance
+  beforeEach(() => {
+    jest.clearAllMocks()
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    obtenerCasasRevisionPendiente.mockResolvedValue({ success: true, data: [] })
+    obtenerGruposSinCasaAnfitriona.mockResolvedValue({ success: true, data: [] })
+    cargarPendientesCargo.mockResolvedValue({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 })
+    resolverCredenciales.mockResolvedValue({ dreamTeam: { habilitado: true, puedeRegistrar: false } })
+  })
+  afterEach(() => consoleError.mockRestore())
+
+  it('counts what the person must act on (the new ones for the Dream Team director)', async () => {
+    const cliente = preparar({ tablas: { dream_team_servicios: ok([]) }, rpcs: { interes_servir_bandeja: BANDEJA } })
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles(true))
+    expect(hechos.pendientes.interesServir).toBe(2)
+    expect(cliente.rpc).toHaveBeenCalledWith('interes_servir_bandeja')
+  })
+
+  it('whoever does not handle them never reads the inbox', async () => {
+    const cliente = preparar({ tablas: { dream_team_servicios: ok([]) }, rpcs: { interes_servir_bandeja: BANDEJA } })
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles(false))
+    expect(hechos.pendientes.interesServir).toBe(0)
+    expect(cliente.rpc).not.toHaveBeenCalledWith('interes_servir_bandeja')
+  })
+
+  it('a failed read is 0, the other facts stay', async () => {
+    const cliente = preparar({ tablas: { dream_team_servicios: ok([]) }, rpcs: { interes_servir_bandeja: fallo('boom') } })
+    const hechos = await cargarHechosInicio(cliente as unknown as ClienteInicio, { id: 'auth-1' }, roles(true))
+    expect(hechos.pendientes.interesServir).toBe(0)
+    expect(hechos.usuarioId).toBe('u-1')
+  })
+})

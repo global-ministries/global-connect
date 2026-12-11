@@ -17,7 +17,11 @@
  * decidirSecciones puts it; it loads nothing of its own.
  *
  * «Explorar» (S15): only when present, the talleres with open enrollment for
- * the person (cargarTalleresAbiertos); unknown says «Ver talleres».
+ * the person (cargarTalleresAbiertos); unknown says «Ver talleres». Recién
+ * llegados (odd/tasks/recien-llegados.md T3; S1, S5): only for the tiles
+ * present, the open interest and the Corto Plazo talleres of «Grupo de Vida»
+ * and the open request and áreas of «Quiero servir» (cargarExplorar), each
+ * handed to its client tile (TileInteres).
  *
  * Niños and Estudiantes by role (odd/tasks/ninos-estudiantes-rol.md T4, T5):
  * the facts read the role summaries with the credentials the (auth) layout
@@ -44,6 +48,7 @@ import { TarjetaMisHijosDashboard } from '@/components/dashboard/TarjetaMisHijos
 import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import { PreguntaHijos } from '@/components/inicio/pregunta-hijos'
+import { TileInteres } from '@/components/inicio/tile-interes'
 import { cargarMiServicioDreamTeam } from '@/components/mis-servicios/cargar-mi-servicio'
 import { cargarMisServiciosPanel } from '@/components/mis-servicios/cargar-mis-servicios'
 import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-servicios'
@@ -53,6 +58,7 @@ import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { PaginaSistema } from '@/components/ui/sistema-diseno'
 import { cargarACargo, type DatosCargo } from '@/lib/inicio/cargar-a-cargo'
 import { cargarCumpleanosGrupos, cumpleanosDelTablero, unirCumpleanos, type Cumpleanos } from '@/lib/inicio/cargar-cumpleanos'
+import { cargarExplorar, type DatosExplorar } from '@/lib/inicio/cargar-explorar'
 import { cargarGruposMiembro, type DatosGrupoMiembro } from '@/lib/inicio/cargar-grupos-miembro'
 import { cargarHechosInicio } from '@/lib/inicio/cargar-hechos'
 import { cargarNotasLideres, type NotaLider } from '@/lib/inicio/cargar-notas-lideres'
@@ -118,6 +124,8 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   const conNotas = secciones.some((s) => s.id === 'notas-lideres')
   const conCumpleanos = secciones.some((s) => s.id === 'cumpleanos')
   const conExplorar = secciones.some((s) => s.id === 'explorar' && s.tiles.includes('talleres'))
+  const tilesExplorar = secciones.find((s) => s.id === 'explorar')?.tiles ?? []
+  const conInteres = tilesExplorar.includes('grupo-vida') || tilesExplorar.includes('servir')
   // The group names the leader's birthdays only when they lead one: the list mixes their groups.
   const gruposLider = aCargo?.cargos.flatMap((c) => (c.tipo === 'grupo-lider' ? [c.nombre] : [])) ?? []
   const grupoCumpleanos = gruposLider.length === 1 ? gruposLider[0] : null
@@ -136,7 +144,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea' && c.tipo !== 'grupo-taller') ?? false
   const tableroPromesa = cargoTablero || conVision ? cargarTablero() : Promise.resolve(null)
   const ninosHoy = hechos.ninosHoy
-  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo] = await Promise.all([
+  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo, explorar] = await Promise.all([
     usuarioId && grupos.length > 0
       ? cargarGruposMiembro(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Record<string, DatosGrupoMiembro>>({}),
@@ -153,6 +161,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
     proximoPasoPromesa,
     conExplorar ? cargarTalleresAbiertos(supabase, { hizoProximoPaso: hechos.hizoProximoPaso }) : Promise.resolve(null),
     hechos.serviciosActivos.length > 0 ? cargarMiServicioDreamTeam(supabase) : Promise.resolve(null),
+    conInteres ? cargarExplorar(supabase, tilesExplorar) : Promise.resolve<DatosExplorar>({ grupoVida: null, servir: null }),
   ])
   // A leader who is also a member elsewhere sees both groups in one list, each person once (S14a).
   const cumpleanos = conCumpleanos ? unirCumpleanos(cumpleanosDelTablero(tablero, grupoCumpleanos), cumpleanosGrupos) : []
@@ -181,6 +190,10 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
         cumpleanos={cumpleanos}
         contextos={tablero?.contextos}
         talleresAbiertos={talleresAbiertos}
+        tilesInteres={{
+          'grupo-vida': explorar.grupoVida && <TileInteres tile="grupo-vida" datos={explorar.grupoVida} />,
+          servir: explorar.servir && <TileInteres tile="servir" datos={explorar.servir} />,
+        }}
         proximoPaso={
           proximoPaso && (
             <TarjetaProximoPaso estado={varianteProximoPaso(proximoPaso)} hoy={hoy} nombre={nombre?.trim().split(/\s+/)[0] ?? null} />

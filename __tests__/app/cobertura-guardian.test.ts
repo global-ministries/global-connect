@@ -45,6 +45,12 @@ describe('access rule coverage of app/(auth) (S9)', () => {
     expect(reglaDeRuta('/dream-team/asistencia')).toMatchObject({ id: 'dt-asistencia', acceso: ['dreamTeam.asistencia'] })
     expect(reglaDeRuta('/dream-team/asistencia/configuracion')).toMatchObject({ id: 'dt-asistencia', acceso: ['dreamTeam.asistencia'] })
   })
+
+  it('the recién llegados screens have their own rules (recien-llegados T4)', () => {
+    expect(paginas.map(rutaDePagina)).toEqual(expect.arrayContaining(['/grupos-vida/interesados', '/dream-team/interesados']))
+    expect(reglaDeRuta('/grupos-vida/interesados')).toMatchObject({ id: 'gv-interesados' })
+    expect(reglaDeRuta('/dream-team/interesados')).toMatchObject({ id: 'dt-interesados', acceso: ['dreamTeam.interesServir'] })
+  })
 })
 
 describe('no /login under app/(auth) (S4)', () => {

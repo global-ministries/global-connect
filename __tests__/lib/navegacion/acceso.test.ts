@@ -102,7 +102,8 @@ describe('resolverCredenciales', () => {
         estudiantes: { grupos: 2, lidera: true, vivo: false, gestiona: false, voluntarios: true },
         unoAUno: { lidera: true, supervisa: false, participa: false },
         dps: { ver: true, planificar: false },
-        dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true, pasaAsistencia: true },
+        // ninos_puede_configurar_algun_area is true: a Niños leader handles «Quiero servir» requests (recien-llegados S5).
+        dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true, pasaAsistencia: true, atiendeInteresServir: true },
         misHijos: true,
       }),
     )
@@ -174,7 +175,7 @@ describe('resolverCredenciales: Mi servicio (S4)', () => {
 
     const credenciales = await resolverCredenciales()
 
-    expect(credenciales.dreamTeam).toEqual({ habilitado: false, puedeRegistrar: false, tieneServicio: false, pasaAsistencia: false })
+    expect(credenciales.dreamTeam).toEqual({ habilitado: false, puedeRegistrar: false, tieneServicio: false, pasaAsistencia: false, atiendeInteresServir: false })
     expect(rpc).not.toHaveBeenCalledWith('dream_team_tiene_servicio')
     expect(rpc).not.toHaveBeenCalledWith('dream_team_asistencia_puede_pasar_alguna')
   })
@@ -415,5 +416,78 @@ describe('resolverCredenciales: who leads a Grupo de Vida (S1)', () => {
     const ids = (gruposVida?.children ?? []).map((h) => h.id)
     expect(ids).not.toContain('gv-casas')
     expect(ids).not.toContain('gv-mis-solicitudes')
+  })
+})
+
+// odd/tasks/recien-llegados.md, T4 (S5): who handles «Quiero servir» requests, the fact of /dream-team/interesados and
+// its menu entry. A DPS / Estudiantes / Niños leader by the facts already read (the ones interes_servir_destinos uses),
+// admin or pastor; the Dream Team director by interes_servir_bandeja, asked only with a Dream Team direction capability.
+describe('resolverCredenciales: Quiero servir', () => {
+  const NADA: Record<string, { data: unknown; error: unknown }> = {
+    ...RESPUESTAS,
+    ninos_puede_configurar_algun_area: { data: false, error: null },
+    estudiantes_acceso: { data: { grupos: 0, lidera: false, vivo: false, gestiona: false }, error: null },
+    dps_puede_planificar: { data: false, error: null },
+  }
+  const sesionCon = (key: string) => ({
+    ...snapshot(['miembro']),
+    platformSession: { personaId: 'p-1', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: [{ key, experience: 'dream_team', scopeType: 'equipo', scopeId: 'eq-1', source: 'dream-team' }] },
+  })
+  const con = (cambios: Record<string, { data: unknown; error: unknown } | Error>) => {
+    rpc.mockImplementation(async (nombre: string) => {
+      const r = { ...NADA, ...cambios }[nombre] ?? { data: null, error: { message: 'desconocida' } }
+      if (r instanceof Error) throw r
+      return r
+    })
+  }
+  const atiende = async () => (await resolverCredenciales()).dreamTeam.atiendeInteresServir
+
+  beforeEach(() => resolveCurrentUserSnapshot.mockResolvedValue(snapshot(['miembro'])))
+
+  it.each([
+    ['a Niños leader (configures some área)', { ninos_puede_configurar_algun_area: { data: true, error: null } }],
+    ['an Estudiantes leader (gestiona)', { estudiantes_acceso: { data: { grupos: 0, lidera: false, vivo: false, gestiona: true }, error: null } }],
+    ['a DPS planner', { dps_puede_planificar: { data: true, error: null } }],
+  ])('%s handles them, without reading the inbox', async (_caso, cambios) => {
+    con(cambios)
+    await expect(atiende()).resolves.toBe(true)
+    expect(rpc).not.toHaveBeenCalledWith('interes_servir_bandeja')
+  })
+
+  it.each(['admin', 'pastor'])('%s handles them as the Dream Team director', async (rol) => {
+    con({})
+    resolveCurrentUserSnapshot.mockResolvedValue(snapshot([rol]))
+    await expect(atiende()).resolves.toBe(true)
+    expect(rpc).not.toHaveBeenCalledWith('interes_servir_bandeja')
+  })
+
+  it('a Dream Team direction capability asks the inbox whether they are the director', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(sesionCon('dream_team.direct'))
+    con({ interes_servir_bandeja: { data: { director_dream_team: true, destinos: [], solicitudes: [] }, error: null } })
+    await expect(atiende()).resolves.toBe(true)
+    expect(rpc).toHaveBeenCalledWith('interes_servir_bandeja')
+  })
+
+  it.each([
+    ['not the director', { data: { director_dream_team: false, destinos: [], solicitudes: [] }, error: null }],
+    ['an error', { data: null, error: { message: 'boom' } }],
+    ['a throw', new Error('red caída')],
+  ])('%s is no (fails closed)', async (_caso, respuesta) => {
+    resolveCurrentUserSnapshot.mockResolvedValue(sesionCon('dream_team.org.manage'))
+    con({ interes_servir_bandeja: respuesta })
+    await expect(atiende()).resolves.toBe(false)
+  })
+
+  it('anyone else is no and the inbox is never read; /dream-team/interesados is denied', async () => {
+    con({})
+    await expect(atiende()).resolves.toBe(false)
+    expect(rpc).not.toHaveBeenCalledWith('interes_servir_bandeja')
+    await expect(exigirAcceso('/dream-team/interesados')).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+  })
+
+  it('with Dream Team off it is no', async () => {
+    process.env.NEXT_PUBLIC_DREAM_TEAM_ENABLED = 'false'
+    con({ ninos_puede_configurar_algun_area: { data: true, error: null } })
+    await expect(atiende()).resolves.toBe(false)
   })
 })

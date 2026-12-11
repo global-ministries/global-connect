@@ -181,7 +181,7 @@ describe('the "Más" sheet', () => {
       '/perfil', '/pendientes', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno',
       '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas',
       '/grupos-vida/planificar', '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo',
-      '/notas-lideres', '/grupos-vida/solicitudes', '/grupos-vida/configuracion',
+      '/notas-lideres', '/grupos-vida/solicitudes', '/grupos-vida/interesados', '/grupos-vida/configuracion',
       '/configuracion',
       '/actualizaciones', '/ayuda',
     ])
@@ -249,6 +249,8 @@ describe('the "Más" sub-page blocks (S10)', () => {
     expect(hrefs(grupos)).toEqual([
       '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/planificar', '/grupos-vida/mapa',
       '/grupos-vida/reportes/asistencia-semanal', '/notas-lideres', '/grupos-vida/solicitudes/mis-solicitudes',
+      // Interesados: the funnel of their scope (odd/tasks/recien-llegados.md T4, S4).
+      '/grupos-vida/interesados',
     ])
     expect(grupos.getByRole('link', { name: 'Notas de líderes' })).toHaveClass('min-h-[52px]')
   })

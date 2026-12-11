@@ -6,7 +6,7 @@
  * capabilities, platform session; lib/auth/currentUserSnapshot.ts) and the
  * facts the database decides through RPCs (Niños, Estudiantes, Mis 1 a 1, DPS,
  * who may register people in Dream Team, who has an active Dream Team
- * servicio, who may take Dream Team attendance somewhere, Mis hijos) and whether the person belongs or
+ * servicio, who may take Dream Team attendance somewhere, who handles «Quiero servir» requests, Mis hijos) and whether the person belongs or
  * belonged to a Grupo de Vida (S8) and leads one (odd/tasks/gdv-lider-miembro.md, S1). The (auth) layout hands them to the
  * menu providers and exigirAcceso decides each page with the registry rule of
  * its route (lib/navegacion/registro.ts), so the two never disagree.
@@ -33,6 +33,7 @@ import { puedeRegistrarParaNavegacion } from '@/lib/platform/dream-team/ficha-pe
 import { conVoluntarios, parsearAccesoEstudiantes, SIN_ACCESO_ESTUDIANTES, type AccesoEstudiantes } from '@/lib/platform/estudiantes/acceso'
 import { createSupabaseServerClientOrNull } from '@/lib/supabase/server'
 import { hijosVinculados, leerResumenMisHijos } from '@/lib/platform/ninos/mis-hijos-resumen'
+import { leerBandejaServir } from '@/lib/platform/interes/servir'
 import { parsearAccesoUnoAUno, SIN_ACCESO_UNO_A_UNO, type AccesoUnoAUno } from '@/lib/uno-a-uno/acceso'
 
 /** Where a denied page sends the person: Inicio, which shows "No tienes acceso a esa sección" once (S3). */
@@ -126,6 +127,35 @@ async function resolverPasaAsistencia(supabase: Cliente | null, habilitado: bool
   }
 }
 
+// The capabilities interes_servir_es_director reads on the Dream Team node (20261208380000).
+const CAPACIDADES_DIRECTOR_DREAM_TEAM = new Set(['dream_team.direct', 'dream_team.org.manage', 'dream_team.director.coordinate'])
+
+/**
+ * «Quiero servir» (odd/tasks/recien-llegados.md, T4, S5): whether the person handles the requests, the fact of
+ * /dream-team/interesados, its menu entry and the home's count. A DPS / Estudiantes / Niños leader by the facts
+ * interes_servir_destinos reads (dps_puede_planificar, estudiantes_acceso gestiona, ninos_puede_configurar_algun_area),
+ * already resolved for the menu; the Dream Team director as admin or pastor, else by interes_servir_bandeja's
+ * director_dream_team, asked only of a session with a Dream Team direction capability (a node scope the client cannot
+ * check). Fails closed.
+ */
+async function resolverAtiendeInteresServir(
+  supabase: Cliente | null,
+  habilitado: boolean,
+  { snapshot, dps, estudiantes, ninos }: { snapshot: CurrentUserSnapshot | null; dps: { planificar: boolean }; estudiantes: AccesoEstudiantes; ninos: { puedeConfigurar?: boolean } },
+): Promise<boolean> {
+  if (!supabase || !habilitado) return false
+  if (dps.planificar || estudiantes.gestiona || ninos.puedeConfigurar === true) return true
+  const roles = snapshot?.roles ?? []
+  if (roles.includes('admin') || roles.includes('pastor')) return true
+  if (!(snapshot?.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key))) return false
+  try {
+    const { data, error } = await supabase.rpc('interes_servir_bandeja')
+    return !error && leerBandejaServir(data)?.directorDreamTeam === true
+  } catch {
+    return false
+  }
+}
+
 /**
  * The person's own groups, current and past (S8), read once per request for
  * the credentials and the /grupos-vida page. RLS returns a person their own
@@ -176,8 +206,11 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     resolverPasaAsistencia(supabase, dreamTeamHabilitado),
     resolverMisHijos(supabase),
   ])
-  // Needs the person's id from the snapshot, so it follows the reads above.
-  const gruposVida = await resolverGruposVida(snapshot)
+  // Each needs a fact read above (the person's id, the ministries' facts), so they follow.
+  const [gruposVida, atiendeInteresServir] = await Promise.all([
+    resolverGruposVida(snapshot),
+    resolverAtiendeInteresServir(supabase, dreamTeamHabilitado, { snapshot, dps, estudiantes, ninos }),
+  ])
   return {
     snapshot,
     roles: snapshot?.roles ?? [],
@@ -187,7 +220,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
     estudiantes,
     unoAUno,
     dps,
-    dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar, tieneServicio, pasaAsistencia },
+    dreamTeam: { habilitado: dreamTeamHabilitado, puedeRegistrar, tieneServicio, pasaAsistencia, atiendeInteresServir },
     gruposVida,
     misHijos,
   }

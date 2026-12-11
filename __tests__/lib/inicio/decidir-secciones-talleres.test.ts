@@ -39,7 +39,7 @@ describe('decidirSecciones · sin nada de Talleres', () => {
     expect(lista).not.toContain('mis-talleres')
     expect(lista).not.toContain('a-cargo')
     expect(lista).not.toContain('para-responder')
-    expect(seccion(hechos(), 'explorar')?.tiles).toEqual(['talleres'])
+    expect(seccion(hechos(), 'explorar')?.tiles[0]).toBe('talleres')
   })
 })
 

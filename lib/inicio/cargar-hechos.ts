@@ -39,6 +39,11 @@
  * (uno_a_uno_supervision_lideres, counted by lib's rule, contadoresLideres,
  * as the supervision page); both answer from the session, counts only.
  *
+ * «Quiero servir» (odd/tasks/recien-llegados.md T4, S5): only for who handles
+ * those requests (the credentials' dreamTeam.atiendeInteresServir), the ones
+ * waiting for them (interes_servir_bandeja counted by porAtenderServir); 0
+ * otherwise or when it cannot be read.
+ *
  * Not loaded here (stay 0/false): DPS convocatorias / servicios por confirmar
  * (the page fills them from «Mis servicios», S2).
  */
@@ -53,6 +58,7 @@ import type { HechosAcceso } from '@/lib/navegacion/registro'
 import { leerMiGrupoEstudiantes, leerResumenEstudiantesInicio, type ResumenEstudiantesInicio } from '@/lib/platform/estudiantes/inicio'
 import { leerSaludEtapa, type SaludEtapa } from '@/lib/platform/grupos-vida/etapa-salud'
 import { leerMiServicioNinosHoy, leerResumenNinosInicio, type MiServicioNinosHoy, type ResumenNinosInicio } from '@/lib/platform/ninos/inicio'
+import { leerBandejaServir, porAtenderServir } from '@/lib/platform/interes/servir'
 import {
   contarMisGruposTalleres,
   leerLiderazgoTalleres,
@@ -74,7 +80,7 @@ import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo,
 export type ClienteInicio = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
 /** The Niños and Estudiantes credentials and the session resolverCredenciales already read for the menu. */
-export type RolesInicio = Pick<HechosAcceso, 'ninos' | 'estudiantes'> & Partial<Pick<HechosAcceso, 'platformSession'>>
+export type RolesInicio = Pick<HechosAcceso, 'ninos' | 'estudiantes'> & Partial<Pick<HechosAcceso, 'platformSession' | 'dreamTeam'>>
 
 const SIN_ROLES: RolesInicio = {
   ninos: { puedeOperar: false, puedeVerSalon: false },
@@ -342,11 +348,17 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     areas: [...new Set(serviciosActivos.filter(tieneAreaACargo).map((s) => s.equipoId))],
   }
   const conCargo = pedidoCargo.gruposLider.length + pedidoCargo.etapas.length + pedidoCargo.segmentos.length + pedidoCargo.areas.length > 0
-  const [deCargo, dreamTeam] = await Promise.all([
+  const [deCargo, dreamTeam, interesServir] = await Promise.all([
     conCargo
       ? cargarPendientesCargo(supabase, pedidoCargo)
       : Promise.resolve<PendientesCargo>({ reportesSinCargar: 0, lideresSinReporte: 0, marcarProximoPaso: 0 }),
     pendientesDreamTeam(supabase, pedidoCargo.areas.length > 0),
+    roles.dreamTeam?.atiendeInteresServir === true
+      ? intentar('interes_servir_bandeja', async () => {
+          const bandeja = leerBandejaServir(await datos(supabase.rpc('interes_servir_bandeja')))
+          return bandeja ? porAtenderServir(bandeja) : 0
+        }, 0)
+      : 0,
   ])
 
   return {
@@ -377,6 +389,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
       casasPorRevisar,
       gruposSinCasa,
       dreamTeam,
+      interesServir,
       ticketsAbiertos: tickets,
     },
     ninosHoy,

@@ -49,6 +49,11 @@ export type PendientesInicio = {
   aprobadosSinGrupoTaller: number
   reportesTallerPorRevisar: number
   edicionesAbiertasTaller: number
+  /**
+   * «Quiero servir» requests waiting for the person (odd/tasks/recien-llegados.md S5): the new ones for the
+   * Dream Team director, the ones sent to their ministry for a DPS / Estudiantes / Niños leader (porAtenderServir).
+   */
+  interesServir: number
   ticketsAbiertos: number
 }
 
@@ -126,6 +131,7 @@ export const HECHOS_VACIOS: HechosInicio = {
     aprobadosSinGrupoTaller: 0,
     reportesTallerPorRevisar: 0,
     edicionesAbiertasTaller: 0,
+    interesServir: 0,
     ticketsAbiertos: 0,
   },
   ninosHoy: [],

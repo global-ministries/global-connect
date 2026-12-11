@@ -54,7 +54,7 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
     estudiantes: { grupos: 1, lidera: true, vivo: false, gestiona: false },
     unoAUno: { lidera: true, supervisa: false, participa: false },
     dps: { ver: true, planificar: false },
-    dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true, pasaAsistencia: true },
+    dreamTeam: { habilitado: true, puedeRegistrar: true, tieneServicio: true, pasaAsistencia: true, atiendeInteresServir: true },
     gruposVida: { pertenece: true },
     misHijos: true,
   })
@@ -68,7 +68,7 @@ it('hands the menu providers the request credentials and calls no RPC itself', a
   expect(recibidos.estudiantes).toEqual({ acceso: { grupos: 1, lidera: true, vivo: false, gestiona: false } })
   expect(recibidos.unoAUno).toEqual({ acceso: { lidera: true, supervisa: false, participa: false } })
   expect(recibidos.dps).toEqual({ acceso: { ver: true, planificar: false } })
-  expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true, tieneServicio: true, pasaAsistencia: true })
+  expect(recibidos.dreamTeam).toEqual({ puedeRegistrar: true, tieneServicio: true, pasaAsistencia: true, atiendeInteresServir: true })
   expect(recibidos.gruposVida).toEqual({ acceso: { pertenece: true } })
   expect(recibidos.misHijos).toEqual({ tieneHijos: true })
 })

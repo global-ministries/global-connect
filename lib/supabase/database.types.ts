@@ -11114,6 +11114,58 @@ export type Database = {
         Returns: undefined
       }
       hizo_proximo_paso: { Args: { p_usuario_id: string }; Returns: boolean }
+      interes_grupo_vida_listado: {
+        Args: { p_campus?: string }
+        Returns: {
+          apellido: string
+          campus_id: string
+          created_at: string
+          dia_preferido: string
+          email: string
+          entro_grupo_vida: boolean
+          estado: string
+          id: string
+          inicio_corto_plazo: boolean
+          nombre: string
+          telefono: string
+          usuario_id: string
+          zona: string
+        }[]
+      }
+      interes_grupo_vida_marcar: {
+        Args: { p_estado: string; p_id: string }
+        Returns: undefined
+      }
+      interes_grupo_vida_metrica: {
+        Args: { p_campus?: string }
+        Returns: Json
+      }
+      interes_grupo_vida_mio: { Args: never; Returns: Json }
+      interes_grupo_vida_registrar: {
+        Args: { p_dia?: string; p_zona?: string }
+        Returns: string
+      }
+      interes_servir_areas: {
+        Args: never
+        Returns: {
+          destino: string
+          destino_nombre: string
+          id: string
+          nombre: string
+        }[]
+      }
+      interes_servir_bandeja: { Args: never; Returns: Json }
+      interes_servir_cerrar: { Args: { p_id: string }; Returns: Json }
+      interes_servir_contactado: { Args: { p_id: string }; Returns: Json }
+      interes_servir_enviar: {
+        Args: { p_destino: string; p_id: string }
+        Returns: Json
+      }
+      interes_servir_mio: { Args: never; Returns: Json }
+      interes_servir_registrar: {
+        Args: { p_areas: string[]; p_comentario?: string }
+        Returns: Json
+      }
       invitacion_acceso_consultar: {
         Args: { p_token_hash: string }
         Returns: Json
@@ -12441,6 +12493,7 @@ export type Database = {
         Args: { p_current_date?: string; p_taller_id: string }
         Returns: number
       }
+      taller_es_corto_plazo: { Args: { p_taller: string }; Returns: boolean }
       talleres_agregar_taller_a_temporada: {
         Args: { p_taller_id: string; p_temporada_id: string }
         Returns: Json

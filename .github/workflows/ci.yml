@@ -58,6 +58,9 @@ jobs:
 
   type-check:
     runs-on: ubuntu-latest
+    env:
+      # tsc over the whole app ran out of the default Node heap on PRs.
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

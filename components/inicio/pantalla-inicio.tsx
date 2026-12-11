@@ -10,7 +10,8 @@
  * numbers, «Notas de líderes» and «Próximos cumpleaños» their lists (T7,
  * hidden when empty); «Mis hijos», the children question
  * (odd/tasks/mis-hijos-unificado.md S1) and «Mis servicios» arrive as nodes.
- * «Niños hoy» and «Tu grupo» of Estudiantes (odd/tasks/ninos-estudiantes-rol.md
+ * Explorar's «Grupo de Vida» and «Quiero servir» (odd/tasks/recien-llegados.md
+ * T3) arrive as nodes too. «Niños hoy» and «Tu grupo» of Estudiantes (odd/tasks/ninos-estudiantes-rol.md
  * S2-S5) carry their counts in the section itself, as «Mis talleres»
  * (odd/tasks/talleres-rol.md S1) its talleres and certificates. The director
  * de etapa's «Salud de sus grupos» and «1 a 1 atrasados»
@@ -30,7 +31,7 @@ import { RanuraMisServicios } from './ranura-mis-servicios'
 import { SeccionesACargo } from './seccion-a-cargo'
 import { SeccionCumpleanos } from './seccion-cumpleanos'
 import { SeccionSaludGrupos, SeccionUnoAUnoAtrasados } from './seccion-director-etapa'
-import { SeccionExplorar } from './seccion-explorar'
+import { SeccionExplorar, type TilesInteres } from './seccion-explorar'
 import { SeccionGrupoEstudiantes } from './seccion-grupo-estudiantes'
 import { SeccionGrupoMiembro } from './seccion-grupo-miembro'
 import { SeccionMisTalleres } from './seccion-mis-talleres'
@@ -63,6 +64,8 @@ export type PantallaInicioProps = {
   readonly proximoPaso?: ReactNode
   /** Talleres with open enrollment for the person (S15); null or absent when unknown. */
   readonly talleresAbiertos?: number | null
+  /** Explorar's «Grupo de Vida» and «Quiero servir» tiles (TileInteres; odd/tasks/recien-llegados.md T3), as nodes. */
+  readonly tilesInteres?: TilesInteres
 }
 
 type Ancho = 'completa' | 'izquierda' | 'derecha'
@@ -106,6 +109,7 @@ export function PantallaInicio({
   contextos,
   proximoPaso,
   talleresAbiertos,
+  tilesInteres,
 }: PantallaInicioProps): ReactElement {
   const conCargos = aCargo.some((c) => c !== null)
   // Sections whose content is loaded elsewhere and did not arrive (or is empty) are left out (S1).
@@ -196,7 +200,17 @@ export function PantallaInicio({
           case 'proximos-pasos':
             return <SeccionProximosPasos key={s.id} pasos={s.pasos} className={clase} proximoPaso={proximoPaso} />
           case 'explorar':
-            return <SeccionExplorar key={s.id} tiles={s.tiles} ancha={ancho[i] === 'completa'} talleresAbiertos={talleresAbiertos} className={clase} />
+            return (
+              <SeccionExplorar
+                key={s.id}
+                tiles={s.tiles}
+                ancha={ancho[i] === 'completa'}
+                talleresAbiertos={talleresAbiertos}
+                proximoPasoSugerido={s.proximoPasoSugerido}
+                interes={tilesInteres}
+                className={clase}
+              />
+            )
         }
       })}
     </div>

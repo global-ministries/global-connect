@@ -32,6 +32,7 @@ jest.mock('@/lib/navegacion/acceso', () => ({
 }))
 jest.mock('@/app/(auth)/dashboard/mis-hijos-dashboard', () => ({ cargarMisHijosDashboard: async () => null }))
 jest.mock('@/lib/actions/mis-hijos.actions', () => ({ responderPreguntaHijos: jest.fn() }))
+jest.mock('@/lib/actions/interes.actions', () => ({ registrarInteresGrupoVida: jest.fn(), registrarInteresServir: jest.fn() }))
 jest.mock('@/components/estudiantes/registro-padre/registrar-adolescente-form', () => ({ RegistrarAdolescenteForm: () => null }))
 jest.mock('next/navigation', () => ({ redirect: jest.fn(), useRouter: () => ({ refresh: jest.fn() }) }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
