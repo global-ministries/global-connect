@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { ChevronRight, LogOut, User } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { useCampus } from '@/hooks/useCampus'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useEntradasNavegacion, type EntradaMenu } from '@/components/navegacion/use-entradas-navegacion'
 import { DialogoCerrarSesion, formatearRol } from '@/components/navegacion/menu-cuenta'
@@ -14,14 +13,13 @@ import { esRutaActiva } from '@/lib/navegacion/registro'
 import { filasDeMas, type SeccionNavegacion } from '@/lib/navegacion/secciones'
 import type { IconoNavegacion } from '@/lib/navegacion/registro'
 import { HojaInferior } from '@/components/ui/hoja-inferior'
-import { SelectorCampus } from '@/components/ui/selector-campus'
 import { SelectorTema } from '@/components/ui/theme-toggle'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 
 /**
  * The phone "Más" sheet (odd/tasks/sistema-diseno-v2.md, S9.6 and S9.8;
- * prototype design/app-shell/04-celular-mas.html): the account, the campus
- * selector, every visible entry the tabs do not open — by section, without
+ * prototype design/app-shell/04-celular-mas.html): the account (no campus
+ * selector, odd/tasks/copiloto.md L4), every visible entry the tabs do not open — by section, without
  * submenus — a block per group with its sub-pages (S10: Grupos de Vida,
  * Configuración, and Niños or Talleres when they are not tabs), the footer
  * links, the theme and "Cerrar sesión" (which asks first). The rows come from
@@ -83,9 +81,6 @@ export function HojaMas({ abierta, onCambioAbierta, enfocarAlCerrar }: HojaMasPr
   const pathname = usePathname()
   const { usuario, roles } = useCurrentUser()
   const { mas } = useEntradasNavegacion()
-  // SelectorCampus renders nothing with a single campus (and no superadmin); the header follows it.
-  const { campusDisponibles, esSuperadmin, loading: cargandoCampus } = useCampus()
-  const mostrarCampus = !cargandoCampus && (campusDisponibles.length > 1 || esSuperadmin)
   const [confirmarSalida, setConfirmarSalida] = useState(false)
 
   const cerrar = () => onCambioAbierta(false)
@@ -145,12 +140,6 @@ export function HojaMas({ abierta, onCambioAbierta, enfocarAlCerrar }: HojaMasPr
                 </Link>
               </li>
             </ul>
-          )}
-
-          {mostrarCampus && (
-            <Grupo titulo="Campus">
-              <SelectorCampus />
-            </Grupo>
           )}
 
           {mas.secciones.map((grupo) => (

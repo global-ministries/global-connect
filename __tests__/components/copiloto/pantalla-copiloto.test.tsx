@@ -1,0 +1,204 @@
+/**
+ * The copiloto home of the pastor/admin and the director general
+ * (odd/tasks/copiloto.md T4; S1-S3, S5; artboards 01, 02, 04): «Te toca
+ * responder» first, «Requiere atención hoy», En vivo only during a turno,
+ * one block per ministry, Liderazgo y soporte and «Lo tuyo». Each block shows
+ * its own empty and error state: one failed read never blanks the rest.
+ */
+import { render, screen, within } from '@testing-library/react'
+
+import { PantallaCopiloto } from '@/components/copiloto/pantalla-copiloto'
+import type { Atencion, EnVivo } from '@/lib/copiloto/atencion'
+import type { DatosCopiloto } from '@/lib/copiloto/cargar'
+
+jest.mock('recharts', () => {
+  const Vacio = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
+  return new Proxy({}, { get: () => Vacio })
+})
+
+const ok = <T,>(datos: T) => ({ estado: 'ok' as const, datos })
+const ERROR = { estado: 'error' as const }
+const dia = (inicio: number, i: number) => new Date(Date.UTC(2026, 9, inicio + i * 7)).toISOString().slice(0, 10)
+// Mondays from 12 oct and Sundays from 18 oct, 8 weeks.
+const semanas = [70, 71, 72, 72, 74, 75, 74, 76].map((porcentaje, i) => ({ semana: dia(12, i), porcentaje, presentes: 400 + i * 10, gruposConReporte: 50 }))
+const domingos = (valores: number[]) => valores.map((valor, i) => ({ fecha: dia(18, i), valor }))
+
+const IGLESIA: DatosCopiloto = {
+  alcance: 'iglesia',
+  gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: semanas }),
+  unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
+  interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
+  dreamTeam: ok({
+    servidoresActivos: 268,
+    personas: 270,
+    personasEnOrden: 219,
+    porcentajeEnOrden: 81,
+    pendientes: [{ tipo: 'sin_cuenta', etiqueta: 'Sin cuenta', cantidad: 22 }],
+    turnosSinCubrir: 7,
+  }),
+  ninos: ok(domingos([142, 151, 134, 152, 151, 154, 151, 162])),
+  estudiantes: ok(domingos([78, 83, 74, 84, 83, 86, 79, 88])),
+  talleres: ok({ edicionesAbiertas: 4, inscritosActivos: 226, inscripcionesPorAprobar: 12, aprobadosSinGrupo: 5, certificadosDelMes: 9 }),
+  soporte: ok({ abiertos: 3, sinAsignar: 1 }),
+}
+
+const ATENCION: Atencion = {
+  items: [{ id: 'turnos-sin-cubrir', titulo: 'Turnos sin cubrir', detalle: 'Próximos 7 días · Dream Team', cantidad: 7, tono: 'danger', href: '/pendientes/dream-team' }],
+  sinLeer: [],
+}
+
+function pintar(p: { datos?: DatosCopiloto; atencion?: Atencion; enVivo?: EnVivo | null; teToca?: boolean } = {}) {
+  return render(
+    <PantallaCopiloto
+      nombre="Ricardo Colmenárez"
+      hoy="2026-12-10"
+      datos={p.datos ?? IGLESIA}
+      personas={{ personas: 1214, nuevos: 38 }}
+      atencion={p.atencion ?? ATENCION}
+      enVivo={p.enVivo ?? null}
+      gruposSinCasa={3}
+      teTocaResponder={p.teToca ? { cantidad: 1, contenido: <p>Tarjeta del servicio por confirmar</p> } : null}
+      loTuyo={<section aria-label="Próximos cumpleaños">Carmen Rodríguez</section>}
+    />,
+  )
+}
+
+const region = (nombre: string | RegExp) => screen.getByRole('region', { name: nombre })
+
+describe('PantallaCopiloto · pastor/admin', () => {
+  it('saluda y resume cuántos temas requieren atención', () => {
+    pintar()
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Hola, Ricardo' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByText((_t, el) => el?.textContent === '1 tema requiere atención hoy').length).toBeGreaterThan(0)
+  })
+
+  it('muestra cada bloque de la iglesia y «Lo tuyo»', () => {
+    pintar()
+    for (const nombre of ['Requiere atención hoy', 'Grupos de Vida', 'Dream Team', 'Niños y Estudiantes por domingo', 'Interesados', 'Talleres', 'Liderazgo y soporte', 'Lo tuyo']) {
+      expect(region(nombre)).toBeInTheDocument()
+    }
+    expect(within(region('Lo tuyo')).getByText('Carmen Rodríguez')).toBeInTheDocument()
+    expect(within(region('Dream Team')).getByText('268')).toBeInTheDocument()
+    expect(within(region('Grupos de Vida')).getByRole('link', { name: /3 sin casa anfitriona/ })).toHaveAttribute('href', '/grupos-vida/casas-anfitrionas/asignar')
+  })
+
+  it('«Te toca responder» va antes que «Requiere atención hoy» (L12); sin servicio por confirmar no aparece', () => {
+    const { unmount } = pintar({ teToca: true })
+    const teToca = region('Te toca responder')
+    expect(within(teToca).getByText('Tarjeta del servicio por confirmar')).toBeInTheDocument()
+    expect(teToca.compareDocumentPosition(region('Requiere atención hoy')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    unmount()
+
+    pintar()
+    expect(screen.queryByRole('region', { name: 'Te toca responder' })).not.toBeInTheDocument()
+  })
+
+  it('«Líderes atrasados con sus 1 a 1» lleva su explicación y solo conteos (S3)', () => {
+    pintar()
+    const liderazgo = region('Liderazgo y soporte')
+    expect(within(liderazgo).getAllByText('Líderes atrasados con sus 1 a 1').length).toBeGreaterThan(0)
+    expect(within(liderazgo).getAllByText('Pasaron más días de los esperados para su cargo sin hacer 1 a 1 con alguien de su equipo').length).toBeGreaterThan(0)
+  })
+
+  it('En vivo solo mientras hay un turno en curso', () => {
+    const { unmount } = pintar()
+    expect(screen.queryByRole('region', { name: /En vivo/ })).not.toBeInTheDocument()
+    unmount()
+
+    pintar({ enVivo: { hora: '11:00', ninosAdentro: 121, llegando: 14, voluntariosFaltantes: 2, estudiantesPresentes: 61 } })
+    const vivo = region('En vivo · servicio de 11:00 am')
+    expect(within(vivo).getByText('121')).toBeInTheDocument()
+    expect(within(vivo).getByText('61')).toBeInTheDocument()
+  })
+})
+
+describe('PantallaCopiloto · estados vacíos', () => {
+  it('sin pendientes: «Todo al día»', () => {
+    pintar({ atencion: { items: [], sinLeer: [] } })
+    expect(within(region('Requiere atención hoy')).getByText('Todo al día')).toBeInTheDocument()
+  })
+
+  it('un bloque que no se leyó se nombra en la atención, nunca «Todo al día»', () => {
+    pintar({ atencion: { items: [], sinLeer: ['Dream Team'] } })
+    const atencion = region('Requiere atención hoy')
+    expect(within(atencion).queryByText('Todo al día')).not.toBeInTheDocument()
+    expect(within(atencion).getByText('No pudimos leer: Dream Team')).toBeInTheDocument()
+  })
+
+  it('cada bloque sin datos dice qué falta', () => {
+    pintar({
+      datos: {
+        ...IGLESIA,
+        gruposVida: ok({ grupos: 0, sanos: 0, requierenAtencion: 0, enRiesgo: 0, porSemana: [] }),
+        dreamTeam: ok({ servidoresActivos: 0, personas: 0, personasEnOrden: 0, porcentajeEnOrden: null, pendientes: [], turnosSinCubrir: 0 }),
+        ninos: ok(domingos([0, 0])),
+        estudiantes: ok(domingos([0, 0])),
+        interesados: ok({ interesados: 0, cortoPlazo: 0, grupoVida: 0, porUbicar: 0 }),
+        talleres: ok({ edicionesAbiertas: 0, inscritosActivos: 0, inscripcionesPorAprobar: 0, aprobadosSinGrupo: 0, certificadosDelMes: 0 }),
+        unoAUno: ok({ lideres: 0, alDia: 0, atrasados: 0 }),
+      },
+    })
+    expect(within(region('Grupos de Vida')).getByText('Sin grupos activos')).toBeInTheDocument()
+    expect(within(region('Dream Team')).getByText('Sin servidores activos')).toBeInTheDocument()
+    expect(within(region('Niños y Estudiantes por domingo')).getByText('Sin asistencia registrada')).toBeInTheDocument()
+    expect(within(region('Interesados')).getByText('Nadie dijo «Me interesa» en estas 12 semanas')).toBeInTheDocument()
+    expect(within(region('Talleres')).getByText('Sin participantes en grupos activos')).toBeInTheDocument()
+    expect(within(region('Liderazgo y soporte')).getByText('Sin líderes con 1 a 1 configurado')).toBeInTheDocument()
+  })
+})
+
+describe('PantallaCopiloto · domingos sin registro', () => {
+  it('un domingo que falta en una serie queda vacío, no en 0', () => {
+    pintar({
+      datos: {
+        ...IGLESIA,
+        ninos: ok([{ fecha: '2026-11-29', valor: 151 }, { fecha: '2026-12-06', valor: 162 }]),
+        estudiantes: ok([{ fecha: '2026-11-29', valor: 79 }]),
+      },
+    })
+    const grafico = within(region('Niños y Estudiantes por domingo')).getByRole('img')
+    expect(grafico).toHaveAccessibleName(expect.stringContaining('Estudiantes sin registro'))
+    expect(grafico).not.toHaveAccessibleName(expect.stringContaining('Estudiantes 0'))
+  })
+})
+
+describe('PantallaCopiloto · errores por bloque', () => {
+  it.each([
+    ['gruposVida', 'Grupos de Vida'],
+    ['dreamTeam', 'Dream Team'],
+    ['ninos', 'Niños y Estudiantes por domingo'],
+    ['interesados', 'Interesados'],
+    ['talleres', 'Talleres'],
+    ['unoAUno', 'Liderazgo y soporte'],
+  ] as const)('si %s falla, solo su bloque muestra el error', (clave, nombre) => {
+    pintar({ datos: { ...IGLESIA, [clave]: ERROR } })
+
+    expect(within(region(nombre)).getByText(/^No pudimos leer/)).toBeInTheDocument()
+    // The rest is still there.
+    const otros = ['Grupos de Vida', 'Dream Team', 'Talleres', 'Interesados'].filter((n) => n !== nombre)
+    for (const otro of otros) expect(within(region(otro)).queryByText(/^No pudimos leer/)).not.toBeInTheDocument()
+  })
+
+  it('Niños falla y Estudiantes no: el bloque muestra Estudiantes y avisa de Niños', () => {
+    pintar({ datos: { ...IGLESIA, ninos: ERROR } })
+    const ne = region('Niños y Estudiantes por domingo')
+    expect(within(ne).getByText('No pudimos leer Niños')).toBeInTheDocument()
+  })
+})
+
+describe('PantallaCopiloto · director general (S2, artboard 04)', () => {
+  const DG: DatosCopiloto = { ...IGLESIA, alcance: 'director-general', dreamTeam: null, ninos: null, estudiantes: null, talleres: null, soporte: null }
+
+  it('solo su alcance: Grupos de Vida, 1 a 1 e interesados de su campus, y «Lo tuyo»', () => {
+    pintar({ datos: DG })
+
+    expect(region('Grupos de Vida de tu alcance')).toBeInTheDocument()
+    expect(region('Interesados de tu campus')).toBeInTheDocument()
+    expect(region('Lo tuyo')).toBeInTheDocument()
+    expect(region('Liderazgo')).toBeInTheDocument()
+    for (const nombre of ['Dream Team', 'Talleres', 'Niños y Estudiantes por domingo', 'Liderazgo y soporte']) {
+      expect(screen.queryByRole('region', { name: nombre })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByText(/Tickets/)).not.toBeInTheDocument()
+  })
+})

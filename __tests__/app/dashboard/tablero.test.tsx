@@ -1,11 +1,12 @@
 /**
  * The dashboard data the home still reads (app/(auth)/dashboard/tablero.tsx;
- * odd/tasks/home-por-rol.md T4): obtener_datos_dashboard narrowed by the
- * campus cookie, «Visión general» for admin and pastor from its widgets, and
- * the «Contextos visibles» behind the platform flag. Ported from
- * tablero-anterior.test.tsx: the campus cookie and the contexts keep
- * working; the host-home queues are «Para responder» items now
- * (cargar-hechos).
+ * odd/tasks/home-por-rol.md T4): obtener_datos_dashboard for the whole
+ * church (the campus selector is gone, odd/tasks/copiloto.md L4: a stale
+ * campus cookie never narrows it), the people totals of the copiloto for
+ * admin and pastor (odd/tasks/copiloto.md T4) from its widgets, and the
+ * «Contextos visibles» behind the platform flag. Ported from
+ * tablero-anterior.test.tsx: the contexts keep working; the host-home queues
+ * are «Para responder» items now (cargar-hechos).
  */
 import React from 'react'
 import { render, screen } from '@testing-library/react'
@@ -22,7 +23,7 @@ jest.mock('next/headers', () => ({
   }),
 }))
 
-import { cargarTablero, cargarVisionGeneral } from '@/app/(auth)/dashboard/tablero'
+import { cargarTablero, personasDelTablero } from '@/app/(auth)/dashboard/tablero'
 
 const originalEnabled = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED
 const originalKillSwitch = process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH
@@ -31,48 +32,6 @@ function restoreEnv(key: string, value: string | undefined) {
   if (value === undefined) delete process.env[key]
   else process.env[key] = value
 }
-
-// dream_team_servicios: a head count for postulados, the persona_id rows (paged) for activos.
-type Conteo = number | Error | Array<{ persona_id: string }>
-function cliente(conteos: Record<string, Conteo>) {
-  return {
-    from: jest.fn(() => {
-      let estado = ''
-      let cabeza = false
-      let desde = 0
-      const q: Record<string, unknown> = {
-        select: jest.fn((_columnas: string, opciones?: { head?: boolean }) => {
-          cabeza = opciones?.head === true
-          return q
-        }),
-        eq: jest.fn((columna: string, valor: string) => {
-          if (columna === 'estado') estado = valor
-          return q
-        }),
-        order: jest.fn(() => q),
-        range: jest.fn((a: number) => {
-          desde = a
-          return q
-        }),
-        then: (ok: (r: unknown) => unknown, mal: (e: unknown) => unknown) =>
-          Promise.resolve()
-            .then(() => {
-              const c = conteos[estado]
-              if (c instanceof Error) return { data: null, count: null, error: { message: c.message } }
-              if (cabeza) return { count: typeof c === 'number' ? c : 0, error: null }
-              return { data: Array.isArray(c) ? c.slice(desde, desde + 1000) : [], error: null }
-            })
-            .then(ok, mal),
-      }
-      return q
-    }),
-  }
-}
-
-const personas = (n: number, repetidas = 0) => [
-  ...Array.from({ length: n }, (_, i) => ({ persona_id: `p-${i}` })),
-  ...Array.from({ length: repetidas }, (_, i) => ({ persona_id: `p-${i % n}` })),
-]
 
 const WIDGETS_ADMIN = {
   kpis_globales: {
@@ -97,17 +56,15 @@ describe('cargarTablero', () => {
     restoreEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH', originalKillSwitch)
   })
 
-  it('usa el campus de la cookie solo si es un uuid', async () => {
-    const campusId = '3f6c2a1e-8b7d-4c2e-9a1b-5d4e3f2a1b0c'
-    mockCampusCookie.value = campusId
-    obtenerDatosDashboard.mockResolvedValue({ rol: 'admin', widgets: {}, platformSession: null, campusId })
+  it('ignora una cookie de campus guardada: admin y pastor leen toda la iglesia (L4)', async () => {
+    mockCampusCookie.value = '3f6c2a1e-8b7d-4c2e-9a1b-5d4e3f2a1b0c'
+    obtenerDatosDashboard.mockResolvedValue({ rol: 'admin', widgets: WIDGETS_ADMIN, platformSession: null, campusId: null })
 
-    await expect(cargarTablero()).resolves.toMatchObject({ rol: 'admin', campusId })
-    expect(obtenerDatosDashboard).toHaveBeenCalledWith(campusId)
+    const tablero = await cargarTablero()
 
-    mockCampusCookie.value = 'barquisimeto'
-    await cargarTablero()
-    expect(obtenerDatosDashboard).toHaveBeenLastCalledWith(null)
+    expect(obtenerDatosDashboard).toHaveBeenCalledTimes(1)
+    expect(obtenerDatosDashboard).toHaveBeenCalledWith()
+    expect(personasDelTablero(tablero)).toEqual({ personas: 2340, nuevos: 64 })
   })
 
   it('si el tablero falla devuelve null y lo registra', async () => {
@@ -145,44 +102,19 @@ describe('cargarTablero', () => {
   })
 })
 
-describe('cargarVisionGeneral', () => {
-  it('admin o pastor: los números del campus, las últimas 8 semanas y Dream Team', async () => {
-    const supabase = cliente({ activo: personas(412), postulado: 23 })
-
-    const datos = await cargarVisionGeneral(supabase as never, { rol: 'pastor', widgets: WIDGETS_ADMIN }, 4)
-
-    expect(datos).toEqual({
-      personas: 2340,
-      nuevos: 64,
-      grupos: 128,
-      asistencia: 78,
-      dreamTeam: 412,
-      tendencia: [72, 73, 74, 76, 73, 77, 80, 78],
-      gruposEnRiesgo: [{ grupoId: 'g-1', nombre: 'Jóvenes · Patarata', asistencia: 38 }],
-      gruposSinCasa: 4,
-      postulados: 23,
-    })
+// odd/tasks/copiloto.md T4: the copiloto reads only the people totals from the tablero; Grupos de Vida and Dream Team
+// come from their own RPCs (servidores activos from dream_team_iglesia_resumen, no more client-side paging).
+describe('personasDelTablero', () => {
+  it('admin o pastor: personas y nuevos del mes de kpis_globales', () => {
+    expect(personasDelTablero({ rol: 'pastor', widgets: WIDGETS_ADMIN })).toEqual({ personas: 2340, nuevos: 64 })
   })
 
-  // S16 (1): «Servidores activos» are people; one person serving in two areas counts once.
-  it('Dream Team cuenta personas distintas con un servicio activo, no servicios', async () => {
-    const supabase = cliente({ activo: personas(1500, 700), postulado: 0 })
-
-    const datos = await cargarVisionGeneral(supabase as never, { rol: 'admin', widgets: WIDGETS_ADMIN }, 0)
-
-    expect(datos?.dreamTeam).toBe(1500)
+  it('un kpi que falta queda sin dato', () => {
+    expect(personasDelTablero({ rol: 'admin', widgets: { kpis_globales: { total_miembros: { valor: '12' } } } })).toEqual({ personas: 12, nuevos: null })
   })
 
-  it('un conteo de Dream Team que falla queda sin dato', async () => {
-    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
-    const datos = await cargarVisionGeneral(cliente({ activo: new Error('permission denied'), postulado: 2 }) as never, { rol: 'admin', widgets: WIDGETS_ADMIN }, 0)
-
-    expect(datos).toMatchObject({ dreamTeam: null, postulados: 2, personas: 2340 })
-    consola.mockRestore()
-  })
-
-  it('el director general no recibe la visión del campus', async () => {
-    await expect(cargarVisionGeneral(cliente({}) as never, { rol: 'director-general', widgets: WIDGETS_ADMIN }, 0)).resolves.toBeNull()
-    await expect(cargarVisionGeneral(cliente({}) as never, null, 0)).resolves.toBeNull()
+  it('el director general y un tablero que no cargó no reciben los totales de la iglesia', () => {
+    expect(personasDelTablero({ rol: 'director-general', widgets: WIDGETS_ADMIN })).toBeNull()
+    expect(personasDelTablero(null)).toBeNull()
   })
 })

@@ -131,19 +131,16 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
                 if (cancelled) return
                 setCampusDisponibles(campusList)
 
-                // Restaurar selección desde localStorage
-                const savedCampus = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY_CAMPUS) : null
-                const savedLocalidad = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY_LOCALIDAD) : null
-
-                if (savedCampus && campusList.some(c => c.id === savedCampus)) {
-                    setCampusActivoId(savedCampus)
-                } else if (campusList.length === 1) {
+                // The campus selector was removed from the app (copiloto L4):
+                // a selection saved earlier is dropped so it cannot keep
+                // narrowing screens with no way to change it.
+                if (typeof window !== "undefined") {
+                    localStorage.removeItem(STORAGE_KEY_CAMPUS)
+                    localStorage.removeItem(STORAGE_KEY_LOCALIDAD)
+                }
+                if (campusList.length === 1) {
                     // Si solo tiene un campus, seleccionarlo automáticamente
                     setCampusActivoId(campusList[0].id)
-                }
-
-                if (savedLocalidad) {
-                    setLocalidadActivaId(savedLocalidad)
                 }
             } catch (err) {
                 console.error("Error cargando campus:", err)

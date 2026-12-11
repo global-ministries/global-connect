@@ -27,6 +27,8 @@ export const RUTA_PERFIL = '/perfil'
 // Próximo Paso is a taller (S4): its enrollment lives with the other talleres.
 export const RUTA_PROXIMO_PASO = RUTA_TALLERES
 export const RUTA_NOTAS_LIDERES = '/notas-lideres'
+/** The copiloto's pantalla grande for team meetings (odd/tasks/copiloto.md T4): admin and pastor only. */
+export const RUTA_MODO_REUNION = '/dashboard/copiloto/pantalla'
 
 export const RUTA_REPORTE_SEMANAL = '/grupos-vida/reportes/asistencia-semanal'
 export const RUTA_TABLERO_GRUPOS = '/grupos-vida/dashboard-riesgo'
@@ -38,6 +40,8 @@ export const RUTA_SUPERVISION_UNO_A_UNO = '/mis-uno-a-uno?vista=supervision'
 export const RUTA_TICKETS_ABIERTOS = '/ayuda/admin?estado=abiertos'
 /** The inbox of «Quiero servir» requests (odd/tasks/recien-llegados.md T4, S5). */
 export const RUTA_INTERESADOS_SERVIR = '/dream-team/interesados'
+/** The «Me interesa» list and funnel of Grupos de Vida (odd/tasks/recien-llegados.md T4). */
+export const RUTA_INTERESADOS_GRUPO_VIDA = '/grupos-vida/interesados'
 /** Anchor of the first «Próximo Paso de tus voluntarios» list. */
 export const ID_PROXIMO_PASO_VOLUNTARIOS = 'proximo-paso-voluntarios'
 

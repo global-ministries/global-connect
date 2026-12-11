@@ -6,8 +6,8 @@
  * share a row (7 + 5); phone: one column.
  *
  * Server-safe. The page loads the data: «A tu cargo» gets one entry per
- * cargo (null where it did not load, T4), «Visión general» the campus
- * numbers, «Notas de líderes» and «Próximos cumpleaños» their lists (T7,
+ * cargo (null where it did not load, T4), «Notas de líderes» and «Próximos
+ * cumpleaños» their lists (T7,
  * hidden when empty); «Mis hijos», the children question
  * (odd/tasks/mis-hijos-unificado.md S1) and «Mis servicios» arrive as nodes.
  * Explorar's «Grupo de Vida» and «Quiero servir» (odd/tasks/recien-llegados.md
@@ -17,6 +17,10 @@
  * de etapa's «Salud de sus grupos» and «1 a 1 atrasados»
  * (odd/tasks/director-etapa.md S1) carry theirs too; with «Salud»
  * shown, the etapa block leaves the groups' health to it (one place).
+ *
+ * «Lo tuyo» of the copiloto (odd/tasks/copiloto.md T4, S5): `enColumna`
+ * renders the same sections without the hero, one per row, in the copiloto's
+ * narrow column; the copiloto replaced «Visión general».
  */
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 
@@ -25,6 +29,7 @@ import type { Cumpleanos } from '@/lib/inicio/cargar-cumpleanos'
 import type { DatosGrupoMiembro } from '@/lib/inicio/cargar-grupos-miembro'
 import type { NotaLider } from '@/lib/inicio/cargar-notas-lideres'
 import type { SeccionInicio } from '@/lib/inicio/decidir-secciones'
+import { cn } from '@/lib/utils'
 
 import { HeroInicio, resumenInicio } from './hero-inicio'
 import { RanuraMisServicios } from './ranura-mis-servicios'
@@ -40,7 +45,6 @@ import { SeccionNotasLideres } from './seccion-notas-lideres'
 import { SeccionParaResponder } from './seccion-para-responder'
 import { SeccionPasarAsistencia } from './seccion-pasar-asistencia'
 import { SeccionProximosPasos } from './seccion-proximos-pasos'
-import { SeccionVisionGeneral, type DatosVisionGeneral } from './seccion-vision-general'
 
 export type PantallaInicioProps = {
   readonly nombre: string | null
@@ -55,10 +59,9 @@ export type PantallaInicioProps = {
   readonly preguntaHijos?: ReactNode
   /** One entry per cargo of the «a-cargo» section, in its order; null where it did not load. */
   readonly aCargo?: readonly (DatosCargo | null)[]
-  readonly visionGeneral?: DatosVisionGeneral | null
   readonly notasLideres?: readonly NotaLider[]
   readonly cumpleanos?: readonly Cumpleanos[]
-  /** «Contextos visibles» of the platform navigation, after Visión general or the cargos. */
+  /** «Contextos visibles» of the platform navigation, after the cargos. */
   readonly contextos?: ReactNode
   /** The Próximo Paso card (odd/tasks/proximo-paso.md T8) inside «Tus próximos pasos». */
   readonly proximoPaso?: ReactNode
@@ -66,6 +69,8 @@ export type PantallaInicioProps = {
   readonly talleresAbiertos?: number | null
   /** Explorar's «Grupo de Vida» and «Quiero servir» tiles (TileInteres; odd/tasks/recien-llegados.md T3), as nodes. */
   readonly tilesInteres?: TilesInteres
+  /** «Lo tuyo» of the copiloto: no hero, every section on its own row. */
+  readonly enColumna?: boolean
 }
 
 type Ancho = 'completa' | 'izquierda' | 'derecha'
@@ -103,13 +108,13 @@ export function PantallaInicio({
   misHijos,
   preguntaHijos,
   aCargo = [],
-  visionGeneral,
   notasLideres = [],
   cumpleanos = [],
   contextos,
   proximoPaso,
   talleresAbiertos,
   tilesInteres,
+  enColumna = false,
 }: PantallaInicioProps): ReactElement {
   const conCargos = aCargo.some((c) => c !== null)
   // Sections whose content is loaded elsewhere and did not arrive (or is empty) are left out (S1).
@@ -118,21 +123,19 @@ export function PantallaInicio({
       (s.id !== 'mis-hijos' || misHijos) &&
       (s.id !== 'pregunta-hijos' || preguntaHijos) &&
       (s.id !== 'a-cargo' || conCargos) &&
-      (s.id !== 'vision-general' || visionGeneral) &&
       (s.id !== 'notas-lideres' || notasLideres.length > 0) &&
       (s.id !== 'cumpleanos' || cumpleanos.length > 0),
   )
-  // The contexts go with the campus view, else after the cargos.
-  const contextosEn = visibles.some((s) => s.id === 'vision-general') ? 'vision-general' : 'a-cargo'
   const conCargo = secciones.some((s) => s.id === 'a-cargo')
   const conSalud = visibles.some((s) => s.id === 'salud-grupos')
-  const ancho = anchos(visibles)
+  const ancho: Ancho[] = enColumna ? visibles.map(() => 'completa') : anchos(visibles)
 
   return (
-    <div className="grid grid-cols-1 gap-[22px] *:min-w-0 md:grid-cols-12 md:gap-x-6 md:gap-y-7">
-      <HeroInicio nombre={nombre} hoy={hoy} resumen={resumenInicio(secciones, gruposMiembro, hoy)} />
+    <div className={cn('grid grid-cols-1 gap-[22px] *:min-w-0', enColumna ? 'md:gap-7' : 'md:grid-cols-12 md:gap-x-6 md:gap-y-7')}>
+      {!enColumna && <HeroInicio nombre={nombre} hoy={hoy} resumen={resumenInicio(secciones, gruposMiembro, hoy)} />}
       {visibles.map((s, i) => {
-        const clase = CLASE_ANCHO[ancho[i]]
+        // In a column every section takes its row; no 12-column spans there.
+        const clase = enColumna ? undefined : CLASE_ANCHO[ancho[i]]
         switch (s.id) {
           case 'pasar-asistencia':
             return <SeccionPasarAsistencia key={s.id} grupos={s.grupos} className={clase} />
@@ -147,7 +150,7 @@ export function PantallaInicio({
               </RanuraMisServicios>
             )
           case 'ninos-hoy':
-            return <SeccionNinosHoy key={s.id} salones={s.salones} operador={s.operador} coordinador={s.coordinador} className={clase} />
+            return <SeccionNinosHoy key={s.id} salones={s.salones} operador={s.operador} coordinador={s.coordinador} sinConteosEnVivo={s.sinConteosEnVivo} className={clase} />
           case 'mis-hijos':
             return (
               <div key={s.id} className={clase}>
@@ -164,7 +167,7 @@ export function PantallaInicio({
             return (
               <Fragment key={s.id}>
                 <SeccionesACargo datos={aCargo} hoy={hoy} conSalud={conSalud} className={clase} />
-                {contextos && contextosEn === 'a-cargo' && <div className={clase}>{contextos}</div>}
+                {contextos && <div className={clase}>{contextos}</div>}
               </Fragment>
             )
           case 'notas-lideres':
@@ -189,14 +192,6 @@ export function PantallaInicio({
             return <SeccionGrupoEstudiantes key={`${s.id}-${s.grupo.id}`} grupo={s.grupo} className={clase} />
           case 'mis-talleres':
             return <SeccionMisTalleres key={s.id} talleres={s.talleres} certificados={s.certificados} className={clase} />
-          case 'vision-general':
-            return (
-              visionGeneral && (
-                <SeccionVisionGeneral key={s.id} datos={visionGeneral} className={clase}>
-                  {contextosEn === 'vision-general' && contextos}
-                </SeccionVisionGeneral>
-              )
-            )
           case 'proximos-pasos':
             return <SeccionProximosPasos key={s.id} pasos={s.pasos} className={clase} proximoPaso={proximoPaso} />
           case 'explorar':
@@ -204,7 +199,7 @@ export function PantallaInicio({
               <SeccionExplorar
                 key={s.id}
                 tiles={s.tiles}
-                ancha={ancho[i] === 'completa'}
+                ancha={!enColumna && ancho[i] === 'completa'}
                 talleresAbiertos={talleresAbiertos}
                 proximoPasoSugerido={s.proximoPasoSugerido}
                 interes={tilesInteres}

@@ -11,7 +11,6 @@ const CLAVE: Record<string, SeccionInicio['id']> = {
   '3': 'mis-hijos',
   '4': 'a-cargo',
   '4b': 'grupo-miembro',
-  '5': 'vision-general',
   '6': 'proximos-pasos',
   n: 'notas-lideres',
   c: 'cumpleanos',
@@ -263,12 +262,13 @@ describe('decidirSecciones · grupo donde soy miembro (S6)', () => {
   })
 })
 
-describe('decidirSecciones · visión general (S7, S8)', () => {
-  it('solo la ven admin y pastor', () => {
-    expect(ids(hechos({ esAdminOPastor: true }))).toContain('vision-general')
+// odd/tasks/copiloto.md T4: the copiloto (lib/inicio/decidir-copiloto.ts) replaces «Visión general».
+describe('decidirSecciones · sin visión general (copiloto T4)', () => {
+  it('admin y pastor ya no reciben «Visión general»: su vista de la iglesia es el copiloto', () => {
+    expect(ids(hechos({ esAdminOPastor: true }))).not.toContain('vision-general')
   })
 
-  it('el director general no la ve: ve su segmento', () => {
+  it('el director general sigue con su segmento en «A tu cargo»', () => {
     const h = hechos({ segmentosDirigidos: ['seg-1'] })
     expect(ids(h)).not.toContain('vision-general')
     expect(ids(h)).toContain('a-cargo')
@@ -434,8 +434,8 @@ describe('decidirSecciones · próximos cumpleaños (S12)', () => {
     expect(ids(hechos({ serviciosActivos: [servicio('director')] }))).toContain('cumpleanos')
   })
 
-  it('van después de los grupos y antes de Visión general', () => {
-    expect(ids(hechos({ esAdminOPastor: true }))).toEqual(['notas-lideres', 'cumpleanos', 'vision-general', 'explorar'])
+  it('van después de los grupos', () => {
+    expect(ids(hechos({ esAdminOPastor: true }))).toEqual(['notas-lideres', 'cumpleanos', 'explorar'])
     const lider = hechos({ grupos: [{ grupoId: 'g-1', nombre: 'A', rol: 'Líder' }, { grupoId: 'g-2', nombre: 'B', rol: 'Miembro' }] })
     expect(ids(lider)).toEqual(['pasar-asistencia', 'a-cargo', 'grupo-miembro', 'cumpleanos', 'explorar'])
   })
@@ -460,7 +460,7 @@ const PERFILES: Array<[string, HechosInicio, string[], string[]]> = [
   }), ['1', '2', '3', '4', 'c', 'x'], ['talleres', 'grupo-vida']],
   ['07 Admin o pastor', hechos({
     esAdminOPastor: true, pendientes: { casasPorRevisar: 3, solicitudesGrupo: 5, reportesSinCargar: 11, ticketsAbiertos: 2 },
-  }), ['1', 'n', 'c', '5', 'x'], ['talleres']],
+  }), ['1', 'n', 'c', 'x'], ['talleres']],
   // Hizo Próximo Paso and has the profile complete: without «Servir en Dream Team» (S13) nothing is pending.
   ['08 Colíder de grupo', hechos({ grupos: [{ grupoId: 'g-h36', nombre: 'Hombres +36 · Cabudare Este', rol: 'Colíder' }] }), ['4b', 'c', 'x'], ['talleres', 'servir']],
   ['09 Directora de etapa', hechos({

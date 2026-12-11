@@ -10,6 +10,7 @@ import { render, screen, within } from '@testing-library/react'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-servicios'
 import type { DatosCargo } from '@/lib/inicio/cargar-a-cargo'
+import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { HECHOS_VACIOS, type HechosInicio } from '@/lib/inicio/hechos'
 import { leerMisServicios } from '@/lib/platform/dps/avisos'
@@ -96,6 +97,31 @@ describe('Niños hoy (S2-S4)', () => {
     expect(enlace(vivo, /Primer servicio/)).toHaveAttribute('href', '/ninos/en-vivo?campus=c-1&turno=t-1')
     // The coordinator who also operates keeps the desk shortcuts.
     expect(region(/Niños hoy · Check-in/)).toBeInTheDocument()
+  })
+
+  // odd/tasks/copiloto.md T4: the pastor's copiloto shows the live totals in «En vivo»; «Niños hoy» in «Lo tuyo» keeps the entry points.
+  it('pastor con el copiloto y «En vivo» arriba: atajos, turnos y turnos sin cubrir, sin repetir los totales de En vivo', () => {
+    const h = hechos({ esAdminOPastor: true, ninos: parseResumenNinosInicio({ operador: OPERADOR_RAW, coordinador: COORDINADOR_RAW }) })
+    const secciones = decidirCopiloto(h, decidirSecciones(h))?.loTuyo ?? []
+    render(<PantallaInicio nombre="Daniela Rojas" hoy="2026-12-06" secciones={secciones} enColumna />)
+
+    const vivo = region(/Niños hoy · En vivo/)
+    expect(enlace(vivo, 'Ver En vivo')).toHaveAttribute('href', '/ninos/en-vivo')
+    expect(enlace(vivo, 'Eventos')).toHaveAttribute('href', '/ninos/eventos')
+    expect(enlace(vivo, 'Reportes')).toHaveAttribute('href', '/ninos/reportes')
+    expect(enlace(vivo, /Primer servicio/)).toHaveAttribute('href', '/ninos/en-vivo?campus=c-1&turno=t-1')
+    const metricas = within(vivo).getByRole('group', { name: /Métricas/ })
+    expect(within(metricas).getByText('Turnos sin cubrir').closest('[data-metrica]')).toHaveTextContent('3')
+    expect(within(metricas).queryByText('Adentro')).toBeNull()
+    expect(within(metricas).queryByText('Pre-checks')).toBeNull()
+    expect(within(metricas).queryByText('Voluntarios faltantes')).toBeNull()
+
+    const mesa = region(/Niños hoy · Check-in/)
+    expect(enlace(mesa, 'Check-in')).toHaveAttribute('href', '/ninos/checkin')
+    expect(enlace(mesa, 'Cartel QR')).toHaveAttribute('href', '/ninos/cartel')
+    expect(within(mesa).getByText(/Primer servicio/).closest('[data-metrica]')).toHaveTextContent('6')
+    expect(within(mesa).queryByText('6 pre-checks pendientes')).toBeNull()
+    expect(within(mesa).getByText('1 turno hoy')).toBeInTheDocument()
   })
 
   it('va después de Mis servicios y antes de Mis hijos', () => {

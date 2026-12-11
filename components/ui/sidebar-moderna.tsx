@@ -3,11 +3,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, ChevronDown, PanelLeft } from 'lucide-react'
+import { ChevronDown, PanelLeft } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { LogoGlobalConnect } from '@/components/ui/logo-global-connect'
-import { SelectorCampus, useNombreCampusActivo, useSelectorCampusVisible } from '@/components/ui/selector-campus'
 import { TalleresNavSubmenu } from '@/components/talleres/nav-submenu'
 import { useBranding } from '@/hooks/useBranding'
 import { esEntradaTalleres, useEntradasNavegacion, type EntradaMenu } from '@/components/navegacion/use-entradas-navegacion'
@@ -40,8 +39,6 @@ const TITULOS_SECCION: Partial<Record<SeccionNavegacion, string>> = {
   ministerios: 'Ministerios',
   administracion: 'Administración',
 }
-
-const ID_FLYOUT_CAMPUS = 'campus'
 
 function calcularModo(): ModoSidebar {
   if (typeof window.matchMedia === 'function') {
@@ -102,8 +99,7 @@ function esPadreActual(pathname: string | null, entrada: EntradaMenu): boolean {
 
 /**
  * The desktop and tablet sidebar of the app shell (odd/tasks/sistema-diseno-v2.md,
- * S9; prototype design/app-shell): the campus selector under the logo, the
- * entries by section (general · Ministerios · Dream Team · Administración) and
+ * S9; prototype design/app-shell): the entries by section (general · Ministerios · Dream Team · Administración) and
  * the footer links (Actualizaciones, Ayuda). Theme, Mi perfil and Cerrar sesión
  * live in the account menu of the header.
  *
@@ -121,8 +117,6 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
   const pathname = usePathname()
   const modo = useModoSidebar()
   const branding = useBranding()
-  const campusVisible = useSelectorCampusVisible()
-  const nombreCampus = useNombreCampusActivo()
 
   // Restore collapsed preference after mount to avoid SSR/client mismatch (#224)
   useEffect(() => {
@@ -349,7 +343,7 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
     )
   }
 
-  const entradaFlyout = flyout && flyout !== ID_FLYOUT_CAMPUS ? grupos.find((entrada) => entrada.id === flyout) : undefined
+  const entradaFlyout = flyout ? grupos.find((entrada) => entrada.id === flyout) : undefined
 
   return (
     <div
@@ -384,27 +378,7 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
         )}
       </div>
 
-      {/* Campus selector under the logo; in the rail, a button that opens it in a flyout */}
-      {campusVisible && (
-        <div className="mb-2">
-          {riel ? (
-            <button
-              type="button"
-              onClick={(e) => alternarFlyout(ID_FLYOUT_CAMPUS, e.currentTarget)}
-              aria-label={`Campus: ${nombreCampus}`}
-              aria-haspopup="dialog"
-              aria-expanded={flyout === ID_FLYOUT_CAMPUS}
-              aria-controls={flyout === ID_FLYOUT_CAMPUS ? 'flyout-campus' : undefined}
-              className={cn(CLASE_BOTON_ICONO_SHELL, 'w-full', flyout === ID_FLYOUT_CAMPUS && 'bg-accent text-foreground')}
-              {...manejadoresTooltip(ID_FLYOUT_CAMPUS, `Campus: ${nombreCampus}`)}
-            >
-              <Building2 aria-hidden="true" className="size-5" />
-            </button>
-          ) : (
-            <SelectorCampus />
-          )}
-        </div>
-      )}
+      {/* No campus selector (odd/tasks/copiloto.md L4): one campus in use; it comes back with a second one. */}
 
       <nav
         className={cn('-mx-3.5 min-h-0 flex-1 overflow-y-auto px-3.5 pb-2', riel && '-mx-2.5 px-2.5')}
@@ -464,13 +438,6 @@ export function SidebarModerna({ className }: SidebarModernaProps) {
             </li>
           </ul>
           {renderSubmenu(entradaFlyout)}
-        </PanelFlotanteRiel>
-      )}
-      {riel && flyout === ID_FLYOUT_CAMPUS && (
-        <PanelFlotanteRiel abierto onCerrar={() => setFlyout(null)} ancla={anclaFlyout} id="flyout-campus" titulo="Campus" etiqueta="Campus">
-          <div className="px-1 pb-1.5">
-            <SelectorCampus />
-          </div>
         </PanelFlotanteRiel>
       )}
 
