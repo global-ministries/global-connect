@@ -9,6 +9,7 @@ import security from 'eslint-plugin-security'
 const migratedToDesignSystem = [
   'app/(auth)/dashboard/**',
   'components/inicio/**',
+  'components/copiloto/**',
   'app/(auth)/grupos-vida/**',
   'components/grupos/**',
   'components/grupos-vida/**',
