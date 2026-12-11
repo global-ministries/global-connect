@@ -53,7 +53,7 @@ jest.mock('@/app/(auth)/dashboard/tablero', () => ({
   cargarTablero: () => cargarTablero(),
   personasDelTablero: (...a: unknown[]) => personasDelTablero(...a),
 }))
-jest.mock('@/lib/copiloto/cargar', () => ({ cargarCopiloto: (...a: unknown[]) => cargarCopiloto(...a) }))
+jest.mock('@/lib/copiloto/cargar', () => ({ ...jest.requireActual('@/lib/copiloto/cargar'), cargarCopiloto: (...a: unknown[]) => cargarCopiloto(...a) }))
 jest.mock('recharts', () => {
   const Vacio = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
   return new Proxy({}, { get: () => Vacio })
@@ -244,6 +244,46 @@ describe('PaginaInicio', () => {
     const teToca = screen.getByRole('region', { name: 'Te toca responder' })
     expect(within(teToca).getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: /Mis servicios/ })).toHaveLength(1)
+  })
+
+  // A loader that rejects degrades its own part, never the whole home.
+  it('si el copiloto se rechaza, cada bloque muestra su error y el inicio sigue', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    cargarHechosInicio.mockResolvedValue(hechos({ esAdminOPastor: true }))
+    cargarCopiloto.mockRejectedValue(new Error('caida'))
+
+    render(await PaginaInicio())
+
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Hola, Carlos' }).length).toBeGreaterThan(0)
+    const atencion = screen.getByRole('region', { name: 'Requiere atención hoy' })
+    expect(within(atencion).getByText('No pudimos leer: Grupos de Vida, Dream Team, Talleres, 1 a 1, Soporte')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Lo tuyo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Modo reunión' })).toBeInTheDocument()
+    consola.mockRestore()
+  })
+
+  it('si los hechos se rechazan, el inicio se muestra igual, sin secciones de rol', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    cargarHechosInicio.mockRejectedValue(new Error('caida'))
+
+    render(await PaginaInicio())
+
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Hola, Carlos' }).length).toBeGreaterThan(0)
+    expect(cargarCopiloto).not.toHaveBeenCalled()
+    consola.mockRestore()
+  })
+
+  it('si el tablero se rechaza, el copiloto sigue sin los totales de personas', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    cargarHechosInicio.mockResolvedValue(hechos({ esAdminOPastor: true }))
+    cargarTablero.mockRejectedValue(new Error('caida'))
+
+    render(await PaginaInicio())
+
+    expect(personasDelTablero).toHaveBeenCalledWith(null)
+    expect(screen.getByRole('region', { name: 'Requiere atención hoy' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Lo tuyo' })).toBeInTheDocument()
+    consola.mockRestore()
   })
 
   it('líder: carga sus cargos y muestra su grupo', async () => {

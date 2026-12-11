@@ -72,6 +72,12 @@ function bloque<T>(rpc: Rpc, fn: string, args: Record<string, unknown> | undefin
   )
 }
 
+/** Every block of the scope in its error state: what the page shows when cargarCopiloto itself rejects. */
+export function copilotoSinLeer(alcance: AlcanceCopiloto): DatosCopiloto {
+  const soloIglesia = alcance === 'iglesia' ? ERROR : null
+  return { alcance, gruposVida: ERROR, unoAUno: ERROR, interesados: ERROR, dreamTeam: soloIglesia, ninos: soloIglesia, estudiantes: soloIglesia, talleres: soloIglesia, soporte: soloIglesia }
+}
+
 export async function cargarCopiloto(supabase: ClienteInicio, alcance: AlcanceCopiloto, hoy: string): Promise<DatosCopiloto> {
   const rpc = supabase.rpc.bind(supabase) as unknown as Rpc
   const iglesia = alcance === 'iglesia'

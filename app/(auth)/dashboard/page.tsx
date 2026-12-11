@@ -48,6 +48,9 @@
  * personal home as «Lo tuyo» (PantallaInicio enColumna with the sections the
  * copiloto does not cover). A DPS service to confirm goes up as «Te toca
  * responder»; «Modo reunión» opens the pantalla grande (admin and pastor).
+ * A facts, copiloto or tablero read that rejects degrades its part
+ * (sinRomper): no facts is the home without role sections, a copiloto
+ * without its data shows each block's error.
  */
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -68,7 +71,7 @@ import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { RUTA_MODO_REUNION } from '@/components/inicio/textos-inicio'
 import { BotonSistema, PaginaSistema } from '@/components/ui/sistema-diseno'
 import { enVivo, itemsAtencion } from '@/lib/copiloto/atencion'
-import { cargarCopiloto, type DatosCopiloto } from '@/lib/copiloto/cargar'
+import { cargarCopiloto, copilotoSinLeer, type DatosCopiloto } from '@/lib/copiloto/cargar'
 import { cargarACargo, type DatosCargo } from '@/lib/inicio/cargar-a-cargo'
 import { cargarCumpleanosGrupos, cumpleanosDelTablero, unirCumpleanos, type Cumpleanos } from '@/lib/inicio/cargar-cumpleanos'
 import { cargarExplorar, type DatosExplorar } from '@/lib/inicio/cargar-explorar'
@@ -79,6 +82,8 @@ import { cargarTalleresAbiertos } from '@/lib/inicio/cargar-talleres-abiertos'
 import { resolverCredenciales } from '@/lib/navegacion/acceso'
 import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
+import { HECHOS_VACIOS } from '@/lib/inicio/hechos'
+import { sinRomper } from '@/lib/inicio/intentar'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { cargarEstadoProximoPaso, varianteProximoPaso, type ClienteProximoPaso, type EstadoProximoPaso } from '@/lib/platform/proximo-paso/estado'
 import { isTalleresEnabled } from '@/lib/platform/talleres/flags'
@@ -122,7 +127,8 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
     // A failure resolving the role credentials degrades to «no roles», never the whole home.
     resolverCredenciales()
       .catch(() => undefined)
-      .then((credenciales) => cargarHechosInicio(supabase, user, credenciales)),
+      .then((credenciales) => cargarHechosInicio(supabase, user, credenciales))
+      .catch(sinRomper('los hechos', HECHOS_VACIOS)),
     leerNombre(user.id),
     misServiciosPromesa,
   ])
@@ -159,7 +165,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   // The tablero has birthdays only for who leads or oversees, and they all have a cargo or the copiloto
   // (whose people totals and contexts it also brings).
   const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea' && c.tipo !== 'grupo-taller') ?? false
-  const tableroPromesa = cargoTablero || copiloto ? cargarTablero() : Promise.resolve(null)
+  const tableroPromesa = cargoTablero || copiloto ? cargarTablero().catch(sinRomper('el tablero', null)) : Promise.resolve(null)
   const ninosHoy = hechos.ninosHoy
   const [gruposMiembro, cargos, datosCopiloto, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo, explorar] = await Promise.all([
     usuarioId && grupos.length > 0
@@ -168,7 +174,9 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
     usuarioId && aCargo
       ? cargarACargo(supabase, { authId: user.id, usuarioId, hoy, cargos: aCargo.cargos })
       : Promise.resolve<(DatosCargo | null)[]>([]),
-    copiloto ? cargarCopiloto(supabase, copiloto.alcance, hoy) : Promise.resolve<DatosCopiloto | null>(null),
+    copiloto
+      ? cargarCopiloto(supabase, copiloto.alcance, hoy).catch(sinRomper('el copiloto', copilotoSinLeer(copiloto.alcance)))
+      : Promise.resolve<DatosCopiloto | null>(null),
     tableroPromesa,
     misHijosPromesa,
     conNotas ? cargarNotasLideres(supabase, user.id) : Promise.resolve<NotaLider[]>([]),

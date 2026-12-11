@@ -8,6 +8,7 @@
 import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones, type SeccionInicio } from '@/lib/inicio/decidir-secciones'
 import { HECHOS_VACIOS, type HechosInicio, type PendientesInicio } from '@/lib/inicio/hechos'
+import { parseResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 
 type Ajustes = Omit<Partial<HechosInicio>, 'pendientes'> & { pendientes?: Partial<PendientesInicio> }
 
@@ -80,10 +81,33 @@ describe('decidirCopiloto · Lo tuyo (S5)', () => {
     expect(decidir(hechos({ esAdminOPastor: true }))?.teTocaResponder).toBe(0)
   })
 
-  it('pastor: «Niños hoy» de coordinación queda en «En vivo»; el salón propio queda en Lo tuyo', () => {
-    const coordinador = hechos({ esAdminOPastor: true, ninos: { coordinador: { enVivo: [], turnosSinCubrir: 0 } } })
-    expect(ids(decidir(coordinador)?.loTuyo ?? [])).not.toContain('ninos-hoy')
+  it('sin «Mis servicios» no hay «Te toca responder»: la fila de servicios por confirmar queda en «Para responder»', () => {
+    const d = decidir(hechos({ esAdminOPastor: true, serviciosPorConfirmar: 1, pendientes: { reportesSinCargar: 1 } }))
 
+    expect(d?.teTocaResponder).toBe(0)
+    expect(ids(d?.loTuyo ?? [])).not.toContain('mis-servicios')
+    expect(responder(d?.loTuyo ?? [])?.items).toEqual([
+      { tipo: 'reportes-sin-cargar', cantidad: 1 },
+      { tipo: 'servicios-por-confirmar', cantidad: 1 },
+    ])
+  })
+
+  it('pastor que coordina u opera Niños: con «En vivo» arriba, «Niños hoy» queda con sus atajos y sin esos totales; sin nadie adentro, completo', () => {
+    const turno = { campus_id: 'c-1', turno_id: 't-1', turno: 'Primer servicio', hora: '09:00:00', salieron: 0, esperados: 7, voluntarios_faltantes: 2 }
+    const operador = { prechecks: [{ campus_id: 'c-1', turno_id: 't-1', turno: 'Primer servicio', hora: '09:00:00', pendientes: 6 }] }
+    const conNinos = (adentro: number) =>
+      hechos({ esAdminOPastor: true, ninos: parseResumenNinosInicio({ operador, coordinador: { en_vivo: [{ ...turno, adentro }], turnos_sin_cubrir: 3 } }) })
+    const ninosHoy = (h: HechosInicio) => decidir(h)?.loTuyo.find((s) => s.id === 'ninos-hoy')
+
+    const enServicio = conNinos(40)
+    expect(ninosHoy(enServicio)).toEqual({ ...decidirSecciones(enServicio).find((s) => s.id === 'ninos-hoy'), sinConteosEnVivo: true })
+
+    const antes = conNinos(0)
+    expect(ninosHoy(antes)).toEqual(decidirSecciones(antes).find((s) => s.id === 'ninos-hoy'))
+    expect(ninosHoy(antes)).not.toHaveProperty('sinConteosEnVivo')
+  })
+
+  it('pastor líder de salón: su salón queda en Lo tuyo', () => {
     const salon = { salonId: 's', salon: 'Bebés', campusId: null, turnoId: 't', turno: 'Primer servicio', hora: '09:00', ninosDentro: 1, conAlertas: 0, precheckLlegando: 0, voluntariosEsperados: 1, voluntariosPresentes: 1 }
     const lider = hechos({ esAdminOPastor: true, ninos: { salones: [salon] } })
     expect(ids(decidir(lider)?.loTuyo ?? [])).toContain('ninos-hoy')

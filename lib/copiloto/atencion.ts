@@ -155,7 +155,8 @@ export type AtencionPantalla = Omit<ItemAtencion, 'href'>
 export type DatosPantalla = Omit<DatosCopiloto, 'alcance'> & {
   readonly personas: number | null
   readonly nuevos: number | null
-  readonly gruposSinCasa: number
+  /** null: the home's facts could not be read. */
+  readonly gruposSinCasa: number | null
   readonly atencion: AtencionPantalla[]
 }
 
@@ -164,7 +165,7 @@ export function datosPantalla(
   d: DatosCopiloto,
   personas: { personas: number | null; nuevos: number | null } | null,
   atencion: Atencion,
-  gruposSinCasa: number,
+  gruposSinCasa: number | null,
 ): DatosPantalla {
   const { alcance: _alcance, ...bloques } = d
   return {

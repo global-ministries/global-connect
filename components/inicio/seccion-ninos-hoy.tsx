@@ -12,6 +12,11 @@
  *   and dentro · con alertas · pre-check llegando · voluntarios presentes of
  *   esperados.
  *
+ * Under the pastor's copiloto, while its «En vivo» shows (sinConteosEnVivo,
+ * odd/tasks/copiloto.md T4), the coordinador and operador blocks keep their
+ * shortcuts, turnos and per-turno counts without the totals «En vivo» shows
+ * (adentro, pre-checks por llegar, voluntarios faltantes).
+ *
  * Counts only (S4): never a child's name, allergy or custody. Server-safe.
  */
 import type { ReactElement } from 'react'
@@ -22,6 +27,7 @@ import type { SalonNinosHoy } from '@/lib/platform/ninos/inicio'
 
 import type { FilaInicio } from './lista-filas'
 import { ListaFilas } from './lista-filas'
+import type { MetricaInicio } from './metricas-inicio'
 import { Bloque } from './seccion-a-cargo'
 import {
   hora12,
@@ -40,7 +46,7 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 const turnoHora = (t: { turno: string | null; hora: string | null }) => [t.turno ?? 'Turno', t.hora && hora12(t.hora)].filter(Boolean).join(' · ')
 const linea = (texto: string) => <p className="mt-0.5 text-sm text-muted-foreground">{texto}</p>
 
-function BloqueCoordinador({ c, className }: { readonly c: NonNullable<Props['coordinador']>; readonly className?: string }): ReactElement {
+function BloqueCoordinador({ c, sinConteosEnVivo, className }: { readonly c: NonNullable<Props['coordinador']>; readonly sinConteosEnVivo?: boolean; readonly className?: string }): ReactElement {
   const suma = (valor: (t: (typeof c.enVivo)[number]) => number) => c.enVivo.reduce((total, t) => total + valor(t), 0)
   const faltantes = suma((t) => t.voluntariosFaltantes)
   const turnos: FilaInicio[] = c.enVivo.map((t) => ({
@@ -54,6 +60,12 @@ function BloqueCoordinador({ c, className }: { readonly c: NonNullable<Props['co
         : { etiqueta: 'Voluntarios completos', tono: 'success' },
     href: rutaEnVivoNinos(t.campusId, t.turnoId),
   }))
+  const metricas: MetricaInicio[] = [
+    { id: 'adentro', etiqueta: 'Adentro', valor: suma((t) => t.adentro), tono: 'success' },
+    { id: 'prechecks', etiqueta: 'Pre-checks', valor: suma((t) => t.esperados), tono: 'info', pista: 'Por llegar' },
+    { id: 'faltantes', etiqueta: 'Voluntarios faltantes', valor: faltantes, tono: faltantes > 0 ? 'danger' : 'success' },
+    { id: 'sin-cubrir', etiqueta: 'Turnos sin cubrir', valor: c.turnosSinCubrir, tono: c.turnosSinCubrir > 0 ? 'warning' : 'success', pista: 'Próximos 7 días' },
+  ]
   return (
     <Bloque
       id="inicio-ninos-en-vivo"
@@ -65,26 +77,22 @@ function BloqueCoordinador({ c, className }: { readonly c: NonNullable<Props['co
         { texto: 'Eventos', href: RUTA_NINOS_EVENTOS },
         { texto: 'Reportes', href: RUTA_NINOS_REPORTES },
       ]}
-      metricas={[
-        { id: 'adentro', etiqueta: 'Adentro', valor: suma((t) => t.adentro), tono: 'success' },
-        { id: 'prechecks', etiqueta: 'Pre-checks', valor: suma((t) => t.esperados), tono: 'info', pista: 'Por llegar' },
-        { id: 'faltantes', etiqueta: 'Voluntarios faltantes', valor: faltantes, tono: faltantes > 0 ? 'danger' : 'success' },
-        { id: 'sin-cubrir', etiqueta: 'Turnos sin cubrir', valor: c.turnosSinCubrir, tono: c.turnosSinCubrir > 0 ? 'warning' : 'success', pista: 'Próximos 7 días' },
-      ]}
+      metricas={sinConteosEnVivo ? metricas.filter((m) => m.id === 'sin-cubrir') : metricas}
       listas={[turnos.length > 0 && <ListaFilas key="turnos" id="inicio-ninos-en-vivo-turnos" titulo="Turnos de hoy" filas={turnos} />]}
       className={className}
     />
   )
 }
 
-function BloqueOperador({ prechecks, className }: { readonly prechecks: NonNullable<Props['operador']>; readonly className?: string }): ReactElement {
+function BloqueOperador({ prechecks, sinConteosEnVivo, className }: { readonly prechecks: NonNullable<Props['operador']>; readonly sinConteosEnVivo?: boolean; readonly className?: string }): ReactElement {
   const total = prechecks.reduce((suma, p) => suma + p.pendientes, 0)
+  const resumen = prechecks.length === 0 ? 'Hoy no hay turnos' : sinConteosEnVivo ? plural(prechecks.length, 'turno hoy', 'turnos hoy') : plural(total, 'pre-check pendiente', 'pre-checks pendientes')
   return (
     <Bloque
       id="inicio-ninos-checkin"
       titulo="Niños hoy · Check-in"
       nombre="Mesa de check-in"
-      linea={linea(prechecks.length > 0 ? plural(total, 'pre-check pendiente', 'pre-checks pendientes') : 'Hoy no hay turnos')}
+      linea={linea(resumen)}
       acciones={[
         { texto: 'Check-in', href: RUTA_NINOS_CHECKIN },
         { texto: 'Cartel QR', href: RUTA_NINOS_CARTEL },
@@ -130,11 +138,11 @@ function BloqueSalon({ s, className }: { readonly s: SalonNinosHoy; readonly cla
   )
 }
 
-export function SeccionNinosHoy({ salones, operador, coordinador, className }: Props): ReactElement {
+export function SeccionNinosHoy({ salones, operador, coordinador, sinConteosEnVivo, className }: Props): ReactElement {
   return (
     <>
-      {coordinador && <BloqueCoordinador c={coordinador} className={className} />}
-      {operador && <BloqueOperador prechecks={operador} className={className} />}
+      {coordinador && <BloqueCoordinador c={coordinador} sinConteosEnVivo={sinConteosEnVivo} className={className} />}
+      {operador && <BloqueOperador prechecks={operador} sinConteosEnVivo={sinConteosEnVivo} className={className} />}
       {salones.map((s) => (
         <BloqueSalon key={`${s.salonId}-${s.turnoId}`} s={s} className={className} />
       ))}

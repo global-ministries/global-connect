@@ -40,13 +40,16 @@ export function GraficoAsistencia({ titulo, puntos, grande = false, className }:
   )
 }
 
+// A Sunday missing in one series (the other has it) is empty, not 0.
+const SIN_REGISTRO = 'sin registro'
+
 export type DomingoGrafico = { readonly etiqueta: string; readonly ninos: number | null; readonly estudiantes: number | null }
 
 export function GraficoDomingos({ titulo, domingos, grande = false, className }: { readonly titulo: string; readonly domingos: readonly DomingoGrafico[]; readonly grande?: boolean; readonly className?: string }): ReactElement {
   const conNinos = domingos.some((d) => d.ninos !== null)
   const conEstudiantes = domingos.some((d) => d.estudiantes !== null)
   const nombre = `${titulo}: ${domingos
-    .map((d) => [d.etiqueta, conNinos && `Niños ${d.ninos ?? 0}`, conEstudiantes && `Estudiantes ${d.estudiantes ?? 0}`].filter(Boolean).join(', '))
+    .map((d) => [d.etiqueta, conNinos && `Niños ${d.ninos ?? SIN_REGISTRO}`, conEstudiantes && `Estudiantes ${d.estudiantes ?? SIN_REGISTRO}`].filter(Boolean).join(', '))
     .join('; ')}`
   const letra = grande ? 20 : 12
   return (

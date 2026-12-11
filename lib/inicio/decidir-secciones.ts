@@ -108,6 +108,8 @@ export type SeccionInicio =
       salones: SalonNinosHoy[]
       operador: PrechecksTurnoNinos[] | null
       coordinador: ResumenNinosInicio['coordinador'] | null
+      /** The copiloto's «En vivo» shows the live totals (odd/tasks/copiloto.md T4): the blocks keep their entry points. */
+      sinConteosEnVivo?: boolean
     }
   | { id: 'mis-hijos'; cantidad: number }
   | { id: 'pregunta-hijos' }

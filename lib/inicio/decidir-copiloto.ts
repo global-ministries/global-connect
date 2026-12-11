@@ -10,15 +10,18 @@
  * «Lo tuyo» is the person's home without what the copiloto shows, so nothing
  * repeats and nothing is lost:
  * - «Para responder» keeps only the items the copiloto does not cover for
- *   the scope (PENDIENTES_DEL_COPILOTO), and never the «Confirmar tus
- *   servicios» row: a service to confirm goes up as «Te toca responder»
- *   (teTocaResponder), «Mis servicios» stays for Próximos and the equipo.
- * - The pastor's «Niños hoy» of operación or coordinación is the copiloto's
- *   «En vivo»; a líder de salón keeps his salón.
+ *   the scope (PENDIENTES_DEL_COPILOTO). With «Mis servicios» a service to
+ *   confirm goes up as «Te toca responder» (teTocaResponder) and its
+ *   «Confirmar tus servicios» row leaves; without it the row stays.
+ *   «Mis servicios» stays for Próximos and the equipo.
+ * - While the copiloto's «En vivo» shows (enVivo), the pastor's «Niños hoy»
+ *   of operación or coordinación keeps its entry points without the totals
+ *   «En vivo» already shows (sinConteosEnVivo); a líder de salón keeps his
+ *   salón.
  * - The director general's segmentos and every «1 a 1 atrasados» are in the
  *   copiloto (his Grupos de Vida, «Líderes atrasados con sus 1 a 1»).
  */
-import { PENDIENTES_DEL_COPILOTO } from '@/lib/copiloto/atencion'
+import { enVivo, PENDIENTES_DEL_COPILOTO } from '@/lib/copiloto/atencion'
 import type { AlcanceCopiloto } from '@/lib/copiloto/datos'
 
 import type { SeccionInicio } from './decidir-secciones'
@@ -34,7 +37,9 @@ export type DecisionCopiloto = {
 export function decidirCopiloto(h: HechosInicio, secciones: readonly SeccionInicio[]): DecisionCopiloto | null {
   const alcance: AlcanceCopiloto | null = h.esAdminOPastor ? 'iglesia' : h.segmentosDirigidos.length > 0 ? 'director-general' : null
   if (!alcance) return null
-  const cubiertos = new Set<string>([...PENDIENTES_DEL_COPILOTO[alcance], 'servicios-por-confirmar'])
+  const teTocaResponder = secciones.find((s) => s.id === 'mis-servicios')?.porConfirmar ?? 0
+  const cubiertos = new Set<string>([...PENDIENTES_DEL_COPILOTO[alcance], ...(teTocaResponder > 0 ? ['servicios-por-confirmar'] : [])])
+  const conEnVivo = alcance === 'iglesia' && enVivo(h) !== null
 
   const loTuyo = secciones.flatMap((s): SeccionInicio[] => {
     switch (s.id) {
@@ -43,7 +48,7 @@ export function decidirCopiloto(h: HechosInicio, secciones: readonly SeccionInic
         return items.length > 0 ? [{ ...s, items }] : []
       }
       case 'ninos-hoy':
-        return alcance === 'iglesia' && s.salones.length === 0 ? [] : [s]
+        return conEnVivo && s.salones.length === 0 ? [{ ...s, sinConteosEnVivo: true }] : [s]
       case 'a-cargo': {
         const cargos = alcance === 'director-general' ? s.cargos.filter((c) => c.tipo !== 'segmento') : s.cargos
         return cargos.length > 0 ? [{ ...s, cargos }] : []
@@ -54,6 +59,5 @@ export function decidirCopiloto(h: HechosInicio, secciones: readonly SeccionInic
         return [s]
     }
   })
-  const misServicios = secciones.find((s) => s.id === 'mis-servicios')
-  return { alcance, teTocaResponder: misServicios?.porConfirmar ?? 0, loTuyo }
+  return { alcance, teTocaResponder, loTuyo }
 }

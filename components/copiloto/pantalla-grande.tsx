@@ -61,9 +61,10 @@ function useMovimientoReducido(): boolean {
 const ok = <T,>(b: Bloque<T> | null): T | null => (b?.estado === 'ok' ? b.datos : null)
 const numero = (n: number | null | undefined, sufijo = ''): string | null => (n === null || n === undefined ? null : `${miles(n)}${sufijo}`)
 
-type Tile = { readonly clave: string; readonly etiqueta: string; readonly valor: string | null; readonly pie: string }
+/** `leido`: its block was read; a read block without the number is empty, not an error. */
+type Tile = { readonly clave: string; readonly etiqueta: string; readonly valor: string | null; readonly pie: string; readonly leido: boolean }
 
-/** Big count tiles (artboard `.tiles`): the label, the number in mono and one line. «—» when its block could not be read. */
+/** Big count tiles (artboard `.tiles`): the label, the number in mono and one line. «—» without the number: no records yet, or its block could not be read. */
 function Tiles({ etiqueta, tiles }: { readonly etiqueta: string; readonly tiles: readonly Tile[] }): ReactElement {
   return (
     <ul aria-label={etiqueta} className={cn('grid gap-4', tiles.length >= 6 ? 'grid-cols-3 2xl:grid-cols-6' : tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-2 xl:grid-cols-4')}>
@@ -71,7 +72,7 @@ function Tiles({ etiqueta, tiles }: { readonly etiqueta: string; readonly tiles:
         <li key={t.clave} className="grid min-w-0 content-start gap-2 rounded-2xl border border-border bg-card p-6">
           <span className="truncate text-xl font-medium text-muted-foreground">{t.etiqueta}</span>
           <b className="font-mono text-6xl font-semibold leading-none tracking-[-0.02em] text-foreground tabular-nums">{t.valor ?? '—'}</b>
-          <span className="truncate text-lg text-muted-foreground">{t.valor === null ? 'No pudimos leerlo' : t.pie}</span>
+          <span className="truncate text-lg text-muted-foreground">{t.valor !== null ? t.pie : t.leido ? 'Sin registros todavía' : 'No pudimos leerlo'}</span>
         </li>
       ))}
     </ul>
@@ -121,12 +122,12 @@ function tilesResumen(d: DatosPantalla): Tile[] {
   const estudiantes = ok(d.estudiantes)
   const interesados = ok(d.interesados)
   return [
-    { clave: 'personas', etiqueta: 'Personas', valor: numero(d.personas), pie: d.nuevos !== null ? `+${d.nuevos} nuevas en 30 días` : '' },
-    { clave: 'gdv', etiqueta: 'Grupos de Vida', valor: numero(gdv?.porSemana.at(-1)?.porcentaje, '%'), pie: 'de asistencia la última semana' },
-    { clave: 'servidores', etiqueta: 'Servidores activos', valor: numero(ok(d.dreamTeam)?.servidoresActivos), pie: 'en todas las áreas' },
-    { clave: 'ninos', etiqueta: 'Niños', valor: numero(ninos?.at(-1)?.valor), pie: ninos?.at(-1) ? `el domingo ${diaMes(ninos.at(-1)?.fecha ?? '')}` : '' },
-    { clave: 'estudiantes', etiqueta: 'Estudiantes', valor: numero(estudiantes?.at(-1)?.valor), pie: estudiantes?.at(-1) ? `el domingo ${diaMes(estudiantes.at(-1)?.fecha ?? '')}` : '' },
-    { clave: 'interesados', etiqueta: 'Interesados', valor: numero(interesados?.interesados), pie: interesados ? `${interesados.grupoVida} ya en un grupo` : '' },
+    { clave: 'personas', etiqueta: 'Personas', valor: numero(d.personas), pie: d.nuevos !== null ? `+${d.nuevos} nuevas en 30 días` : '', leido: d.personas !== null },
+    { clave: 'gdv', etiqueta: 'Grupos de Vida', valor: numero(gdv?.porSemana.at(-1)?.porcentaje, '%'), pie: 'de asistencia la última semana', leido: gdv !== null },
+    { clave: 'servidores', etiqueta: 'Servidores activos', valor: numero(ok(d.dreamTeam)?.servidoresActivos), pie: 'en todas las áreas', leido: ok(d.dreamTeam) !== null },
+    { clave: 'ninos', etiqueta: 'Niños', valor: numero(ninos?.at(-1)?.valor), pie: ninos?.at(-1) ? `el domingo ${diaMes(ninos.at(-1)?.fecha ?? '')}` : '', leido: ninos !== null },
+    { clave: 'estudiantes', etiqueta: 'Estudiantes', valor: numero(estudiantes?.at(-1)?.valor), pie: estudiantes?.at(-1) ? `el domingo ${diaMes(estudiantes.at(-1)?.fecha ?? '')}` : '', leido: estudiantes !== null },
+    { clave: 'interesados', etiqueta: 'Interesados', valor: numero(interesados?.interesados), pie: interesados ? `${interesados.grupoVida} ya en un grupo` : '', leido: interesados !== null },
   ]
 }
 
@@ -147,7 +148,8 @@ function GraficoNe({ d, domingos, className }: { readonly d: DatosPantalla; read
   const ninos = ok(d.ninos)
   const estudiantes = ok(d.estudiantes)
   const fechas = [...new Set([...(ninos ?? []), ...(estudiantes ?? [])].map((p) => p.fecha))].sort().slice(-domingos)
-  const valor = (serie: { fecha: string; valor: number }[] | null, fecha: string) => (serie ? (serie.find((p) => p.fecha === fecha)?.valor ?? 0) : null)
+  // A Sunday missing in one series stays empty (null), not 0.
+  const valor = (serie: { fecha: string; valor: number }[] | null, fecha: string) => serie?.find((p) => p.fecha === fecha)?.valor ?? null
   return (
     <TarjetaTV id="tv-ne" titulo="Niños y Estudiantes" subtitulo={`Últimos ${domingos} domingos`} className={className}>
       {ninos || estudiantes ? (
@@ -218,10 +220,10 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
           <Tiles
             etiqueta="Grupos de Vida"
             tiles={[
-              { clave: 'asistencia', etiqueta: 'Asistencia', valor: numero(gdv?.porSemana.at(-1)?.porcentaje, '%'), pie: 'la última semana' },
-              { clave: 'grupos', etiqueta: 'Grupos activos', valor: numero(gdv?.grupos), pie: 'en toda la iglesia' },
-              { clave: 'personas', etiqueta: 'Personas en grupos', valor: numero(gdv?.porSemana.at(-1)?.presentes), pie: 'asistieron la última semana' },
-              { clave: 'sin-casa', etiqueta: 'Sin casa anfitriona', valor: numero(d.gruposSinCasa), pie: 'grupos activos' },
+              { clave: 'asistencia', etiqueta: 'Asistencia', valor: numero(gdv?.porSemana.at(-1)?.porcentaje, '%'), pie: 'la última semana', leido: gdv !== null },
+              { clave: 'grupos', etiqueta: 'Grupos activos', valor: numero(gdv?.grupos), pie: 'en toda la iglesia', leido: gdv !== null },
+              { clave: 'personas', etiqueta: 'Personas en grupos', valor: numero(gdv?.porSemana.at(-1)?.presentes), pie: 'asistieron la última semana', leido: gdv !== null },
+              { clave: 'sin-casa', etiqueta: 'Sin casa anfitriona', valor: numero(d.gruposSinCasa), pie: 'grupos activos', leido: d.gruposSinCasa !== null },
             ]}
           />
           <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
@@ -239,10 +241,10 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
           <Tiles
             etiqueta="Dream Team"
             tiles={[
-              { clave: 'servidores', etiqueta: 'Servidores activos', valor: numero(dt?.servidoresActivos), pie: 'en todas las áreas' },
-              { clave: 'en-orden', etiqueta: 'Fichas en orden', valor: numero(dt?.porcentajeEnOrden, '%'), pie: dt ? `${dt.personasEnOrden} de ${dt.personas} personas` : '' },
-              { clave: 'turnos', etiqueta: 'Turnos sin cubrir', valor: numero(dt?.turnosSinCubrir), pie: 'en los próximos 7 días' },
-              { clave: 'pendientes', etiqueta: 'Pendientes', valor: numero(dt?.pendientes.reduce((t, p) => t + p.cantidad, 0)), pie: 'fichas y cuentas por completar' },
+              { clave: 'servidores', etiqueta: 'Servidores activos', valor: numero(dt?.servidoresActivos), pie: 'en todas las áreas', leido: dt !== null },
+              { clave: 'en-orden', etiqueta: 'Fichas en orden', valor: numero(dt?.porcentajeEnOrden, '%'), pie: dt ? `${dt.personasEnOrden} de ${dt.personas} personas` : '', leido: dt !== null },
+              { clave: 'turnos', etiqueta: 'Turnos sin cubrir', valor: numero(dt?.turnosSinCubrir), pie: 'en los próximos 7 días', leido: dt !== null },
+              { clave: 'pendientes', etiqueta: 'Pendientes', valor: numero(dt?.pendientes.reduce((t, p) => t + p.cantidad, 0)), pie: 'fichas y cuentas por completar', leido: dt !== null },
             ]}
           />
           <TarjetaTV id="tv-pendientes" titulo="Pendientes por tipo" subtitulo="Fichas de servidores por completar">
@@ -265,8 +267,8 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
           <Tiles
             etiqueta="Niños y Estudiantes"
             tiles={[
-              { clave: 'ninos', etiqueta: 'Niños', valor: numero(ninos?.at(-1)?.valor), pie: ninos?.at(-1) ? `el domingo ${diaMes(ninos.at(-1)?.fecha ?? '')}` : '' },
-              { clave: 'estudiantes', etiqueta: 'Estudiantes', valor: numero(estudiantes?.at(-1)?.valor), pie: estudiantes?.at(-1) ? `el domingo ${diaMes(estudiantes.at(-1)?.fecha ?? '')}` : '' },
+              { clave: 'ninos', etiqueta: 'Niños', valor: numero(ninos?.at(-1)?.valor), pie: ninos?.at(-1) ? `el domingo ${diaMes(ninos.at(-1)?.fecha ?? '')}` : '', leido: ninos !== null },
+              { clave: 'estudiantes', etiqueta: 'Estudiantes', valor: numero(estudiantes?.at(-1)?.valor), pie: estudiantes?.at(-1) ? `el domingo ${diaMes(estudiantes.at(-1)?.fecha ?? '')}` : '', leido: estudiantes !== null },
             ]}
           />
           <GraficoNe d={d} domingos={8} />
@@ -278,10 +280,10 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
         <Tiles
           etiqueta="Talleres"
           tiles={[
-            { clave: 'participantes', etiqueta: 'Participantes', valor: numero(talleres?.inscritosActivos), pie: 'en grupos activos' },
-            { clave: 'por-aprobar', etiqueta: 'Inscripciones por aprobar', valor: numero(talleres?.inscripcionesPorAprobar), pie: 'esperan respuesta' },
-            { clave: 'sin-grupo', etiqueta: 'Aprobados sin grupo', valor: numero(talleres?.aprobadosSinGrupo), pie: 'por ubicar en un grupo' },
-            { clave: 'abiertas', etiqueta: 'Ediciones abiertas', valor: numero(talleres?.edicionesAbiertas), pie: 'con inscripción abierta' },
+            { clave: 'participantes', etiqueta: 'Participantes', valor: numero(talleres?.inscritosActivos), pie: 'en grupos activos', leido: talleres !== null },
+            { clave: 'por-aprobar', etiqueta: 'Inscripciones por aprobar', valor: numero(talleres?.inscripcionesPorAprobar), pie: 'esperan respuesta', leido: talleres !== null },
+            { clave: 'sin-grupo', etiqueta: 'Aprobados sin grupo', valor: numero(talleres?.aprobadosSinGrupo), pie: 'por ubicar en un grupo', leido: talleres !== null },
+            { clave: 'abiertas', etiqueta: 'Ediciones abiertas', valor: numero(talleres?.edicionesAbiertas), pie: 'con inscripción abierta', leido: talleres !== null },
           ]}
         />
       )

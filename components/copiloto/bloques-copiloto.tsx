@@ -139,7 +139,8 @@ export function BloqueNinosEstudiantes({ ninos, estudiantes }: { readonly ninos:
   const n = ninos.estado === 'ok' ? ninos.datos : null
   const e = estudiantes.estado === 'ok' ? estudiantes.datos : null
   const fechas = [...new Set([...(n ?? []), ...(e ?? [])].map((p) => p.fecha))].sort()
-  const valor = (serie: PuntoDomingo[] | null, fecha: string) => (serie ? (serie.find((p) => p.fecha === fecha)?.valor ?? 0) : null)
+  // A Sunday missing in one series stays empty (null), not 0.
+  const valor = (serie: PuntoDomingo[] | null, fecha: string) => serie?.find((p) => p.fecha === fecha)?.valor ?? null
   const domingos = fechas.map((fecha) => ({ etiqueta: diaMes(fecha), ninos: valor(n, fecha), estudiantes: valor(e, fecha) }))
   const vacio = domingos.every((d) => !d.ninos && !d.estudiantes)
   const fallo = [!n && 'Niños', !e && 'Estudiantes'].filter((x): x is string => Boolean(x))

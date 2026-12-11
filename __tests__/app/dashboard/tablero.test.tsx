@@ -1,12 +1,12 @@
 /**
  * The dashboard data the home still reads (app/(auth)/dashboard/tablero.tsx;
- * odd/tasks/home-por-rol.md T4): obtener_datos_dashboard narrowed by the
- * campus cookie, the people totals of the copiloto for admin and pastor
- * (odd/tasks/copiloto.md T4) from its widgets, and the «Contextos visibles»
- * behind the platform flag. Ported from
- * tablero-anterior.test.tsx: the campus cookie and the contexts keep
- * working; the host-home queues are «Para responder» items now
- * (cargar-hechos).
+ * odd/tasks/home-por-rol.md T4): obtener_datos_dashboard for the whole
+ * church (the campus selector is gone, odd/tasks/copiloto.md L4: a stale
+ * campus cookie never narrows it), the people totals of the copiloto for
+ * admin and pastor (odd/tasks/copiloto.md T4) from its widgets, and the
+ * «Contextos visibles» behind the platform flag. Ported from
+ * tablero-anterior.test.tsx: the contexts keep working; the host-home queues
+ * are «Para responder» items now (cargar-hechos).
  */
 import React from 'react'
 import { render, screen } from '@testing-library/react'
@@ -56,17 +56,15 @@ describe('cargarTablero', () => {
     restoreEnv('NEXT_PUBLIC_PLATFORM_NAVIGATION_KILL_SWITCH', originalKillSwitch)
   })
 
-  it('usa el campus de la cookie solo si es un uuid', async () => {
-    const campusId = '3f6c2a1e-8b7d-4c2e-9a1b-5d4e3f2a1b0c'
-    mockCampusCookie.value = campusId
-    obtenerDatosDashboard.mockResolvedValue({ rol: 'admin', widgets: {}, platformSession: null, campusId })
+  it('ignora una cookie de campus guardada: admin y pastor leen toda la iglesia (L4)', async () => {
+    mockCampusCookie.value = '3f6c2a1e-8b7d-4c2e-9a1b-5d4e3f2a1b0c'
+    obtenerDatosDashboard.mockResolvedValue({ rol: 'admin', widgets: WIDGETS_ADMIN, platformSession: null, campusId: null })
 
-    await expect(cargarTablero()).resolves.toMatchObject({ rol: 'admin', campusId })
-    expect(obtenerDatosDashboard).toHaveBeenCalledWith(campusId)
+    const tablero = await cargarTablero()
 
-    mockCampusCookie.value = 'barquisimeto'
-    await cargarTablero()
-    expect(obtenerDatosDashboard).toHaveBeenLastCalledWith(null)
+    expect(obtenerDatosDashboard).toHaveBeenCalledTimes(1)
+    expect(obtenerDatosDashboard).toHaveBeenCalledWith()
+    expect(personasDelTablero(tablero)).toEqual({ personas: 2340, nuevos: 64 })
   })
 
   it('si el tablero falla devuelve null y lo registra', async () => {

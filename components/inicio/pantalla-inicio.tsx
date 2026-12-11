@@ -150,7 +150,7 @@ export function PantallaInicio({
               </RanuraMisServicios>
             )
           case 'ninos-hoy':
-            return <SeccionNinosHoy key={s.id} salones={s.salones} operador={s.operador} coordinador={s.coordinador} className={clase} />
+            return <SeccionNinosHoy key={s.id} salones={s.salones} operador={s.operador} coordinador={s.coordinador} sinConteosEnVivo={s.sinConteosEnVivo} className={clase} />
           case 'mis-hijos':
             return (
               <div key={s.id} className={clase}>

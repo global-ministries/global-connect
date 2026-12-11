@@ -87,6 +87,24 @@ describe('PantallaGrande · fija', () => {
     expect(screen.queryByRole('button', { name: 'Pausar' })).not.toBeInTheDocument()
   })
 
+  it('un domingo que falta en una serie queda vacío, no en 0', () => {
+    render(<PantallaGrande datos={{ ...DATOS, estudiantes: ok(DATOS.estudiantes?.estado === 'ok' ? DATOS.estudiantes.datos.slice(0, -1) : []) }} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+
+    const grafico = screen.getByRole('img', { name: /^Niños y Estudiantes por domingo/ })
+    expect(grafico).toHaveAccessibleName(expect.stringContaining('29 nov, Niños 151, Estudiantes 79; 6 dic, Niños 162, Estudiantes sin registro'))
+  })
+
+  it('un bloque leído pero vacío dice que no hay registros; uno que falló, que no pudimos leerlo', () => {
+    render(<PantallaGrande datos={{ ...DATOS, ninos: ok([]), dreamTeam: { estado: 'error' } }} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+
+    const resumen = screen.getByRole('list', { name: 'Resumen' })
+    const tile = (etiqueta: string) => within(resumen).getByText(etiqueta).closest('li') as HTMLElement
+    expect(tile('Niños')).toHaveTextContent('—')
+    expect(tile('Niños')).toHaveTextContent('Sin registros todavía')
+    expect(tile('Niños')).not.toHaveTextContent('No pudimos leerlo')
+    expect(tile('Servidores activos')).toHaveTextContent('No pudimos leerlo')
+  })
+
   it('solo conteos (S3): ningún enlace a personas, solo «Salir» al inicio', () => {
     pintar()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Salir', '/dashboard']])

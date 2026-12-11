@@ -20,7 +20,7 @@ const supabase = { auth: { getUser } }
 jest.mock('next/navigation', () => ({ redirect: (ruta: string) => { throw new Error(`redirect ${ruta}`) } }))
 jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => supabase }))
-jest.mock('@/lib/copiloto/cargar', () => ({ cargarCopiloto: (...a: unknown[]) => cargarCopiloto(...a) }))
+jest.mock('@/lib/copiloto/cargar', () => ({ ...jest.requireActual('@/lib/copiloto/cargar'), cargarCopiloto: (...a: unknown[]) => cargarCopiloto(...a) }))
 jest.mock('@/lib/inicio/cargar-hechos', () => ({ cargarHechosInicio: (...a: unknown[]) => cargarHechosInicio(...a) }))
 jest.mock('@/app/(auth)/dashboard/tablero', () => ({ cargarTablero: () => cargarTablero(), personasDelTablero: (t: unknown) => personasDelTablero(t) }))
 jest.mock('@/components/copiloto/pantalla-grande', () => ({ PantallaGrande: (p: Record<string, unknown>) => PantallaGrande(p) }))
@@ -75,5 +75,43 @@ describe('PaginaPantallaGrande', () => {
     expect(texto).not.toMatch(/Matrimonios|href|\/grupos-vida/)
     expect(props.datos.atencion).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'solicitudes-grupo', cantidad: 5 })]))
     expect(Date.parse(props.actualizado)).not.toBeNaN()
+  })
+
+  it('sin sesión vuelve al ingreso sin leer nada', async () => {
+    getUser.mockResolvedValue({ data: { user: null } })
+
+    await expect(PaginaPantallaGrande()).rejects.toThrow('redirect /')
+    expect(cargarCopiloto).not.toHaveBeenCalled()
+    expect(cargarHechosInicio).not.toHaveBeenCalled()
+    expect(cargarTablero).not.toHaveBeenCalled()
+  })
+
+  it('si una lectura se rechaza, la pantalla se muestra con esos bloques sin leer', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    cargarCopiloto.mockRejectedValue(new Error('caida'))
+    cargarHechosInicio.mockRejectedValue(new Error('caida'))
+    cargarTablero.mockRejectedValue(new Error('caida'))
+    personasDelTablero.mockReturnValue(null)
+
+    render(await PaginaPantallaGrande())
+
+    expect(personasDelTablero).toHaveBeenCalledWith(null)
+    const props = PantallaGrande.mock.calls[0][0] as { datos: Record<string, unknown> }
+    const error = { estado: 'error' }
+    expect(props.datos).toEqual({
+      personas: null,
+      nuevos: null,
+      gruposSinCasa: null,
+      gruposVida: error,
+      unoAUno: error,
+      interesados: error,
+      dreamTeam: error,
+      ninos: error,
+      estudiantes: error,
+      talleres: error,
+      soporte: error,
+      atencion: [],
+    })
+    consola.mockRestore()
   })
 })

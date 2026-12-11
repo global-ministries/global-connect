@@ -147,6 +147,21 @@ describe('PantallaCopiloto · estados vacíos', () => {
   })
 })
 
+describe('PantallaCopiloto · domingos sin registro', () => {
+  it('un domingo que falta en una serie queda vacío, no en 0', () => {
+    pintar({
+      datos: {
+        ...IGLESIA,
+        ninos: ok([{ fecha: '2026-11-29', valor: 151 }, { fecha: '2026-12-06', valor: 162 }]),
+        estudiantes: ok([{ fecha: '2026-11-29', valor: 79 }]),
+      },
+    })
+    const grafico = within(region('Niños y Estudiantes por domingo')).getByRole('img')
+    expect(grafico).toHaveAccessibleName(expect.stringContaining('Estudiantes sin registro'))
+    expect(grafico).not.toHaveAccessibleName(expect.stringContaining('Estudiantes 0'))
+  })
+})
+
 describe('PantallaCopiloto · errores por bloque', () => {
   it.each([
     ['gruposVida', 'Grupos de Vida'],
