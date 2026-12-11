@@ -1,8 +1,8 @@
 /**
  * Server loader of HechosInicio (odd/tasks/home-por-rol.md T2). Reads the
  * person's own usuarios row first, then every source in parallel. A source
- * that fails, throws or takes longer than TIEMPO_MAXIMO_MS degrades to its
- * empty value and is logged; the others are kept.
+ * that fails, throws or times out degrades to its empty value and is logged
+ * (intentar, lib/inicio/intentar.ts); the others are kept.
  *
  * Then, only for whoever has something in charge, the counts that come from
  * it (cargarPendientesCargo, T4): reports, leaders without report and
@@ -75,6 +75,7 @@ import { DIAS_SUPERVISION_LIDERES, parsearLideresSupervision } from '@/lib/uno-a
 
 import { coberturaInicio } from './cargar-a-cargo'
 import { cargarPendientesCargo, type PendientesCargo } from './cargar-pendientes'
+import { intentar } from './intentar'
 import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo, type RolEnGrupo, type ServicioActivo } from './hechos'
 
 export type ClienteInicio = Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -100,7 +101,6 @@ const CAPACIDADES_COORDINACION_TALLERES = new Set([
 const coordinaTalleres = ({ platformSession }: RolesInicio): boolean =>
   platformSession?.capabilities.some((c) => CAPACIDADES_COORDINACION_TALLERES.has(c.key)) ?? false
 
-const TIEMPO_MAXIMO_MS = 3000
 const ROLES_GRUPO = new Set<string>(['Líder', 'Colíder', 'Miembro'])
 
 type Respuesta = { data: unknown; error: { message?: string } | null }
@@ -111,21 +111,6 @@ const ESTADOS_TICKET_ABIERTO = ['received', 'in_review', 'in_progress']
 // hizo_proximo_paso is created by T1 and is not in database.types.ts yet.
 type RpcHizoProximoPaso = (fn: 'hizo_proximo_paso', args: { p_usuario_id: string }) => PromiseLike<Respuesta>
 
-/** Runs one source; on error, throw or time-out returns `vacio`. */
-async function intentar<T>(fuente: string, leer: () => PromiseLike<T>, vacio: T): Promise<T> {
-  let reloj: ReturnType<typeof setTimeout> | undefined
-  const limite = new Promise<never>((_, rechazar) => {
-    reloj = setTimeout(() => rechazar(new Error(`más de ${TIEMPO_MAXIMO_MS} ms`)), TIEMPO_MAXIMO_MS)
-  })
-  try {
-    return await Promise.race([leer(), limite])
-  } catch (error) {
-    console.error(`Inicio: no se pudo leer ${fuente}:`, error instanceof Error ? error.message : error)
-    return vacio
-  } finally {
-    clearTimeout(reloj)
-  }
-}
 
 /** The data of a PostgREST/RPC response; throws its error so intentar degrades it. */
 async function datos(consulta: PromiseLike<Respuesta>): Promise<unknown> {
