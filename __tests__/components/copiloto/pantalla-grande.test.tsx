@@ -1,0 +1,183 @@
+/**
+ * The copiloto's pantalla grande (odd/tasks/copiloto.md T4; S1, S3; L6;
+ * artboards 03 fija and 05 rotando): counts only, «Actualizado hace N min»
+ * and a refresh every 60 s, a Fija / Rotando switch; rotating shows one view
+ * every 20 s with a pause, and respects prefers-reduced-motion.
+ */
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+
+import { PantallaGrande } from '@/components/copiloto/pantalla-grande'
+import type { DatosPantalla } from '@/lib/copiloto/atencion'
+
+const refresh = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
+jest.mock('recharts', () => {
+  const Vacio = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
+  return new Proxy({}, { get: () => Vacio })
+})
+
+const ok = <T,>(datos: T) => ({ estado: 'ok' as const, datos })
+const dia = (inicio: number, i: number) => new Date(Date.UTC(2026, 9, inicio + i * 7)).toISOString().slice(0, 10)
+
+const DATOS: DatosPantalla = {
+  personas: 1214,
+  nuevos: 38,
+  gruposSinCasa: 3,
+  gruposVida: ok({
+    grupos: 62,
+    sanos: 47,
+    requierenAtencion: 10,
+    enRiesgo: 5,
+    porSemana: [70, 71, 72, 72, 74, 75, 74, 76].map((porcentaje, i) => ({ semana: dia(12, i), porcentaje, presentes: 486, gruposConReporte: 52 })),
+  }),
+  unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
+  interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
+  dreamTeam: ok({ servidoresActivos: 268, personas: 270, personasEnOrden: 219, porcentajeEnOrden: 81, pendientes: [{ tipo: 'sin_cuenta', etiqueta: 'Sin cuenta', cantidad: 22 }], turnosSinCubrir: 7 }),
+  ninos: ok([142, 151, 134, 152, 151, 154, 151, 162].map((valor, i) => ({ fecha: dia(18, i), valor }))),
+  estudiantes: ok([78, 83, 74, 84, 83, 86, 79, 88].map((valor, i) => ({ fecha: dia(18, i), valor }))),
+  talleres: ok({ edicionesAbiertas: 4, inscritosActivos: 226, inscripcionesPorAprobar: 12, aprobadosSinGrupo: 5, certificadosDelMes: 9 }),
+  soporte: ok({ abiertos: 3, sinAsignar: 1 }),
+  atencion: [
+    { id: 'turnos-sin-cubrir', titulo: 'Turnos sin cubrir', detalle: 'Próximos 7 días · Dream Team', cantidad: 7, tono: 'danger' },
+    { id: 'lideres-atrasados', titulo: 'Líderes atrasados con sus 1 a 1', detalle: 'Pasaron más días de los esperados para su cargo sin hacer 1 a 1 con alguien de su equipo', cantidad: 4, tono: 'warning' },
+  ],
+}
+
+const AHORA = new Date('2026-12-10T14:00:00Z')
+
+function movimientoReducido(reducido: boolean) {
+  window.matchMedia = jest.fn((query: string) => ({
+    matches: reducido && query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    addListener: jest.fn(),
+    removeListener: jest.fn(),
+    dispatchEvent: jest.fn(),
+  })) as unknown as typeof window.matchMedia
+}
+
+function pintar(actualizado = AHORA.toISOString()) {
+  return render(<PantallaGrande datos={DATOS} actualizado={actualizado} hoy="2026-12-10" />)
+}
+
+const vista = () => screen.getByRole('group', { name: /de 5:/ })
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  jest.setSystemTime(AHORA)
+  refresh.mockClear()
+  movimientoReducido(false)
+})
+afterEach(() => jest.useRealTimers())
+
+describe('PantallaGrande · fija', () => {
+  it('arranca fija: resumen, gráficos y lo que requiere atención, en conteos', () => {
+    pintar()
+
+    expect(screen.getByRole('button', { name: 'Fija' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Rotando' })).toHaveAttribute('aria-pressed', 'false')
+    const resumen = screen.getByRole('list', { name: 'Resumen' })
+    expect(within(resumen).getByText('1.214')).toBeInTheDocument()
+    expect(within(resumen).getByText('268')).toBeInTheDocument()
+    const atencion = screen.getByRole('region', { name: 'Requiere atención' })
+    expect(within(atencion).getByText('Turnos sin cubrir')).toBeInTheDocument()
+    expect(within(atencion).getByText('7')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pausar' })).not.toBeInTheDocument()
+  })
+
+  it('solo conteos (S3): ningún enlace a personas, solo «Salir» al inicio', () => {
+    pintar()
+    expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Salir', '/dashboard']])
+  })
+})
+
+describe('PantallaGrande · actualización', () => {
+  it('dice hace cuánto se actualizó y pide datos nuevos cada 60 s', () => {
+    pintar(new Date(AHORA.getTime() - 2 * 60_000).toISOString())
+    expect(screen.getByText('Actualizado hace 2 min')).toBeInTheDocument()
+
+    act(() => jest.advanceTimersByTime(60_000))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Actualizado hace 3 min')).toBeInTheDocument()
+
+    act(() => jest.advanceTimersByTime(60_000))
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('recién actualizado: «hace menos de 1 min»', () => {
+    pintar()
+    expect(screen.getByText('Actualizado hace menos de 1 min')).toBeInTheDocument()
+  })
+})
+
+describe('PantallaGrande · rotando (L6)', () => {
+  it('cambia de vista cada 20 s, en orden, y vuelve a la primera', () => {
+    pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+
+    expect(vista()).toHaveAccessibleName('1 de 5: General')
+    expect(screen.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'true')
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('2 de 5: Grupos de Vida')
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('3 de 5: Dream Team')
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('4 de 5: Niños y Estudiantes')
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('5 de 5: Talleres')
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('1 de 5: General')
+  })
+
+  it('la pausa detiene la rotación; reanudar sigue', () => {
+    pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    act(() => jest.advanceTimersByTime(60_000))
+    expect(vista()).toHaveAccessibleName('1 de 5: General')
+    expect(screen.getByRole('status')).toHaveTextContent('Rotación en pausa')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reanudar' }))
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('2 de 5: Grupos de Vida')
+  })
+
+  it('elegir una vista la muestra y lo anuncia', () => {
+    pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dream Team' }))
+
+    expect(vista()).toHaveAccessibleName('3 de 5: Dream Team')
+    expect(screen.getByRole('status')).toHaveTextContent('Mostrando Dream Team')
+    expect(within(vista()).getByText('Sin cuenta')).toBeInTheDocument()
+  })
+
+  it('volver a fija detiene la rotación', () => {
+    pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fija' }))
+
+    act(() => jest.advanceTimersByTime(60_000))
+    expect(screen.queryByRole('group', { name: /de 5:/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Resumen' })).toBeInTheDocument()
+  })
+
+  it('con movimiento reducido no anima la franja de progreso', () => {
+    const { container, unmount } = pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    expect(container.querySelector('[data-progreso]')).not.toBeNull()
+    unmount()
+
+    movimientoReducido(true)
+    const reducido = pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    expect(reducido.container.querySelector('[data-progreso]')).toBeNull()
+    // The rotation itself keeps its 20 s and its pause.
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(vista()).toHaveAccessibleName('2 de 5: Grupos de Vida')
+  })
+})

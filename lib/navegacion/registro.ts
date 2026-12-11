@@ -386,6 +386,10 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'dps-asistencia', rutas: ['/dps/asistencia'], acceso: ['dps.asistencia'] },
   { id: 'dps-configuracion', rutas: ['/dps/configuracion'], acceso: ['dps.planificar'] },
 
+  // The copiloto's pantalla grande for team meetings (odd/tasks/copiloto.md T4, S1, S3): the church-wide counts are
+  // admin's and pastor's (the RPCs answer them as 'iglesia'); Inicio itself stays open.
+  { id: 'copiloto-pantalla', rutas: ['/dashboard/copiloto'], roles: ['admin', 'pastor'] },
+
   // The Talleres section of Pendientes: open to any session as every Talleres page (guardian-unico L5); the page
   // keeps its flag+session gate and RLS decides which rows come back (odd/tasks/talleres-rol.md L9).
   { id: 'pendientes-talleres', rutas: ['/pendientes/talleres'] },
