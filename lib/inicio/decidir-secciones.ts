@@ -6,11 +6,11 @@
  * Order: Pasar asistencia → Para responder → Mis servicios → Niños hoy →
  * Mis hijos (or the children question, odd/tasks/mis-hijos-unificado.md S1) →
  * A tu cargo → Notas de líderes → Grupo donde soy miembro → Tu grupo
- * (Estudiantes) → Próximos cumpleaños → Visión general → Próximos pasos →
- * Explorar. The notes go right after «A tu cargo»: they are what the leaders
- * under the person wrote. The birthdays go after the groups and before the
- * campus numbers: a birthday is today or this week, the campus trend can
- * wait. «Pasar asistencia» is what a leader uses most every week
+ * (Estudiantes) → Próximos cumpleaños → Próximos pasos → Explorar. The notes
+ * go right after «A tu cargo»: they are what the leaders under the person
+ * wrote. The birthdays go after the groups. Admin, pastor and director
+ * general get the copiloto above these, which replaced «Visión general»
+ * (odd/tasks/copiloto.md T4, lib/inicio/decidir-copiloto.ts). «Pasar asistencia» is what a leader uses most every week
  * (odd/tasks/gdv-lider-miembro.md, S2): fixed at the top, always.
  *
  * Niños and Estudiantes by role (odd/tasks/ninos-estudiantes-rol.md S1-S5):
@@ -118,7 +118,6 @@ export type SeccionInicio =
   | { id: 'grupo-estudiantes'; grupo: MiGrupoEstudiante }
   | { id: 'mis-talleres'; talleres: MiTallerEnCurso[]; certificados: CertificadoNuevoTaller[] }
   | { id: 'cumpleanos' }
-  | { id: 'vision-general' }
   | { id: 'proximos-pasos'; pasos: PasoInicio[] }
   /** `proximoPasoSugerido` (S6): the Talleres tile names Próximo Paso first; only for who has not done it. */
   | { id: 'explorar'; tiles: TileExplorar[]; proximoPasoSugerido?: boolean }
@@ -278,9 +277,6 @@ export function decidirSecciones(h: HechosInicio): SeccionInicio[] {
   // (S12), members and colíderes their own group (S14a), everyone the people of their past groups
   // (gdv-lider-miembro S4). One section for all of them; the screen hides it when empty.
   secciones.push({ id: 'cumpleanos' })
-
-  // Only admin and pastor see the campus; a director general sees their segmento (S7, S8).
-  if (h.esAdminOPastor) secciones.push({ id: 'vision-general' })
 
   const lista = pasos(h, sirve, aCargo.length > 0)
   if (lista.some((p) => !p.hecho)) secciones.push({ id: 'proximos-pasos', pasos: lista })

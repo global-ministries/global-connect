@@ -1,14 +1,13 @@
 /**
- * «A tu cargo» and «Visión general» of the home (odd/tasks/home-por-rol.md
- * T4, S5–S7; design/home-por-rol 05 líder, 06 director de área, 07 pastor,
- * 09 directora de etapa, 10 director general). The sections come from
- * decidirSecciones, as on the page; the data is what cargarACargo and the
- * Visión general loader return.
+ * «A tu cargo» of the home (odd/tasks/home-por-rol.md T4, S5–S7;
+ * design/home-por-rol 05 líder, 06 director de área, 09 directora de etapa,
+ * 10 director general). The sections come from decidirSecciones, as on the
+ * page; the data is what cargarACargo returns. «Visión general» left the
+ * home: the copiloto replaced it (odd/tasks/copiloto.md T4).
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
-import type { DatosVisionGeneral } from '@/components/inicio/seccion-vision-general'
 import type { DatosArea, DatosCargo, DatosEtapa, DatosGrupoLider, DatosSegmento } from '@/lib/inicio/cargar-a-cargo'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { HECHOS_VACIOS, type HechosInicio } from '@/lib/inicio/hechos'
@@ -120,23 +119,8 @@ const SEGMENTO: DatosSegmento = {
   ],
 }
 
-const VISION: DatosVisionGeneral = {
-  personas: 2340,
-  nuevos: 64,
-  grupos: 128,
-  asistencia: 78,
-  dreamTeam: 412,
-  tendencia: [74, 76, 73, 77, 80, 79, 76, 78],
-  gruposEnRiesgo: [
-    { grupoId: 'g-1', nombre: 'Jóvenes · Patarata', asistencia: 38 },
-    { grupoId: 'g-2', nombre: 'Matrimonios · Centro', asistencia: 45 },
-  ],
-  gruposSinCasa: 4,
-  postulados: 23,
-}
-
-function pintar(h: HechosInicio, aCargo: (DatosCargo | null)[] = [], visionGeneral?: DatosVisionGeneral) {
-  return render(<PantallaInicio nombre="José Silva" hoy="2026-11-09" secciones={decidirSecciones(h)} aCargo={aCargo} visionGeneral={visionGeneral} />)
+function pintar(h: HechosInicio, aCargo: (DatosCargo | null)[] = []) {
+  return render(<PantallaInicio nombre="José Silva" hoy="2026-11-09" secciones={decidirSecciones(h)} aCargo={aCargo} />)
 }
 
 const region = (nombre: string) => screen.getByRole('region', { name: nombre })
@@ -286,11 +270,9 @@ describe('A tu cargo', () => {
   })
 
   it('10 director general: su segmento con sus etapas, sin la visión del campus', () => {
-    const { container } = pintar(hechos({ segmentosDirigidos: ['seg-1'] }), [SEGMENTO], VISION)
+    pintar(hechos({ segmentosDirigidos: ['seg-1'] }), [SEGMENTO])
 
     expect(screen.queryByRole('heading', { name: 'Visión general' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Métricas del campus' })).not.toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/2\.340/)
 
     const segmento = region('Mi segmento · Matrimonios')
     expect(within(segmento).getByText((_, el) => el?.tagName === 'P' && el.textContent === '3 etapas · 39 grupos · 380 personas')).toBeInTheDocument()
@@ -321,33 +303,5 @@ describe('A tu cargo', () => {
 
     expect(screen.queryByRole('region', { name: /Mi etapa/ })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Explorar' })).toBeInTheDocument()
-  })
-})
-
-describe('Visión general', () => {
-  it('07 pastor: 4 métricas del campus, la tendencia de 8 semanas y lo que requiere atención', () => {
-    pintar(hechos({ esAdminOPastor: true }), [], VISION)
-
-    const vision = region('Visión general')
-    const metricas = within(vision).getByRole('group', { name: 'Métricas del campus' })
-    expect(metrica(metricas, 'Personas')).toHaveTextContent('2.340')
-    expect(metrica(metricas, 'Nuevos')).toHaveTextContent('64')
-    expect(metrica(metricas, 'Grupos')).toHaveTextContent('128')
-    expect(metrica(metricas, 'Dream Team')).toHaveTextContent('412')
-    expect(within(vision).getByRole('img', { name: 'Asistencia de 74% a 78% en 8 semanas' })).toBeInTheDocument()
-
-    const atencion = within(within(vision).getByRole('list', { name: 'Requiere atención' })).getAllByRole('listitem')
-    expect(atencion.map((f) => f.textContent)).toEqual([
-      expect.stringContaining('2 grupos con asistencia baja'),
-      expect.stringContaining('4 grupos sin casa anfitriona'),
-      expect.stringContaining('23 servidores postulados'),
-    ])
-    expect(atencion[0]).toHaveTextContent('Jóvenes · Patarata y Matrimonios · Centro')
-  })
-
-  it('sin datos del campus no muestra la sección', () => {
-    pintar(hechos({ esAdminOPastor: true }), [], undefined)
-
-    expect(screen.queryByRole('heading', { name: 'Visión general' })).not.toBeInTheDocument()
   })
 })

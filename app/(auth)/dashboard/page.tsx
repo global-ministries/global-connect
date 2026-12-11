@@ -41,11 +41,21 @@
  *
  * A page that denied the person sends them here with `?sin-acceso=1`
  * (exigirAcceso, odd/tasks/guardian-unico.md S3): Inicio shows the notice once.
+ *
+ * Copiloto (odd/tasks/copiloto.md T4; S1, S2, S5): admin and pastor get the
+ * whole church, the director general his scope (decidirCopiloto), with the
+ * church-wide RPCs of T3 (cargarCopiloto, each block on its own) and the
+ * personal home as «Lo tuyo» (PantallaInicio enColumna with the sections the
+ * copiloto does not cover). A DPS service to confirm goes up as «Te toca
+ * responder»; «Modo reunión» opens the pantalla grande (admin and pastor).
  */
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { Presentation } from 'lucide-react'
 
 import { TarjetaMisHijosDashboard } from '@/components/dashboard/TarjetaMisHijosDashboard'
 import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
+import { PantallaCopiloto } from '@/components/copiloto/pantalla-copiloto'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import { PreguntaHijos } from '@/components/inicio/pregunta-hijos'
 import { TileInteres } from '@/components/inicio/tile-interes'
@@ -55,7 +65,10 @@ import { TarjetaMisServicios } from '@/components/mis-servicios/tarjeta-mis-serv
 import { TarjetaTuEquipo } from '@/components/mis-servicios/tu-equipo'
 import { AvisoSinAcceso } from '@/components/navegacion/aviso-sin-acceso'
 import { MigasInicio } from '@/components/inicio/partes-inicio'
-import { PaginaSistema } from '@/components/ui/sistema-diseno'
+import { RUTA_MODO_REUNION } from '@/components/inicio/textos-inicio'
+import { BotonSistema, PaginaSistema } from '@/components/ui/sistema-diseno'
+import { enVivo, itemsAtencion } from '@/lib/copiloto/atencion'
+import { cargarCopiloto, type DatosCopiloto } from '@/lib/copiloto/cargar'
 import { cargarACargo, type DatosCargo } from '@/lib/inicio/cargar-a-cargo'
 import { cargarCumpleanosGrupos, cumpleanosDelTablero, unirCumpleanos, type Cumpleanos } from '@/lib/inicio/cargar-cumpleanos'
 import { cargarExplorar, type DatosExplorar } from '@/lib/inicio/cargar-explorar'
@@ -64,6 +77,7 @@ import { cargarHechosInicio } from '@/lib/inicio/cargar-hechos'
 import { cargarNotasLideres, type NotaLider } from '@/lib/inicio/cargar-notas-lideres'
 import { cargarTalleresAbiertos } from '@/lib/inicio/cargar-talleres-abiertos'
 import { resolverCredenciales } from '@/lib/navegacion/acceso'
+import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { cargarEstadoProximoPaso, varianteProximoPaso, type ClienteProximoPaso, type EstadoProximoPaso } from '@/lib/platform/proximo-paso/estado'
@@ -72,7 +86,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 import { cargarMisHijosDashboard } from './mis-hijos-dashboard'
-import { cargarTablero, cargarVisionGeneral } from './tablero'
+import { cargarTablero, personasDelTablero } from './tablero'
 
 export const dynamic = 'force-dynamic'
 
@@ -116,11 +130,13 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   const hechos = misServicios
     ? { ...hechosBase, convocadoEnDps: true, serviciosPorConfirmar: misServicios.porResponder }
     : hechosBase
-  const secciones = decidirSecciones(hechos)
+  // The copiloto keeps for «Lo tuyo» only what it does not show itself; everyone else, every section.
+  const todas = decidirSecciones(hechos)
+  const copiloto = decidirCopiloto(hechos, todas)
+  const secciones = copiloto?.loTuyo ?? todas
 
   const grupos = secciones.flatMap((s) => (s.id === 'grupo-miembro' ? [{ grupoId: s.grupoId, nombre: s.nombre }] : []))
   const aCargo = secciones.find((s) => s.id === 'a-cargo')
-  const conVision = secciones.some((s) => s.id === 'vision-general')
   const conNotas = secciones.some((s) => s.id === 'notas-lideres')
   const conCumpleanos = secciones.some((s) => s.id === 'cumpleanos')
   const conExplorar = secciones.some((s) => s.id === 'explorar' && s.tiles.includes('talleres'))
@@ -140,18 +156,19 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
           return null
         })
       : Promise.resolve(null)
-  // The tablero has birthdays only for who leads or oversees, and they all have a cargo or the campus view.
+  // The tablero has birthdays only for who leads or oversees, and they all have a cargo or the copiloto
+  // (whose people totals and contexts it also brings).
   const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea' && c.tipo !== 'grupo-taller') ?? false
-  const tableroPromesa = cargoTablero || conVision ? cargarTablero() : Promise.resolve(null)
+  const tableroPromesa = cargoTablero || copiloto ? cargarTablero() : Promise.resolve(null)
   const ninosHoy = hechos.ninosHoy
-  const [gruposMiembro, cargos, visionGeneral, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo, explorar] = await Promise.all([
+  const [gruposMiembro, cargos, datosCopiloto, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo, explorar] = await Promise.all([
     usuarioId && grupos.length > 0
       ? cargarGruposMiembro(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Record<string, DatosGrupoMiembro>>({}),
     usuarioId && aCargo
       ? cargarACargo(supabase, { authId: user.id, usuarioId, hoy, cargos: aCargo.cargos })
       : Promise.resolve<(DatosCargo | null)[]>([]),
-    conVision ? tableroPromesa.then((t) => cargarVisionGeneral(supabase, t, hechos.pendientes.gruposSinCasa)) : Promise.resolve(null),
+    copiloto ? cargarCopiloto(supabase, copiloto.alcance, hoy) : Promise.resolve<DatosCopiloto | null>(null),
     tableroPromesa,
     misHijosPromesa,
     conNotas ? cargarNotasLideres(supabase, user.id) : Promise.resolve<NotaLider[]>([]),
@@ -166,40 +183,72 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   // A leader who is also a member elsewhere sees both groups in one list, each person once (S14a).
   const cumpleanos = conCumpleanos ? unirCumpleanos(cumpleanosDelTablero(tablero, grupoCumpleanos), cumpleanosGrupos) : []
 
+  const tarjetaServicios = (misServicios || ninosHoy.length > 0) && (
+    <TarjetaMisServicios inicial={misServicios ?? { servicios: [], avisos: [], porResponder: 0, fechasBloqueadas: 0 }} hoy={hoy} ninosHoy={ninosHoy} />
+  )
+  // L12: a service to confirm goes up as «Te toca responder»; «Mis servicios» keeps the equipo.
+  const teToca = copiloto && copiloto.teTocaResponder > 0 && tarjetaServicios ? { cantidad: copiloto.teTocaResponder, contenido: tarjetaServicios } : null
+
+  const inicio = (
+    <PantallaInicio
+      nombre={nombre}
+      hoy={hoy}
+      secciones={secciones}
+      gruposMiembro={gruposMiembro}
+      misServicios={
+        <>
+          {!teToca && tarjetaServicios}
+          {tuEquipo && <TarjetaTuEquipo servicios={tuEquipo} hoy={hoy} fechas={3} enlace />}
+        </>
+      }
+      misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} visitas={misHijos.visitas} llamados={misHijos.llamados} />}
+      preguntaHijos={<PreguntaHijos />}
+      aCargo={cargos}
+      notasLideres={notasLideres}
+      cumpleanos={cumpleanos}
+      contextos={datosCopiloto ? undefined : tablero?.contextos}
+      talleresAbiertos={talleresAbiertos}
+      tilesInteres={{
+        'grupo-vida': explorar.grupoVida && <TileInteres tile="grupo-vida" datos={explorar.grupoVida} />,
+        servir: explorar.servir && <TileInteres tile="servir" datos={explorar.servir} />,
+      }}
+      proximoPaso={
+        proximoPaso && (
+          <TarjetaProximoPaso estado={varianteProximoPaso(proximoPaso)} hoy={hoy} nombre={nombre?.trim().split(/\s+/)[0] ?? null} />
+        )
+      }
+      enColumna={datosCopiloto !== null}
+    />
+  )
+
   return (
-    <PaginaSistema breadcrumbs={<MigasInicio />}>
+    <PaginaSistema
+      breadcrumbs={<MigasInicio />}
+      acciones={
+        datosCopiloto?.alcance === 'iglesia' ? (
+          <BotonSistema asChild variante="outline" tamaño="sm" icono={Presentation}>
+            <Link href={RUTA_MODO_REUNION}>Modo reunión</Link>
+          </BotonSistema>
+        ) : undefined
+      }
+    >
       {sinAcceso && <AvisoSinAcceso />}
-      <PantallaInicio
-        nombre={nombre}
-        hoy={hoy}
-        secciones={secciones}
-        gruposMiembro={gruposMiembro}
-        misServicios={
-          <>
-            {(misServicios || ninosHoy.length > 0) && (
-              <TarjetaMisServicios inicial={misServicios ?? { servicios: [], avisos: [], porResponder: 0, fechasBloqueadas: 0 }} hoy={hoy} ninosHoy={ninosHoy} />
-            )}
-            {tuEquipo && <TarjetaTuEquipo servicios={tuEquipo} hoy={hoy} fechas={3} enlace />}
-          </>
-        }
-        misHijos={misHijos && <TarjetaMisHijosDashboard hijos={misHijos.hijos} prechecks={misHijos.prechecks} visitas={misHijos.visitas} llamados={misHijos.llamados} />}
-        preguntaHijos={<PreguntaHijos />}
-        aCargo={cargos}
-        visionGeneral={visionGeneral}
-        notasLideres={notasLideres}
-        cumpleanos={cumpleanos}
-        contextos={tablero?.contextos}
-        talleresAbiertos={talleresAbiertos}
-        tilesInteres={{
-          'grupo-vida': explorar.grupoVida && <TileInteres tile="grupo-vida" datos={explorar.grupoVida} />,
-          servir: explorar.servir && <TileInteres tile="servir" datos={explorar.servir} />,
-        }}
-        proximoPaso={
-          proximoPaso && (
-            <TarjetaProximoPaso estado={varianteProximoPaso(proximoPaso)} hoy={hoy} nombre={nombre?.trim().split(/\s+/)[0] ?? null} />
-          )
-        }
-      />
+      {datosCopiloto ? (
+        <PantallaCopiloto
+          nombre={nombre}
+          hoy={hoy}
+          datos={datosCopiloto}
+          personas={personasDelTablero(tablero)}
+          atencion={itemsAtencion(datosCopiloto, hechos.pendientes)}
+          enVivo={datosCopiloto.alcance === 'iglesia' ? enVivo(hechos) : null}
+          gruposSinCasa={hechos.pendientes.gruposSinCasa}
+          teTocaResponder={teToca}
+          contextos={tablero?.contextos}
+          loTuyo={inicio}
+        />
+      ) : (
+        inicio
+      )}
     </PaginaSistema>
   )
 }

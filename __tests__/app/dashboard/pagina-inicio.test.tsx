@@ -1,6 +1,7 @@
 /**
  * /dashboard (app/(auth)/dashboard/page.tsx): the sections come from the
- * person's facts and each one loads only when present.
+ * person's facts and each one loads only when present. Admin, pastor and
+ * director general get the copiloto with «Lo tuyo» (odd/tasks/copiloto.md T4).
  */
 import React from 'react'
 import { render, screen, within } from '@testing-library/react'
@@ -12,7 +13,8 @@ const cargarHechosInicio = jest.fn()
 const cargarGruposMiembro = jest.fn()
 const cargarCumpleanosGrupos = jest.fn()
 const cargarTablero = jest.fn()
-const cargarVisionGeneral = jest.fn()
+const personasDelTablero = jest.fn()
+const cargarCopiloto = jest.fn()
 const cargarACargo = jest.fn()
 const cargarMisHijosDashboard = jest.fn()
 const cargarMisServiciosPanel = jest.fn()
@@ -49,8 +51,13 @@ jest.mock('@/lib/inicio/cargar-cumpleanos', () => ({
 }))
 jest.mock('@/app/(auth)/dashboard/tablero', () => ({
   cargarTablero: () => cargarTablero(),
-  cargarVisionGeneral: (...a: unknown[]) => cargarVisionGeneral(...a),
+  personasDelTablero: (...a: unknown[]) => personasDelTablero(...a),
 }))
+jest.mock('@/lib/copiloto/cargar', () => ({ cargarCopiloto: (...a: unknown[]) => cargarCopiloto(...a) }))
+jest.mock('recharts', () => {
+  const Vacio = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
+  return new Proxy({}, { get: () => Vacio })
+})
 jest.mock('@/lib/inicio/cargar-a-cargo', () => ({ ...jest.requireActual('@/lib/inicio/cargar-a-cargo'), cargarACargo: (...a: unknown[]) => cargarACargo(...a) }))
 jest.mock('@/lib/inicio/cargar-notas-lideres', () => ({ cargarNotasLideres: (...a: unknown[]) => cargarNotasLideres(...a) }))
 jest.mock('@/lib/inicio/cargar-talleres-abiertos', () => ({ cargarTalleresAbiertos: (...a: unknown[]) => cargarTalleresAbiertos(...a) }))
@@ -75,12 +82,34 @@ jest.mock('@/components/inicio/tile-interes', () => ({
 jest.mock('@/components/navegacion/aviso-sin-acceso', () => ({ AvisoSinAcceso: () => <p data-testid="aviso-sin-acceso" /> }))
 jest.mock('@/components/ui/sistema-diseno', () => ({
   ...jest.requireActual('@/components/ui/sistema-diseno'),
-  PaginaSistema: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+  PaginaSistema: ({ children, acciones }: { children: React.ReactNode; acciones?: React.ReactNode }) => (
+    <main>
+      {acciones}
+      {children}
+    </main>
+  ),
 }))
 
 import PaginaInicio from '@/app/(auth)/dashboard/page'
 
 const hechos = (h: Partial<HechosInicio>): HechosInicio => ({ ...HECHOS_VACIOS, usuarioId: 'u-1', ...h })
+
+const ok = <T,>(datos: T) => ({ estado: 'ok' as const, datos })
+// What cargarCopiloto returns for each scope (lib/copiloto/cargar.ts); the director general has no church-only blocks.
+function copiloto(alcance: string) {
+  const iglesia = alcance === 'iglesia'
+  return {
+    alcance,
+    gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 0, enRiesgo: 0, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 62 }] }),
+    unoAUno: ok({ lideres: 52, alDia: 52, atrasados: 0 }),
+    interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
+    dreamTeam: iglesia ? ok({ servidoresActivos: 268, personas: 270, personasEnOrden: 219, porcentajeEnOrden: 81, pendientes: [], turnosSinCubrir: 0 }) : null,
+    ninos: iglesia ? ok([{ fecha: '2026-12-06', valor: 162 }]) : null,
+    estudiantes: iglesia ? ok([{ fecha: '2026-12-06', valor: 88 }]) : null,
+    talleres: iglesia ? ok({ edicionesAbiertas: 4, inscritosActivos: 226, inscripcionesPorAprobar: 0, aprobadosSinGrupo: 5, certificadosDelMes: 9 }) : null,
+    soporte: iglesia ? ok({ abiertos: 0, sinAsignar: 0 }) : null,
+  }
+}
 
 describe('PaginaInicio', () => {
   beforeEach(() => {
@@ -89,7 +118,8 @@ describe('PaginaInicio', () => {
     cargarGruposMiembro.mockResolvedValue({})
     cargarCumpleanosGrupos.mockResolvedValue([])
     cargarTablero.mockResolvedValue({ rol: 'miembro', widgets: {}, campusId: null, contextos: null })
-    cargarVisionGeneral.mockResolvedValue(null)
+    personasDelTablero.mockReturnValue(null)
+    cargarCopiloto.mockImplementation(async (_s: unknown, alcance: string) => copiloto(alcance))
     cargarACargo.mockResolvedValue([])
     cargarMisHijosDashboard.mockResolvedValue(null)
     cargarMisServiciosPanel.mockResolvedValue(null)
@@ -118,6 +148,8 @@ describe('PaginaInicio', () => {
     expect(cargarGruposMiembro).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ authId: 'auth-1', usuarioId: 'u-1', grupos: [{ grupoId: 'g-1', nombre: 'Matrimonios' }] }))
     expect(cargarTablero).not.toHaveBeenCalled()
     expect(cargarACargo).not.toHaveBeenCalled()
+    // odd/tasks/copiloto.md T4: everyone else keeps the home without the copiloto.
+    expect(cargarCopiloto).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { level: 2, name: 'Mi grupo de vida' })).toBeInTheDocument()
   })
 
@@ -166,19 +198,52 @@ describe('PaginaInicio', () => {
     expect(cargarCumpleanosGrupos).toHaveBeenCalledTimes(1)
   })
 
-  it('admin: carga la visión del campus con sus grupos sin casa y los contextos', async () => {
+  // odd/tasks/copiloto.md T4 (S1, S5): the copiloto replaces «Visión general».
+  it('admin: el copiloto de toda la iglesia con «Lo tuyo», «Modo reunión» y los contextos', async () => {
     const tablero = { rol: 'admin', widgets: {}, campusId: null, contextos: <p>Contextos de la sesión</p> }
     cargarTablero.mockResolvedValue(tablero)
-    cargarVisionGeneral.mockResolvedValue({ personas: 10, nuevos: 1, grupos: 2, asistencia: 70, dreamTeam: 3, tendencia: [], gruposEnRiesgo: [], gruposSinCasa: 4, postulados: 0 })
-    cargarHechosInicio.mockResolvedValue(hechos({ esAdminOPastor: true, pendientes: { ...HECHOS_VACIOS.pendientes, gruposSinCasa: 4 } }))
+    personasDelTablero.mockReturnValue({ personas: 1214, nuevos: 38 })
+    cargarHechosInicio.mockResolvedValue(hechos({ esAdminOPastor: true, pendientes: { ...HECHOS_VACIOS.pendientes, gruposSinCasa: 4, solicitudesGrupo: 5 } }))
 
     render(await PaginaInicio())
 
-    expect(cargarVisionGeneral).toHaveBeenCalledWith(supabase, tablero, 4)
+    expect(cargarCopiloto).toHaveBeenCalledWith(supabase, 'iglesia', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+    expect(personasDelTablero).toHaveBeenCalledWith(tablero)
     expect(cargarACargo).not.toHaveBeenCalled()
-    expect(cargarGruposMiembro).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { level: 2, name: 'Visión general' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Visión general' })).getByText('Contextos de la sesión')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Visión general' })).not.toBeInTheDocument()
+    const atencion = screen.getByRole('region', { name: 'Requiere atención hoy' })
+    expect(within(atencion).getByRole('link', { name: /Solicitudes para unirse a un grupo/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Grupos de Vida' })).getByRole('link', { name: /4 sin casa anfitriona/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Lo tuyo' })).getByRole('region', { name: 'Explorar' })).toBeInTheDocument()
+    expect(screen.getByText('Contextos de la sesión')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Modo reunión' })).toHaveAttribute('href', '/dashboard/copiloto/pantalla')
+  })
+
+  it('director general: el copiloto de su alcance, sin su segmento repetido ni «Modo reunión» (S2)', async () => {
+    cargarTablero.mockResolvedValue({ rol: 'director-general', widgets: {}, campusId: null, contextos: null })
+    cargarHechosInicio.mockResolvedValue(hechos({ segmentosDirigidos: ['seg-1'], etapasDirigidas: ['sl-1'] }))
+    cargarACargo.mockResolvedValue([null])
+
+    render(await PaginaInicio())
+
+    expect(cargarCopiloto).toHaveBeenCalledWith(supabase, 'director-general', expect.any(String))
+    // His segmento is the copiloto; only the etapa stays in «Lo tuyo».
+    expect(cargarACargo).toHaveBeenCalledWith(supabase, expect.objectContaining({ cargos: [{ tipo: 'etapa', directorEtapaId: 'sl-1' }] }))
+    expect(screen.getByRole('region', { name: 'Grupos de Vida de tu alcance' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Dream Team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Modo reunión' })).not.toBeInTheDocument()
+  })
+
+  it('pastor con un servicio por confirmar: «Te toca responder» arriba con la tarjeta de DPS; su equipo queda en «Lo tuyo»', async () => {
+    const servicio = { servicioId: 's-1', equipoId: 'eq-1', nivel: 'voluntario' }
+    cargarHechosInicio.mockResolvedValue(hechos({ esAdminOPastor: true, serviciosActivos: [servicio] }))
+    cargarMisServiciosPanel.mockResolvedValue({ servicios: [{}], avisos: [], porResponder: 1, fechasBloqueadas: 0 })
+
+    render(await PaginaInicio())
+
+    const teToca = screen.getByRole('region', { name: 'Te toca responder' })
+    expect(within(teToca).getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: /Mis servicios/ })).toHaveLength(1)
   })
 
   it('líder: carga sus cargos y muestra su grupo', async () => {
@@ -195,7 +260,7 @@ describe('PaginaInicio', () => {
       hoy: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       cargos: [{ tipo: 'grupo-lider', grupoId: 'g-1', nombre: 'Hombres +36' }],
     })
-    expect(cargarVisionGeneral).not.toHaveBeenCalled()
+    expect(cargarCopiloto).not.toHaveBeenCalled()
     expect(cargarNotasLideres).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { level: 2, name: 'Grupo que lidero' })).toBeInTheDocument()
   })

@@ -110,16 +110,14 @@ describe('PantallaInicio', () => {
         nombre="Ricardo Colmenárez"
         hoy="2026-11-09"
         secciones={decidirSecciones(hechos({ esAdminOPastor: true, pendientes: { ...HECHOS_VACIOS.pendientes, solicitudesGrupo: 5, casasPorRevisar: 3 } }))}
-        visionGeneral={{ personas: 2340, nuevos: 64, grupos: 128, asistencia: 78, dreamTeam: null, tendencia: [], gruposEnRiesgo: [], gruposSinCasa: 0, postulados: null }}
       />,
     )
 
-    expect(titulosSecciones()).toEqual(['Para responder', 'Visión general', 'Explorar'])
+    expect(titulosSecciones()).toEqual(['Para responder', 'Explorar'])
     const pendientes = screen.getByRole('region', { name: 'Para responder' })
     expect(within(pendientes).getByRole('link', { name: /Solicitudes de grupo/ })).toHaveAttribute('href', '/grupos-vida/solicitudes')
     expect(within(pendientes).getByRole('link', { name: /Casas anfitrionas por revisar/ })).toHaveAttribute('href', '/grupos-vida/casas-anfitrionas/revision')
     expect(screen.getAllByText(/cosas por responder/)[0]).toHaveTextContent('Tienes 8 cosas por responder.')
-    expect(screen.getByRole('group', { name: 'Métricas del campus' })).toBeInTheDocument()
   })
 
   it('los tickets de soporte llevan a los abiertos de la cola de soporte (S16.3)', () => {
@@ -213,5 +211,16 @@ describe('PantallaInicio · pasar asistencia (gdv-lider-miembro S2)', () => {
   it('no aparece para el colíder ni el miembro', () => {
     pintar(COLIDER)
     expect(screen.queryByRole('region', { name: 'Pasar asistencia' })).not.toBeInTheDocument()
+  })
+})
+
+// odd/tasks/copiloto.md T4 (S5): «Lo tuyo» of the copiloto reuses the same sections in its narrow column.
+describe('PantallaInicio en columna («Lo tuyo»)', () => {
+  it('sin saludo y cada sección en su propia fila, sin columnas de 12', () => {
+    const { container } = render(<PantallaInicio nombre="Ricardo Colmenárez" hoy="2026-11-09" secciones={decidirSecciones(ASISTE)} gruposMiembro={{ 'g-1': GRUPO }} enColumna />)
+
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(titulosSecciones()).toEqual(expect.arrayContaining(['Explorar']))
+    expect(container.innerHTML).not.toMatch(/col-span/)
   })
 })
