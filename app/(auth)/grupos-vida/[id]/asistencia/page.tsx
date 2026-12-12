@@ -2,11 +2,12 @@ import { redirect } from "next/navigation"
 
 import { exigirAcceso } from "@/lib/navegacion/acceso"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
-import RegistroAsistenciaAvanzado from "@/components/grupos/RegistroAsistenciaAvanzado.client"
 import Link from "next/link"
 
 import { PaginaSistema, TituloSistema, BotonSistema } from "@/components/ui/sistema-diseno"
 import { obtenerConfiguracionGrupos } from "@/lib/actions/configuracion-grupos-vida.actions"
+import { RegistroAsistenciaConReceso } from "@/components/grupos-vida/asistencia/registro-con-receso"
+import { leerRecesoSemanaGrupo } from "@/lib/grupos-vida/recesos/semana-grupo"
 
 /** Forma mínima del resultado de obtener_detalle_grupo relevante para asistencia */
 interface GrupoDetalle {
@@ -24,10 +25,13 @@ export default async function RegistrarAsistenciaPage({ params }: { params: Prom
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/")
 
-  const [{ data: grupoRaw }, { data: puedeEditar }, configResult] = await Promise.all([
+  // The date the form starts with (its own default) and saves: the week the receso notice reads (recesos T4, S1).
+  const fecha = new Date().toISOString().slice(0, 10)
+  const [{ data: grupoRaw }, { data: puedeEditar }, configResult, receso] = await Promise.all([
     supabase.rpc("obtener_detalle_grupo", { p_auth_id: user.id, p_grupo_id: id }),
     supabase.rpc("puede_editar_grupo", { p_auth_id: user.id, p_grupo_id: id }),
     obtenerConfiguracionGrupos(),
+    leerRecesoSemanaGrupo(supabase, id, fecha),
   ])
 
   const grupo = grupoRaw as GrupoDetalle | null
@@ -69,7 +73,8 @@ export default async function RegistrarAsistenciaPage({ params }: { params: Prom
         descripcion="Registra la asistencia y notas pastorales de la reunión."
         regreso={{ href: `/grupos-vida/${id}`, texto: "Volver al grupo" }}
       >
-        <RegistroAsistenciaAvanzado
+        <RegistroAsistenciaConReceso
+          recesoInicial={receso}
           grupoId={id}
           miembros={(grupo.miembros || []).map((m: { id: string; nombre: string; apellido: string; rol?: string | null }) => ({
             id: m.id,
@@ -78,7 +83,7 @@ export default async function RegistrarAsistenciaPage({ params }: { params: Prom
             rol: m.rol || undefined,
           }))}
           configuracion={configuracion}
-          initialData={grupo.hora_reunion ? { hora: grupo.hora_reunion } : undefined}
+          initialData={{ fecha, ...(grupo.hora_reunion ? { hora: grupo.hora_reunion } : {}) }}
         />
       </PaginaSistema>
 )

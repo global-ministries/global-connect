@@ -47,6 +47,8 @@ interface Props {
     isEdit?: boolean
     configuracion?: ConfigAsistencia
     ventanaCerrada?: boolean
+    /** Each date the leader picks, not the starting one (the receso notice, odd/tasks/recesos-y-temporadas.md T4). */
+    onFechaCambio?: (fecha: string) => void
 }
 
 function datosIniciales(initialData?: InitialData): DatosReunion {
@@ -82,6 +84,7 @@ export default function RegistroAsistenciaAvanzado({
     isEdit,
     configuracion,
     ventanaCerrada,
+    onFechaCambio,
 }: Props) {
     const router = useRouter()
     const toast = useNotificaciones()
@@ -114,7 +117,8 @@ export default function RegistroAsistenciaAvanzado({
     // ── Actions
     const cambiarReunion = useCallback((cambios: Partial<DatosReunion>) => {
         setReunion(r => ({ ...r, ...cambios }))
-    }, [])
+        if (cambios.fecha !== undefined) onFechaCambio?.(cambios.fecha)
+    }, [onFechaCambio])
 
     const cambiarMiembro = useCallback((id: string, cambios: Partial<EstadoMiembro>) => {
         setEstado(s => ({ ...s, [id]: { ...s[id], ...cambios } }))

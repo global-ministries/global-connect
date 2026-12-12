@@ -4,6 +4,7 @@ import {
   BarChart3,
   Calendar,
   CalendarClock,
+  CalendarOff,
   CalendarRange,
   ClipboardList,
   FileText,
@@ -276,6 +277,9 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
         roles: ROLES_DIRECCION_ETAPA,
         rutas: ['/grupos-vida/interesados'],
       },
+      // The receso weeks (odd/tasks/recesos-y-temporadas.md T4, S3): the menu shows it to the roles that read them; the
+      // route (gv-recesos in REGLAS_RUTAS) is decided by recesos_listar, which also lets the Dirección de GdV in.
+      { id: 'gv-recesos', label: 'Semanas sin Grupos de Vida', href: '/grupos-vida/configuracion/recesos', icon: CalendarOff, roles: ROLES_DIRECCION_ETAPA },
       { id: 'gv-config', label: 'Configuración', href: '/grupos-vida/configuracion', icon: Settings, roles: ROLES_ADMIN_PASTOR, rutas: ['/grupos-vida/configuracion'] },
     ],
   },
@@ -344,6 +348,9 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   { id: 'gv-casas-asignar', rutas: ['/grupos-vida/casas-anfitrionas/asignar'], roles: [...ROLES_DIRECCION_ETAPA, 'lider'] },
   // One casa: the page checks that casa (puede_ver / puede_editar_casa_anfitriona, the registration flags).
   { id: 'gv-casa-registro', rutas: ['/grupos-vida/casas-anfitrionas/[id]'] },
+  // The receso weeks: the page reads recesos_listar('grupos_vida'), whose sin_autoridad sends anyone else to Inicio
+  // (admin, pastor, the Dirección de GdV, director general and director de etapa read; recesos-y-temporadas T4, S3).
+  { id: 'gv-recesos', rutas: ['/grupos-vida/configuracion/recesos'] },
   { id: 'gv-temporada-editar', rutas: ['/grupos-vida/temporadas/crear', '/grupos-vida/temporadas/[id]/edit'], roles: ['admin'] },
   { id: 'gv-planificar-temporada', rutas: ['/grupos-vida/planificar/nueva', '/grupos-vida/planificar/publicar'], roles: ROLES_DIRECCION },
   // Whoever asked: the page lists only their own requests.

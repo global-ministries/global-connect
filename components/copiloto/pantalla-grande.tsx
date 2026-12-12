@@ -32,7 +32,7 @@ import { diaMes } from '@/lib/copiloto/datos'
 import { cn } from '@/lib/utils'
 
 import { GraficoAsistencia, GraficoDomingos } from './graficos-copiloto'
-import { ASISTENCIA_GRUPOS, BarraProporcion, BarrasConteo, BarrasReportes, SaludApilada, miles, personasEnEsosGrupos, puntosAsistencia, reportaron, semanaSinReporte } from './partes-copiloto'
+import { ASISTENCIA_GRUPOS, BarraProporcion, BarrasConteo, BarrasReportes, ReunidosEnReceso, SaludApilada, miles, personasEnEsosGrupos, puntosAsistencia, reportaron, semanaSinReporte } from './partes-copiloto'
 
 export const MS_VISTA = 20_000
 export const MS_REFRESCO = 60_000
@@ -161,6 +161,7 @@ function GraficoGdv({ d, className }: { readonly d: DatosPantalla; readonly clas
           />
           <p className="mt-2 text-lg text-muted-foreground">{ASISTENCIA_GRUPOS.nota}</p>
           <BarrasReportes grande semanas={gdv.porSemana} className="mt-4" />
+          <ReunidosEnReceso grande semanas={gdv.porSemana} className="mt-2" />
         </>
       ) : (
         <SinLeer que="Grupos de Vida" />

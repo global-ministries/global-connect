@@ -280,6 +280,53 @@ describe('PantallaCopiloto · Grupos de Vida: cuántos grupos reportaron (S7, S8
   })
 })
 
+// odd/tasks/recesos-y-temporadas.md T4, S1: a week where every running group is in receso has no % (gdv_iglesia_salud
+// por_semana: grupos_activos 0, en_receso > 0) and says «Receso»; the groups that met anyway are counted.
+describe('PantallaCopiloto · Grupos de Vida: semanas de receso (recesos T4, S1)', () => {
+  const RECESO = {
+    ...SALUD_S7,
+    porSemana: SALUD_S7.porSemana.map((s, i) =>
+      i === 7
+        ? { ...s, porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0, enReceso: 71, reunidosEnReceso: 3 }
+        : i === 6
+          ? { ...s, enReceso: 4, reunidosEnReceso: 1 }
+          : { ...s, enReceso: 0, reunidosEnReceso: 0 },
+    ),
+  }
+
+  it('la semana de receso dice «Receso», sin punto de % en la tendencia ni conteo en las barras', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(RECESO) } })
+    const gdv = within(region('Grupos de Vida'))
+    expect(gdv.getByText('Receso la semana del 30 nov')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 8 semanas: / })).toHaveAccessibleName(expect.stringMatching(/, 25% la semana del 23 nov, receso la semana del 30 nov$/))
+    const barras = gdv.getByRole('img', { name: /^Grupos que reportaron por semana: / })
+    expect(barras).toHaveAccessibleName(expect.stringMatching(/25 de 71 la semana del 23 nov, Receso la semana del 30 nov$/))
+    expect(within(barras).getByText('Receso')).toBeInTheDocument()
+    expect(gdv.queryByText((_t, el) => el?.tagName === 'P' && (el.textContent ?? '').startsWith('Asistencia de los grupos activos ·'))).not.toBeInTheDocument()
+  })
+
+  it('«N grupos se reunieron en receso» por semana, solo cuando hay alguno', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(RECESO) } })
+    const gdv = within(region('Grupos de Vida'))
+    expect(gdv.getByText('3 grupos se reunieron en receso · semana del 30 nov')).toBeInTheDocument()
+    expect(gdv.getByText('1 grupo se reunió en receso · semana del 23 nov')).toBeInTheDocument()
+    expect(gdv.queryByText(/se reuni(eron|ó) en receso · semana del (12|19|26) oct/)).not.toBeInTheDocument()
+  })
+
+  it('sin recesos no aparece', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(SALUD_S7) } })
+    expect(within(region('Grupos de Vida')).queryByText(/en receso/)).not.toBeInTheDocument()
+  })
+
+  it('la métrica y la fila del celular dicen «Receso», no «Sin grupos activos»', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(RECESO) } })
+    const metrica = within(screen.getByRole('group', { name: 'Resumen de la iglesia' })).getByText('Asistencia de grupos activos').closest('[data-metrica]')
+    expect(metrica).toHaveTextContent('Receso la semana del 30 nov')
+    expect(screen.getByRole('link', { name: /Grupos de Vida · receso/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Sin grupos activos/)).not.toBeInTheDocument()
+  })
+})
+
 describe('PantallaCopiloto · director general (S2, artboard 04)', () => {
   const DG: DatosCopiloto = { ...IGLESIA, alcance: 'director-general', dreamTeam: null, ninos: null, estudiantes: null, talleres: null, soporte: null }
 
