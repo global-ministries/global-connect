@@ -526,19 +526,19 @@ SELECT pg_temp.assert_eq('b7: the pastor reads what the admin reads',
 
 -- ── b/c. Grupos de Vida por segmento ─────────────────────────────────
 
-SELECT pg_temp.assert_eq('b8: the admin: B 2/2, A 5 of 9 over 4 weeks (G4 inactive), C without marks last',
+SELECT pg_temp.assert_eq('b8: the admin, per group and week over 4 weeks (S8): A 75+50+33 of 8 (G4 inactive), B 100 of 8, C no report 0',
   $q$SELECT pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen()'))$q$,
-  'Seg B:2:100,Seg A:2:56,Seg C:1:-');
-SELECT pg_temp.assert_eq('b9: p_semanas 1 keeps the last complete week (A 4 of 7); 0 and NULL are bounded',
+  'Seg A:2:20,Seg B:2:13,Seg C:1:0');
+SELECT pg_temp.assert_eq('b9: p_semanas 1 keeps the last complete week (A 75 and 33 → 54, B 100 and 0 → 50); 0 and NULL are bounded',
   $q$SELECT pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen(1)')) || ' / '
             || pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen(0)')) || ' / '
             || pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen(NULL)'))$q$,
-  'Seg B:2:100,Seg A:2:57,Seg C:1:- / Seg B:2:100,Seg A:2:57,Seg C:1:- / Seg B:2:100,Seg A:2:56,Seg C:1:-');
+  'Seg A:2:54,Seg B:2:50,Seg C:1:0 / Seg A:2:54,Seg B:2:50,Seg C:1:0 / Seg A:2:20,Seg B:2:13,Seg C:1:0');
 SELECT pg_temp.assert_eq('c1: the director general gets his segment A and nothing else',
   $q$SELECT (SELECT string_agg(replace(s ->> 'segmento', 'ZZ Cd ', '') || ':' || (s ->> 'grupos') || ':'
                                || coalesce(s ->> 'porcentaje', '-'), ',')
                FROM jsonb_array_elements(pg_temp.llamar(3, 'SELECT public.gdv_segmentos_resumen()') -> 'segmentos') s)$q$,
-  'Seg A:2:56');
+  'Seg A:2:20');
 SELECT pg_temp.assert_eq('c2: the Dirección de Grupos de Vida reads every segment, as the admin',
   $q$SELECT (a -> 'segmentos') = (g -> 'segmentos')
        FROM (SELECT pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen()') AS a,

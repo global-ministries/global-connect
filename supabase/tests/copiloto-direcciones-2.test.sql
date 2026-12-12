@@ -382,10 +382,10 @@ SELECT pg_temp.assert_eq('a4: staging holds the Grupos de Vida root',
 
 -- ── b. Grupos de Vida health ─────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('b1: the director general still gets his segment A only: G1 sano, G2 en riesgo; 3 of 6',
+SELECT pg_temp.assert_eq('b1: the director general still gets his segment A only: G1 sano, G2 en riesgo; 67 % and 33 % → 50 (S8)',
   $q$SELECT pg_temp.gdv_tot(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()')) || ' / '
             || pg_temp.gdv_sem(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud(2)'))$q$,
-  'director_general|2|1|0|1 / 50:3:2,-:0:0');
+  'director_general|2|1|0|1 / 50:3:2,0:0:0');
 SELECT pg_temp.assert_eq('b2: the Dirección de GdV reads exactly the admin''s payload but alcance (default and p_semanas 3)',
   $q$SELECT (pg_temp.datos(pg_temp.llamar(6, 'SELECT public.gdv_iglesia_salud()'))
              = pg_temp.datos(pg_temp.llamar(1, 'SELECT public.gdv_iglesia_salud()')))::text || '|'
@@ -393,13 +393,13 @@ SELECT pg_temp.assert_eq('b2: the Dirección de GdV reads exactly the admin''s p
                 = pg_temp.datos(pg_temp.llamar(1, 'SELECT public.gdv_iglesia_salud(3)')))::text || '|'
             || coalesce(pg_temp.llamar(6, 'SELECT public.gdv_iglesia_salud()') ->> 'error', 'ok')$q$,
   'true|true|ok');
-SELECT pg_temp.assert_eq('b3: p_segmento narrows the Dirección de GdV to any segment: B (G3 sano, G4 sin reporte), A',
+SELECT pg_temp.assert_eq('b3: p_segmento narrows the Dirección de GdV to any segment: B (G3 sano 100 %, G4 sin reporte 0 % → 50), A',
   format($q$SELECT pg_temp.gdv_tot(pg_temp.llamar(6, %L)) || ' / ' || pg_temp.gdv_sem(pg_temp.llamar(6, %L))
               || ' / ' || pg_temp.gdv_tot(pg_temp.llamar(6, %L))$q$,
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 2)),
          format('SELECT public.gdv_iglesia_salud(1, %L::uuid)', pg_temp.id('sg', 2)),
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 1))),
-  'direccion_gdv|2|1|1|0 / 100:3:1 / direccion_gdv|2|1|0|1');
+  'direccion_gdv|2|1|1|0 / 50:3:1 / direccion_gdv|2|1|0|1');
 SELECT pg_temp.assert_eq('b4: … the admin''s numbers for B',
   format($q$SELECT (pg_temp.datos(pg_temp.llamar(6, %1$L)) = pg_temp.datos(pg_temp.llamar(1, %1$L)))::text$q$,
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 2))),
