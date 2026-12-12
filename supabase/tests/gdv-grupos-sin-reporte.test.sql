@@ -36,6 +36,11 @@
 --      without session).
 --   c. Catalog: definer, stable, empty search_path, one signature, EXECUTE
 --      for authenticated only (both functions).
+--   r. Recesos (S1: a receso week does not count; run last, they add
+--      recesos): a Seg 2 receso over the last complete week drops every
+--      Seg 2 group (G5, G8, G9, G10) and leaves Seg 1 as it was; then a
+--      Seg 1 receso over the third week (H-21) leaves it out of N and M:
+--      G2 3/3, G3 1/3.
 --
 -- Run against STAGING, after applying the migration, inside a transaction
 -- that is discarded. The last statement raises 'SUITE_RESULT: ALL OK' (or the
@@ -191,6 +196,10 @@ SELECT pg_temp.id('us', n), CASE WHEN n <= 6 THEN pg_temp.id('au', n) END, 'ZZ G
        CASE WHEN n = 10 THEN '04147820010' END, 'Soltero', 'Femenino'
   FROM (SELECT generate_series(1, 6) UNION ALL SELECT generate_series(10, 13) UNION ALL SELECT generate_series(20, 23)) AS s(n);
 
+-- Only the recesos the fixture adds (r): a staging receso over the window
+-- would change every case. Rolled back with the suite.
+DELETE FROM public.recesos WHERE ambito = 'grupos_vida';
+
 -- Only what the fixture grants.
 DELETE FROM public.dream_team_capability_grants
  WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 21) n);
@@ -344,6 +353,24 @@ SELECT pg_temp.assert_eq('c1: definer, stable, empty search_path, authenticated 
         AND p.proname IN ('gdv_dirige_grupos_vida', 'gdv_grupos_sin_reporte')$q$,
   -- concat_ws prints booleans with their output function: t / f.
   'gdv_dirige_grupos_vida||t|s|search_path=""|t|f|f ; gdv_grupos_sin_reporte|p_semanas integer|t|s|search_path=""|t|f|f');
+
+-- ── r. recesos (last: they change the list) ───────────────────────────────
+
+-- Seg 2 in receso the whole last complete week (L1 .. L1 + 6).
+INSERT INTO public.recesos (ambito, fecha_inicio, fecha_fin, motivo, segmento_id) VALUES
+  ('grupos_vida', pg_temp.d('lunes1'), pg_temp.d('lunes1') + 6, 'ZZ Gsr receso Seg 2', pg_temp.id('sg', 2));
+
+SELECT pg_temp.assert_eq('r1: Seg 2 in receso the last complete week: G5, G8, G9, G10 out; Seg 1 unchanged',
+  $q$SELECT pg_temp.grupos(pg_temp.lista(1, NULL))$q$,
+  'G2|4/4|-|Seg 1|-|-|id ok ; G3|2/4|H-14|Seg 1|campus|L10:04147820010+L11:-|id ok');
+
+-- Seg 1 in receso the third week of the window (L1 - 14 .. L1 - 8, the week of H - 21).
+INSERT INTO public.recesos (ambito, fecha_inicio, fecha_fin, motivo, segmento_id) VALUES
+  ('grupos_vida', pg_temp.d('lunes1') - 14, pg_temp.d('lunes1') - 8, 'ZZ Gsr receso Seg 1', pg_temp.id('sg', 1));
+
+SELECT pg_temp.assert_eq('r2: a Seg 1 receso week inside the window is out of N and M: G2 3/3, G3 1/3 (its empty third week)',
+  $q$SELECT pg_temp.grupos(pg_temp.lista(1, NULL))$q$,
+  'G2|3/3|-|Seg 1|-|-|id ok ; G3|1/3|H-14|Seg 1|campus|L10:04147820010+L11:-|id ok');
 
 DO $$
 BEGIN

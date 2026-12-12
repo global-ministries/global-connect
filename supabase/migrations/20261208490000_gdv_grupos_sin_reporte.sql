@@ -36,10 +36,16 @@
 --     - it reported that week when a meeting (event not no_hubo_reunion) has
 --       attendance marks, or when every event of its week is «no hubo
 --       reunión»; no event, or a meeting without marks, is sin reporte.
---   * grupos: the groups running the last complete week that did not report
---     it. semanas_sin_reporte = the window's weeks it ran without a report;
---     semanas_activo = the window's weeks it ran (fewer for a group that
---     started inside the window); ultimo_reporte = the date of its latest
+--   * Recesos (T1, S1 of odd/tasks/recesos-y-temporadas.md: a receso week
+--     "no deberia contar"): a group's week in receso
+--     (gdv_semana_en_receso, 20261208470000) is not one of its weeks: it is
+--     neither sin reporte nor counted in semanas_activo, and a group whose
+--     last complete week is in receso is not listed.
+--   * grupos: the groups running the last complete week (not in receso for
+--     them) that did not report it. semanas_sin_reporte = the window's
+--     weeks it ran without a report; semanas_activo = the window's weeks it
+--     ran (fewer for a group that started inside the window or with
+--     receso weeks in it); ultimo_reporte = the date of its latest
 --     meeting with marks or «no hubo reunión» event in a week that counts
 --     as reported by the rule above, up to the end of the last complete
 --     week (null: never);
@@ -107,9 +113,8 @@ BEGIN
                                  JOIN public.director_etapa_grupos deg ON deg.director_etapa_id = sl.id
                                 WHERE sl.usuario_id = v_yo AND sl.tipo_lider = 'director_etapa')))
     ), semanas AS (
-      -- The weeks that count: k = 1 is the last complete week; desde is its Monday. Extension point: every
-      -- rule below reads its weeks from this set only (the last counted week is its lowest k), so a week
-      -- that must not count (a receso, T2) is excluded by filtering it out here.
+      -- The window's weeks: k = 1 is the last complete week; desde is its Monday. Every rule below reads its
+      -- weeks from this set, per group through activos.
       SELECT k, p.hoy - (extract(isodow FROM p.hoy)::int - 1) - 7 * k AS desde
         FROM params p
         CROSS JOIN generate_series(1, p.n) AS k
@@ -117,10 +122,11 @@ BEGIN
       SELECT s.k, s.desde FROM semanas s ORDER BY s.k LIMIT 1
     ), activos AS (
       -- S8: a group is in a week only when it was running: its season overlaps the week and it already
-      -- existed by the week's Sunday.
+      -- existed by the week's Sunday. Recesos (S1): a week in receso for the group is not one of its weeks.
       SELECT gr.id, s.k, s.desde
         FROM grupos gr
         JOIN semanas s ON gr.fecha_inicio <= s.desde + 6 AND gr.fecha_fin >= s.desde AND gr.creado <= s.desde + 6
+       WHERE NOT coalesce(public.gdv_semana_en_receso(gr.id, s.desde), false)
     ), por_grupo AS (
       SELECT ac.id, ac.k,
              -- S8: reported = marks in a meeting, or only «no hubo reunión» events; no event or a meeting
@@ -137,7 +143,8 @@ BEGIN
              AND e.fecha BETWEEN ac.desde AND ac.desde + 6
         ) r
     ), sin_reporte AS (
-      -- The groups running the last counted week that did not report it, with their weeks in the window.
+      -- The groups running the last complete week (not in receso for them) that did not report it, with their
+      -- weeks in the window.
       SELECT pg.id,
              (count(*) FILTER (WHERE NOT pg.con_reporte))::int AS semanas_sin_reporte,
              count(*)::int AS semanas_activo
@@ -193,7 +200,9 @@ COMMENT ON FUNCTION public.gdv_grupos_sin_reporte(integer) IS
   'T6/S6 (recesos-y-temporadas): the active Grupos de Vida that did not report the last complete week (running '
   'that week: season overlaps it, fecha_creacion by its Sunday; reported = a meeting with marks or only «no hubo '
   'reunión»), each with segmento, campus, current leaders (name, phone), last report and weeks without report of '
-  'the weeks it ran in the last p_semanas (1..12, default 4). Admin/pastor and the Dirección de GdV every group, '
+  'the weeks it ran in the last p_semanas (1..12, default 4). A group''s week in receso (gdv_semana_en_receso) is '
+  'not one of its weeks: never sin reporte, not counted, and a group whose last week is in receso is not listed. '
+  'Admin/pastor and the Dirección de GdV every group, '
   'director general gdv_dg_grupos_visibles, director de etapa director_etapa_grupos; others sin_autoridad.';
 
 REVOKE ALL ON FUNCTION public.gdv_grupos_sin_reporte(integer) FROM PUBLIC, anon;
