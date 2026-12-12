@@ -33,8 +33,8 @@ function Contenido({ fila }: { readonly fila: FilaInicio }): ReactElement {
     <>
       <IconoTile icono={fila.icono} tono={fila.tono} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-semibold text-foreground">{fila.titulo}</span>
-        {fila.detalle && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{fila.detalle}</span>}
+        <span className="block break-words text-base font-semibold text-foreground">{fila.titulo}</span>
+        {fila.detalle && <span className="mt-0.5 block break-words text-[13px] text-muted-foreground">{fila.detalle}</span>}
         {fila.estado && <PuntoEstado tono={fila.estado.tono} etiqueta={fila.estado.etiqueta} className="mt-1" />}
       </span>
       {fila.porcentaje !== undefined && fila.porcentaje !== null && (
