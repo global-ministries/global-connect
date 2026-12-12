@@ -12,6 +12,7 @@ import type { ReactElement, ReactNode } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
+  ArrowLeftRight,
   CalendarClock,
   ChevronRight,
   ClipboardCheck,
@@ -24,8 +25,10 @@ import {
   LifeBuoy,
   MessagesSquare,
   Smile,
+  UserCheck,
   UserMinus,
   UserPlus,
+  UserX,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -33,7 +36,7 @@ import {
 import { ListaFilas, type FilaInicio } from '@/components/inicio/lista-filas'
 import { MetricasInicio, type MetricaInicio } from '@/components/inicio/metricas-inicio'
 import { CLASE_LINEA_FILA, CLASE_LISTA_INSET, Cuenta, EncabezadoSeccion, EnlaceSeccion, IconoTile } from '@/components/inicio/partes-inicio'
-import { hora12, RUTA_ESTUDIANTES_REPORTES, RUTA_INTERESADOS_GRUPO_VIDA, RUTA_NINOS_EN_VIVO, RUTA_NINOS_REPORTES, RUTA_PENDIENTES_DREAM_TEAM, RUTA_REPORTE_SEMANAL, RUTA_SUPERVISION_UNO_A_UNO, RUTA_TICKETS_ABIERTOS } from '@/components/inicio/textos-inicio'
+import { hora12, RUTA_ESTUDIANTES_REPORTES, RUTA_ESTUDIANTES_VIVO, RUTA_INTERESADOS_GRUPO_VIDA, RUTA_NINOS_EN_VIVO, RUTA_NINOS_REPORTES, RUTA_PENDIENTES_DREAM_TEAM, RUTA_REPORTE_SEMANAL, RUTA_SUPERVISION_UNO_A_UNO, RUTA_TICKETS_ABIERTOS } from '@/components/inicio/textos-inicio'
 import { PuntoEstado } from '@/components/ui/punto-estado'
 import type { Atencion, EnVivo, IdAtencion } from '@/lib/copiloto/atencion'
 import type { DatosCopiloto } from '@/lib/copiloto/cargar'
@@ -56,6 +59,13 @@ const ICONO_ATENCION: Record<IdAtencion, LucideIcon> = {
   'retiros-taller': UserMinus,
   'reportes-taller-por-revisar': ClipboardCheck,
   tickets: LifeBuoy,
+  'servidores-sin-turno': CalendarClock,
+  postulados: UserPlus,
+  'marcar-proximo-paso': UserCheck,
+  'servidores-sin-cuenta': UserX,
+  'cambios-de-area': ArrowLeftRight,
+  'aprobados-sin-grupo-taller': Users,
+  'grupos-sin-casa': House,
 }
 
 const temas = (n: number) => `${n} ${n === 1 ? 'tema' : 'temas'}`
@@ -112,23 +122,24 @@ export function SeccionAtencion({ atencion }: { readonly atencion: Atencion }): 
   )
 }
 
-/** «En vivo» (Sunday, while a turno has someone inside): the counts of the home's Niños and Estudiantes summaries. */
-export function SeccionEnVivo({ vivo }: { readonly vivo: EnVivo }): ReactElement {
+/**
+ * «En vivo» (Sunday, while a turno has someone inside): the counts of the home's Niños and Estudiantes summaries;
+ * `de` keeps one ministry for a dirección (Niños 10/11, Estudiantes).
+ */
+export function SeccionEnVivo({ vivo, de = 'ambos' }: { readonly vivo: EnVivo; readonly de?: 'ambos' | 'ninos' | 'estudiantes' }): ReactElement {
   const id = 'copiloto-en-vivo'
+  const ninos: MetricaInicio[] = [
+    { id: 'adentro', etiqueta: 'Niños adentro', valor: vivo.ninosAdentro, tono: 'success' },
+    { id: 'llegando', etiqueta: 'Llegando con pre-check', valor: vivo.llegando, tono: 'info' },
+    { id: 'faltantes', etiqueta: 'Voluntarios faltantes', valor: vivo.voluntariosFaltantes, tono: vivo.voluntariosFaltantes > 0 ? 'warning' : 'success' },
+  ]
+  const estudiantes: MetricaInicio[] = [{ id: 'estudiantes', etiqueta: 'Estudiantes presentes', valor: vivo.estudiantesPresentes, tono: 'success' }]
   return (
     <section aria-labelledby={id}>
       <EncabezadoSeccion id={id} titulo={vivo.hora ? `En vivo · servicio de ${hora12(vivo.hora)}` : 'En vivo'}>
-        <EnlaceSeccion href={RUTA_NINOS_EN_VIVO}>Abrir Niños en vivo</EnlaceSeccion>
+        {de === 'estudiantes' ? <EnlaceSeccion href={RUTA_ESTUDIANTES_VIVO}>Abrir Estudiantes en vivo</EnlaceSeccion> : <EnlaceSeccion href={RUTA_NINOS_EN_VIVO}>Abrir Niños en vivo</EnlaceSeccion>}
       </EncabezadoSeccion>
-      <MetricasInicio
-        etiqueta="En vivo"
-        metricas={[
-          { id: 'adentro', etiqueta: 'Niños adentro', valor: vivo.ninosAdentro, tono: 'success' },
-          { id: 'llegando', etiqueta: 'Llegando con pre-check', valor: vivo.llegando, tono: 'info' },
-          { id: 'faltantes', etiqueta: 'Voluntarios faltantes', valor: vivo.voluntariosFaltantes, tono: vivo.voluntariosFaltantes > 0 ? 'warning' : 'success' },
-          { id: 'estudiantes', etiqueta: 'Estudiantes presentes', valor: vivo.estudiantesPresentes, tono: 'success' },
-        ]}
-      />
+      <MetricasInicio etiqueta="En vivo" metricas={de === 'ninos' ? ninos : de === 'estudiantes' ? estudiantes : [...ninos, ...estudiantes]} />
     </section>
   )
 }
