@@ -163,7 +163,7 @@ describe('cargarPlanner', () => {
     expect(resultado.datos.faltantes).toEqual([])
   })
 
-  it('reads only the active localidades (id, nombre, municipio_id) with the session client', async () => {
+  it('reads only the active localidades (id, nombre, municipio_id) and the segments\' genero with the session client', async () => {
     await cargarPlanner(cliente())
 
     expect(consultas).toEqual([
@@ -175,7 +175,26 @@ describe('cargarPlanner', () => {
           ['order', ['nombre']],
         ],
       },
+      { tabla: 'segmentos', ops: [['select', ['id, genero']], ['order', ['id']]] },
     ])
+  })
+
+  it('puts each segment\'s genero on capacidades.segmentos (T5 of recesos-y-temporadas)', async () => {
+    respuestas['tabla:segmentos'] = ok([{ id: 'seg-mat', genero: 'mixto' }, { id: 'seg-otro', genero: 'mujeres' }])
+
+    const resultado = await cargarPlanner(cliente())
+
+    expect(resultado.tipo === 'listo' && resultado.datos.capacidades.segmentos).toEqual([{ id: 'seg-mat', nombre: 'Matrimonios', genero: 'mixto', directores: [] }])
+  })
+
+  it('opens the board without the genders when segmentos cannot be read', async () => {
+    respuestas['tabla:segmentos'] = falla('42501', 'permission denied for table segmentos')
+
+    const resultado = await cargarPlanner(cliente())
+
+    expect(resultado.tipo === 'listo' && resultado.datos.capacidades.segmentos).toEqual([{ id: 'seg-mat', nombre: 'Matrimonios', genero: null, directores: [] }])
+    expect(resultado.tipo === 'listo' && resultado.datos.faltantes).toEqual([])
+    expect(consola).toHaveBeenCalledWith('[grupos-vida/planificar] segmentos.genero failed', expect.objectContaining({ code: '42501' }))
   })
 
   it('opens the season of ?temporada= when it exists, whatever its state', async () => {

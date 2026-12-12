@@ -183,6 +183,7 @@ const ETIQUETA_AVISO_GRUPO: Readonly<Record<TipoAviso, (n: number, grupo: GrupoT
   conyuge_separado: (n) => (n === 1 ? '1 cónyuge separado' : `${n} cónyuges separados`),
   sin_ubicar: (n) => `${n} sin ubicar`,
   otra_temporada: (n) => `${n} en otra temporada`,
+  genero_no_coincide: (n) => `${n} de otro género`,
 }
 
 /**
@@ -213,6 +214,7 @@ const ETIQUETA_AVISO_PERSONA: Partial<Record<TipoAviso, string>> = {
   sin_direccion: 'Sin dirección',
   conyuge_separado: 'Cónyuge en otro segmento',
   otra_temporada: 'También en otra temporada',
+  genero_no_coincide: 'No corresponde a su género',
 }
 
 /** The warning chips of one person inside one group (the expanded card). */
@@ -625,11 +627,13 @@ const TITULO_AVISO: Readonly<Record<TipoAviso, (n: number, origen: string | null
   repite_lider: (n) => `${n} ${n === 1 ? 'repite' : 'repiten'} con el mismo líder`,
   sin_aprendices: (n) => `${contar(n, 'grupo', 'grupos')} sin aprendices`,
   conyuge_separado: (n) => `${n} ${n === 1 ? 'pareja separada' : 'parejas separadas'} (uno en Matrimonios)`,
+  genero_no_coincide: (n) => `${n} en un grupo que no corresponde a su género`,
 }
 
 /** Display order of the warnings (03). */
 const ORDEN_AVISOS: readonly TipoAviso[] = [
   'sin_ubicar',
+  'genero_no_coincide',
   'otra_temporada',
   'otra_ciudad',
   'sin_direccion',

@@ -6,13 +6,22 @@ import { leer, leerPaginado } from "@/lib/platform/grupos-vida/lectura-supabase"
 import { esGrupoActivo } from "@/lib/platform/grupos-vida/directores-vista"
 import { mensajeNoSePuedeEliminar } from "@/lib/platform/grupos-vida/segmentos-vista"
 import { getUserWithRoles } from "@/lib/getUserWithRoles"
+import { GENEROS_SEGMENTO, type GeneroSegmento } from "@/lib/grupos-vida/genero/genero"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
 
 // ---------- Validación ----------
 const segmentoSchema = z.object({
   nombre: z.string().min(1, "El nombre es requerido").max(100),
+  // segmentos.genero (T5 of odd/tasks/recesos-y-temporadas.md); left as it is when not sent.
+  genero: z.enum(GENEROS_SEGMENTO).optional(),
 })
+
+type DatosSegmento = { nombre: string; genero?: GeneroSegmento }
+
+/** The columns to write: the name, and the gender only when it was sent. */
+const columnas = ({ nombre, genero }: z.infer<typeof segmentoSchema>): DatosSegmento =>
+  genero ? { nombre, genero } : { nombre }
 
 // ---------- Helpers ----------
 // Creating, editing and deleting segments is admin only, as the page offers it.
@@ -30,17 +39,18 @@ async function verificarAcceso() {
 /**
  * Crea un nuevo segmento en la base de datos.
  *
- * @param formData - Datos del segmento: nombre (requerido)
+ * @param formData - Datos del segmento: nombre (requerido) y genero (opcional: mujeres, hombres o mixto)
  * @returns Resultado con éxito y datos del segmento creado, o error
  */
-export async function crearSegmento(formData: { nombre: string }) {
+export async function crearSegmento(formData: DatosSegmento) {
   try {
     const parsed = segmentoSchema.parse(formData)
     const { supabase } = await verificarAcceso()
 
+    const fila = columnas(parsed)
     const { data, error } = await supabase
       .from("segmentos")
-      .insert({ nombre: parsed.nombre })
+      .insert(fila)
       .select()
       .single()
 
@@ -57,20 +67,21 @@ export async function crearSegmento(formData: { nombre: string }) {
  * Actualiza un segmento existente por su ID.
  *
  * @param id - UUID del segmento a editar
- * @param formData - Datos actualizados: nombre
+ * @param formData - Datos actualizados: nombre y genero (opcional; sin él no cambia)
  * @returns Resultado con éxito y datos actualizados, o error
  */
 export async function editarSegmento(
   id: string,
-  formData: { nombre: string }
+  formData: DatosSegmento
 ) {
   try {
     const parsed = segmentoSchema.parse(formData)
     const { supabase } = await verificarAcceso()
 
+    const cambios = columnas(parsed)
     const { data, error } = await supabase
       .from("segmentos")
-      .update({ nombre: parsed.nombre })
+      .update(cambios)
       .eq("id", id)
       .select()
       .single()

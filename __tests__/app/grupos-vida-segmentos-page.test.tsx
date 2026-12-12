@@ -74,6 +74,7 @@ const datos = (extra: Partial<DatosSegmentos> = {}): DatosSegmentos => ({
   vista: { filas: [FILA], pie: '1 segmento · 1 director de etapa · 2 grupos activos' },
   puedeGestionar: true,
   esGeneralSinSegmentos: false,
+  generos: { s1: 'mixto' },
   ...extra,
 })
 
@@ -124,7 +125,7 @@ describe('/grupos-vida/segmentos — page', () => {
     expect(screen.getByTestId('crear-boton')).toBeInTheDocument()
     expect(screen.getByTestId('crear-fab')).toBeInTheDocument()
     expect(screen.getByTestId('isla')).toBeInTheDocument()
-    expect(propsIsla).toHaveBeenCalledWith({ vista: datos().vista, puedeGestionar: true })
+    expect(propsIsla).toHaveBeenCalledWith({ vista: datos().vista, puedeGestionar: true, generos: { s1: 'mixto' } })
   })
 
   it('gives everyone else the list without the create buttons', async () => {

@@ -452,7 +452,12 @@ export function AsistenteTemporada({ capacidades, hoy, verTemporadas = false }: 
           </BotonSistema>
         </AvisoFormulario>
       ) : (
-        <DiagnosticoCierreVista diagnostico={cierre.datos.diagnostico} origen={origen.nombre} destino={destinoNombre} />
+        <DiagnosticoCierreVista
+          diagnostico={cierre.datos.diagnostico}
+          origen={origen.nombre}
+          destino={destinoNombre}
+          origenEsActual={'activa' in origen && origen.activa}
+        />
       )}
     </Paso>
   )

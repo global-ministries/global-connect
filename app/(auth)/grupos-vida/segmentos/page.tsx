@@ -27,7 +27,7 @@ export default async function Page() {
   const datos = await cargarVistaSegmentos({ authId, roles })
   if (!datos) redirect("/grupos-vida")
 
-  const { vista, puedeGestionar, esGeneralSinSegmentos } = datos
+  const { vista, puedeGestionar, esGeneralSinSegmentos, generos } = datos
 
   return (
     <>
@@ -42,7 +42,7 @@ export default async function Page() {
         }
       >
         {vista.filas.length > 0 ? (
-          <SegmentosClient vista={vista} puedeGestionar={puedeGestionar} />
+          <SegmentosClient vista={vista} puedeGestionar={puedeGestionar} generos={generos} />
         ) : (
           <TarjetaSistema variante="outlined" className="py-12 text-center">
             <Layers className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />

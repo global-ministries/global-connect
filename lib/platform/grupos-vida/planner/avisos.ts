@@ -3,11 +3,14 @@
  * never block publishing; the blockers (S6) come from planner_bloqueos.
  *
  * Per group: repite_lider, otra_ciudad, sin_direccion, grupo_pequeno,
- * sobre_cupo, sin_aprendices. From the bank: conyuge_separado, sin_ubicar,
- * otra_temporada. Each warning carries its groups and people so the UI can
+ * sobre_cupo, sin_aprendices, genero_no_coincide (a person whose gender the
+ * segment is not for; T5 of odd/tasks/recesos-y-temporadas.md, S5). From the
+ * bank: conyuge_separado, sin_ubicar, otra_temporada. Each warning carries its groups and people so the UI can
  * place it on a card, a person row or the alerts panel, and filter it by the
  * groups the actor sees (S10).
  */
+import { gruposQueCuentan } from './diagnostico'
+import { generosDeSegmentos, personasFueraDeGenero } from './genero'
 import { esMatrimonios, personasDelGrupo } from './grupo'
 import { contar, enLista, nombrePareja, nombrePersona } from './textos'
 import type { GrupoTablero, Localidad, PersonaBanco, PersonaGrupo, SegmentoPlanner } from './tipos'
@@ -25,6 +28,7 @@ export type TipoAviso =
   | 'conyuge_separado'
   | 'sin_ubicar'
   | 'otra_temporada'
+  | 'genero_no_coincide'
 
 export interface Aviso {
   readonly tipo: TipoAviso
@@ -41,7 +45,8 @@ export interface DatosAvisos {
   readonly localidades: readonly Localidad[]
   /**
    * Segment names beyond the visible groups (planner_temporadas().segmentos),
-   * so a spouse in a group the actor does not see still has a segment.
+   * so a spouse in a group the actor does not see still has a segment; their
+   * genero drives genero_no_coincide.
    */
   readonly segmentos?: readonly SegmentoPlanner[]
 }
@@ -168,5 +173,9 @@ export function calcularAvisos(datos: DatosAvisos): Aviso[] {
     ...avisosConyugeSeparado(contexto),
     ...datos.banco.flatMap(avisoSinUbicar),
     ...datos.banco.flatMap(avisoOtraTemporada),
+    // Only the groups that count (not cancelled), as the closing diagnosis.
+    ...personasFueraDeGenero(gruposQueCuentan(datos.grupos), contexto.banco, generosDeSegmentos(datos.segmentos ?? [])).map((f) =>
+      aviso('genero_no_coincide', [f.grupoId], [f.usuarioId], f.motivo),
+    ),
   ]
 }

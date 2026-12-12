@@ -7,8 +7,10 @@
  * planner_temporadas() comes first (who the actor is, which seasons exist);
  * then, for the chosen season, planner_tablero, planner_banco,
  * planner_bloqueos and planner_estado_publicacion in parallel, plus the active
- * campus_localidades for the localidad suggestions (S3, S5). Rows are parsed
- * with the T4 readers (tipos.ts).
+ * campus_localidades for the localidad suggestions (S3, S5) and each
+ * segment's genero (segmentos.genero, T5 of odd/tasks/recesos-y-temporadas.md),
+ * which it puts on capacidades.segmentos for the genero_no_coincide warning.
+ * Rows are parsed with the T4 readers (tipos.ts).
  *
  * planner_tablero and planner_banco are read in pages of FILAS_POR_PAGINA:
  * PostgREST's max_rows cuts one answer of a set-returning RPC at 1000 rows,
@@ -20,13 +22,15 @@
  *
  * cargarCierre reads the season that closes (the origin) for the new-season
  * assistant (T8b, S18): its groups and its bank, the closing diagnosis
- * computed over them (diagnostico.ts) and, when the destination already
+ * computed over them and the segments' genero (diagnostico.ts) and, when the destination already
  * exists, how many groups it has. cargarDiagnostico is the same diagnosis
  * for the planner view of a season ("Diagnóstico de cierre").
  *
  * The board needs the groups, the bank and the blockers; any of them failing
  * is an error. The publish state and the localidades are extras: when they
- * fail the board still opens and `faltantes` says what is missing.
+ * fail the board still opens and `faltantes` says what is missing. The
+ * segments' genero is logged and left out (no gender warning) when it
+ * cannot be read.
  * Server-side only.
  */
 import {
@@ -44,6 +48,8 @@ import {
   type TemporadaPlanner,
   type TemporadasPlanner,
 } from './tipos'
+import { leerGeneroSegmento, type GeneroSegmento } from '@/lib/grupos-vida/genero/genero'
+
 import { diagnosticarCierre, gruposQueCuentan, type DiagnosticoCierre } from './diagnostico'
 
 export interface ErrorPlanner {
@@ -56,9 +62,9 @@ interface Respuesta {
   readonly error: ErrorPlanner | null
 }
 
-interface ConsultaLocalidades {
-  select(columnas: string): ConsultaLocalidades
-  eq(columna: string, valor: boolean): ConsultaLocalidades
+interface ConsultaTabla {
+  select(columnas: string): ConsultaTabla
+  eq(columna: string, valor: boolean): ConsultaTabla
   order(columna: string): PromiseLike<Respuesta>
 }
 
@@ -70,13 +76,13 @@ export interface ConsultaRpc extends PromiseLike<Respuesta> {
 /** What the loader needs from the Supabase session client (the planner RPCs are not in database.types.ts yet). */
 export interface ClientePlanner {
   rpc(nombre: string, args?: Record<string, unknown>): ConsultaRpc
-  from(tabla: 'campus_localidades'): ConsultaLocalidades
+  from(tabla: 'campus_localidades' | 'segmentos'): ConsultaTabla
 }
 
 /** The session client seen through ClientePlanner, keeping `this` bound. */
 export function comoClientePlanner(supabase: { rpc: unknown; from: unknown }): ClientePlanner {
   const rpc = supabase.rpc as (nombre: string, args?: Record<string, unknown>) => ConsultaRpc
-  const from = supabase.from as (tabla: string) => ConsultaLocalidades
+  const from = supabase.from as (tabla: string) => ConsultaTabla
   return { rpc: rpc.bind(supabase), from: from.bind(supabase) }
 }
 
@@ -151,6 +157,28 @@ export async function rpcPorPaginas(supabase: Pick<ClientePlanner, 'rpc'>, nombr
   return { data: filas, error: null }
 }
 
+/**
+ * Segment id → segmentos.genero, read with the session client. A failed read
+ * is logged and answers no genders: the gender warnings are left out, nothing
+ * else changes.
+ */
+async function cargarGeneros(supabase: Pick<ClientePlanner, 'from'>): Promise<ReadonlyMap<string, GeneroSegmento>> {
+  const respuesta = await supabase.from('segmentos').select('id, genero').order('id')
+  if (respuesta.error) {
+    console.error('[grupos-vida/planificar] segmentos.genero failed', respuesta.error)
+    return new Map()
+  }
+  const filas = Array.isArray(respuesta.data) ? respuesta.data : []
+  return new Map(
+    filas.flatMap((fila: unknown): [string, GeneroSegmento][] => {
+      if (typeof fila !== 'object' || fila === null) return []
+      const { id: segmentoId, genero } = fila as { id?: unknown; genero?: unknown }
+      const leido = leerGeneroSegmento(genero)
+      return typeof segmentoId === 'string' && leido ? [[segmentoId, leido]] : []
+    }),
+  )
+}
+
 export async function cargarPlanner(supabase: ClientePlanner, temporadaPedida?: string | null): Promise<ResultadoPlanner> {
   const temporadasRes = await supabase.rpc('planner_temporadas')
   if (temporadasRes.error) return fallo(temporadasRes.error)
@@ -161,12 +189,13 @@ export async function cargarPlanner(supabase: ClientePlanner, temporadaPedida?: 
   if (!temporada) return { tipo: 'sin_temporada', capacidades }
 
   const args = { p_temporada_id: temporada.id }
-  const [tableroRes, bancoRes, bloqueosRes, estadoRes, localidadesRes] = await Promise.all([
+  const [tableroRes, bancoRes, bloqueosRes, estadoRes, localidadesRes, generos] = await Promise.all([
     rpcPorPaginas(supabase, 'planner_tablero', args),
     rpcPorPaginas(supabase, 'planner_banco', args),
     supabase.rpc('planner_bloqueos', args),
     supabase.rpc('planner_estado_publicacion', args),
     supabase.from('campus_localidades').select('id, nombre, municipio_id').eq('activo', true).order('nombre'),
+    cargarGeneros(supabase),
   ])
   const obligatorio = [tableroRes, bancoRes, bloqueosRes].find((r) => r.error)
   if (obligatorio?.error) return fallo(obligatorio.error)
@@ -181,7 +210,7 @@ export async function cargarPlanner(supabase: ClientePlanner, temporadaPedida?: 
   return {
     tipo: 'listo',
     datos: {
-      capacidades,
+      capacidades: { ...capacidades, segmentos: capacidades.segmentos.map((s) => ({ ...s, genero: generos.get(s.id) ?? null })) },
       temporada,
       grupos: leerTablero(tableroRes.data).filas,
       banco: leerBanco(bancoRes.data).filas,
@@ -246,23 +275,24 @@ export type ResultadoCierre =
  * the destination already has.
  */
 export async function cargarCierre(
-  supabase: Pick<ClientePlanner, 'rpc'>,
+  supabase: Pick<ClientePlanner, 'rpc' | 'from'>,
   entrada: { readonly origenId: string; readonly destinoId?: string | null },
 ): Promise<ResultadoCierre> {
   const origenId = typeof entrada?.origenId === 'string' ? entrada.origenId : ''
   const destinoId = typeof entrada?.destinoId === 'string' && entrada.destinoId ? entrada.destinoId : null
   if (!UUID.test(origenId) || (destinoId !== null && !UUID.test(destinoId))) return { ok: false, mensaje: 'La temporada no existe.' }
-  const [tableroRes, bancoRes, destinoRes] = await Promise.all([
+  const [tableroRes, bancoRes, destinoRes, generos] = await Promise.all([
     rpcPorPaginas(supabase, 'planner_tablero', { p_temporada_id: origenId }),
     rpcPorPaginas(supabase, 'planner_banco', { p_temporada_id: origenId }),
     destinoId ? rpcPorPaginas(supabase, 'planner_tablero', { p_temporada_id: destinoId }) : Promise.resolve(null),
+    cargarGeneros(supabase),
   ])
   const fallida = [tableroRes, bancoRes, destinoRes].find((r) => r?.error)
   if (fallida?.error) return { ok: false, mensaje: mensajeErrorPlanner(fallida.error) }
   const grupos = leerTablero(tableroRes.data).filas
   return {
     ok: true,
-    diagnostico: diagnosticarCierre(grupos, leerBanco(bancoRes.data).filas),
+    diagnostico: diagnosticarCierre(grupos, leerBanco(bancoRes.data).filas, generos),
     grupos,
     gruposDestino: destinoRes ? gruposQueCuentan(leerTablero(destinoRes.data).filas).length : null,
   }
@@ -277,12 +307,13 @@ export type ResultadoDiagnostico =
   | {
       readonly tipo: 'listo'
       readonly temporada: TemporadaPlanner
-      readonly origen: { readonly id: string; readonly nombre: string }
+      /** activa: the origin is the active season (the gender list, /grupos-vida/reportes/genero, is of the current one). */
+      readonly origen: { readonly id: string; readonly nombre: string; readonly activa: boolean }
       readonly diagnostico: DiagnosticoCierre
     }
 
 /** "Diagnóstico de cierre" of a planner season (S18): the diagnosis of the season it closes. */
-export async function cargarDiagnostico(supabase: Pick<ClientePlanner, 'rpc'>, temporadaPedida?: string | null): Promise<ResultadoDiagnostico> {
+export async function cargarDiagnostico(supabase: Pick<ClientePlanner, 'rpc' | 'from'>, temporadaPedida?: string | null): Promise<ResultadoDiagnostico> {
   const temporadasRes = await supabase.rpc('planner_temporadas')
   if (temporadasRes.error) return temporadasRes.error.code === '42501' ? { tipo: 'sin_acceso' } : { tipo: 'error', mensaje: mensajeErrorPlanner(temporadasRes.error) }
   const capacidades = leerTemporadas(temporadasRes.data)
@@ -295,7 +326,11 @@ export async function cargarDiagnostico(supabase: Pick<ClientePlanner, 'rpc'>, t
   return {
     tipo: 'listo',
     temporada,
-    origen: { id: temporada.origen_id, nombre: temporada.origen_nombre ?? 'Temporada anterior' },
+    origen: {
+      id: temporada.origen_id,
+      nombre: temporada.origen_nombre ?? 'Temporada anterior',
+      activa: capacidades.temporadas.find((t) => t.id === temporada.origen_id)?.activa === true,
+    },
     diagnostico: cierre.diagnostico,
   }
 }

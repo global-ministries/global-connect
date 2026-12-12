@@ -95,6 +95,7 @@ describe('diagnosticarCierre', () => {
       gruposSugeridos: 0,
       porLocalidad: [],
       dondeViven: [],
+      fueraDeGenero: [],
     })
   })
 })
