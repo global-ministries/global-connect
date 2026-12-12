@@ -19,8 +19,8 @@ import { PENDIENTES, RUTA_PENDIENTES_DREAM_TEAM, RUTA_REPORTE_SEMANAL, RUTA_SUPE
 import type { TipoPendiente } from '@/lib/inicio/decidir-secciones'
 import type { HechosInicio, PendientesInicio } from '@/lib/inicio/hechos'
 
-import type { DatosCopiloto } from './cargar'
-import { diaMes, type AlcanceCopiloto } from './datos'
+import type { Bloque, DatosCopiloto } from './cargar'
+import { diaMes, type AlcanceCopiloto, type ResumenUnoAUno, type SaludGruposVida } from './datos'
 
 export type IdAtencion =
   | 'turnos-sin-cubrir'
@@ -34,6 +34,14 @@ export type IdAtencion =
   | 'retiros-taller'
   | 'reportes-taller-por-revisar'
   | 'tickets'
+  // The direcciones' rows (lib/copiloto/atencion-direccion.ts, T5).
+  | 'servidores-sin-turno'
+  | 'postulados'
+  | 'marcar-proximo-paso'
+  | 'servidores-sin-cuenta'
+  | 'cambios-de-area'
+  | 'aprobados-sin-grupo-taller'
+  | 'grupos-sin-casa'
 
 export type TonoAtencion = 'danger' | 'warning' | 'info'
 
@@ -76,42 +84,72 @@ export const PENDIENTES_DEL_COPILOTO: Readonly<Record<AlcanceCopiloto, readonly 
   'director-general': ['lideres-sin-reporte', 'solicitudes-grupo', 'casas-por-revisar'],
 }
 
-const deHechos = (tipo: 'solicitudes-grupo' | 'casas-por-revisar' | 'interes-servir' | 'retiros-taller' | 'reportes-taller-por-revisar', cantidad: number, titulo?: string, detalle?: string): ItemAtencion => {
+/** A row from one of the home's pendientes, with its copy and page (PENDIENTES of the home). */
+export const deHechos = (tipo: Extract<TipoPendiente, IdAtencion>, cantidad: number, titulo?: string, detalle?: string): ItemAtencion => {
   const t = PENDIENTES[tipo]
   return { id: tipo, titulo: titulo ?? t.titulo, detalle: detalle ?? t.detalle, cantidad, tono: t.tono === 'danger' ? 'danger' : t.tono === 'info' ? 'info' : 'warning', href: t.href }
 }
 
-export function itemsAtencion(d: DatosCopiloto, p: PendientesInicio): Atencion {
+/** Reads the blocks of a copiloto, naming the ones that could not be read (sinLeer): never «al día» by mistake. */
+export function lectorBloques(): { readonly sinLeer: string[]; readonly leer: <T>(nombre: string, b: Bloque<T> | null) => T | null } {
   const sinLeer: string[] = []
-  const leer = <T,>(nombre: string, b: { estado: 'ok'; datos: T } | { estado: 'error' } | null): T | null => {
-    if (b?.estado === 'error') sinLeer.push(nombre)
-    return b?.estado === 'ok' ? b.datos : null
+  return {
+    sinLeer,
+    leer: (nombre, b) => {
+      if (b?.estado === 'error') sinLeer.push(nombre)
+      return b?.estado === 'ok' ? b.datos : null
+    },
   }
+}
+
+/** «Grupos sin reporte» of the last complete week. */
+export function filaGruposSinReporte(gdv: SaludGruposVida): ItemAtencion {
+  const semana = gdv.porSemana.at(-1)?.semana
+  return {
+    id: 'grupos-sin-reporte',
+    titulo: 'Grupos sin reporte',
+    detalle: semana ? `Atrasado · semana del ${diaMes(semana)} al ${diaMes(semana, 6)}` : 'La semana pasada',
+    cantidad: gdv.requierenAtencion,
+    tono: 'danger',
+    href: RUTA_REPORTE_SEMANAL,
+  }
+}
+
+export const filaGruposEnRiesgo = (gdv: SaludGruposVida): ItemAtencion => ({
+  id: 'grupos-en-riesgo',
+  titulo: gdv.enRiesgo === 1 ? 'Grupo en riesgo' : 'Grupos en riesgo',
+  detalle: 'Asistencia bajo 50% la semana pasada',
+  cantidad: gdv.enRiesgo,
+  tono: 'danger',
+  href: RUTA_TABLERO_GRUPOS,
+})
+
+export const filaLideresAtrasados = (u: ResumenUnoAUno): ItemAtencion => ({
+  id: 'lideres-atrasados',
+  titulo: LIDERES_ATRASADOS.titulo,
+  detalle: LIDERES_ATRASADOS.definicion,
+  cantidad: u.atrasados,
+  tono: 'warning',
+  href: RUTA_SUPERVISION_UNO_A_UNO,
+})
+
+export function itemsAtencion(d: DatosCopiloto, p: PendientesInicio): Atencion {
+  const { sinLeer, leer } = lectorBloques()
   const gdv = leer('Grupos de Vida', d.gruposVida)
   const dt = leer('Dream Team', d.dreamTeam)
   const talleres = leer('Talleres', d.talleres)
   const unoAUno = leer('1 a 1', d.unoAUno)
   const soporte = leer('Soporte', d.soporte)
   const iglesia = d.alcance === 'iglesia'
-  const semana = gdv?.porSemana.at(-1)?.semana
 
   const items: (ItemAtencion | null)[] = [
     dt && { id: 'turnos-sin-cubrir', titulo: 'Turnos sin cubrir', detalle: 'Próximos 7 días · Dream Team', cantidad: dt.turnosSinCubrir, tono: 'danger', href: RUTA_PENDIENTES_DREAM_TEAM },
-    gdv && {
-      id: 'grupos-sin-reporte',
-      titulo: 'Grupos sin reporte',
-      detalle: semana ? `Atrasado · semana del ${diaMes(semana)} al ${diaMes(semana, 6)}` : 'La semana pasada',
-      cantidad: gdv.requierenAtencion,
-      tono: 'danger',
-      href: RUTA_REPORTE_SEMANAL,
-    },
+    gdv && filaGruposSinReporte(gdv),
     // The pastor reads the groups at risk in the health of the Grupos de Vida card; the director general here (artboard 04).
-    gdv && !iglesia
-      ? { id: 'grupos-en-riesgo', titulo: gdv.enRiesgo === 1 ? 'Grupo en riesgo' : 'Grupos en riesgo', detalle: 'Asistencia bajo 50% la semana pasada', cantidad: gdv.enRiesgo, tono: 'danger', href: RUTA_TABLERO_GRUPOS }
-      : null,
+    gdv && !iglesia ? filaGruposEnRiesgo(gdv) : null,
     talleres && { id: 'inscripciones-taller', titulo: 'Inscripciones por aprobar', detalle: 'Talleres', cantidad: talleres.inscripcionesPorAprobar, tono: 'warning', href: RUTA_TALLERES_POR_APROBAR },
     deHechos('solicitudes-grupo', p.solicitudesGrupo, 'Solicitudes para unirse a un grupo', 'Grupos de Vida'),
-    unoAUno && { id: 'lideres-atrasados', titulo: LIDERES_ATRASADOS.titulo, detalle: LIDERES_ATRASADOS.definicion, cantidad: unoAUno.atrasados, tono: 'warning', href: RUTA_SUPERVISION_UNO_A_UNO },
+    unoAUno && filaLideresAtrasados(unoAUno),
     deHechos('casas-por-revisar', p.casasPorRevisar, undefined, 'Grupos de Vida'),
     iglesia ? deHechos('interes-servir', p.interesServir) : null,
     iglesia ? deHechos('retiros-taller', p.retirosTaller) : null,
@@ -132,21 +170,31 @@ export type EnVivo = {
 
 const suma = <T,>(lista: readonly T[] | undefined, valor: (x: T) => number): number => (lista ?? []).reduce((t, x) => t + valor(x), 0)
 
-/** The live Sunday counts (artboard 01/02 «En vivo»); null when no turno has anyone inside. */
+/**
+ * The live Sunday counts of one service (artboard 01/02 «En vivo · servicio de 11:00»): the hour with the most
+ * children inside, else the most students present; null when no turno has anyone inside. Never a sum across
+ * turnos (S6): a child, student or volunteer who stays for two services would count twice. The rows of that hour
+ * are one per campus (Estudiantes: per ámbito), different people, so they add up.
+ */
 export function enVivo({ ninos, estudiantes }: Pick<HechosInicio, 'ninos' | 'estudiantes'>): EnVivo | null {
   const turnosNinos = ninos.coordinador?.enVivo ?? []
   const turnosEstudiantes = estudiantes.subarea?.enVivo ?? []
-  const ninosAdentro = suma(turnosNinos, (t) => t.adentro)
-  const estudiantesPresentes = suma(turnosEstudiantes, (t) => t.presentes)
-  if (ninosAdentro + estudiantesPresentes === 0) return null
   const masNinos = [...turnosNinos].sort((a, b) => b.adentro - a.adentro)[0]
   const masEstudiantes = [...turnosEstudiantes].sort((a, b) => b.presentes - a.presentes)[0]
+  const servicio = masNinos && masNinos.adentro > 0 ? masNinos : masEstudiantes && masEstudiantes.presentes > 0 ? masEstudiantes : null
+  if (!servicio) return null
+  const hora = servicio.hora
+  const ninosHora = turnosNinos.filter((t) => t.hora === hora)
+  const turnos = new Set(ninosHora.map((t) => t.turnoId))
   return {
-    hora: (masNinos && masNinos.adentro > 0 ? masNinos.hora : masEstudiantes?.hora) ?? null,
-    ninosAdentro,
-    llegando: suma(ninos.operador?.prechecks, (t) => t.pendientes),
-    voluntariosFaltantes: suma(turnosNinos, (t) => t.voluntariosFaltantes),
-    estudiantesPresentes,
+    hora,
+    ninosAdentro: suma(ninosHora, (t) => t.adentro),
+    llegando: suma(ninos.operador?.prechecks.filter((t) => turnos.has(t.turnoId)), (t) => t.pendientes),
+    voluntariosFaltantes: suma(ninosHora, (t) => t.voluntariosFaltantes),
+    estudiantesPresentes: suma(
+      turnosEstudiantes.filter((t) => t.hora === hora),
+      (t) => t.presentes,
+    ),
   }
 }
 
