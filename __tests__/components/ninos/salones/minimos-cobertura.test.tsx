@@ -149,6 +149,53 @@ describe('MinimosCobertura', () => {
     expect(within(f).getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('si la acción falla (red o excepción), la fila deja «Guardando…», muestra el error y se puede reintentar', async () => {
+    fijarMinimoCobertura.mockRejectedValueOnce(new Error('Failed to fetch'))
+    render(<MinimosCobertura areas={areas()} />)
+    const f = fila(/Waumba Land, Domingo 09:00/)
+    fireEvent.change(within(f).getByRole('spinbutton'), { target: { value: '8' } })
+    fireEvent.click(within(f).getByRole('button', { name: /Guardar/ }))
+
+    expect(await within(f).findByRole('alert')).toHaveTextContent('No se pudo guardar el mínimo. Intenta de nuevo.')
+    expect(within(f).getByRole('status')).toBeEmptyDOMElement()
+    expect(within(f).getByRole('button', { name: /Guardar/ })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(f).toHaveTextContent('Mínimo que cuenta: 6')
+
+    fijarMinimoCobertura.mockResolvedValueOnce({ ok: true, data: { minimo: 8 } })
+    fireEvent.click(within(f).getByRole('button', { name: /Guardar/ }))
+    await waitFor(() => expect(within(f).getByRole('status')).toHaveTextContent('Guardado'))
+    expect(fijarMinimoCobertura).toHaveBeenCalledTimes(2)
+  })
+
+  it('editar el campo tras un error lo quita', () => {
+    render(<MinimosCobertura areas={areas()} />)
+    const f = fila(/Waumba Land, Domingo 09:00/)
+    const campo = within(f).getByRole('spinbutton')
+    fireEvent.change(campo, { target: { value: '101' } })
+    fireEvent.click(within(f).getByRole('button', { name: /Guardar/ }))
+    expect(within(f).getByRole('alert')).toBeInTheDocument()
+
+    fireEvent.change(campo, { target: { value: '10' } })
+    expect(within(f).queryByRole('alert')).not.toBeInTheDocument()
+    expect(campo).not.toHaveAttribute('aria-invalid')
+    expect(campo).toHaveAccessibleDescription('Usa la suma de sus salones: 6')
+  })
+
+  it('la descripción accesible: la pista sin error; con error, el error (de InputSistema)', () => {
+    render(<MinimosCobertura areas={areas()} />)
+    const conPista = within(fila(/Waumba Land, Domingo 09:00/)).getByRole('spinbutton')
+    const sinPista = within(fila(/UpStreet, Domingo 09:00/)).getByRole('spinbutton')
+    expect(conPista).toHaveAccessibleDescription('Usa la suma de sus salones: 6')
+    expect(sinPista).toHaveAccessibleDescription('')
+
+    for (const campo of [conPista, sinPista]) {
+      fireEvent.change(campo, { target: { value: '101' } })
+      fireEvent.click(within(campo.closest('li') as HTMLElement).getByRole('button', { name: /Guardar/ }))
+      expect(campo).toHaveAttribute('aria-invalid', 'true')
+      expect(campo).toHaveAccessibleDescription('El mínimo por turno va de 0 a 100.')
+    }
+  })
+
   it.each([[''], ['101'], ['-1'], ['2.5']])('«%s» no se envía: pide un número de 0 a 100', (valor) => {
     render(<MinimosCobertura areas={areas()} />)
     const f = fila(/Waumba Land, Domingo 09:00/)
