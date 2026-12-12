@@ -32,10 +32,25 @@ describe('leerSaludGdv', () => {
       requierenAtencion: 10,
       enRiesgo: 5,
       porSemana: [
-        { semana: '2026-11-23', porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0 },
-        { semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52, gruposActivos: 62 },
+        { semana: '2026-11-23', porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0, enReceso: 0, reunidosEnReceso: 0 },
+        { semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52, gruposActivos: 62, enReceso: 0, reunidosEnReceso: 0 },
       ],
     })
+  })
+
+  it('lee los grupos en receso de cada semana y los que se reunieron igual (recesos T4, S1)', () => {
+    const salud = leerSaludGdv({
+      totales: { grupos: 62, sanos: 47, requieren_atencion: 10, en_riesgo: 5 },
+      por_semana: [
+        // Every running group in receso: no %, grupos_activos 0.
+        { semana: '2026-12-21', porcentaje: null, presentes: 0, grupos_con_reporte: 0, grupos_activos: 0, en_receso: 62, reunidos_en_receso: 3 },
+        { semana: '2026-12-14', porcentaje: 71, presentes: 400, grupos_con_reporte: 50, grupos_activos: 58, en_receso: 4, reunidos_en_receso: 0 },
+      ],
+    })
+    expect(salud?.porSemana).toEqual([
+      { semana: '2026-12-14', porcentaje: 71, presentes: 400, gruposConReporte: 50, gruposActivos: 58, enReceso: 4, reunidosEnReceso: 0 },
+      { semana: '2026-12-21', porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0, enReceso: 62, reunidosEnReceso: 3 },
+    ])
   })
 
   it('sin totales es null', () => {

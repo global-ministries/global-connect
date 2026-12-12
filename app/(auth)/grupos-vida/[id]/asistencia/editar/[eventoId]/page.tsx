@@ -3,13 +3,14 @@ import { redirect } from 'next/navigation'
 import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import RegistroAsistenciaAvanzado from '@/components/grupos/RegistroAsistenciaAvanzado.client'
 import { Eye, History } from 'lucide-react'
 
 import {
   PaginaSistema, BotonSistema, TituloSistema,
 } from '@/components/ui/sistema-diseno'
 import { obtenerConfiguracionGrupos } from '@/lib/actions/configuracion-grupos-vida.actions'
+import { RegistroAsistenciaConReceso } from '@/components/grupos-vida/asistencia/registro-con-receso'
+import { leerRecesoSemanaGrupo } from '@/lib/grupos-vida/recesos/semana-grupo'
 import type { TipoPresencia, MotivoTardanza, TiempoTardanza } from '@/lib/types/asistencia-avanzada.types'
 
 /** Forma mínima del evento devuelto por obtener_evento_grupo */
@@ -83,6 +84,9 @@ export default async function EditarAsistenciaPage({
         </PaginaSistema>
 )
   }
+
+  // The meeting's week in receso (recesos T4, S1): a notice only, never a block; a failed read is no notice.
+  const receso = await leerRecesoSemanaGrupo(supabase, id, ev.fecha.slice(0, 10))
 
   // Mapear asistencias a formato EstadoMiembro para RegistroAsistenciaAvanzado
   const asistencias = Array.isArray(lista) ? (lista as AsistenciaRow[]) : []
@@ -160,7 +164,8 @@ export default async function EditarAsistenciaPage({
           </div>
         }
       >
-        <RegistroAsistenciaAvanzado
+        <RegistroAsistenciaConReceso
+          recesoInicial={receso}
           grupoId={id}
           miembros={(grupo.miembros || []).map((m) => ({
             id: m.id,

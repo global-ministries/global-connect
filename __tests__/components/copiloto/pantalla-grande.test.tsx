@@ -123,7 +123,7 @@ describe('PantallaGrande · Grupos de Vida (S7, S8): solo conteos', () => {
       porSemana: [{ semana: '2026-11-30', porcentaje: 0, presentes: 0, gruposConReporte: 0, gruposActivos: 62 }],
     }),
   }
-  const ultimaSemana = (s: { porcentaje: number | null; presentes: number; gruposConReporte: number; gruposActivos: number }): DatosPantalla => ({
+  const ultimaSemana = (s: { porcentaje: number | null; presentes: number; gruposConReporte: number; gruposActivos: number; enReceso?: number; reunidosEnReceso?: number }): DatosPantalla => ({
     ...DATOS,
     gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: [{ semana: '2026-11-23', porcentaje: 74, presentes: 480, gruposConReporte: 50, gruposActivos: 62 }, { semana: '2026-11-30', ...s }] }),
   })
@@ -187,6 +187,23 @@ describe('PantallaGrande · Grupos de Vida (S7, S8): solo conteos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
     fireEvent.click(screen.getByRole('button', { name: 'Grupos de Vida' }))
     expect(tile('Grupos de Vida', 'Asistencia de los grupos activos')).toHaveTextContent('Sin grupos activos la semana del 30 nov')
+  })
+
+  // odd/tasks/recesos-y-temporadas.md T4, S1.
+  it('una semana de receso dice «Receso», sin %, y cuántos grupos se reunieron igual', () => {
+    render(
+      <PantallaGrande
+        datos={ultimaSemana({ porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0, enReceso: 62, reunidosEnReceso: 2 })}
+        actualizado={AHORA.toISOString()}
+        hoy="2026-12-10"
+      />,
+    )
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('Receso la semana del 30 nov')
+    const gdv = within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' }))
+    expect(gdv.getByText('Receso la semana del 30 nov')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: 'Grupos que reportaron por semana: 50 de 62 la semana del 23 nov, Receso la semana del 30 nov' })).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 2 semanas: 74% la semana del 23 nov, receso la semana del 30 nov$/ })).toBeInTheDocument()
+    expect(gdv.getByText('2 grupos se reunieron en receso · semana del 30 nov')).toBeInTheDocument()
   })
 })
 

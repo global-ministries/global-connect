@@ -17,6 +17,7 @@ import {
   type ResultadoAsistencia,
   type RegistrarAsistenciaPayload,
 } from "@/lib/types/asistencia-avanzada.types";
+import { leerRecesoSemanaGrupo, type RecesoSemanaGrupo } from "@/lib/grupos-vida/recesos/semana-grupo";
 
 /**
  * Tipo genérico interno para resultados de Server Actions.
@@ -388,4 +389,24 @@ export async function solicitarEdicionTardia(
 
   revalidatePath(`/grupos-vida/${parsed.data.grupo_id}/asistencia`);
   return { success: true };
+}
+
+// ─── Receso de la semana (recesos-y-temporadas T4) ───────────────────
+
+const recesoSemanaSchema = z.object({
+  grupo_id: z.string().uuid(),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+/**
+ * Si la semana de `fecha` está en receso para el grupo (odd/tasks/recesos-y-temporadas.md
+ * T4, S1, S2): el formulario la pide de nuevo cada vez que el líder elige una
+ * fecha, para el aviso «Están en vacaciones…». Lee gdv_receso_semana con la
+ * sesión (el RPC decide quién ve el grupo). Datos inválidos o cualquier fallo
+ * es null: sin aviso, nunca bloquea el registro.
+ */
+export async function obtenerRecesoSemanaGrupo(grupoId: string, fecha: string): Promise<RecesoSemanaGrupo | null> {
+  const parsed = recesoSemanaSchema.safeParse({ grupo_id: grupoId, fecha });
+  if (!parsed.success) return null;
+  return leerRecesoSemanaGrupo(await createSupabaseServerClient(), parsed.data.grupo_id, parsed.data.fecha);
 }

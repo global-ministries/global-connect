@@ -40,6 +40,7 @@ import {
   IndicadorTendencia,
   ListaValores,
   NumeroGrande,
+  ReunidosEnReceso,
   SaludApilada,
   TarjetaBloque,
   VacioBloque,
@@ -113,6 +114,7 @@ function ContenidoGruposVida({ salud, iglesia, gruposSinCasa }: { readonly salud
         <>
           <h3 className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Grupos que reportaron por semana</h3>
           <BarrasReportes semanas={salud.porSemana} className="mt-2" />
+          <ReunidosEnReceso semanas={salud.porSemana} className="mt-2" />
         </>
       )}
       <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-3">
