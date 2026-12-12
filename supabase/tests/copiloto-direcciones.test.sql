@@ -384,8 +384,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 1), 'ZZ Cd Seg A'), (pg_temp.id('sg', 2), 'ZZ Cd Seg B'), (pg_temp.id('sg', 3), 'ZZ Cd Seg C');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cd Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cd G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cd G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1, true), (2, 1, true), (3, 2, true), (4, 1, false), (5, 2, true), (6, 3, true)) AS x(n, sg, activo);
 INSERT INTO public.director_general_segmentos (usuario_id, segmento_id, alcance) VALUES
   (pg_temp.id('us', 3), pg_temp.id('sg', 1), 'segmento');

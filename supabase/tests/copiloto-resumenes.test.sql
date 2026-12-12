@@ -436,8 +436,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 2), 'ZZ Cp Segmento 2');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cp Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cp G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cp G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1, true), (2, 1, true), (3, 2, true), (4, 1, false), (5, 1, true)) AS x(n, sg, activo);
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 8), 'director_etapa');
@@ -672,7 +674,7 @@ SELECT pg_temp.assert_eq('e1: exact key sets',
                     pg_temp.llamar(4, 'SELECT public.talleres_iglesia_resumen()') AS t,
                     pg_temp.llamar(1, 'SELECT public.soporte_resumen()') AS s,
                     pg_temp.llamar(3, 'SELECT public.uno_a_uno_iglesia_resumen()') AS u) x$q$,
-  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_con_reporte,porcentaje,presentes,semana'
+  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
   || ' ; alcance,pendientes,personas,personas_en_orden,porcentaje_en_orden,servidores_activos,turnos_sin_cubrir'
   || ' ; areas_sin_servidores,fecha_nacimiento,genero_estado_civil,invitaciones_vencidas,por_activar,sin_cedula,sin_cuenta,'
   || 'sin_telefono,sin_turno,solicitudes'

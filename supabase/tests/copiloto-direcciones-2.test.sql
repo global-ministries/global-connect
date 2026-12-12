@@ -273,8 +273,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 1), 'ZZ Cd2 Seg A'), (pg_temp.id('sg', 2), 'ZZ Cd2 Seg B'), (pg_temp.id('sg', 3), 'ZZ Cd2 Seg C');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cd2 Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cd2 G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cd2 G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1), (2, 1), (3, 2), (4, 2)) AS x(n, sg);
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 20), 'director_etapa'),
@@ -456,7 +458,7 @@ SELECT pg_temp.assert_eq('d5: the pastor reads what the admin reads',
 
 -- ── e. counts only ───────────────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('e1: exact key sets (GdV health unchanged)',
+SELECT pg_temp.assert_eq('e1: exact key sets (GdV health por_semana adds grupos_activos, S8)',
   $q$SELECT concat_ws(' ; ',
        pg_temp.claves(g), pg_temp.claves(g -> 'totales'), pg_temp.claves_filas(g -> 'por_semana'),
        pg_temp.claves(d), pg_temp.claves(d -> 'totales'), pg_temp.claves_filas(d -> 'por_semana'),
@@ -466,8 +468,8 @@ SELECT pg_temp.assert_eq('e1: exact key sets (GdV health unchanged)',
                     pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()') AS d,
                     pg_temp.llamar(6, 'SELECT public.uno_a_uno_segmentos_resumen()') AS u,
                     pg_temp.llamar(4, 'SELECT public.talleres_por_taller_resumen()') AS t) x$q$,
-  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_con_reporte,porcentaje,presentes,semana'
-  || ' ; alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_con_reporte,porcentaje,presentes,semana'
+  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
+  || ' ; alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
   || ' ; alcance,segmentos,totales ; al_dia,atrasados,lideres ; al_dia,atrasados,lideres,segmento,segmento_id'
   || ' ; alcance,asistencia,talleres ; asistencia,grupos,participantes,taller,taller_id');
 SELECT pg_temp.assert_eq('e2: no person''s name or id in any payload (admin, DG, directors)',
