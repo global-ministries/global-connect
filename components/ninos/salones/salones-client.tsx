@@ -13,6 +13,8 @@
  * only their area). Inside the app shell, like Eventos: `PaginaSistema` with
  * breadcrumbs, hero, the Eventos · Salones tabs and the autosave status.
  * URL: ?campus (router.push, new data) and ?salon (history.replaceState).
+ * Below, «Mínimo de voluntarios por turno» (odd/tasks/copiloto.md T5, L16) for
+ * the Niños áreas of the campus the caller may set it on; none, no section.
  */
 import { useRouter } from 'next/navigation'
 import { useState, type ReactElement } from 'react'
@@ -38,6 +40,8 @@ import {
 } from '@/lib/platform/ninos/salones-reglas'
 
 import { CarpetaSalones } from './carpeta-salones'
+import { MinimosCobertura } from './minimos-cobertura'
+import type { AreaMinimos } from './minimos-cobertura-datos'
 import { NuevoSalon } from './nuevo-salon'
 import { PanelSalon } from './panel-salon'
 import { PestanasAdmin } from './pestanas-admin'
@@ -59,6 +63,8 @@ export interface SalonesClientProps {
   /** Why the salones could not be read. */
   readonly errorLectura: string | null
   readonly salonInicial?: string
+  /** The áreas of the campus from ninos_cobertura_minimos_leer() (empty without authority). */
+  readonly minimosCobertura?: readonly AreaMinimos[]
 }
 
 export function SalonesClient({
@@ -71,6 +77,7 @@ export function SalonesClient({
   fechaServicio,
   errorLectura,
   salonInicial,
+  minimosCobertura = [],
 }: SalonesClientProps): ReactElement {
   const router = useRouter()
   const guardado = useGuardado()
@@ -209,6 +216,8 @@ export function SalonesClient({
       )}
 
       {cuerpo()}
+
+      <MinimosCobertura areas={minimosCobertura} />
 
       <p className="sr-only" role="status" aria-live="polite">
         {guardado.aviso}
