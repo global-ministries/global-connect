@@ -97,6 +97,16 @@ describe('series por domingo', () => {
     expect(leerSerieEstudiantes({ alcance: 'iglesia', domingos: [{ fecha: '2026-12-06', presentes: 88, por_turno: [] }] })).toEqual([{ fecha: '2026-12-06', valor: 88 }])
   })
 
+  // S6: a student in two turnos is in both por_turno rows; the day uses its distinct presentes.
+  it('Estudiantes: el presentes del día aunque los turnos sumen más', () => {
+    const raw = { domingos: [{ fecha: '2026-12-06', presentes: 88, por_turno: [{ turno_id: 't1', turno: '9', presentes: 60 }, { turno_id: 't2', turno: '11', presentes: 40 }] }] }
+    expect(leerSerieEstudiantes(raw)).toEqual([{ fecha: '2026-12-06', valor: 88 }])
+  })
+
+  it('Niños: niños distintos, nunca los check-ins (filas)', () => {
+    expect(leerSerieNinos({ domingos: [{ fecha: '2026-12-06', ninos: 162, checkins: 170 }] })).toEqual([{ fecha: '2026-12-06', valor: 162 }])
+  })
+
   it('sin domingos es null', () => {
     expect(leerSerieNinos({ alcance: 'iglesia' })).toBeNull()
     expect(leerSerieEstudiantes({ alcance: 'iglesia', domingos: null })).toBeNull()

@@ -76,7 +76,7 @@ import { DIAS_SUPERVISION_LIDERES, parsearLideresSupervision } from '@/lib/uno-a
 import { coberturaInicio } from './cargar-a-cargo'
 import { cargarPendientesCargo, type PendientesCargo } from './cargar-pendientes'
 import { intentar } from './intentar'
-import { HECHOS_VACIOS, tieneAreaACargo, type HechosInicio, type MembresiaGrupo, type RolEnGrupo, type ServicioActivo } from './hechos'
+import { direccionDelServicio, HECHOS_VACIOS, tieneAreaACargo, type Direccion, type HechosInicio, type MembresiaGrupo, type RolEnGrupo, type ServicioActivo } from './hechos'
 
 export type ClienteInicio = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
@@ -145,6 +145,17 @@ function aServicios(data: unknown): ServicioActivo[] {
   })
 }
 
+/** The direcciones of the director servicios (odd/tasks/copiloto.md T5, S4), from the embedded equipo; none without it. */
+function aDirecciones(data: unknown): Direccion[] {
+  const direcciones = filas(data).flatMap((f) => {
+    const equipo = objeto(f.equipo)
+    if (!equipo) return []
+    const d = direccionDelServicio({ nivel: texto(objeto(f.rol)?.nivel), experiencia: texto(equipo.experiencia), raiz: equipo.parent_equipo_id === null })
+    return d ? [d] : []
+  })
+  return [...new Set(direcciones)]
+}
+
 const ids = (data: unknown, columna: string): string[] =>
   filas(data).map((f) => texto(f[columna])).filter((v): v is string => v !== null)
 
@@ -205,20 +216,22 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
   const mayorDeEdad = esMayorDeEdad(fechaNacimiento, hoyEnCaracas())
   const rpcHizoProximoPaso = supabase.rpc.bind(supabase) as unknown as RpcHizoProximoPaso
 
-  const serviciosPromesa = intentar(
+  // The equipo's experiencia and parent say which dirección a director servicio directs (copiloto T5).
+  const filasServiciosPromesa = intentar<unknown>(
     'dream_team_servicios',
-    async () =>
-      aServicios(
-        await datos(
-          supabase
-            .from('dream_team_servicios')
-            .select('id, equipo_id, rol:dream_team_roles!dream_team_servicios_rol_id_fkey(nivel)')
-            .eq('persona_id', usuarioId)
-            .eq('estado', 'activo'),
-        ),
+    () =>
+      datos(
+        supabase
+          .from('dream_team_servicios')
+          .select(
+            'id, equipo_id, rol:dream_team_roles!dream_team_servicios_rol_id_fkey(nivel), equipo:dream_team_equipos!dream_team_servicios_equipo_id_fkey(experiencia, parent_equipo_id)',
+          )
+          .eq('persona_id', usuarioId)
+          .eq('estado', 'activo'),
       ),
     [],
   )
+  const serviciosPromesa = filasServiciosPromesa.then(aServicios)
   // S1: only who serves in Dream Team can be on a Niños roster; chained so it runs alongside the rest.
   const ninosHoyPromesa = serviciosPromesa.then((s) =>
     s.length > 0 ? intentar('ninos_mi_servicio_hoy', () => leerMiServicioNinosHoy(supabase), []) : ([] as MiServicioNinosHoy[]),
@@ -354,6 +367,7 @@ export async function cargarHechosInicio(supabase: ClienteInicio, authUser: { id
     etapasDirigidas,
     segmentosDirigidos,
     serviciosActivos,
+    direcciones: aDirecciones(await filasServiciosPromesa),
     hijos: hijosVinculados(resumenHijos).length,
     respuestaHijos: resumenHijos?.respuesta,
     esMayorDeEdad: mayorDeEdad,
