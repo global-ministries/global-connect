@@ -436,8 +436,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 2), 'ZZ Cp Segmento 2');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cp Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cp G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cp G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1, true), (2, 1, true), (3, 2, true), (4, 1, false), (5, 1, true)) AS x(n, sg, activo);
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 8), 'director_etapa');
@@ -520,9 +522,9 @@ SELECT pg_temp.assert_eq('a6: the fixture leader really is a GdV leader (role li
 SELECT pg_temp.assert_eq('c1: the DG sees G1 (sano), G2 (en riesgo) and G5 (sin reporte) of his segment',
   $q$SELECT pg_temp.gdv_tot(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()'))$q$,
   'director_general|3|1|1|1');
-SELECT pg_temp.assert_eq('c2: … with 8 complete weeks, most recent first (4 of 7 present the last one)',
+SELECT pg_temp.assert_eq('c2: … with 8 complete weeks, most recent first (S8: G1 75 %, G2 33 %, G5 no report 0 → 36; weeks without reports 0)',
   $q$SELECT pg_temp.gdv_sem(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()'))$q$,
-  '57:4:2,-:0:0,-:0:0,-:0:0,-:0:0,-:0:0,-:0:0,-:0:0');
+  '36:4:2,0:0:0,0:0:0,0:0:0,0:0:0,0:0:0,0:0:0,0:0:0');
 SELECT pg_temp.assert_eq('c3: «semana» is the Monday of each complete week',
   $q$SELECT string_agg(w ->> 'semana', ',' ORDER BY o)
        FROM jsonb_array_elements(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()') -> 'por_semana')
@@ -534,7 +536,7 @@ SELECT pg_temp.assert_eq('c4: p_semanas 2 gives two weeks; 0 gives 1, 100 gives 
             || jsonb_array_length(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud(0)') -> 'por_semana') || '/'
             || jsonb_array_length(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud(100)') -> 'por_semana') || '/'
             || jsonb_array_length(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud(NULL)') -> 'por_semana')$q$,
-  '57:4:2,-:0:0 / 1/12/8');
+  '36:4:2,0:0:0 / 1/12/8');
 SELECT pg_temp.assert_eq('c5: p_segmento S1 keeps the DG''s groups; S2 (not his) gives none',
   format($q$SELECT pg_temp.gdv_tot(pg_temp.llamar(3, %L)) || ' / ' || pg_temp.gdv_tot(pg_temp.llamar(3, %L))
               || ' / ' || pg_temp.gdv_sem(pg_temp.llamar(3, %L))$q$,
@@ -542,11 +544,11 @@ SELECT pg_temp.assert_eq('c5: p_segmento S1 keeps the DG''s groups; S2 (not his)
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 2)),
          format('SELECT public.gdv_iglesia_salud(1, %L::uuid)', pg_temp.id('sg', 2))),
   'director_general|3|1|1|1 / director_general|0|0|0|0 / -:0:0');
-SELECT pg_temp.assert_eq('b1: the admin with p_segmento S2 gets exactly G3 (sin reporte)',
+SELECT pg_temp.assert_eq('b1: the admin with p_segmento S2 gets exactly G3 (sin reporte: 0 %, S8)',
   format($q$SELECT pg_temp.gdv_tot(pg_temp.llamar(1, %L)) || ' / ' || pg_temp.gdv_sem(pg_temp.llamar(1, %L))$q$,
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 2)),
          format('SELECT public.gdv_iglesia_salud(1, %L::uuid)', pg_temp.id('sg', 2))),
-  'iglesia|1|0|1|0 / -:0:0');
+  'iglesia|1|0|1|0 / 0:0:0');
 SELECT pg_temp.assert_eq('b2: the fixture adds G1, G2, G3 and G5 to the admin''s totals (G4 is inactive)',
   $q$WITH a AS (SELECT pg_temp.llamar(1, 'SELECT public.gdv_iglesia_salud()') AS j)
      SELECT pg_temp.delta(a.j -> 'totales', pg_temp.base('gdv') -> 'totales',
@@ -672,7 +674,7 @@ SELECT pg_temp.assert_eq('e1: exact key sets',
                     pg_temp.llamar(4, 'SELECT public.talleres_iglesia_resumen()') AS t,
                     pg_temp.llamar(1, 'SELECT public.soporte_resumen()') AS s,
                     pg_temp.llamar(3, 'SELECT public.uno_a_uno_iglesia_resumen()') AS u) x$q$,
-  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_con_reporte,porcentaje,presentes,semana'
+  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
   || ' ; alcance,pendientes,personas,personas_en_orden,porcentaje_en_orden,servidores_activos,turnos_sin_cubrir'
   || ' ; areas_sin_servidores,fecha_nacimiento,genero_estado_civil,invitaciones_vencidas,por_activar,sin_cedula,sin_cuenta,'
   || 'sin_telefono,sin_turno,solicitudes'

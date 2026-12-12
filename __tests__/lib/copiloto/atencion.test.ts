@@ -16,7 +16,7 @@ const IGLESIA: DatosCopiloto = {
     sanos: 47,
     requierenAtencion: 9,
     enRiesgo: 5,
-    porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 53 }],
+    porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 53, gruposActivos: 62 }],
   }),
   unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
   interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
@@ -35,7 +35,7 @@ describe('itemsAtencion', () => {
 
     expect(items.map((i) => [i.titulo, i.cantidad, i.tono])).toEqual([
       ['Turnos sin cubrir', 7, 'danger'],
-      ['Grupos sin reporte', 9, 'danger'],
+      ['9 grupos sin reporte', 9, 'warning'],
       ['Inscripciones por aprobar', 12, 'warning'],
       ['Solicitudes para unirse a un grupo', 5, 'warning'],
       ['Líderes atrasados con sus 1 a 1', 4, 'warning'],
@@ -43,12 +43,18 @@ describe('itemsAtencion', () => {
       ['Personas que quieren servir', 1, 'warning'],
       ['Tickets de soporte abiertos', 3, 'info'],
     ])
-    expect(items.find((i) => i.id === 'grupos-sin-reporte')?.detalle).toBe('Atrasado · semana del 30 nov al 6 dic')
+    // S8 (L24): every group should report; the ones that did not are an alert, to the weekly report.
+    expect(items.find((i) => i.id === 'grupos-sin-reporte')).toMatchObject({ detalle: 'Semana del 30 nov al 6 dic', href: '/grupos-vida/reportes/asistencia-semanal' })
     expect(items.find((i) => i.id === 'lideres-atrasados')).toMatchObject({
       detalle: 'Pasaron más días de los esperados para su cargo sin hacer 1 a 1 con alguien de su equipo',
       href: '/mis-uno-a-uno?vista=supervision',
     })
     expect(sinLeer).toEqual([])
+  })
+
+  it('un solo grupo sin reporte se nombra en singular', () => {
+    const uno: DatosCopiloto = { ...IGLESIA, gruposVida: ok({ grupos: 62, sanos: 56, requierenAtencion: 1, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 61, gruposActivos: 62 }] }) }
+    expect(itemsAtencion(uno, pendientes({})).items.find((i) => i.id === 'grupos-sin-reporte')).toMatchObject({ titulo: '1 grupo sin reporte', cantidad: 1, tono: 'warning' })
   })
 
   it('sin pendientes no hay filas', () => {
@@ -76,7 +82,7 @@ describe('itemsAtencion', () => {
     const { items } = itemsAtencion(dg, pendientes({ solicitudesGrupo: 2, casasPorRevisar: 1, interesServir: 4, ticketsAbiertos: 9 }))
 
     expect(items.map((i) => [i.titulo, i.cantidad])).toEqual([
-      ['Grupos sin reporte', 9],
+      ['9 grupos sin reporte', 9],
       ['Grupos en riesgo', 5],
       ['Solicitudes para unirse a un grupo', 2],
       ['Líderes atrasados con sus 1 a 1', 4],

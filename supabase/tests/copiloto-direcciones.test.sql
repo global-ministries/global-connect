@@ -384,8 +384,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 1), 'ZZ Cd Seg A'), (pg_temp.id('sg', 2), 'ZZ Cd Seg B'), (pg_temp.id('sg', 3), 'ZZ Cd Seg C');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cd Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cd G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cd G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), x.activo, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1, true), (2, 1, true), (3, 2, true), (4, 1, false), (5, 2, true), (6, 3, true)) AS x(n, sg, activo);
 INSERT INTO public.director_general_segmentos (usuario_id, segmento_id, alcance) VALUES
   (pg_temp.id('us', 3), pg_temp.id('sg', 1), 'segmento');
@@ -526,19 +528,19 @@ SELECT pg_temp.assert_eq('b7: the pastor reads what the admin reads',
 
 -- ── b/c. Grupos de Vida por segmento ─────────────────────────────────
 
-SELECT pg_temp.assert_eq('b8: the admin: B 2/2, A 5 of 9 over 4 weeks (G4 inactive), C without marks last',
+SELECT pg_temp.assert_eq('b8: the admin, per group and week over 4 weeks (S8): A 75+50+33 of 8 (G4 inactive), B 100 of 8, C no report 0',
   $q$SELECT pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen()'))$q$,
-  'Seg B:2:100,Seg A:2:56,Seg C:1:-');
-SELECT pg_temp.assert_eq('b9: p_semanas 1 keeps the last complete week (A 4 of 7); 0 and NULL are bounded',
+  'Seg A:2:20,Seg B:2:13,Seg C:1:0');
+SELECT pg_temp.assert_eq('b9: p_semanas 1 keeps the last complete week (A 75 and 33 → 54, B 100 and 0 → 50); 0 and NULL are bounded',
   $q$SELECT pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen(1)')) || ' / '
             || pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen(0)')) || ' / '
             || pg_temp.segs(pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen(NULL)'))$q$,
-  'Seg B:2:100,Seg A:2:57,Seg C:1:- / Seg B:2:100,Seg A:2:57,Seg C:1:- / Seg B:2:100,Seg A:2:56,Seg C:1:-');
+  'Seg A:2:54,Seg B:2:50,Seg C:1:0 / Seg A:2:54,Seg B:2:50,Seg C:1:0 / Seg A:2:20,Seg B:2:13,Seg C:1:0');
 SELECT pg_temp.assert_eq('c1: the director general gets his segment A and nothing else',
   $q$SELECT (SELECT string_agg(replace(s ->> 'segmento', 'ZZ Cd ', '') || ':' || (s ->> 'grupos') || ':'
                                || coalesce(s ->> 'porcentaje', '-'), ',')
                FROM jsonb_array_elements(pg_temp.llamar(3, 'SELECT public.gdv_segmentos_resumen()') -> 'segmentos') s)$q$,
-  'Seg A:2:56');
+  'Seg A:2:20');
 SELECT pg_temp.assert_eq('c2: the Dirección de Grupos de Vida reads every segment, as the admin',
   $q$SELECT (a -> 'segmentos') = (g -> 'segmentos')
        FROM (SELECT pg_temp.llamar(1, 'SELECT public.gdv_segmentos_resumen()') AS a,

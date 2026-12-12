@@ -29,7 +29,7 @@ const DATOS: DatosPantalla = {
     sanos: 47,
     requierenAtencion: 10,
     enRiesgo: 5,
-    porSemana: [70, 71, 72, 72, 74, 75, 74, 76].map((porcentaje, i) => ({ semana: dia(12, i), porcentaje, presentes: 486, gruposConReporte: 52 })),
+    porSemana: [70, 71, 72, 72, 74, 75, 74, 76].map((porcentaje, i) => ({ semana: dia(12, i), porcentaje, presentes: 486, gruposConReporte: 52, gruposActivos: [60, 60, 61, 61, 62, 62, 62, 62][i] })),
   }),
   unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
   interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
@@ -109,6 +109,84 @@ describe('PantallaGrande · fija', () => {
   it('solo conteos (S3): ningún enlace a personas, solo «Salir» al inicio', () => {
     pintar()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Salir', '/dashboard']])
+  })
+})
+
+describe('PantallaGrande · Grupos de Vida (S7, S8): solo conteos', () => {
+  const NINGUNO: DatosPantalla = {
+    ...DATOS,
+    gruposVida: ok({
+      grupos: 62,
+      sanos: 0,
+      requierenAtencion: 62,
+      enRiesgo: 0,
+      porSemana: [{ semana: '2026-11-30', porcentaje: 0, presentes: 0, gruposConReporte: 0, gruposActivos: 62 }],
+    }),
+  }
+  const ultimaSemana = (s: { porcentaje: number | null; presentes: number; gruposConReporte: number; gruposActivos: number }): DatosPantalla => ({
+    ...DATOS,
+    gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: [{ semana: '2026-11-23', porcentaje: 74, presentes: 480, gruposConReporte: 50, gruposActivos: 62 }, { semana: '2026-11-30', ...s }] }),
+  })
+  const tile = (lista: string, etiqueta: string) => within(screen.getByRole('list', { name: lista })).getByText(etiqueta).closest('li') as HTMLElement
+
+  it('fija: cuántos grupos reportaron, el % de los grupos activos y la tendencia de reportes', () => {
+    pintar()
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('52')
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('de 62 · semana del 30 nov')
+    const gdv = within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' }))
+    expect(gdv.getByText('52 de 62 grupos reportaron · semana del 30 nov · 486 personas en esos grupos')).toBeInTheDocument()
+    expect(gdv.getByText('Los grupos sin reporte cuentan 0 %')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 8 semanas: / })).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Grupos que reportaron por semana: 52 de 60 la semana del 12 oct, .*52 de 62 la semana del 30 nov$/ })).toBeInTheDocument()
+  })
+
+  it('rotando: los conteos de Grupos de Vida y la salud con sus nombres', () => {
+    pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Grupos de Vida' }))
+
+    expect(tile('Grupos de Vida', 'Grupos que reportaron')).toHaveTextContent('52de 62 · semana del 30 nov')
+    expect(tile('Grupos de Vida', 'Asistencia de los grupos activos')).toHaveTextContent('76%Los grupos sin reporte cuentan 0 %')
+    expect(tile('Grupos de Vida', 'Personas en esos grupos')).toHaveTextContent('486')
+    const salud = within(screen.getByRole('region', { name: 'Salud de los grupos' }))
+    expect(salud.getByRole('img', { name: '47 reportaron bien, 10 sin reporte, 5 asistencia baja' })).toBeInTheDocument()
+    expect(salud.getByText('Asistencia baja: menos del 50% presentes')).toBeInTheDocument()
+  })
+
+  it('si ningún grupo reportó, lo dice en vez de un %', () => {
+    render(<PantallaGrande datos={NINGUNO} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('0de 62 · semana del 30 nov')
+    expect(within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' })).getByText('Ningún grupo reportó la semana del 30 nov')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Grupos de Vida' }))
+    const asistencia = tile('Grupos de Vida', 'Asistencia de los grupos activos')
+    expect(asistencia).toHaveTextContent('—')
+    expect(asistencia).toHaveTextContent('Ningún grupo reportó la semana del 30 nov')
+    expect(asistencia).not.toHaveTextContent('0%')
+  })
+
+  it('M es el de los grupos activos de esa semana, no el total de hoy', () => {
+    render(<PantallaGrande datos={ultimaSemana({ porcentaje: 70, presentes: 400, gruposConReporte: 50, gruposActivos: 58 })} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('50de 58 · semana del 30 nov')
+    const gdv = within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' }))
+    expect(gdv.getByText('50 de 58 grupos reportaron · semana del 30 nov · 400 personas en esos grupos')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: 'Grupos que reportaron por semana: 50 de 62 la semana del 23 nov, 50 de 58 la semana del 30 nov' })).toBeInTheDocument()
+  })
+
+  it('una semana sin grupos activos dice «Sin grupos activos», sin conteo ni %', () => {
+    render(<PantallaGrande datos={ultimaSemana({ porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0 })} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+    const resumen = tile('Resumen', 'Grupos que reportaron')
+    expect(resumen).toHaveTextContent('—')
+    expect(resumen).toHaveTextContent('Sin grupos activos la semana del 30 nov')
+    const gdv = within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' }))
+    expect(gdv.getByText('Sin grupos activos la semana del 30 nov')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: 'Grupos que reportaron por semana: 50 de 62 la semana del 23 nov, Sin grupos activos la semana del 30 nov' })).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 2 semanas: 74% la semana del 23 nov, sin grupos activos la semana del 30 nov$/ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Grupos de Vida' }))
+    expect(tile('Grupos de Vida', 'Asistencia de los grupos activos')).toHaveTextContent('Sin grupos activos la semana del 30 nov')
   })
 })
 

@@ -31,7 +31,22 @@ import {
 import { rutaPendientes } from '@/lib/platform/talleres/rutas'
 
 import { GraficoAsistencia, GraficoDomingos } from './graficos-copiloto'
-import { BarraProporcion, BarrasConteo, ErrorBloque, IndicadorTendencia, ListaValores, NumeroGrande, SaludApilada, TarjetaBloque, VacioBloque, miles } from './partes-copiloto'
+import {
+  ASISTENCIA_GRUPOS,
+  BarraProporcion,
+  BarrasConteo,
+  BarrasReportes,
+  ErrorBloque,
+  IndicadorTendencia,
+  ListaValores,
+  NumeroGrande,
+  SaludApilada,
+  TarjetaBloque,
+  VacioBloque,
+  miles,
+  puntosAsistencia,
+  semanaSinReporte,
+} from './partes-copiloto'
 
 /** The value of four weeks (or Sundays) before the last one, for the trend. */
 export const hace4 = <T,>(serie: readonly T[]): T | undefined => serie.at(-5)
@@ -56,27 +71,49 @@ export function BloqueGruposVida({ bloque, alcance, gruposSinCasa }: { readonly 
 
 function ContenidoGruposVida({ salud, iglesia, gruposSinCasa }: { readonly salud: SaludGruposVida; readonly iglesia: boolean; readonly gruposSinCasa: number }): ReactElement {
   const ultima = salud.porSemana.at(-1)
+  // S7: the week nobody reported says so instead of a %.
+  const reporto = ultima !== undefined && ultima.gruposConReporte > 0
   const conPorcentaje = salud.porSemana.some((s) => s.porcentaje !== null)
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        Asistencia promedio por semana · <Numero>{miles(salud.grupos)}</Numero> grupos activos
-        {ultima && (
+      {ultima &&
+        (reporto ? (
+          <>
+            <NumeroGrande valor={miles(ultima.gruposConReporte)}>
+              {' '}de <Numero>{miles(ultima.gruposActivos)}</Numero> grupos reportaron · semana del {diaMes(ultima.semana)}
+            </NumeroGrande>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              <Numero>{miles(ultima.presentes)}</Numero> personas en esos grupos
+            </p>
+          </>
+        ) : (
+          <p className="mt-2 text-base font-semibold text-foreground">{semanaSinReporte(ultima)}</p>
+        ))}
+      <p className="mt-3 text-sm text-muted-foreground">
+        {ASISTENCIA_GRUPOS.titulo}
+        {reporto && ultima.porcentaje !== null && (
           <>
             {' · '}
-            <Numero>{miles(ultima.presentes)}</Numero> personas la última semana{' '}
+            <Numero>{ultima.porcentaje}%</Numero>{' '}
+            <IndicadorTendencia t={tendencia(ultima.porcentaje, hace4(salud.porSemana)?.porcentaje ?? null)} frente="frente a hace 4 semanas" puntos />
           </>
         )}
-        <IndicadorTendencia t={tendencia(ultima?.porcentaje ?? null, hace4(salud.porSemana)?.porcentaje ?? null)} frente="frente a hace 4 semanas" puntos />
       </p>
+      <p className="text-xs text-muted-foreground">{ASISTENCIA_GRUPOS.nota}</p>
       {conPorcentaje ? (
         <GraficoAsistencia
-          titulo={`Asistencia a grupos de vida, últimas ${salud.porSemana.length} semanas`}
-          puntos={salud.porSemana.map((s) => ({ etiqueta: diaMes(s.semana), valor: s.porcentaje }))}
+          titulo={`${ASISTENCIA_GRUPOS.titulo}, últimas ${salud.porSemana.length} semanas`}
+          puntos={puntosAsistencia(salud.porSemana)}
           className="mt-3"
         />
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">Sin reportes de asistencia en estas semanas.</p>
+      )}
+      {salud.porSemana.length > 0 && (
+        <>
+          <h3 className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Grupos que reportaron por semana</h3>
+          <BarrasReportes semanas={salud.porSemana} className="mt-2" />
+        </>
       )}
       <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-3">
         <h3 className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Salud de los grupos</h3>

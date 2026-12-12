@@ -102,7 +102,7 @@ function copiloto(alcance: string) {
   const iglesia = alcance === 'iglesia'
   return {
     alcance,
-    gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 0, enRiesgo: 0, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 62 }] }),
+    gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 0, enRiesgo: 0, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 62, gruposActivos: 62 }] }),
     unoAUno: ok({ lideres: 52, alDia: 52, atrasados: 0 }),
     interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
     dreamTeam: iglesia ? ok({ servidoresActivos: 268, personas: 270, personasEnOrden: 219, porcentajeEnOrden: 81, pendientes: [], turnosSinCubrir: 0 }) : null,

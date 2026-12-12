@@ -24,11 +24,12 @@ const CONFIG_PROGRAMAS = {
   upstreet: { label: 'UpStreet', color: 'var(--chart-2)' },
 } satisfies ChartConfig
 
-export type PuntoGrafico = { readonly etiqueta: string; readonly valor: number | null }
+/** `vacio`: what a point without a value means in the chart's name (default «sin reportes»). */
+export type PuntoGrafico = { readonly etiqueta: string; readonly valor: number | null; readonly vacio?: string }
 
 export function GraficoAsistencia({ titulo, puntos, grande = false, className }: { readonly titulo: string; readonly puntos: readonly PuntoGrafico[]; readonly grande?: boolean; readonly className?: string }): ReactElement {
   const datos = puntos.map((p) => ({ semana: p.etiqueta, porcentaje: p.valor }))
-  const nombre = `${titulo}: ${puntos.map((p) => `${p.valor === null ? 'sin reportes' : `${p.valor}%`} la semana del ${p.etiqueta}`).join(', ')}`
+  const nombre = `${titulo}: ${puntos.map((p) => `${p.valor === null ? (p.vacio ?? 'sin reportes') : `${p.valor}%`} la semana del ${p.etiqueta}`).join(', ')}`
   const letra = grande ? 20 : 12
   return (
     <ChartContainer config={CONFIG_ASISTENCIA} role="img" aria-label={nombre} className={cn('aspect-auto w-full', grande ? 'h-full min-h-60' : 'h-60', className)}>

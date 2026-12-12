@@ -15,7 +15,7 @@ import { EnlaceSeccion, Numero } from '@/components/inicio/partes-inicio'
 import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
 import { FONDO_TONO, PuntoEstado, type TonoEstado } from '@/components/ui/punto-estado'
 import { TarjetaSistema } from '@/components/ui/sistema-diseno'
-import type { Tendencia } from '@/lib/copiloto/datos'
+import { diaMes, type SemanaGruposVida, type Tendencia } from '@/lib/copiloto/datos'
 import { cn } from '@/lib/utils'
 
 const formato = new Intl.NumberFormat('es-VE')
@@ -136,12 +136,51 @@ export function BarrasConteo({ filas, tono }: { readonly filas: readonly { reado
   )
 }
 
-/** The health of the groups as one stacked bar and its legend (design `.apil`), named in full. */
+/** S8 (L24): the weekly % is over every active group, a group without a report counting 0 %. */
+export const ASISTENCIA_GRUPOS = { titulo: 'Asistencia de los grupos activos', nota: 'Los grupos sin reporte cuentan 0 %' } as const
+
+/** S7: a week without a report, said instead of a %: no group running that week, or none of them reported. */
+export const semanaSinReporte = (s: SemanaGruposVida): string =>
+  `${s.gruposActivos === 0 ? 'Sin grupos activos' : 'Ningún grupo reportó'} la semana del ${diaMes(s.semana)}`
+
+/** S7: «18 de 71 grupos reportaron · semana del 30 nov», of the groups running that week. */
+export const reportaron = (s: SemanaGruposVida): string => `${miles(s.gruposConReporte)} de ${miles(s.gruposActivos)} grupos reportaron · semana del ${diaMes(s.semana)}`
+
+/** The weekly % as chart points; a week without groups running is named so, not «sin reportes». */
+export const puntosAsistencia = (semanas: readonly SemanaGruposVida[]) =>
+  semanas.map((s) => ({ etiqueta: diaMes(s.semana), valor: s.porcentaje, vacio: s.gruposActivos === 0 ? 'sin grupos activos' : undefined }))
+
+export const personasEnEsosGrupos = (presentes: number): string => `${miles(presentes)} personas en esos grupos`
+
+/**
+ * S7: how many groups reported each week, one bar per week against the groups running that week; one image named
+ * «N de M» per week, «Sin grupos activos» (no value) for a week without any.
+ */
+export function BarrasReportes({ semanas, grande = false, className }: { readonly semanas: readonly SemanaGruposVida[]; readonly grande?: boolean; readonly className?: string }): ReactElement {
+  const nombre = `Grupos que reportaron por semana: ${semanas
+    .map((s) => (s.gruposActivos === 0 ? semanaSinReporte(s) : `${miles(s.gruposConReporte)} de ${miles(s.gruposActivos)} la semana del ${diaMes(s.semana)}`))
+    .join(', ')}`
+  return (
+    <div role="img" aria-label={nombre} className={cn('grid gap-1.5', className)} style={{ gridTemplateColumns: `repeat(${Math.max(1, semanas.length)}, minmax(0, 1fr))` }}>
+      {semanas.map((s) => (
+        <span key={s.semana} className="grid min-w-0 justify-items-center gap-1">
+          <span className={cn('font-mono font-semibold tabular-nums text-foreground', grande ? 'text-lg' : 'text-xs')}>{s.gruposActivos === 0 ? '—' : miles(s.gruposConReporte)}</span>
+          <span className={cn('flex w-full items-end overflow-hidden rounded-sm bg-muted', grande ? 'h-16' : 'h-8')}>
+            <span className={cn('block w-full', FONDO_TONO.info)} style={{ height: `${s.gruposActivos > 0 ? Math.min(100, Math.round((s.gruposConReporte / s.gruposActivos) * 100)) : 0}%` }} />
+          </span>
+          <span className={cn('max-w-full truncate text-muted-foreground', grande ? 'text-base' : 'text-[11px]')}>{diaMes(s.semana)}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** The health of the groups as one stacked bar and its legend (design `.apil`), named in full (S7: what each part means). */
 export function SaludApilada({ sanos, requierenAtencion, enRiesgo }: { readonly sanos: number; readonly requierenAtencion: number; readonly enRiesgo: number }): ReactElement {
   const partes: { etiqueta: string; valor: number; tono: TonoEstado }[] = [
-    { etiqueta: 'Sanos', valor: sanos, tono: 'success' },
-    { etiqueta: 'Requieren atención', valor: requierenAtencion, tono: 'warning' },
-    { etiqueta: 'En riesgo', valor: enRiesgo, tono: 'danger' },
+    { etiqueta: 'Reportaron bien', valor: sanos, tono: 'success' },
+    { etiqueta: 'Sin reporte', valor: requierenAtencion, tono: 'warning' },
+    { etiqueta: 'Asistencia baja', valor: enRiesgo, tono: 'danger' },
   ]
   return (
     <>
@@ -156,6 +195,7 @@ export function SaludApilada({ sanos, requierenAtencion, enRiesgo }: { readonly 
           </li>
         ))}
       </ul>
+      <p className="mt-1.5 text-xs text-muted-foreground">Asistencia baja: menos del 50% presentes</p>
     </>
   )
 }

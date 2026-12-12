@@ -273,8 +273,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 1), 'ZZ Cd2 Seg A'), (pg_temp.id('sg', 2), 'ZZ Cd2 Seg B'), (pg_temp.id('sg', 3), 'ZZ Cd2 Seg C');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cd2 Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cd2 G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cd2 G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1), (2, 1), (3, 2), (4, 2)) AS x(n, sg);
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 20), 'director_etapa'),
@@ -382,10 +384,10 @@ SELECT pg_temp.assert_eq('a4: staging holds the Grupos de Vida root',
 
 -- ── b. Grupos de Vida health ─────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('b1: the director general still gets his segment A only: G1 sano, G2 en riesgo; 3 of 6',
+SELECT pg_temp.assert_eq('b1: the director general still gets his segment A only: G1 sano, G2 en riesgo; 67 % and 33 % → 50 (S8)',
   $q$SELECT pg_temp.gdv_tot(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()')) || ' / '
             || pg_temp.gdv_sem(pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud(2)'))$q$,
-  'director_general|2|1|0|1 / 50:3:2,-:0:0');
+  'director_general|2|1|0|1 / 50:3:2,0:0:0');
 SELECT pg_temp.assert_eq('b2: the Dirección de GdV reads exactly the admin''s payload but alcance (default and p_semanas 3)',
   $q$SELECT (pg_temp.datos(pg_temp.llamar(6, 'SELECT public.gdv_iglesia_salud()'))
              = pg_temp.datos(pg_temp.llamar(1, 'SELECT public.gdv_iglesia_salud()')))::text || '|'
@@ -393,13 +395,13 @@ SELECT pg_temp.assert_eq('b2: the Dirección de GdV reads exactly the admin''s p
                 = pg_temp.datos(pg_temp.llamar(1, 'SELECT public.gdv_iglesia_salud(3)')))::text || '|'
             || coalesce(pg_temp.llamar(6, 'SELECT public.gdv_iglesia_salud()') ->> 'error', 'ok')$q$,
   'true|true|ok');
-SELECT pg_temp.assert_eq('b3: p_segmento narrows the Dirección de GdV to any segment: B (G3 sano, G4 sin reporte), A',
+SELECT pg_temp.assert_eq('b3: p_segmento narrows the Dirección de GdV to any segment: B (G3 sano 100 %, G4 sin reporte 0 % → 50), A',
   format($q$SELECT pg_temp.gdv_tot(pg_temp.llamar(6, %L)) || ' / ' || pg_temp.gdv_sem(pg_temp.llamar(6, %L))
               || ' / ' || pg_temp.gdv_tot(pg_temp.llamar(6, %L))$q$,
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 2)),
          format('SELECT public.gdv_iglesia_salud(1, %L::uuid)', pg_temp.id('sg', 2)),
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 1))),
-  'direccion_gdv|2|1|1|0 / 100:3:1 / direccion_gdv|2|1|0|1');
+  'direccion_gdv|2|1|1|0 / 50:3:1 / direccion_gdv|2|1|0|1');
 SELECT pg_temp.assert_eq('b4: … the admin''s numbers for B',
   format($q$SELECT (pg_temp.datos(pg_temp.llamar(6, %1$L)) = pg_temp.datos(pg_temp.llamar(1, %1$L)))::text$q$,
          format('SELECT public.gdv_iglesia_salud(8, %L::uuid)', pg_temp.id('sg', 2))),
@@ -456,7 +458,7 @@ SELECT pg_temp.assert_eq('d5: the pastor reads what the admin reads',
 
 -- ── e. counts only ───────────────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('e1: exact key sets (GdV health unchanged)',
+SELECT pg_temp.assert_eq('e1: exact key sets (GdV health por_semana adds grupos_activos, S8)',
   $q$SELECT concat_ws(' ; ',
        pg_temp.claves(g), pg_temp.claves(g -> 'totales'), pg_temp.claves_filas(g -> 'por_semana'),
        pg_temp.claves(d), pg_temp.claves(d -> 'totales'), pg_temp.claves_filas(d -> 'por_semana'),
@@ -466,8 +468,8 @@ SELECT pg_temp.assert_eq('e1: exact key sets (GdV health unchanged)',
                     pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()') AS d,
                     pg_temp.llamar(6, 'SELECT public.uno_a_uno_segmentos_resumen()') AS u,
                     pg_temp.llamar(4, 'SELECT public.talleres_por_taller_resumen()') AS t) x$q$,
-  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_con_reporte,porcentaje,presentes,semana'
-  || ' ; alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_con_reporte,porcentaje,presentes,semana'
+  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
+  || ' ; alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
   || ' ; alcance,segmentos,totales ; al_dia,atrasados,lideres ; al_dia,atrasados,lideres,segmento,segmento_id'
   || ' ; alcance,asistencia,talleres ; asistencia,grupos,participantes,taller,taller_id');
 SELECT pg_temp.assert_eq('e2: no person''s name or id in any payload (admin, DG, directors)',

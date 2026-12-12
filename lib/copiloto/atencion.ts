@@ -102,15 +102,16 @@ export function lectorBloques(): { readonly sinLeer: string[]; readonly leer: <T
   }
 }
 
-/** «Grupos sin reporte» of the last complete week. */
+/** «N grupos sin reporte» of the last complete week: every group should report, so each one missing is an alert (S8, L24). */
 export function filaGruposSinReporte(gdv: SaludGruposVida): ItemAtencion {
   const semana = gdv.porSemana.at(-1)?.semana
+  const n = gdv.requierenAtencion
   return {
     id: 'grupos-sin-reporte',
-    titulo: 'Grupos sin reporte',
-    detalle: semana ? `Atrasado · semana del ${diaMes(semana)} al ${diaMes(semana, 6)}` : 'La semana pasada',
-    cantidad: gdv.requierenAtencion,
-    tono: 'danger',
+    titulo: `${n} ${n === 1 ? 'grupo' : 'grupos'} sin reporte`,
+    detalle: semana ? `Semana del ${diaMes(semana)} al ${diaMes(semana, 6)}` : 'La semana pasada',
+    cantidad: n,
+    tono: 'warning',
     href: RUTA_REPORTE_SEMANAL,
   }
 }

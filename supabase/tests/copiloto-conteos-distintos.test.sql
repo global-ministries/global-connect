@@ -23,11 +23,12 @@
 --      inscripción (C1 principal, C2 companero; one row) counts two persons;
 --      C2, then also principal of an inscripción of their own, counts once.
 --   g. Grupos de Vida: M is present in G1 and G2 the same week: presentes
---      counts M once; porcentaje stays over the marks (3 of 4), for the admin
---      (p_segmento Seg 1) and the director general. Two weeks (p_semanas 2)
+--      counts M once, for the admin (p_segmento Seg 1) and the director
+--      general; porcentaje is the average of each group's % (S8,
+--      20261208460000: G1 100, G2 50, G3 no report 0). Two weeks (p_semanas 2)
 --      for the admin and the Dirección de Grupos de Vida (direccion_gdv): the
 --      marks of a no_hubo_reunion event (N in G1) count neither in presentes
---      nor in porcentaje.
+--      nor in porcentaje (G1, only «no hubo reunión» that week, is out).
 --   i. Interest in Grupos de Vida: I registered, was marked ubicado and
 --      registered again (two rows): interes_grupo_vida_metrica counts I once
 --      in totales and once in each week of registration.
@@ -217,8 +218,10 @@ INSERT INTO public.segmentos (id, nombre) VALUES
   (pg_temp.id('sg', 1), 'ZZ Cd3 Seg 1'), (pg_temp.id('sg', 2), 'ZZ Cd3 Seg 2');
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Cd3 Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
-INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado)
-SELECT pg_temp.id('gr', x.n), 'ZZ Cd3 G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false
+-- Created long ago: they run every week of the window (S8 leaves a group out of the weeks before it existed).
+INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
+SELECT pg_temp.id('gr', x.n), 'ZZ Cd3 G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false,
+       TIMESTAMPTZ '2000-01-01 00:00:00+00'
   FROM (VALUES (1, 1), (2, 1), (3, 1), (4, 2)) AS x(n, sg);
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 12), 'director_etapa'),
@@ -369,15 +372,15 @@ SELECT pg_temp.assert_eq('t4: C2, companero in one inscripción and principal in
 
 -- ── g. Grupos de Vida ────────────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('g1: M present in G1 and G2 the same week counts once (2 people), porcentaje over marks 3 of 4',
+SELECT pg_temp.assert_eq('g1: M present in G1 and G2 the same week counts once (2 people); porcentaje per group (S8): G1 100, G2 50, G3 0 → 50, the DG also G4 0 → 38',
   format($q$SELECT pg_temp.gdv_sem(pg_temp.llamar(1, %L)) || ' / ' || pg_temp.gdv_sem(pg_temp.llamar(2, 'SELECT public.gdv_iglesia_salud(1)'))$q$,
          format('SELECT public.gdv_iglesia_salud(1, %L::uuid)', pg_temp.id('sg', 1))),
-  '75:2:2 / 75:2:2');
-SELECT pg_temp.assert_eq('g2: two weeks for the admin and the Dirección de GdV (Seg 1): the no_hubo_reunion marks (N in G1) never count; the week before X 1 of 1',
+  '50:2:2 / 38:2:2');
+SELECT pg_temp.assert_eq('g2: two weeks for the admin and the Dirección de GdV (Seg 1): the no_hubo_reunion marks (N in G1) never count; the week before G1 out, G2 100, G3 0 → 50',
   format($q$SELECT pg_temp.gdv_sem(pg_temp.llamar(1, %1$L)) || ' / ' || (pg_temp.llamar(3, %1$L) ->> 'alcance') || '|'
                    || pg_temp.gdv_sem(pg_temp.llamar(3, %1$L))$q$,
          format('SELECT public.gdv_iglesia_salud(2, %L::uuid)', pg_temp.id('sg', 1))),
-  '75:2:2,100:1:2 / direccion_gdv|75:2:2,100:1:2');
+  '50:2:2,50:1:2 / direccion_gdv|50:2:2,50:1:2');
 
 -- ── i. interest in Grupos de Vida ────────────────────────────────────
 

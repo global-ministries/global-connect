@@ -112,7 +112,7 @@ const CONEXION: DatosDireccion = {
 const GDV: DatosDireccion = {
   ...direccionSinLeer('grupos-vida'),
   unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
-  gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52 }] }),
+  gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52, gruposActivos: 62 }] }),
   segmentos: ok([{ segmentoId: 's-1', segmento: 'Matrimonios', grupos: 18, porcentaje: 83 }]),
   unoAUnoSegmentos: ok([{ segmentoId: 's-1', segmento: 'Matrimonios', lideres: 20, alDia: 18, atrasados: 2 }]),
 }
@@ -381,6 +381,20 @@ describe('PantallaDireccion · Grupos de Vida (09)', () => {
     const liderazgo = region('Liderazgo')
     expect(within(liderazgo).getByText('Atrasados en Matrimonios')).toBeInTheDocument()
     for (const nombre of ['Dream Team en tus áreas', 'Voluntarios', 'Próximo Paso']) sinRegion(nombre)
+  })
+
+  it('Grupos de Vida (S7, S8): cuántos grupos reportaron, sus personas, el % de los grupos activos y la salud con sus nombres', () => {
+    pintar(GDV)
+    const gdv = within(region('Grupos de Vida'))
+    const frase = (texto: string) => (_t: string, el: Element | null) => el?.textContent === texto && Array.from(el.children).every((c) => c.textContent !== texto)
+    expect(gdv.getByText(frase('52 de 62 grupos reportaron · semana del 30 nov'))).toBeInTheDocument()
+    expect(gdv.getByText(frase('486 personas en esos grupos'))).toBeInTheDocument()
+    expect(gdv.getByText('Los grupos sin reporte cuentan 0 %')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: 'Grupos que reportaron por semana: 52 de 62 la semana del 30 nov' })).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: '47 reportaron bien, 10 sin reporte, 5 asistencia baja' })).toBeInTheDocument()
+    expect(gdv.getByText('Asistencia baja: menos del 50% presentes')).toBeInTheDocument()
+    const metricas = within(screen.getByRole('group', { name: 'Resumen de tu dirección' }))
+    expect(metricas.getByText('Asistencia de grupos activos').closest('[data-metrica]')).toHaveTextContent('76%')
   })
 
   it('segmentos: falla o está vacío por su cuenta', () => {

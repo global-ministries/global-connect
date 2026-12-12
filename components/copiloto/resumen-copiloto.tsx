@@ -40,12 +40,12 @@ import { hora12, RUTA_ESTUDIANTES_REPORTES, RUTA_ESTUDIANTES_VIVO, RUTA_INTERESA
 import { PuntoEstado } from '@/components/ui/punto-estado'
 import type { Atencion, EnVivo, IdAtencion } from '@/lib/copiloto/atencion'
 import type { DatosCopiloto } from '@/lib/copiloto/cargar'
-import { diaMes, tendencia, type PersonasIglesia, type Tendencia } from '@/lib/copiloto/datos'
+import { diaMes, tendencia, type PersonasIglesia, type SaludGruposVida, type Tendencia } from '@/lib/copiloto/datos'
 import { rutaPendientes } from '@/lib/platform/talleres/rutas'
 import { cn } from '@/lib/utils'
 
 import { hace4 } from './bloques-copiloto'
-import { miles } from './partes-copiloto'
+import { miles, personasEnEsosGrupos, semanaSinReporte } from './partes-copiloto'
 
 const ICONO_ATENCION: Record<IdAtencion, LucideIcon> = {
   'turnos-sin-cubrir': CalendarClock,
@@ -149,12 +149,32 @@ const palabraTendencia = (t: Tendencia | null, frente: string): string | null =>
 
 const ok = <T,>(b: { estado: 'ok'; datos: T } | { estado: 'error' } | null): T | null => (b?.estado === 'ok' ? b.datos : null)
 
+/**
+ * The Grupos de Vida metrics of the last complete week (S7, S8): grupos activos, the asistencia of every active group
+ * (none when no group reported: it says so) and the people present in the groups that reported.
+ */
+export function metricasGruposVida(gdv: SaludGruposVida | null): { readonly grupos: MetricaInicio; readonly asistencia: MetricaInicio; readonly presentes: MetricaInicio } {
+  const ultima = gdv?.porSemana.at(-1)
+  const reporto = ultima !== undefined && ultima.gruposConReporte > 0
+  const tGdv = palabraTendencia(tendencia(ultima?.porcentaje ?? null, gdv ? (hace4(gdv.porSemana)?.porcentaje ?? null) : null), 'frente a hace 4 semanas')
+  const ninguno = ultima && !reporto ? semanaSinReporte(ultima) : undefined
+  return {
+    grupos: { id: 'grupos', etiqueta: 'Grupos activos', valor: gdv?.grupos ?? null, tono: 'muted' },
+    asistencia: { id: 'asistencia', etiqueta: 'Asistencia de grupos activos', valor: reporto ? ultima.porcentaje : null, sufijo: '%', total: 100, tono: 'success', pista: ninguno ?? tGdv ?? undefined },
+    presentes: {
+      id: 'presentes',
+      etiqueta: 'Personas en grupos',
+      valor: ultima?.presentes ?? null,
+      tono: 'info',
+      pista: ninguno ?? (ultima ? `En los ${miles(ultima.gruposConReporte)} que reportaron · semana del ${diaMes(ultima.semana)}` : undefined),
+    },
+  }
+}
+
 /** Desktop: four numbers to get one's bearings (artboard 02 `.mets`, 04 for the director general). */
 export function MetricasCopiloto({ datos, personas }: { readonly datos: DatosCopiloto; readonly personas: PersonasIglesia | null }): ReactElement {
-  const gdv = ok(datos.gruposVida)
-  const ultima = gdv?.porSemana.at(-1)
-  const tGdv = palabraTendencia(tendencia(ultima?.porcentaje ?? null, gdv ? (hace4(gdv.porSemana)?.porcentaje ?? null) : null), 'frente a hace 4 semanas')
-  const asistencia: MetricaInicio = { id: 'asistencia', etiqueta: 'Asistencia a grupos', valor: ultima?.porcentaje ?? null, sufijo: '%', total: 100, tono: 'success', pista: tGdv ?? undefined }
+  const gdv = metricasGruposVida(ok(datos.gruposVida))
+  const asistencia = gdv.asistencia
   const unoAUno = ok(datos.unoAUno)
 
   if (datos.alcance === 'director-general') {
@@ -162,9 +182,9 @@ export function MetricasCopiloto({ datos, personas }: { readonly datos: DatosCop
       <MetricasInicio
         etiqueta="Resumen de tu alcance"
         metricas={[
-          { id: 'grupos', etiqueta: 'Grupos activos', valor: gdv?.grupos ?? null, tono: 'muted' },
+          gdv.grupos,
           asistencia,
-          { id: 'presentes', etiqueta: 'Personas en grupos', valor: ultima?.presentes ?? null, tono: 'info', pista: 'Asistieron la última semana' },
+          gdv.presentes,
           { id: 'uno-a-uno', etiqueta: '1 a 1 al día', valor: unoAUno?.alDia ?? null, total: unoAUno?.lideres, tono: 'success', pista: unoAUno ? `De ${unoAUno.lideres} líderes · solo conteos` : undefined },
         ]}
       />
@@ -199,6 +219,7 @@ export function FilasMovil({ datos, personas }: { readonly datos: DatosCopiloto;
   const iglesia = datos.alcance === 'iglesia'
   const gdv = ok(datos.gruposVida)
   const ultima = gdv?.porSemana.at(-1)
+  const reporto = ultima !== undefined && ultima.gruposConReporte > 0
   const interesados = ok(datos.interesados)
   const dt = ok(datos.dreamTeam)
   const ninos = ok(datos.ninos)
@@ -231,11 +252,14 @@ export function FilasMovil({ datos, personas }: { readonly datos: DatosCopiloto;
   const filasMinisterios: FilaInicio[] = [
     {
       clave: 'gdv',
-      titulo: ultima?.porcentaje != null ? `Grupos de Vida · ${ultima.porcentaje}% asistencia` : 'Grupos de Vida',
-      detalle: gdv ? `${miles(ultima?.presentes ?? 0)} personas · ${gdv.grupos} grupos` : SIN_LEER,
+      // S7: how many groups reported leads; the % only when someone did.
+      titulo: gdv && ultima ? (reporto
+            ? `Grupos de Vida · ${miles(ultima.gruposConReporte)} de ${miles(ultima.gruposActivos)} reportaron`
+            : `Grupos de Vida · ${ultima.gruposActivos === 0 ? 'sin grupos activos' : 'ningún grupo reportó'}`) : 'Grupos de Vida',
+      detalle: gdv ? (ultima ? [`Semana del ${diaMes(ultima.semana)}`, reporto && personasEnEsosGrupos(ultima.presentes)].filter(Boolean).join(' · ') : `${miles(gdv.grupos)} grupos`) : SIN_LEER,
       icono: Users,
-      porcentaje: ultima?.porcentaje ?? undefined,
-      estado: ultima?.porcentaje != null ? { etiqueta: 'Asistencia', tono: 'success' } : undefined,
+      porcentaje: reporto ? (ultima.porcentaje ?? undefined) : undefined,
+      estado: reporto && ultima.porcentaje != null ? { etiqueta: 'Asistencia de grupos activos', tono: 'success' } : undefined,
       href: RUTA_REPORTE_SEMANAL,
     },
     ...(iglesia

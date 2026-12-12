@@ -32,7 +32,7 @@ import { diaMes } from '@/lib/copiloto/datos'
 import { cn } from '@/lib/utils'
 
 import { GraficoAsistencia, GraficoDomingos } from './graficos-copiloto'
-import { BarraProporcion, BarrasConteo, SaludApilada, miles } from './partes-copiloto'
+import { ASISTENCIA_GRUPOS, BarraProporcion, BarrasConteo, BarrasReportes, SaludApilada, miles, personasEnEsosGrupos, puntosAsistencia, reportaron, semanaSinReporte } from './partes-copiloto'
 
 export const MS_VISTA = 20_000
 export const MS_REFRESCO = 60_000
@@ -61,8 +61,8 @@ function useMovimientoReducido(): boolean {
 const ok = <T,>(b: Bloque<T> | null): T | null => (b?.estado === 'ok' ? b.datos : null)
 const numero = (n: number | null | undefined, sufijo = ''): string | null => (n === null || n === undefined ? null : `${miles(n)}${sufijo}`)
 
-/** `leido`: its block was read; a read block without the number is empty, not an error. */
-type Tile = { readonly clave: string; readonly etiqueta: string; readonly valor: string | null; readonly pie: string; readonly leido: boolean }
+/** `leido`: its block was read; a read block without the number is empty, not an error (`vacio` says why, else «Sin registros todavía»). */
+type Tile = { readonly clave: string; readonly etiqueta: string; readonly valor: string | null; readonly pie: string; readonly leido: boolean; readonly vacio?: string }
 
 /** Big count tiles (artboard `.tiles`): the label, the number in mono and one line. «—» without the number: no records yet, or its block could not be read. */
 function Tiles({ etiqueta, tiles }: { readonly etiqueta: string; readonly tiles: readonly Tile[] }): ReactElement {
@@ -72,7 +72,7 @@ function Tiles({ etiqueta, tiles }: { readonly etiqueta: string; readonly tiles:
         <li key={t.clave} className="grid min-w-0 content-start gap-2 rounded-2xl border border-border bg-card p-6">
           <span className="truncate text-xl font-medium text-muted-foreground">{t.etiqueta}</span>
           <b className="font-mono text-6xl font-semibold leading-none tracking-[-0.02em] text-foreground tabular-nums">{t.valor ?? '—'}</b>
-          <span className="truncate text-lg text-muted-foreground">{t.valor !== null ? t.pie : t.leido ? 'Sin registros todavía' : 'No pudimos leerlo'}</span>
+          <span className="truncate text-lg text-muted-foreground">{t.valor !== null ? t.pie : t.leido ? (t.vacio ?? 'Sin registros todavía') : 'No pudimos leerlo'}</span>
         </li>
       ))}
     </ul>
@@ -116,14 +116,28 @@ function Atencion({ datos }: { readonly datos: DatosPantalla }): ReactElement {
   )
 }
 
-function tilesResumen(d: DatosPantalla): Tile[] {
+/** S7: how many groups reported the last complete week, of the ones running that week («Sin grupos activos» without any). */
+function tileReportaron(d: DatosPantalla): Tile {
   const gdv = ok(d.gruposVida)
+  const ultima = gdv?.porSemana.at(-1)
+  const sinGrupos = ultima?.gruposActivos === 0
+  return {
+    clave: 'reportaron',
+    etiqueta: 'Grupos que reportaron',
+    valor: sinGrupos ? null : numero(ultima?.gruposConReporte),
+    pie: ultima ? `de ${miles(ultima.gruposActivos)} · semana del ${diaMes(ultima.semana)}` : '',
+    leido: gdv !== null,
+    vacio: ultima && sinGrupos ? semanaSinReporte(ultima) : undefined,
+  }
+}
+
+function tilesResumen(d: DatosPantalla): Tile[] {
   const ninos = ok(d.ninos)
   const estudiantes = ok(d.estudiantes)
   const interesados = ok(d.interesados)
   return [
     { clave: 'personas', etiqueta: 'Personas', valor: numero(d.personas), pie: d.nuevos !== null ? `+${d.nuevos} nuevas en 30 días` : '', leido: d.personas !== null },
-    { clave: 'gdv', etiqueta: 'Grupos de Vida', valor: numero(gdv?.porSemana.at(-1)?.porcentaje, '%'), pie: 'de asistencia la última semana', leido: gdv !== null },
+    tileReportaron(d),
     { clave: 'servidores', etiqueta: 'Servidores activos', valor: numero(ok(d.dreamTeam)?.servidoresActivos), pie: 'en todas las áreas', leido: ok(d.dreamTeam) !== null },
     { clave: 'ninos', etiqueta: 'Niños', valor: numero(ninos?.at(-1)?.valor), pie: ninos?.at(-1) ? `el domingo ${diaMes(ninos.at(-1)?.fecha ?? '')}` : '', leido: ninos !== null },
     { clave: 'estudiantes', etiqueta: 'Estudiantes', valor: numero(estudiantes?.at(-1)?.valor), pie: estudiantes?.at(-1) ? `el domingo ${diaMes(estudiantes.at(-1)?.fecha ?? '')}` : '', leido: estudiantes !== null },
@@ -133,10 +147,21 @@ function tilesResumen(d: DatosPantalla): Tile[] {
 
 function GraficoGdv({ d, className }: { readonly d: DatosPantalla; readonly className?: string }): ReactElement {
   const gdv = ok(d.gruposVida)
+  const ultima = gdv?.porSemana.at(-1)
+  const subtitulo = gdv && ultima ? (ultima.gruposConReporte > 0 ? `${reportaron(ultima)} · ${personasEnEsosGrupos(ultima.presentes)}` : semanaSinReporte(ultima)) : undefined
   return (
-    <TarjetaTV id="tv-gdv" titulo="Asistencia a grupos de vida" subtitulo={gdv ? `${gdv.grupos} grupos · ${miles(gdv.porSemana.at(-1)?.presentes ?? 0)} personas la última semana` : undefined} className={className}>
+    <TarjetaTV id="tv-gdv" titulo={ASISTENCIA_GRUPOS.titulo} subtitulo={subtitulo} className={className}>
       {gdv ? (
-        <GraficoAsistencia grande titulo="Asistencia a grupos de vida, últimas 8 semanas" puntos={gdv.porSemana.map((s) => ({ etiqueta: diaMes(s.semana), valor: s.porcentaje }))} className="h-[38vh]" />
+        <>
+          <GraficoAsistencia
+            grande
+            titulo={`${ASISTENCIA_GRUPOS.titulo}, últimas ${gdv.porSemana.length} semanas`}
+            puntos={puntosAsistencia(gdv.porSemana)}
+            className="h-[38vh]"
+          />
+          <p className="mt-2 text-lg text-muted-foreground">{ASISTENCIA_GRUPOS.nota}</p>
+          <BarrasReportes grande semanas={gdv.porSemana} className="mt-4" />
+        </>
       ) : (
         <SinLeer que="Grupos de Vida" />
       )}
@@ -197,6 +222,8 @@ function Embudo({ d }: { readonly d: DatosPantalla }): ReactElement {
 function VistaRotando({ indice, d }: { readonly indice: number; readonly d: DatosPantalla }): ReactElement {
   const nombre = `${indice + 1} de ${VISTAS.length}: ${VISTAS[indice]}`
   const gdv = ok(d.gruposVida)
+  const ultima = gdv?.porSemana.at(-1)
+  const reporto = ultima !== undefined && ultima.gruposConReporte > 0
   const dt = ok(d.dreamTeam)
   const ninos = ok(d.ninos)
   const estudiantes = ok(d.estudiantes)
@@ -220,9 +247,16 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
           <Tiles
             etiqueta="Grupos de Vida"
             tiles={[
-              { clave: 'asistencia', etiqueta: 'Asistencia', valor: numero(gdv?.porSemana.at(-1)?.porcentaje, '%'), pie: 'la última semana', leido: gdv !== null },
-              { clave: 'grupos', etiqueta: 'Grupos activos', valor: numero(gdv?.grupos), pie: 'en toda la iglesia', leido: gdv !== null },
-              { clave: 'personas', etiqueta: 'Personas en grupos', valor: numero(gdv?.porSemana.at(-1)?.presentes), pie: 'asistieron la última semana', leido: gdv !== null },
+              tileReportaron(d),
+              {
+                clave: 'asistencia',
+                etiqueta: ASISTENCIA_GRUPOS.titulo,
+                valor: reporto ? numero(ultima.porcentaje, '%') : null,
+                pie: ASISTENCIA_GRUPOS.nota,
+                leido: gdv !== null,
+                vacio: ultima && !reporto ? semanaSinReporte(ultima) : undefined,
+              },
+              { clave: 'personas', etiqueta: 'Personas en esos grupos', valor: numero(ultima?.presentes), pie: ultima ? `presentes la semana del ${diaMes(ultima.semana)}` : '', leido: gdv !== null },
               { clave: 'sin-casa', etiqueta: 'Sin casa anfitriona', valor: numero(d.gruposSinCasa), pie: 'grupos activos', leido: d.gruposSinCasa !== null },
             ]}
           />
