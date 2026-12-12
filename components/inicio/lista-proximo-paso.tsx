@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * «Próximo Paso de tus voluntarios» (odd/tasks/home-por-rol.md S5;
+ * «¿Quiénes ya hicieron Próximo Paso?» (odd/tasks/home-por-rol.md S5;
  * design/home-por-rol 06): the volunteers of the area without the
- * milestone, each with a «Lo hizo» toggle. The press shows at once and the
+ * milestone, each with a «Ya lo hizo» toggle. The press shows at once and the
  * action confirms it; on error it rolls back, with a toast and the status
  * line. A marked person stays in the list so the mark can be undone.
  */
@@ -64,11 +64,14 @@ export function ListaProximoPaso({ voluntarios, id, ancla }: { readonly voluntar
 
   return (
     <div id={ancla} className="min-w-0 scroll-mt-24">
-      <EncabezadoSeccion id={id} titulo="Próximo Paso de tus voluntarios" nivel={3}>
+      <EncabezadoSeccion id={id} titulo="¿Quiénes ya hicieron Próximo Paso?" nivel={3}>
         <span className="shrink-0 text-[13px] text-muted-foreground">
-          <Numero>{sinMarcar}</Numero> sin marcar
+          <Numero>{sinMarcar}</Numero> por confirmar
         </span>
       </EncabezadoSeccion>
+      <p className="mb-2 text-[13px] text-muted-foreground">
+        Estos voluntarios todavía no tienen Próximo Paso registrado. Marca «Ya lo hizo» a quien ya lo hizo.
+      </p>
       <ul aria-labelledby={id} className={CLASE_LISTA_INSET}>
         {voluntarios.map((v) => {
           const hecho = hechos[v.usuarioId] === true
@@ -90,7 +93,7 @@ export function ListaProximoPaso({ voluntarios, id, ancla }: { readonly voluntar
                   aria-label={`${v.nombre} hizo Próximo Paso`}
                   onClick={() => void alternar(v)}
                 >
-                  Lo hizo
+                  Ya lo hizo
                 </BotonSistema>
               </div>
             </li>

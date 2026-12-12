@@ -168,9 +168,10 @@ describe('A tu cargo', () => {
     expect(metrica(metricas, 'En orientación')).toHaveTextContent('1')
     expect(metrica(metricas, 'Sin turno')).toHaveTextContent('3')
 
-    const lista = within(area).getByRole('list', { name: 'Próximo Paso de tus voluntarios' })
+    const lista = within(area).getByRole('list', { name: '¿Quiénes ya hicieron Próximo Paso?' })
     expect(lista.closest('[id]')).toHaveAttribute('id', 'proximo-paso-voluntarios')
-    expect(within(area).getByText((_, el) => el?.textContent === '3 sin marcar')).toBeInTheDocument()
+    expect(within(area).getByText((_, el) => el?.textContent === '3 por confirmar')).toBeInTheDocument()
+    expect(within(area).getByText('Estos voluntarios todavía no tienen Próximo Paso registrado. Marca «Ya lo hizo» a quien ya lo hizo.')).toBeInTheDocument()
     expect(within(lista).getByText('Postulado · Waumba Land')).toBeInTheDocument()
     expect(within(lista).getByText('En orientación · Recepción de Niños')).toBeInTheDocument()
 
@@ -182,8 +183,8 @@ describe('A tu cargo', () => {
 
     expect(marcarProximoPasoVoluntario).toHaveBeenCalledWith('u-a', true)
     expect(boton).toHaveAttribute('aria-pressed', 'true')
-    expect(boton).toHaveTextContent('Lo hizo')
-    expect(within(area).getByText((_, el) => el?.textContent === '2 sin marcar')).toBeInTheDocument()
+    expect(boton).toHaveTextContent('Ya lo hizo')
+    expect(within(area).getByText((_, el) => el?.textContent === '2 por confirmar')).toBeInTheDocument()
     expect(within(area).getByRole('status')).toHaveTextContent('Marcado: Andrea Colmenares hizo Próximo Paso.')
   })
 
@@ -205,7 +206,7 @@ describe('A tu cargo', () => {
     pintar(hechos({ serviciosActivos: [{ servicioId: 's-1', equipoId: 'eq-1', nivel: 'director' }] }), [{ ...AREA, sinProximoPaso: [] }])
 
     expect(region('Mi equipo · Dirección de Niños')).toBeInTheDocument()
-    expect(screen.queryByText('Próximo Paso de tus voluntarios')).not.toBeInTheDocument()
+    expect(screen.queryByText('¿Quiénes ya hicieron Próximo Paso?')).not.toBeInTheDocument()
     // Without uncovered turnos nor absences, nothing else (S7).
     expect(screen.queryByRole('list', { name: 'Turnos sin cubrir' })).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Faltaron en el último turno' })).not.toBeInTheDocument()
