@@ -24,7 +24,9 @@
 --      ediciones) counted twice.
 --      After: each counts distinct persons. The persons of an inscripción are
 --      persona_principal_id and, in a couple taller, companero_id (one row
---      holds both); a certificado's person is persona_id. Scope rules as
+--      holds both, so a couple inscripción, one before, counts two now); a
+--      person who is companero in one inscripción and principal in another
+--      counts once. A certificado's person is persona_id. Scope rules as
 --      before (an inscripción on its cohorte's equipo, a certificado on its
 --      edición's taller's equipo).
 --
@@ -50,9 +52,10 @@
 --      person who registered in two weeks shows in both weeks, never twice in
 --      totales). Audience, scope and the funnel rule unchanged.
 --
--- Blast radius: four function bodies replaced; numbers can only go down
--- (or stay) where a person was counted in more than one row. No table,
--- policy, row or other function changes.
+-- Blast radius: four function bodies replaced. Numbers go down where a
+-- person was counted in more than one row; the three Talleres inscripción
+-- counts can also go up, since a couple inscripción (one row) now counts
+-- its two persons. No table, policy, row or other function changes.
 --
 -- Rollback: re-run, with their COMMENT, REVOKE and GRANT,
 -- uno_a_uno_iglesia_resumen and talleres_iglesia_resumen from

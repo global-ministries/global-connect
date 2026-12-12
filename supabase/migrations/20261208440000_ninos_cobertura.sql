@@ -14,14 +14,18 @@
 --   esperados = distinct PEOPLE the planilla calls that day
 --     (ninos_voluntarios_del_turno, esperado) in that área and turno. A person
 --     with two servicios in the área counts once; a person called by two
---     áreas on the same turno counts once, in the área that sorts first by
---     label (then id), whatever the caller's scope. A person serving two
---     turnos fills two puestos (one per turno).
+--     áreas on the same turno counts once: in an área with puestos that turno
+--     (minimo > 0) before one without (minimum 0, or a turno it does not
+--     serve), then the first by label (then id). The choice is made over
+--     every Niños área, whatever the caller's scope, so a person never counts
+--     in two áreas for any caller. A person serving two turnos fills two
+--     puestos (one per turno).
 --   cubiertos = least(esperados, minimo); faltan = greatest(minimo -
 --     esperados, 0).
 --   Salón rows are detail only and never enter a total: each called person
---     sits in one salón that day (their day row, else the habitual one; with
---     two servicios, the first salón by orden, nombre, id).
+--     sits in one salón that day, a salón of the área they count in (their
+--     day row, else the habitual one; with two servicios, the first salón by
+--     orden, nombre, id).
 -- Minimums are set only on an área: a sub-área minimum has no unambiguous
 -- roll-up (the área would need both its own and its sub-áreas' numbers), so
 -- it is rejected (equipo_no_es_area).
@@ -81,7 +85,8 @@
 --                      salon_id and salon NULL).
 --        tipo 'salon'  detail under that row: each active salón of the área
 --                      with min_voluntarios > 0; minimo = min_voluntarios,
---                      esperados = people whose salón that day is this one.
+--                      esperados = people counted in this área whose salón
+--                      that day is this one.
 --      puestos = sum of minimo of the 'area' filas; puestos_cubiertos = sum of
 --      their cubiertos; porcentaje_cobertura = round(100 * cubiertos /
 --      puestos), NULL without puestos; turnos_sin_cubrir = 'area' filas with
@@ -303,17 +308,27 @@ BEGIN
           ON d.servicio_id = r.servicio_id AND d.turno_id = o.turno_id AND d.fecha = v_fecha
        WHERE r.esperado
     ),
-    -- One área per person and turno: the first by label when two áreas call them.
+    -- The minimum of every Niños área (not only the caller's) on those turnos: persona_area must choose
+    -- the same área for every caller.
+    minimos_todas AS MATERIALIZED (
+      SELECT h.area_id, h.turno_id, h.minimo_efectivo AS minimo
+        FROM public.ninos_cobertura_area_turnos(ARRAY(SELECT DISTINCT q.area_id
+                                                         FROM public.ninos_voluntarios_equipos(NULL) q)) h
+       WHERE h.turno_id IN (SELECT DISTINCT l.turno_id FROM llamados l)
+    ),
+    -- One área per person and turno when two áreas call them: one with puestos that turno first, then by label.
     persona_area AS (
       SELECT DISTINCT ON (l.turno_id, l.persona_id) l.turno_id, l.persona_id, l.area_id
         FROM llamados l
-       ORDER BY l.turno_id, l.persona_id, l.area_label, l.area_id
+        LEFT JOIN minimos_todas m ON m.area_id = l.area_id AND m.turno_id = l.turno_id
+       ORDER BY l.turno_id, l.persona_id, (coalesce(m.minimo, 0) > 0) DESC, l.area_label, l.area_id
     ),
-    -- One salón per person and turno: the first by salón order.
+    -- One salón per person and turno, among the salones of the área they count in: the first by salón order.
     persona_salon AS (
       SELECT DISTINCT ON (l.turno_id, l.persona_id) l.turno_id, l.persona_id, l.salon_id
         FROM llamados l
-        JOIN public.ninos_salones s ON s.id = l.salon_id
+        JOIN persona_area pa ON pa.turno_id = l.turno_id AND pa.persona_id = l.persona_id
+        JOIN public.ninos_salones s ON s.id = l.salon_id AND s.equipo_id = pa.area_id
        ORDER BY l.turno_id, l.persona_id, s.orden, s.nombre, s.id
     ),
     filas AS (
