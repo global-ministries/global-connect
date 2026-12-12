@@ -468,8 +468,8 @@ SELECT pg_temp.assert_eq('e1: exact key sets (GdV health por_semana adds grupos_
                     pg_temp.llamar(3, 'SELECT public.gdv_iglesia_salud()') AS d,
                     pg_temp.llamar(6, 'SELECT public.uno_a_uno_segmentos_resumen()') AS u,
                     pg_temp.llamar(4, 'SELECT public.talleres_por_taller_resumen()') AS t) x$q$,
-  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
-  || ' ; alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
+  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; en_receso,grupos_activos,grupos_con_reporte,porcentaje,presentes,reunidos_en_receso,semana'
+  || ' ; alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; en_receso,grupos_activos,grupos_con_reporte,porcentaje,presentes,reunidos_en_receso,semana'
   || ' ; alcance,segmentos,totales ; al_dia,atrasados,lideres ; al_dia,atrasados,lideres,segmento,segmento_id'
   || ' ; alcance,asistencia,talleres ; asistencia,grupos,participantes,taller,taller_id');
 SELECT pg_temp.assert_eq('e2: no person''s name or id in any payload (admin, DG, directors)',

@@ -339,7 +339,7 @@ SELECT pg_temp.assert_eq('k1: exact key sets of both payloads: por_semana adds g
                       pg_temp.claves(s), pg_temp.claves_filas(s -> 'segmentos'))
        FROM (SELECT pg_temp.llamar(2, 'SELECT public.gdv_iglesia_salud()') AS g,
                     pg_temp.llamar(2, 'SELECT public.gdv_segmentos_resumen()') AS s) x$q$,
-  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; grupos_activos,grupos_con_reporte,porcentaje,presentes,semana'
+  'alcance,por_semana,totales ; en_riesgo,grupos,requieren_atencion,sanos ; en_receso,grupos_activos,grupos_con_reporte,porcentaje,presentes,reunidos_en_receso,semana'
   || ' ; alcance,segmentos ; grupos,porcentaje,segmento,segmento_id');
 
 -- ── a. audiences ─────────────────────────────────────────────────────
