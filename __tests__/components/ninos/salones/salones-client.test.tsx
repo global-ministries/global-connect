@@ -33,6 +33,7 @@ jest.mock('@/lib/actions/ninos-salones.actions', () => ({
   guardarCarpeta: (...a: unknown[]) => guardarCarpeta(...a),
   crearSalon: (...a: unknown[]) => crearSalon(...a),
 }))
+jest.mock('@/lib/actions/ninos-cobertura.actions', () => ({ fijarMinimoCobertura: jest.fn() }))
 
 const CAMPUS = '11111111-1111-4111-8111-111111111111'
 const WAUMBA = 'eq-waumba'

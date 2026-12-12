@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 import { PantallaGrande } from '@/components/copiloto/pantalla-grande'
 import type { DatosPantalla } from '@/lib/copiloto/atencion'
+import type { ResumenDreamTeam } from '@/lib/copiloto/datos'
 
 const refresh = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
@@ -172,6 +173,21 @@ describe('PantallaGrande · rotando (L6)', () => {
     expect(vista()).toHaveAccessibleName('3 de 5: Dream Team')
     expect(screen.getByRole('status')).toHaveTextContent('Mostrando Dream Team')
     expect(within(vista()).getByText('Sin cuenta')).toBeInTheDocument()
+  })
+
+  // S6: one person can miss two fields; the tile counts people (personas - en orden), not the sum of the types.
+  it('Dream Team: las fichas por completar son personas distintas, no la suma de los tipos', () => {
+    const pendientes = [
+      { tipo: 'sin_cuenta' as const, etiqueta: 'Sin cuenta', cantidad: 40 },
+      { tipo: 'sin_cedula' as const, etiqueta: 'Sin cédula', cantidad: 30 },
+    ]
+    render(<PantallaGrande datos={{ ...DATOS, dreamTeam: ok({ ...(DATOS.dreamTeam as { datos: ResumenDreamTeam }).datos, pendientes }) }} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dream Team' }))
+
+    const tile = within(screen.getByRole('list', { name: 'Dream Team' })).getByText('Fichas por completar').closest('li')
+    expect(tile).toHaveTextContent('51')
+    expect(tile).not.toHaveTextContent('70')
   })
 
   it('volver a fija detiene la rotación', () => {

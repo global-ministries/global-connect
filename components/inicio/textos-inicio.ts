@@ -51,6 +51,8 @@ export const RUTA_NINOS_CARTEL = '/ninos/cartel'
 export const RUTA_NINOS_EN_VIVO = '/ninos/en-vivo'
 export const RUTA_NINOS_EVENTOS = '/ninos/eventos'
 export const RUTA_NINOS_REPORTES = '/ninos/reportes'
+/** The Niños volunteers' planilla per turno (app/(auth)/ninos/voluntarios). */
+export const RUTA_NINOS_VOLUNTARIOS = '/ninos/voluntarios'
 /** The live room (?salon=&turno=, app/(auth)/ninos/salon). */
 export const rutaSalonNinos = (salonId: string, turnoId: string) => `/ninos/salon?salon=${encodeURIComponent(salonId)}&turno=${encodeURIComponent(turnoId)}`
 /** En vivo of one campus and turno (?campus=&turno=). */

@@ -18,6 +18,11 @@ const CONFIG_DOMINGOS = {
   ninos: { label: 'Niños', color: 'var(--chart-1)' },
   estudiantes: { label: 'Estudiantes', color: 'var(--chart-2)' },
 } satisfies ChartConfig
+// Niños per program (odd/tasks/copiloto.md T5, artboard 10): ninos_salones.area waumba and upstreet.
+const CONFIG_PROGRAMAS = {
+  waumba: { label: 'Waumba Land', color: 'var(--chart-1)' },
+  upstreet: { label: 'UpStreet', color: 'var(--chart-2)' },
+} satisfies ChartConfig
 
 export type PuntoGrafico = { readonly etiqueta: string; readonly valor: number | null }
 
@@ -42,6 +47,28 @@ export function GraficoAsistencia({ titulo, puntos, grande = false, className }:
 
 // A Sunday missing in one series (the other has it) is empty, not 0.
 const SIN_REGISTRO = 'sin registro'
+
+export type DomingoProgramasGrafico = { readonly etiqueta: string; readonly waumba: number; readonly upstreet: number }
+
+/**
+ * Distinct children per Sunday of each program side by side, one image named with every value. Not stacked: a
+ * child in both programs that day would make a stacked bar count them twice (S6); the day's total is ninos_iglesia_serie.
+ */
+export function GraficoProgramas({ titulo, domingos, className }: { readonly titulo: string; readonly domingos: readonly DomingoProgramasGrafico[]; readonly className?: string }): ReactElement {
+  const nombre = `${titulo}: ${domingos.map((d) => `${d.etiqueta}, Waumba Land ${d.waumba}, UpStreet ${d.upstreet}`).join('; ')}`
+  return (
+    <ChartContainer config={CONFIG_PROGRAMAS} role="img" aria-label={nombre} className={cn('aspect-auto h-60 w-full', className)}>
+      <BarChart data={[...domingos]} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="etiqueta" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
+        <YAxis tickLine={false} axisLine={false} width={36} tick={{ fontSize: 12 }} allowDecimals={false} />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <Bar dataKey="waumba" fill="var(--color-waumba)" radius={3} isAnimationActive={false} />
+        <Bar dataKey="upstreet" fill="var(--color-upstreet)" radius={3} isAnimationActive={false} />
+      </BarChart>
+    </ChartContainer>
+  )
+}
 
 export type DomingoGrafico = { readonly etiqueta: string; readonly ninos: number | null; readonly estudiantes: number | null }
 

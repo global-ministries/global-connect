@@ -26,6 +26,24 @@ const NIVELES_CON_AREA = new Set(['director', 'coordinador'])
 /** Whether the servicio puts its equipo in the person's charge («A tu cargo», Marcar Próximo Paso). */
 export const tieneAreaACargo = (s: ServicioActivo): boolean => s.nivel !== null && NIVELES_CON_AREA.has(s.nivel)
 
+/**
+ * A dirección with a copiloto of its own (odd/tasks/copiloto.md T5, S4, L7): the line-1 direcciones and the
+ * direcciones under Experiencia the artboards 06-11 draw.
+ */
+export type Direccion = 'experiencia' | 'conexion' | 'grupos-vida' | 'ninos' | 'dps' | 'estudiantes'
+
+// The organigrama's experiencia keys (20260910130000_dream_team_seed_organigrama): line 1 are roots
+// (Conexión reuses talleres_crecimiento, so only its root counts: a taller director is not the Dirección),
+// Niños, DPS and Estudiantes are áreas under Experiencia (director only at nivel 0 and 1).
+const DIRECCION_RAIZ: Readonly<Record<string, Direccion>> = { experiencia: 'experiencia', talleres_crecimiento: 'conexion', grupos_vida: 'grupos-vida' }
+const DIRECCION_AREA: Readonly<Record<string, Direccion>> = { ninos: 'ninos', dps: 'dps', estudiantes: 'estudiantes' }
+
+/** The dirección a servicio directs: nivel director on a line-1 root or an área of Experiencia; null otherwise. */
+export function direccionDelServicio(s: { readonly nivel: string | null; readonly experiencia: string | null; readonly raiz: boolean }): Direccion | null {
+  if (s.nivel !== 'director' || s.experiencia === null) return null
+  return (s.raiz ? DIRECCION_RAIZ : DIRECCION_AREA)[s.experiencia] ?? null
+}
+
 /** Counts of things waiting for this person outside «Mis servicios». */
 export type PendientesInicio = {
   reportesSinCargar: number
@@ -67,6 +85,8 @@ export type HechosInicio = {
   /** segmento ids from director_general_segmentos. */
   segmentosDirigidos: string[]
   serviciosActivos: ServicioActivo[]
+  /** The direcciones of the person's director servicios (direccionDelServicio), without repeats; [] for none. */
+  direcciones: Direccion[]
   /** Convocado in a DPS plan; filled when feat/dps-avisos is merged (S2). */
   convocadoEnDps: boolean
   /** DPS services waiting for an answer; filled when feat/dps-avisos is merged (S2). */
@@ -108,6 +128,7 @@ export const HECHOS_VACIOS: HechosInicio = {
   etapasDirigidas: [],
   segmentosDirigidos: [],
   serviciosActivos: [],
+  direcciones: [],
   convocadoEnDps: false,
   serviciosPorConfirmar: 0,
   hijos: 0,

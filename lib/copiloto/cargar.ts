@@ -53,12 +53,12 @@ export type DatosCopiloto = {
 const SEMANAS = 8
 
 // The T3 RPCs are not in database.types.ts yet (pnpm gen:types after the migration ships).
-type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>
+export type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>
 
-const ERROR = { estado: 'error' } as const
+export const ERROR = { estado: 'error' } as const
 
 /** One RPC read into its block: an error, a throw, a time-out or a payload without its counts is the error state. */
-function bloque<T>(rpc: Rpc, fn: string, args: Record<string, unknown> | undefined, leer: (raw: unknown) => T | null): Promise<Bloque<T>> {
+export function bloque<T>(rpc: Rpc, fn: string, args: Record<string, unknown> | undefined, leer: (raw: unknown) => T | null): Promise<Bloque<T>> {
   return intentar<Bloque<T>>(
     fn,
     async () => {

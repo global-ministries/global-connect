@@ -42,58 +42,100 @@ export type PantallaCopilotoProps = {
   readonly loTuyo: ReactNode
 }
 
-function resumen(atencion: Atencion, iglesia: boolean): ReactNode {
+/** The greeting's line: «N temas requieren atención hoy» plus where (« en tu alcance», « · Dirección de Niños»). */
+export function resumenAtencion(atencion: Atencion, donde: string): ReactNode {
   const n = atencion.items.length
   if (n === 0) return atencion.sinLeer.length > 0 ? 'Algunos datos no se pudieron leer.' : 'Todo al día.'
   return (
     <>
-      <strong className="font-mono font-semibold tabular-nums">{n}</strong> {n === 1 ? 'tema requiere' : 'temas requieren'} atención hoy{iglesia ? '' : ' en tu alcance'}
+      <strong className="font-mono font-semibold tabular-nums">{n}</strong> {n === 1 ? 'tema requiere' : 'temas requieren'} atención hoy{donde}
     </>
+  )
+}
+
+const resumen = (atencion: Atencion, iglesia: boolean): ReactNode => resumenAtencion(atencion, iglesia ? '' : ' en tu alcance')
+
+/**
+ * The copiloto's frame, shared with the directors' (pantalla-direccion.tsx): the greeting, then the attention
+ * (right column from lg, first on phone), the blocks (left 8/12) and Liderazgo and «Lo tuyo» under the attention.
+ */
+export function MarcoCopiloto({
+  saludo,
+  atencion,
+  bloques,
+  liderazgo,
+  loTuyo,
+  subtituloLoTuyo,
+}: {
+  readonly saludo: ReactNode
+  readonly atencion: ReactNode
+  readonly bloques: ReactNode
+  readonly liderazgo: ReactNode
+  readonly loTuyo: ReactNode
+  readonly subtituloLoTuyo: string
+}): ReactElement {
+  return (
+    <div className="grid grid-cols-1 gap-[22px] *:min-w-0 md:grid-cols-12 md:gap-x-6 md:gap-y-7 lg:grid-rows-[auto_auto_1fr]">
+      {saludo}
+
+      <div className="grid content-start gap-[22px] md:col-span-12 md:gap-7 lg:col-span-4 lg:col-start-9 lg:row-start-2">{atencion}</div>
+
+      <div className="grid content-start gap-[22px] md:col-span-12 md:gap-6 lg:col-span-8 lg:col-start-1 lg:row-span-2 lg:row-start-2">{bloques}</div>
+
+      <div className="grid content-start gap-[22px] md:col-span-12 md:gap-7 lg:col-span-4 lg:col-start-9 lg:row-start-3">
+        {liderazgo}
+        <section aria-labelledby="copiloto-lo-tuyo" className="grid gap-[22px] border-t border-border/60 pt-5 md:gap-7">
+          <div className="px-1">
+            <h2 id="copiloto-lo-tuyo" className="text-[17px] font-semibold leading-tight tracking-[-0.01em] text-foreground">
+              Lo tuyo
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">{subtituloLoTuyo}</p>
+          </div>
+          {loTuyo}
+        </section>
+      </div>
+    </div>
   )
 }
 
 export function PantallaCopiloto({ nombre, hoy, datos, personas, atencion, enVivo, gruposSinCasa, teTocaResponder, contextos, loTuyo }: PantallaCopilotoProps): ReactElement {
   const iglesia = datos.alcance === 'iglesia'
   return (
-    <div className="grid grid-cols-1 gap-[22px] *:min-w-0 md:grid-cols-12 md:gap-x-6 md:gap-y-7 lg:grid-rows-[auto_auto_1fr]">
-      <HeroInicio nombre={nombre} hoy={hoy} resumen={resumen(atencion, iglesia)} />
-
-      <div className="grid content-start gap-[22px] md:col-span-12 md:gap-7 lg:col-span-4 lg:col-start-9 lg:row-start-2">
-        {teTocaResponder && <SeccionTeToca cantidad={teTocaResponder.cantidad}>{teTocaResponder.contenido}</SeccionTeToca>}
-        <SeccionAtencion atencion={atencion} />
-      </div>
-
-      <div className="grid content-start gap-[22px] md:col-span-12 md:gap-6 lg:col-span-8 lg:col-start-1 lg:row-span-2 lg:row-start-2">
-        {enVivo && <SeccionEnVivo vivo={enVivo} />}
-        <FilasMovil datos={datos} personas={personas} />
-        <div className="hidden gap-6 md:grid">
-          <MetricasCopiloto datos={datos} personas={personas} />
-          <BloqueGruposVida bloque={datos.gruposVida} alcance={datos.alcance} gruposSinCasa={gruposSinCasa} />
-          {datos.dreamTeam && <BloqueDreamTeam bloque={datos.dreamTeam} />}
-          {datos.ninos && datos.estudiantes && <BloqueNinosEstudiantes ninos={datos.ninos} estudiantes={datos.estudiantes} />}
-          <div className="grid gap-6 *:min-w-0 xl:grid-cols-2">
-            <BloqueInteresados bloque={datos.interesados} alcance={datos.alcance} />
-            {datos.talleres && <BloqueTalleres bloque={datos.talleres} />}
+    <MarcoCopiloto
+      saludo={<HeroInicio nombre={nombre} hoy={hoy} resumen={resumen(atencion, iglesia)} />}
+      atencion={
+        <>
+          {teTocaResponder && <SeccionTeToca cantidad={teTocaResponder.cantidad}>{teTocaResponder.contenido}</SeccionTeToca>}
+          <SeccionAtencion atencion={atencion} />
+        </>
+      }
+      bloques={
+        <>
+          {enVivo && <SeccionEnVivo vivo={enVivo} />}
+          <FilasMovil datos={datos} personas={personas} />
+          <div className="hidden gap-6 md:grid">
+            <MetricasCopiloto datos={datos} personas={personas} />
+            <BloqueGruposVida bloque={datos.gruposVida} alcance={datos.alcance} gruposSinCasa={gruposSinCasa} />
+            {datos.dreamTeam && <BloqueDreamTeam bloque={datos.dreamTeam} />}
+            {datos.ninos && datos.estudiantes && <BloqueNinosEstudiantes ninos={datos.ninos} estudiantes={datos.estudiantes} />}
+            <div className="grid gap-6 *:min-w-0 xl:grid-cols-2">
+              <BloqueInteresados bloque={datos.interesados} alcance={datos.alcance} />
+              {datos.talleres && <BloqueTalleres bloque={datos.talleres} />}
+            </div>
           </div>
-        </div>
-        {contextos}
-      </div>
-
-      <div className="grid content-start gap-[22px] md:col-span-12 md:gap-7 lg:col-span-4 lg:col-start-9 lg:row-start-3">
-        <FilasLiderazgoMovil datos={datos} />
-        <div className="hidden md:block">
-          <BloqueLiderazgo unoAUno={datos.unoAUno} soporte={datos.soporte} alcance={datos.alcance} />
-        </div>
-        <section aria-labelledby="copiloto-lo-tuyo" className="grid gap-[22px] border-t border-border/60 pt-5 md:gap-7">
-          <div className="px-1">
-            <h2 id="copiloto-lo-tuyo" className="text-[17px] font-semibold leading-tight tracking-[-0.01em] text-foreground">
-              Lo tuyo
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{iglesia ? 'Tus servicios, tu familia y los cumpleaños de la iglesia' : 'Tu familia, tu grupo y los cumpleaños de tu alcance'}</p>
+          {contextos}
+        </>
+      }
+      liderazgo={
+        <>
+          <FilasLiderazgoMovil datos={datos} />
+          <div className="hidden md:block">
+            <BloqueLiderazgo unoAUno={datos.unoAUno} soporte={datos.soporte} alcance={datos.alcance} />
           </div>
-          {loTuyo}
-        </section>
-      </div>
-    </div>
+        </>
+      }
+      subtituloLoTuyo={iglesia ? 'Tus servicios, tu familia y los cumpleaños de la iglesia' : 'Tu familia, tu grupo y los cumpleaños de tu alcance'}
+      loTuyo={loTuyo}
+    />
   )
 }
