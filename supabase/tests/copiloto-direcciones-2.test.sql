@@ -23,8 +23,10 @@
 --      without a GdV chain gets nothing (never widened).
 --   d. Talleres per taller: the Conexión director gets his talleres only
 --      (grupos activos, participantes aprobados, asistencia without
---      no_aplica nor cancelled sesiones nor cancelled grupos), participantes
---      add up to his talleres_iglesia_resumen inscritos_activos; the admin
+--      no_aplica nor cancelled sesiones nor cancelled grupos); with nobody in
+--      two talleres, participantes add up to his talleres_iglesia_resumen
+--      inscritos_activos (both count distinct persons since 20261208450000;
+--      copiloto-conteos-distintos covers a person in two talleres); the admin
 --      also gets the other dirección's taller; a taller with no active grupo
 --      is not listed.
 --   e. Counts only: exact key sets; no person's name or id in any payload.
@@ -437,7 +439,7 @@ SELECT pg_temp.assert_eq('d1: the Conexión director: TA 2 grupos, 3 participant
   $q$SELECT pg_temp.talls(j) || ' / ' || coalesce(j ->> 'asistencia', '-') || ' / ' || jsonb_array_length(j -> 'talleres')
        FROM (SELECT pg_temp.llamar(4, 'SELECT public.talleres_por_taller_resumen()') AS j) x$q$,
   'Taller A:2:3:60,Taller B:1:1:- / 60 / 2');
-SELECT pg_temp.assert_eq('d2: … his participantes add up to his talleres_iglesia_resumen inscritos_activos',
+SELECT pg_temp.assert_eq('d2: … with nobody in two talleres, his participantes add up to his talleres_iglesia_resumen inscritos_activos',
   $q$SELECT (SELECT sum((t ->> 'participantes')::int) FROM jsonb_array_elements(j -> 'talleres') t)::text || ' = '
             || (r ->> 'inscritos_activos')
        FROM (SELECT pg_temp.llamar(4, 'SELECT public.talleres_por_taller_resumen()') AS j,

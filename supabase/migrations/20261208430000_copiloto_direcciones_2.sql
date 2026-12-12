@@ -29,6 +29,8 @@
 --      Grupos de Vida root keeps 'director_general' and their groups here,
 --      while gdv_segmentos_resumen answers them as 'direccion_gdv'); only
 --      callers refused before can now read as 'direccion_gdv'.
+--      20261208450000 replaces this body again (same audiences) so that
+--      por_semana.presentes counts distinct people (S6).
 --
 --   2. uno_a_uno_segmentos_resumen()
 --      Audience iglesia or direccion_gdv (0). «Líderes atrasados con sus 1 a
@@ -47,14 +49,18 @@
 --      área (uno_a_uno_contexto_area: 'GDV:', 'Director de etapa:',
 --      'Director general:'); it is in segmento S when one of its ubicaciones
 --      (uno_a_uno_ubicaciones: the group's segmento for a líder, the
---      segmento for a director de etapa or general) has area_id = S. Per
---      segmento: lideres = those filas, atrasados = those with atrasado (no
---      realizado 1 a 1 within the expected days of their cargo, the
---      Configuración de 1 a 1 rule, L4), al_dia = lideres - atrasados. A fila
---      in two segmentos counts in both; totales counts each fila in some
---      segmento once (design 09: «48 de 52», «4» over the per-segmento rows).
---      Order: atrasados desc, segmento, segmento_id. Only segmentos with a
---      fila.
+--      segmento for a director de etapa or general) has area_id = S. Each
+--      number counts persons, not filas (S6, L19): a fila is the person of its
+--      usuario_id (a couple's fila counts that one; the partner only through a
+--      fila of their own), and a person with two filas counts once. Per
+--      segmento: lideres = distinct persons with a fila in it, atrasados =
+--      those with atrasado in any of those filas (bool_or; no realizado 1 a 1
+--      within the expected days of their cargo, the Configuración de 1 a 1
+--      rule, L4), al_dia = lideres - atrasados. A person in two segmentos
+--      counts in both rows; totales counts each person in some segmento once
+--      (atrasado in any of those filas), so the rows are never summed (design
+--      09: «48 de 52», «4»). Order: atrasados desc, segmento, segmento_id.
+--      Only segmentos with a fila.
 --
 --   3. talleres_por_taller_resumen()
 --      Audience and scope of talleres_iglesia_resumen: iglesia every taller,
@@ -66,8 +72,10 @@
 --                     "asistencia"}]}
 --      Over the active grupos (taller_grupos.estado 'activo') of the scope,
 --      each under its cohorte's edición's taller: grupos = those grupos;
---      participantes = inscripciones 'aprobado' placed in them (the
---      inscritos_activos rule, so the sum matches it); asistencia =
+--      participantes = distinct persons (principal and, in a couple taller,
+--      companero) of the inscripciones 'aprobado' placed in them (the
+--      inscritos_activos rule of 20261208450000; a person in two talleres
+--      counts in each, so the items are not summed); asistencia =
 --      round(100 * presente / (presente + ausente)) over the taller_asistencias
 --      of their sesiones not cancelada ('no_aplica' is not a mark), NULL
 --      without marks. The top-level asistencia is the same over every listed
@@ -256,21 +264,23 @@ BEGIN
   RETURN (
     WITH filas AS MATERIALIZED (
       -- The caller's filas of Grupos de Vida, as uno_a_uno_iglesia_resumen reads them.
-      SELECT l.fila_id, l.ubicaciones, coalesce(l.atrasado, false) AS atrasado
+      SELECT l.usuario_id, l.ubicaciones, coalesce(l.atrasado, false) AS atrasado
         FROM public.uno_a_uno_supervision_lideres() l
        WHERE EXISTS (SELECT 1 FROM unnest(l.contextos) AS c(contexto)
                       WHERE public.uno_a_uno_contexto_area(c.contexto) = 'gdv')
     ), en_segmento AS MATERIALIZED (
-      SELECT DISTINCT f.fila_id, f.atrasado, s.id AS segmento_id, s.nombre::text AS segmento
+      -- One row per person and segmento (S6): atrasado in any of their filas there.
+      SELECT f.usuario_id, bool_or(f.atrasado) AS atrasado, s.id AS segmento_id, s.nombre::text AS segmento
         FROM filas f
         CROSS JOIN LATERAL jsonb_array_elements(f.ubicaciones) AS u(lugar)
         JOIN public.segmentos s ON s.id::text = u.lugar ->> 'area_id'
+       GROUP BY f.usuario_id, s.id, s.nombre
     ), por_segmento AS (
       SELECT x.segmento_id, x.segmento, count(*)::int AS lideres, (count(*) FILTER (WHERE x.atrasado))::int AS atrasados
         FROM en_segmento x
        GROUP BY x.segmento_id, x.segmento
     ), unicas AS (
-      SELECT DISTINCT x.fila_id, x.atrasado FROM en_segmento x
+      SELECT x.usuario_id, bool_or(x.atrasado) AS atrasado FROM en_segmento x GROUP BY x.usuario_id
     )
     SELECT jsonb_build_object(
       'alcance', v_alcance,
@@ -290,10 +300,10 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.uno_a_uno_segmentos_resumen() IS
-  'T5 (copiloto, S3/S4): per segmento, the Grupos de Vida filas of uno_a_uno_supervision_lideres for the caller '
-  '(admin/pastor every leader, the Dirección de Grupos de Vida their own chain): lideres, al_dia and atrasados '
-  '(past the expected days of their cargo without a realizado 1 a 1), and those filas once in totales. Counts '
-  'only; others sin_autoridad.';
+  'T5/S6 (copiloto, S3/S4): per segmento, the distinct leaders (usuario_id) of the Grupos de Vida filas of '
+  'uno_a_uno_supervision_lideres for the caller (admin/pastor every leader, the Dirección de Grupos de Vida their '
+  'own chain): lideres, al_dia and atrasados (past the expected days of any of their cargos without a realizado '
+  '1 a 1), and those persons once in totales. Counts only; others sin_autoridad.';
 
 REVOKE ALL ON FUNCTION public.uno_a_uno_segmentos_resumen() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.uno_a_uno_segmentos_resumen() TO authenticated;
@@ -334,9 +344,12 @@ BEGIN
        WHERE g.estado = 'activo'
          AND (v_alcance = 'iglesia' OR c.dream_team_equipo_id = ANY (v_equipos))
     ), participantes AS (
-      SELECT gr.taller_id, count(*)::int AS participantes
+      -- S6: distinct persons per taller (principal and, in a couple taller, companero).
+      SELECT gr.taller_id, count(DISTINCT p.persona_id)::int AS participantes
         FROM grupos gr
         JOIN public.taller_inscripciones i ON i.grupo_id = gr.id AND i.estado = 'aprobado'
+        CROSS JOIN LATERAL unnest(ARRAY[i.persona_principal_id, i.companero_id]) AS p(persona_id)
+       WHERE p.persona_id IS NOT NULL
        GROUP BY gr.taller_id
     ), marcas AS MATERIALIZED (
       SELECT gr.taller_id,
@@ -373,8 +386,8 @@ $function$;
 
 COMMENT ON FUNCTION public.talleres_por_taller_resumen() IS
   'T5 (copiloto, S4): per taller with an active grupo in the caller''s scope (admin/pastor every taller, a Dream '
-  'Team director the grupos whose cohorte is in their subtrees): grupos activos, participantes (aprobado in '
-  'them) and asistencia (presente over presente + ausente marks of their sesiones not cancelada), plus that '
+  'Team director the grupos whose cohorte is in their subtrees): grupos activos, participantes (distinct persons '
+  'aprobado in them) and asistencia (presente over presente + ausente marks of their sesiones not cancelada), plus that '
   'asistencia over every listed grupo. Counts only; others sin_autoridad.';
 
 REVOKE ALL ON FUNCTION public.talleres_por_taller_resumen() FROM PUBLIC, anon;
