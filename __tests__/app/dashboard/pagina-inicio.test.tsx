@@ -15,6 +15,7 @@ const cargarCumpleanosGrupos = jest.fn()
 const cargarTablero = jest.fn()
 const personasDelTablero = jest.fn()
 const cargarCopiloto = jest.fn()
+const cargarDireccion = jest.fn()
 const cargarACargo = jest.fn()
 const cargarMisHijosDashboard = jest.fn()
 const cargarMisServiciosPanel = jest.fn()
@@ -54,6 +55,7 @@ jest.mock('@/app/(auth)/dashboard/tablero', () => ({
   personasDelTablero: (...a: unknown[]) => personasDelTablero(...a),
 }))
 jest.mock('@/lib/copiloto/cargar', () => ({ ...jest.requireActual('@/lib/copiloto/cargar'), cargarCopiloto: (...a: unknown[]) => cargarCopiloto(...a) }))
+jest.mock('@/lib/copiloto/cargar-direccion', () => ({ ...jest.requireActual('@/lib/copiloto/cargar-direccion'), cargarDireccion: (...a: unknown[]) => cargarDireccion(...a) }))
 jest.mock('recharts', () => {
   const Vacio = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
   return new Proxy({}, { get: () => Vacio })
@@ -111,6 +113,19 @@ function copiloto(alcance: string) {
   }
 }
 
+// What cargarDireccion returns for the Dirección de Niños (lib/copiloto/cargar-direccion.ts, T5).
+function direccionNinos(direccion: string) {
+  return {
+    ...jest.requireActual('@/lib/copiloto/cargar-direccion').direccionSinLeer(direccion),
+    unoAUno: ok({ lideres: 7, alDia: 6, atrasados: 1 }),
+    dreamTeam: ok({ servidoresActivos: 56, personas: 60, personasEnOrden: 47, porcentajeEnOrden: 79, pendientes: [], turnosSinCubrir: 0 }),
+    areas: ok([]),
+    ninos: ok([{ fecha: '2026-12-06', valor: 162 }]),
+    programasNinos: ok([{ fecha: '2026-12-06', primeraVez: 6, waumba: 112, upstreet: 50 }]),
+    coberturaNinos: ok({ fecha: '2026-12-13', puestos: 0, puestosCubiertos: 0, porcentaje: null, turnosSinCubrir: 0, areas: [] }),
+  }
+}
+
 describe('PaginaInicio', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -120,6 +135,7 @@ describe('PaginaInicio', () => {
     cargarTablero.mockResolvedValue({ rol: 'miembro', widgets: {}, campusId: null, contextos: null })
     personasDelTablero.mockReturnValue(null)
     cargarCopiloto.mockImplementation(async (_s: unknown, alcance: string) => copiloto(alcance))
+    cargarDireccion.mockImplementation(async (_s: unknown, direccion: string) => direccionNinos(direccion))
     cargarACargo.mockResolvedValue([])
     cargarMisHijosDashboard.mockResolvedValue(null)
     cargarMisServiciosPanel.mockResolvedValue(null)
@@ -244,6 +260,68 @@ describe('PaginaInicio', () => {
     const teToca = screen.getByRole('region', { name: 'Te toca responder' })
     expect(within(teToca).getByRole('heading', { level: 2, name: 'Mis servicios · 1' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: /Mis servicios/ })).toHaveLength(1)
+  })
+
+  // odd/tasks/copiloto.md T5 (S4, S5): a director gets the copiloto of their dirección, keeping their home in «Lo tuyo».
+  describe('copiloto de dirección', () => {
+    const directora = (a: Partial<HechosInicio> = {}) =>
+      hechos({
+        direcciones: ['ninos'],
+        serviciosActivos: [{ servicioId: 's-1', equipoId: 'eq-ninos', nivel: 'director' }],
+        hijos: 1,
+        pendientes: { ...HECHOS_VACIOS.pendientes, marcarProximoPaso: 3, reportesSinCargar: 1 },
+        grupos: [{ grupoId: 'g-1', nombre: 'Matrimonios', rol: 'Líder' }],
+        ...a,
+      })
+
+    it('directora de Niños: su copiloto, con lo de su área en «Requiere atención hoy» y todo lo suyo en «Lo tuyo»', async () => {
+      cargarHechosInicio.mockResolvedValue(directora())
+      cargarACargo.mockResolvedValue([null, null])
+      cargarMisHijosDashboard.mockResolvedValue({ hijos: [{ id: 'n-1', nombre: 'Sofía' }], prechecks: {} })
+
+      render(await PaginaInicio())
+
+      expect(cargarDireccion).toHaveBeenCalledWith(supabase, 'ninos')
+      expect(cargarCopiloto).not.toHaveBeenCalled()
+      expect(screen.getAllByText((_t, el) => el?.textContent === '2 temas requieren atención hoy · Dirección de Niños').length).toBeGreaterThan(0)
+      const atencion = screen.getByRole('region', { name: 'Requiere atención hoy' })
+      expect(within(atencion).getByRole('link', { name: /Marcar Próximo Paso/ })).toBeInTheDocument()
+      expect(within(atencion).getByRole('link', { name: /Líderes atrasados con sus 1 a 1/ })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Niños por domingo' })).toBeInTheDocument()
+      // Nothing lost (S5): her group, her área, her child and her own report stay hers.
+      const loTuyo = screen.getByRole('region', { name: 'Lo tuyo' })
+      expect(within(loTuyo).getByRole('heading', { name: 'Mis hijos' })).toBeInTheDocument()
+      expect(cargarACargo).toHaveBeenCalledWith(
+        supabase,
+        expect.objectContaining({ cargos: [{ tipo: 'grupo-lider', grupoId: 'g-1', nombre: 'Matrimonios' }, { tipo: 'area-dream-team', equipoId: 'eq-ninos', servicioId: 's-1' }] }),
+      )
+      expect(within(loTuyo).getByRole('link', { name: /Reportes de asistencia sin cargar/ })).toBeInTheDocument()
+      expect(within(loTuyo).queryByText('Marcar Próximo Paso')).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Modo reunión' })).not.toBeInTheDocument()
+    })
+
+    it('si su copiloto se rechaza, cada bloque muestra su error y «Lo tuyo» sigue', async () => {
+      const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      cargarHechosInicio.mockResolvedValue(directora())
+      cargarDireccion.mockRejectedValue(new Error('caida'))
+
+      render(await PaginaInicio())
+
+      const atencion = screen.getByRole('region', { name: 'Requiere atención hoy' })
+      expect(within(atencion).getByText('No pudimos leer: Dream Team, 1 a 1, Cobertura de Niños')).toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: 'Voluntarios' })).getByText('No pudimos leer la cobertura de Niños')).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Lo tuyo' })).toBeInTheDocument()
+      consola.mockRestore()
+    })
+
+    it('un coordinador de área (sin dirección) conserva su inicio sin copiloto', async () => {
+      cargarHechosInicio.mockResolvedValue(hechos({ serviciosActivos: [{ servicioId: 's-1', equipoId: 'eq-1', nivel: 'coordinador' }] }))
+
+      render(await PaginaInicio())
+
+      expect(cargarDireccion).not.toHaveBeenCalled()
+      expect(screen.queryByRole('region', { name: 'Lo tuyo' })).not.toBeInTheDocument()
+    })
   })
 
   // A loader that rejects degrades its own part, never the whole home.

@@ -51,6 +51,12 @@
  * A facts, copiloto or tablero read that rejects degrades its part
  * (sinRomper): no facts is the home without role sections, a copiloto
  * without its data shows each block's error.
+ *
+ * Copilotos de dirección (odd/tasks/copiloto.md T5; S4, S5): a director of
+ * Experiencia, Conexión, Grupos de Vida, Niños, DPS or Estudiantes
+ * (decidirCopiloto) gets the copiloto of the dirección (cargarDireccion,
+ * each block on its own; PantallaDireccion) with the same «Te toca
+ * responder» and «Lo tuyo»; En vivo only where the dirección shows it.
  */
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -59,6 +65,7 @@ import { Presentation } from 'lucide-react'
 import { TarjetaMisHijosDashboard } from '@/components/dashboard/TarjetaMisHijosDashboard'
 import { TarjetaProximoPaso } from '@/components/dashboard/tarjeta-proximo-paso'
 import { PantallaCopiloto } from '@/components/copiloto/pantalla-copiloto'
+import { PantallaDireccion } from '@/components/copiloto/pantalla-direccion'
 import { PantallaInicio } from '@/components/inicio/pantalla-inicio'
 import { PreguntaHijos } from '@/components/inicio/pregunta-hijos'
 import { TileInteres } from '@/components/inicio/tile-interes'
@@ -71,7 +78,9 @@ import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { RUTA_MODO_REUNION } from '@/components/inicio/textos-inicio'
 import { BotonSistema, PaginaSistema } from '@/components/ui/sistema-diseno'
 import { enVivo, itemsAtencion } from '@/lib/copiloto/atencion'
+import { itemsAtencionDireccion } from '@/lib/copiloto/atencion-direccion'
 import { cargarCopiloto, copilotoSinLeer, type DatosCopiloto } from '@/lib/copiloto/cargar'
+import { cargarDireccion, direccionSinLeer, type DatosDireccion } from '@/lib/copiloto/cargar-direccion'
 import { cargarACargo, type DatosCargo } from '@/lib/inicio/cargar-a-cargo'
 import { cargarCumpleanosGrupos, cumpleanosDelTablero, unirCumpleanos, type Cumpleanos } from '@/lib/inicio/cargar-cumpleanos'
 import { cargarExplorar, type DatosExplorar } from '@/lib/inicio/cargar-explorar'
@@ -80,7 +89,7 @@ import { cargarHechosInicio } from '@/lib/inicio/cargar-hechos'
 import { cargarNotasLideres, type NotaLider } from '@/lib/inicio/cargar-notas-lideres'
 import { cargarTalleresAbiertos } from '@/lib/inicio/cargar-talleres-abiertos'
 import { resolverCredenciales } from '@/lib/navegacion/acceso'
-import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
+import { decidirCopiloto, DIRECCIONES_EN_VIVO } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { HECHOS_VACIOS } from '@/lib/inicio/hechos'
 import { sinRomper } from '@/lib/inicio/intentar'
@@ -167,16 +176,19 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
   const cargoTablero = aCargo?.cargos.some((c) => c.tipo !== 'grupo-estudiantes' && c.tipo !== 'estudiantes-subarea' && c.tipo !== 'grupo-taller') ?? false
   const tableroPromesa = cargoTablero || copiloto ? cargarTablero().catch(sinRomper('el tablero', null)) : Promise.resolve(null)
   const ninosHoy = hechos.ninosHoy
-  const [gruposMiembro, cargos, datosCopiloto, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo, explorar] = await Promise.all([
+  const [gruposMiembro, cargos, datosCopiloto, datosDireccion, tablero, misHijos, notasLideres, cumpleanosGrupos, proximoPaso, talleresAbiertos, tuEquipo, explorar] = await Promise.all([
     usuarioId && grupos.length > 0
       ? cargarGruposMiembro(supabase, { authId: user.id, usuarioId, hoy, grupos })
       : Promise.resolve<Record<string, DatosGrupoMiembro>>({}),
     usuarioId && aCargo
       ? cargarACargo(supabase, { authId: user.id, usuarioId, hoy, cargos: aCargo.cargos })
       : Promise.resolve<(DatosCargo | null)[]>([]),
-    copiloto
+    copiloto && copiloto.alcance !== 'direccion'
       ? cargarCopiloto(supabase, copiloto.alcance, hoy).catch(sinRomper('el copiloto', copilotoSinLeer(copiloto.alcance)))
       : Promise.resolve<DatosCopiloto | null>(null),
+    copiloto?.alcance === 'direccion'
+      ? cargarDireccion(supabase, copiloto.direccion).catch(sinRomper('el copiloto', direccionSinLeer(copiloto.direccion)))
+      : Promise.resolve<DatosDireccion | null>(null),
     tableroPromesa,
     misHijosPromesa,
     conNotas ? cargarNotasLideres(supabase, user.id) : Promise.resolve<NotaLider[]>([]),
@@ -214,7 +226,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
       aCargo={cargos}
       notasLideres={notasLideres}
       cumpleanos={cumpleanos}
-      contextos={datosCopiloto ? undefined : tablero?.contextos}
+      contextos={datosCopiloto || datosDireccion ? undefined : tablero?.contextos}
       talleresAbiertos={talleresAbiertos}
       tilesInteres={{
         'grupo-vida': explorar.grupoVida && <TileInteres tile="grupo-vida" datos={explorar.grupoVida} />,
@@ -225,7 +237,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
           <TarjetaProximoPaso estado={varianteProximoPaso(proximoPaso)} hoy={hoy} nombre={nombre?.trim().split(/\s+/)[0] ?? null} />
         )
       }
-      enColumna={datosCopiloto !== null}
+      enColumna={datosCopiloto !== null || datosDireccion !== null}
     />
   )
 
@@ -249,6 +261,18 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
           personas={personasDelTablero(tablero)}
           atencion={itemsAtencion(datosCopiloto, hechos.pendientes)}
           enVivo={datosCopiloto.alcance === 'iglesia' ? enVivo(hechos) : null}
+          gruposSinCasa={hechos.pendientes.gruposSinCasa}
+          teTocaResponder={teToca}
+          contextos={tablero?.contextos}
+          loTuyo={inicio}
+        />
+      ) : datosDireccion ? (
+        <PantallaDireccion
+          nombre={nombre}
+          hoy={hoy}
+          datos={datosDireccion}
+          atencion={itemsAtencionDireccion(datosDireccion, hechos.pendientes)}
+          enVivo={DIRECCIONES_EN_VIVO.includes(datosDireccion.direccion) ? enVivo(hechos) : null}
           gruposSinCasa={hechos.pendientes.gruposSinCasa}
           teTocaResponder={teToca}
           contextos={tablero?.contextos}
