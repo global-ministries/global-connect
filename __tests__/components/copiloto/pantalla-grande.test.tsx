@@ -112,6 +112,57 @@ describe('PantallaGrande · fija', () => {
   })
 })
 
+describe('PantallaGrande · Grupos de Vida (S7, S8): solo conteos', () => {
+  const NINGUNO: DatosPantalla = {
+    ...DATOS,
+    gruposVida: ok({
+      grupos: 62,
+      sanos: 0,
+      requierenAtencion: 62,
+      enRiesgo: 0,
+      porSemana: [{ semana: '2026-11-30', porcentaje: 0, presentes: 0, gruposConReporte: 0 }],
+    }),
+  }
+  const tile = (lista: string, etiqueta: string) => within(screen.getByRole('list', { name: lista })).getByText(etiqueta).closest('li') as HTMLElement
+
+  it('fija: cuántos grupos reportaron, el % de los grupos activos y la tendencia de reportes', () => {
+    pintar()
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('52')
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('de 62 · semana del 30 nov')
+    const gdv = within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' }))
+    expect(gdv.getByText('52 de 62 grupos reportaron · semana del 30 nov · 486 personas en esos grupos')).toBeInTheDocument()
+    expect(gdv.getByText('Los grupos sin reporte cuentan 0 %')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 8 semanas: / })).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Grupos que reportaron por semana: 52 de 62 la semana del 12 oct, .*52 de 62 la semana del 30 nov$/ })).toBeInTheDocument()
+  })
+
+  it('rotando: los conteos de Grupos de Vida y la salud con sus nombres', () => {
+    pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Grupos de Vida' }))
+
+    expect(tile('Grupos de Vida', 'Grupos que reportaron')).toHaveTextContent('52de 62 · semana del 30 nov')
+    expect(tile('Grupos de Vida', 'Asistencia de los grupos activos')).toHaveTextContent('76%Los grupos sin reporte cuentan 0 %')
+    expect(tile('Grupos de Vida', 'Personas en esos grupos')).toHaveTextContent('486')
+    const salud = within(screen.getByRole('region', { name: 'Salud de los grupos' }))
+    expect(salud.getByRole('img', { name: '47 reportaron bien, 10 sin reporte, 5 asistencia baja' })).toBeInTheDocument()
+    expect(salud.getByText('Asistencia baja: menos del 50% presentes')).toBeInTheDocument()
+  })
+
+  it('si ningún grupo reportó, lo dice en vez de un %', () => {
+    render(<PantallaGrande datos={NINGUNO} actualizado={AHORA.toISOString()} hoy="2026-12-10" />)
+    expect(tile('Resumen', 'Grupos que reportaron')).toHaveTextContent('0de 62 · semana del 30 nov')
+    expect(within(screen.getByRole('region', { name: 'Asistencia de los grupos activos' })).getByText('Ningún grupo reportó la semana del 30 nov')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rotando' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Grupos de Vida' }))
+    const asistencia = tile('Grupos de Vida', 'Asistencia de los grupos activos')
+    expect(asistencia).toHaveTextContent('—')
+    expect(asistencia).toHaveTextContent('Ningún grupo reportó la semana del 30 nov')
+    expect(asistencia).not.toHaveTextContent('0%')
+  })
+})
+
 describe('PantallaGrande · actualización', () => {
   it('dice hace cuánto se actualizó y pide datos nuevos cada 60 s', () => {
     pintar(new Date(AHORA.getTime() - 2 * 60_000).toISOString())

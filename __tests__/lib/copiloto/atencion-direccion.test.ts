@@ -196,7 +196,7 @@ describe('itemsAtencionDireccion · Dirección de Grupos de Vida (09)', () => {
       ['casas-por-revisar', 2],
       ['grupos-sin-casa', 3],
     ])
-    expect(items[0].detalle).toBe('Atrasado · semana del 30 nov al 6 dic')
+    expect(items[0]).toMatchObject({ titulo: '9 grupos sin reporte', detalle: 'Semana del 30 nov al 6 dic', tono: 'warning', href: '/grupos-vida/reportes/asistencia-semanal' })
   })
 })
 

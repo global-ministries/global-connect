@@ -38,6 +38,7 @@ import { rutaPendientes, rutaTaller } from '@/lib/platform/talleres/rutas'
 import { ContenidoDreamTeam, hace4 } from './bloques-copiloto'
 import { GraficoProgramas } from './graficos-copiloto'
 import { BarraProporcion, ErrorBloque, ListaValores, NumeroGrande, TarjetaBloque, VacioBloque, miles } from './partes-copiloto'
+import { metricasGruposVida } from './resumen-copiloto'
 
 export const NOMBRE_DIRECCION: Readonly<Record<Direccion, string>> = {
   experiencia: 'Dirección de Experiencia',
@@ -111,13 +112,12 @@ export function MetricasDireccion({ datos }: { readonly datos: DatosDireccion })
 
   let metricas: MetricaInicio[]
   if (d === 'grupos-vida') {
-    const gdv = ok(datos.gruposVida)
-    const ultima = gdv?.porSemana.at(-1)
+    const gdv = metricasGruposVida(ok(datos.gruposVida))
     const u = ok(datos.unoAUno)
     metricas = [
-      { id: 'grupos', etiqueta: 'Grupos activos', valor: gdv?.grupos ?? null, tono: 'muted' },
-      { id: 'asistencia', etiqueta: 'Asistencia a grupos', valor: ultima?.porcentaje ?? null, sufijo: '%', total: 100, tono: 'success' },
-      { id: 'presentes', etiqueta: 'Personas en grupos', valor: ultima?.presentes ?? null, tono: 'info', pista: 'Asistieron la última semana' },
+      gdv.grupos,
+      gdv.asistencia,
+      gdv.presentes,
       { id: 'uno-a-uno', etiqueta: '1 a 1 al día', valor: u?.alDia ?? null, total: u?.lideres, tono: 'success', pista: u ? `De ${u.lideres} líderes · solo conteos` : undefined },
     ]
   } else if (d === 'conexion') {

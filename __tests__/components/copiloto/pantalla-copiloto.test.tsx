@@ -186,6 +186,84 @@ describe('PantallaCopiloto · errores por bloque', () => {
   })
 })
 
+// L23/L24: the production week of 30 nov, 18 of 71 groups reported, 147 distinct people present in them.
+const REPORTARON = [60, 58, 55, 50, 41, 30, 25, 18]
+const PORCENTAJES = [60, 58, 55, 50, 41, 30, 25, 19]
+const SALUD_S7 = {
+  grupos: 71,
+  sanos: 16,
+  requierenAtencion: 53,
+  enRiesgo: 2,
+  porSemana: REPORTARON.map((gruposConReporte, i) => ({ semana: dia(12, i), porcentaje: PORCENTAJES[i], presentes: 147, gruposConReporte })),
+}
+const NINGUNO = { ...SALUD_S7, sanos: 0, requierenAtencion: 71, enRiesgo: 0, porSemana: SALUD_S7.porSemana.map((s, i) => (i === 7 ? { ...s, porcentaje: 0, presentes: 0, gruposConReporte: 0 } : s)) }
+
+/** The innermost element whose whole text is `texto` (a sentence split by mono numbers). */
+const frase = (texto: string) => (_t: string, el: Element | null) => el?.textContent === texto && Array.from(el.children).every((c) => c.textContent !== texto)
+
+describe('PantallaCopiloto · Grupos de Vida: cuántos grupos reportaron (S7, S8)', () => {
+  it('titular «18 de 71 grupos reportaron», las personas de esos grupos y el % de los grupos activos con su tendencia', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(SALUD_S7) } })
+    const gdv = within(region('Grupos de Vida'))
+
+    expect(gdv.getByText(frase('18 de 71 grupos reportaron · semana del 30 nov'))).toBeInTheDocument()
+    expect(gdv.getByText(frase('147 personas en esos grupos'))).toBeInTheDocument()
+    expect(gdv.getByText((_t, el) => el?.tagName === 'P' && (el.textContent ?? '').startsWith('Asistencia de los grupos activos · 19%'))).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: 'Baja 31 puntos frente a hace 4 semanas' })).toBeInTheDocument()
+    expect(gdv.getByText('Los grupos sin reporte cuentan 0 %')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 8 semanas: 60% la semana del 12 oct/ })).toBeInTheDocument()
+    expect(gdv.queryByText(/Asistencia promedio|en los grupos que reportaron|personas la última semana/)).not.toBeInTheDocument()
+  })
+
+  it('la tendencia de cuántos grupos reportan cada semana, nombrada «N de M»', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(SALUD_S7) } })
+    expect(within(region('Grupos de Vida')).getByRole('img', { name: /^Grupos que reportaron por semana: / })).toHaveAccessibleName(
+      'Grupos que reportaron por semana: 60 de 71 la semana del 12 oct, 58 de 71 la semana del 19 oct, 55 de 71 la semana del 26 oct, 50 de 71 la semana del 2 nov, ' +
+        '41 de 71 la semana del 9 nov, 30 de 71 la semana del 16 nov, 25 de 71 la semana del 23 nov, 18 de 71 la semana del 30 nov',
+    )
+  })
+
+  it('la salud: «Reportaron bien · Sin reporte · Asistencia baja» y qué es asistencia baja', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(SALUD_S7) } })
+    const gdv = within(region('Grupos de Vida'))
+    expect(gdv.getByRole('img', { name: '16 reportaron bien, 53 sin reporte, 2 asistencia baja' })).toBeInTheDocument()
+    for (const etiqueta of ['Reportaron bien', 'Sin reporte', 'Asistencia baja']) expect(gdv.getByText(etiqueta)).toBeInTheDocument()
+    expect(gdv.getByText('Asistencia baja: menos del 50% presentes')).toBeInTheDocument()
+    expect(gdv.queryByText(/^(Sanos|Requieren atención|En riesgo)$/)).not.toBeInTheDocument()
+  })
+
+  it('las métricas y la fila del celular dicen lo mismo', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(SALUD_S7) } })
+    const metrica = within(screen.getByRole('group', { name: 'Resumen de la iglesia' })).getByText('Asistencia de grupos activos').closest('[data-metrica]')
+    expect(metrica).toHaveTextContent('19%')
+    expect(screen.getByRole('link', { name: /Grupos de Vida · 18 de 71 reportaron/ })).toHaveTextContent('Semana del 30 nov · 147 personas en esos grupos')
+  })
+
+  it('si ningún grupo reportó, lo dice en vez de un %', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok(NINGUNO) } })
+    const gdv = within(region('Grupos de Vida'))
+
+    expect(gdv.getByText('Ningún grupo reportó la semana del 30 nov')).toBeInTheDocument()
+    expect(gdv.queryByText(/personas en esos grupos/)).not.toBeInTheDocument()
+    expect(gdv.queryByText((_t, el) => el?.tagName === 'P' && (el.textContent ?? '').startsWith('Asistencia de los grupos activos ·'))).not.toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: /^Grupos que reportaron por semana: .*0 de 71 la semana del 30 nov$/ })).toBeInTheDocument()
+    const metrica = within(screen.getByRole('group', { name: 'Resumen de la iglesia' })).getByText('Asistencia de grupos activos').closest('[data-metrica]')
+    expect(metrica).toHaveTextContent('sin dato')
+    expect(metrica).toHaveTextContent('Ningún grupo reportó la semana del 30 nov')
+    expect(screen.getByRole('link', { name: /Grupos de Vida · ningún grupo reportó/ })).toBeInTheDocument()
+  })
+
+  it('director general: el mismo titular en su alcance', () => {
+    pintar({ datos: { ...IGLESIA, alcance: 'director-general', dreamTeam: null, ninos: null, estudiantes: null, talleres: null, soporte: null, gruposVida: ok(SALUD_S7) } })
+    const gdv = within(region('Grupos de Vida de tu alcance'))
+    expect(gdv.getByText(frase('18 de 71 grupos reportaron · semana del 30 nov'))).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: '16 reportaron bien, 53 sin reporte, 2 asistencia baja' })).toBeInTheDocument()
+    const metricas = within(screen.getByRole('group', { name: 'Resumen de tu alcance' }))
+    expect(metricas.getByText('Asistencia de grupos activos').closest('[data-metrica]')).toHaveTextContent('19%')
+    expect(metricas.getByText('Personas en grupos').closest('[data-metrica]')).toHaveTextContent('En los 18 que reportaron · semana del 30 nov')
+  })
+})
+
 describe('PantallaCopiloto · director general (S2, artboard 04)', () => {
   const DG: DatosCopiloto = { ...IGLESIA, alcance: 'director-general', dreamTeam: null, ninos: null, estudiantes: null, talleres: null, soporte: null }
 

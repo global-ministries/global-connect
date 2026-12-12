@@ -383,6 +383,20 @@ describe('PantallaDireccion · Grupos de Vida (09)', () => {
     for (const nombre of ['Dream Team en tus áreas', 'Voluntarios', 'Próximo Paso']) sinRegion(nombre)
   })
 
+  it('Grupos de Vida (S7, S8): cuántos grupos reportaron, sus personas, el % de los grupos activos y la salud con sus nombres', () => {
+    pintar(GDV)
+    const gdv = within(region('Grupos de Vida'))
+    const frase = (texto: string) => (_t: string, el: Element | null) => el?.textContent === texto && Array.from(el.children).every((c) => c.textContent !== texto)
+    expect(gdv.getByText(frase('52 de 62 grupos reportaron · semana del 30 nov'))).toBeInTheDocument()
+    expect(gdv.getByText(frase('486 personas en esos grupos'))).toBeInTheDocument()
+    expect(gdv.getByText('Los grupos sin reporte cuentan 0 %')).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: 'Grupos que reportaron por semana: 52 de 62 la semana del 30 nov' })).toBeInTheDocument()
+    expect(gdv.getByRole('img', { name: '47 reportaron bien, 10 sin reporte, 5 asistencia baja' })).toBeInTheDocument()
+    expect(gdv.getByText('Asistencia baja: menos del 50% presentes')).toBeInTheDocument()
+    const metricas = within(screen.getByRole('group', { name: 'Resumen de tu dirección' }))
+    expect(metricas.getByText('Asistencia de grupos activos').closest('[data-metrica]')).toHaveTextContent('76%')
+  })
+
   it('segmentos: falla o está vacío por su cuenta', () => {
     const { unmount } = pintar({ ...GDV, segmentos: ERROR, unoAUnoSegmentos: ERROR })
     expect(within(region('Asistencia por segmento')).getByText('No pudimos leer los segmentos')).toBeInTheDocument()

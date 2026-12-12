@@ -12,6 +12,7 @@ import type { MetricaEmbudo } from '@/lib/platform/interes/grupo-vida'
 /** Who the copiloto is for: admin/pastor see the whole church, a director general their segmentos (S2). */
 export type AlcanceCopiloto = 'iglesia' | 'director-general'
 
+/** porcentaje: the RPC's average over every active group, one without a report counting 0 % (S8); presentes: distinct people. */
 export type SemanaGruposVida = { semana: string; porcentaje: number | null; presentes: number; gruposConReporte: number }
 
 /** gdv_iglesia_salud: totals of the last complete week and the weeks oldest first. */
