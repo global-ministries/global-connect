@@ -11,9 +11,10 @@
 --      call without session get sin_autoridad (42501) from all seven.
 --   b. Admin totals: on top of the staging data, each fixture row adds exactly
 --      what the rule says (numbers taken before and after the fixture); the
---      pastor reads the same as the admin; Dream Team and 1 a 1 are the
---      existing reads unchanged (dream_team_pendientes_resumen,
---      dream_team_cobertura_urgentes, uno_a_uno_supervision_lideres).
+--      pastor reads the same as the admin; Dream Team is the existing reads
+--      unchanged (dream_team_pendientes_resumen, dream_team_cobertura_urgentes);
+--      1 a 1 adds the fixture's six leaders once each (DG, DE, L1, L2, DTD,
+--      V; L1 al día) for the admin and the pastor.
 --   c. Director general limited to his segment (gdv_dg_grupos_visibles):
 --      sanos / requieren atención / en riesgo of the last complete week,
 --      weekly trend, p_segmento and p_semanas; his 1 a 1 chain only.
@@ -293,7 +294,9 @@ INSERT INTO t_cp_base (k, v) VALUES
   ('ninos', pg_temp.llamar(1, 'SELECT public.ninos_iglesia_serie()')),
   ('est', pg_temp.llamar(1, 'SELECT public.estudiantes_iglesia_serie()')),
   ('tal', pg_temp.llamar(1, 'SELECT public.talleres_iglesia_resumen()')),
-  ('sop', pg_temp.llamar(1, 'SELECT public.soporte_resumen()'));
+  ('sop', pg_temp.llamar(1, 'SELECT public.soporte_resumen()')),
+  ('uno', pg_temp.llamar(1, 'SELECT public.uno_a_uno_iglesia_resumen()')),
+  ('uno_p', pg_temp.llamar(2, 'SELECT public.uno_a_uno_iglesia_resumen()'));
 
 -- ── fixture 2: Dream Team tree, servicios, grants, turnos ────────────
 
@@ -645,22 +648,13 @@ SELECT pg_temp.assert_eq('d7: the Dream Team director''s chain: V atrasado',
   $q$SELECT pg_temp.llamar(4, 'SELECT public.uno_a_uno_iglesia_resumen()')::text$q$,
   jsonb_build_object('alcance', 'cadena', 'lideres', 1, 'al_dia', 0, 'atrasados', 1)::text);
 -- S6 (20261208450000): distinct persons (usuario_id), atrasado in any of their filas.
-SELECT pg_temp.assert_eq('b14: admin and pastor get the distinct leaders of their own uno_a_uno_supervision_lideres',
-  $q$SELECT pg_temp.llamar(1, 'SELECT public.uno_a_uno_iglesia_resumen()')::text || ' / '
-            || pg_temp.llamar(2, 'SELECT public.uno_a_uno_iglesia_resumen()')::text$q$,
-  (SELECT pg_temp.llamar(1, $s$SELECT jsonb_build_object('alcance', 'iglesia', 'lideres', count(*)::int,
-                                  'al_dia', (count(*) FILTER (WHERE NOT p.atrasado))::int,
-                                  'atrasados', (count(*) FILTER (WHERE p.atrasado))::int)
-                                FROM (SELECT l.usuario_id, bool_or(coalesce(l.atrasado, false)) AS atrasado
-                                        FROM public.uno_a_uno_supervision_lideres() l
-                                       GROUP BY l.usuario_id) p$s$)::text
-          || ' / '
-          || pg_temp.llamar(2, $s$SELECT jsonb_build_object('alcance', 'iglesia', 'lideres', count(*)::int,
-                                  'al_dia', (count(*) FILTER (WHERE NOT p.atrasado))::int,
-                                  'atrasados', (count(*) FILTER (WHERE p.atrasado))::int)
-                                FROM (SELECT l.usuario_id, bool_or(coalesce(l.atrasado, false)) AS atrasado
-                                        FROM public.uno_a_uno_supervision_lideres() l
-                                       GROUP BY l.usuario_id) p$s$)::text));
+SELECT pg_temp.assert_eq('b14: the fixture adds DG, DE, L1, L2, DTD and V once each (L1 al día, the rest atrasados) for the admin and the pastor',
+  $q$SELECT (a ->> 'alcance') || '|' || pg_temp.delta(a, pg_temp.base('uno'), ARRAY['lideres', 'al_dia', 'atrasados'])
+            || ' / ' || (p ->> 'alcance') || '|'
+            || pg_temp.delta(p, pg_temp.base('uno_p'), ARRAY['lideres', 'al_dia', 'atrasados'])
+       FROM (SELECT pg_temp.llamar(1, 'SELECT public.uno_a_uno_iglesia_resumen()') AS a,
+                    pg_temp.llamar(2, 'SELECT public.uno_a_uno_iglesia_resumen()') AS p) x$q$,
+  'iglesia|6|1|5 / iglesia|6|1|5');
 
 -- ── e. counts only ───────────────────────────────────────────────────
 

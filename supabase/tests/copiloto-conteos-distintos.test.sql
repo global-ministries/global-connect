@@ -19,10 +19,15 @@
 --   t. Talleres: P is aprobado in active grupos of two talleres, R pendiente in
 --      two ediciones, S aprobado sin grupo in two, P has two certificados this
 --      month: each counts once in talleres_iglesia_resumen (admin delta), while
---      talleres_por_taller_resumen lists P under each taller.
+--      talleres_por_taller_resumen lists P under each taller. A couple
+--      inscripción (C1 principal, C2 companero; one row) counts two persons;
+--      C2, then also principal of an inscripción of their own, counts once.
 --   g. Grupos de Vida: M is present in G1 and G2 the same week: presentes
 --      counts M once; porcentaje stays over the marks (3 of 4), for the admin
---      (p_segmento Seg 1) and the director general.
+--      (p_segmento Seg 1) and the director general. Two weeks (p_semanas 2)
+--      for the admin and the Dirección de Grupos de Vida (direccion_gdv): the
+--      marks of a no_hubo_reunion event (N in G1) count neither in presentes
+--      nor in porcentaje.
 --   i. Interest in Grupos de Vida: I registered, was marked ubicado and
 --      registered again (two rows): interes_grupo_vida_metrica counts I once
 --      in totales and once in each week of registration.
@@ -32,25 +37,31 @@
 -- failing cases), which also rolls everything back. Calls run under SET LOCAL
 -- ROLE authenticated with request.jwt.claim.sub set to the fixture auth id;
 -- state is written as the connection role. Before 20261208450000 (and the
--- 430000 change) u1, u2, s1, s2, t1, g1 and i1 fail with the row counts
--- (RED); u3 (the per-fila source) and t2 (per taller, P in each) pin the
--- per-row breakdowns, which do not change.
+-- 430000 change) u1, u2, s1, s2, t1, t3, t4, g1, g2 and i1 fail with the row
+-- counts (RED); u3 (the per-fila source) and t2 (per taller, P in each) pin
+-- the per-row breakdowns, which do not change.
+--
+-- Staging must hold the Grupos de Vida root (g2 reports it missing).
 --
 -- Dates: H = talleres_hoy() (H - 7 is in the last complete week).
 --
--- People (usuario n, «ZZ Cd3P», apellido 'U' || n; account for 1-2):
---   1 ADMIN · 2 DG (director-general, Seg 1 and Seg 2) · 10 A · 11 B (A's
+-- People (usuario n, «ZZ Cd3P», apellido 'U' || n; account for 1-3):
+--   1 ADMIN · 2 DG (director-general, Seg 1 and Seg 2) · 3 DGDV
+--   (dream_team.direct on the staging Grupos de Vida root) · 10 A · 11 B (A's
 --   spouse; A sorts first) · 12 DE1 (director de etapa of Seg 1: G1, G2, G3)
 --   · 13 DE2 (of Seg 2: G4) · 20 M (member of G1 and G2) · 21 N (G1) · 22 X
---   (G2) · 23 BM (G3) · 24 Y (G4) · 41 P · 42 Q · 43 R · 44 S.
+--   (G2) · 23 BM (G3) · 24 Y (G4) · 41 P · 42 Q · 43 R · 44 S · 45 C1 · 46 C2.
 -- Grupos de Vida: G1 (Seg 1) led by A and B · G2 (Seg 1) by A · G3 (Seg 1)
---   by B · G4 (Seg 2) by A. Last complete week: G1 M, N presente; G2 M
---   presente, X ausente. 1 a 1: B → BM realizado an hour ago (B's own fila);
---   nobody else has one.
+--   by B · G4 (Seg 2) by A. Last complete week (H - 7): G1 M, N presente; G2
+--   M presente, X ausente. The week before (H - 14): G1 no_hubo_reunion with
+--   N marked presente; G2 X presente. 1 a 1: B → BM realizado an hour ago
+--   (B's own fila); nobody else has one.
 -- Talleres: X1 root → X2 (TA), X3 (TB); ediciones EA, EB en curso; grupos
 --   TGA, TGB activo. P aprobado in TGA and TGB; Q aprobado in TGA; R
 --   pendiente in EA and EB; S aprobado sin grupo in EA and EB; certificados
---   this month for P's two inscripciones.
+--   this month for P's two inscripciones. Added after t2: C1 and C2 aprobado
+--   in TGA as a couple (one inscripción, C2 companero); then C2 aprobado in
+--   TGB as principal.
 -- Interest: 25 I (campus CZ, fixture only) has an ubicado interest 14 days
 --   old and an abierto one of today; no group, no taller.
 
@@ -157,20 +168,24 @@ $$;
 
 -- ── fixture 1: people and roles (as the connection role) ─────────────
 
-INSERT INTO t_cd3_ctx (k, v) VALUES ('h', public.talleres_hoy()::text);
+INSERT INTO t_cd3_ctx (k, v) VALUES
+  ('h', public.talleres_hoy()::text),
+  ('gdv_raiz', (SELECT e.id::text FROM public.dream_team_equipos e
+                 WHERE e.parent_equipo_id IS NULL AND e.experiencia = 'grupos_vida' AND e.activo
+                 ORDER BY e.created_at, e.id LIMIT 1));
 
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'zz-cd3-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 2) AS n;
+  FROM generate_series(1, 3) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, cedula, telefono, fecha_nacimiento, estado_civil, genero)
-SELECT pg_temp.id('us', n), CASE WHEN n <= 2 THEN pg_temp.id('au', n) END, 'ZZ Cd3P', 'U' || n,
-       CASE WHEN n <= 2 THEN 'zz-cd3-' || n || '@example.test' END,
+SELECT pg_temp.id('us', n), CASE WHEN n <= 3 THEN pg_temp.id('au', n) END, 'ZZ Cd3P', 'U' || n,
+       CASE WHEN n <= 3 THEN 'zz-cd3-' || n || '@example.test' END,
        '98764' || lpad(n::text, 3, '0'), '0414780' || lpad(n::text, 4, '0'), DATE '1990-05-17',
        'Casado'::public.enum_estado_civil, 'Femenino'::public.enum_genero
-  FROM (SELECT generate_series(1, 2) UNION ALL SELECT generate_series(10, 13)
-        UNION ALL SELECT generate_series(20, 25) UNION ALL SELECT generate_series(41, 44)) AS s(n);
+  FROM (SELECT generate_series(1, 3) UNION ALL SELECT generate_series(10, 13)
+        UNION ALL SELECT generate_series(20, 25) UNION ALL SELECT generate_series(41, 46)) AS s(n);
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.id('us', x.n), rs.id
@@ -179,7 +194,12 @@ SELECT pg_temp.id('us', x.n), rs.id
 
 -- Only what the fixture grants.
 DELETE FROM public.dream_team_capability_grants
- WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 44) n);
+ WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 46) n);
+-- DGDV directs the Grupos de Vida root. A missing staging root must never
+-- become a global (NULL scope) grant; g2 reports it.
+INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, experience, scope_type, scope_id)
+SELECT pg_temp.id('us', 3), 'dream_team.direct', 'dream_team', 'equipo', v FROM t_cd3_ctx
+ WHERE k = 'gdv_raiz' AND v IS NOT NULL;
 
 -- ── baseline: the admin's numbers before the rest of the fixture ─────
 
@@ -215,11 +235,14 @@ SELECT pg_temp.id('gr', m.g), pg_temp.id('us', m.u), m.rol::public.enum_rol_grup
                (2, 10, 'Líder'), (2, 20, 'Miembro'), (2, 22, 'Miembro'),
                (3, 11, 'Líder'), (3, 23, 'Miembro'),
                (4, 10, 'Líder'), (4, 24, 'Miembro')) AS m(g, u, rol);
+-- (evento, grupo, days before H, no_hubo_reunion).
 INSERT INTO public.eventos_grupo (id, grupo_id, fecha, no_hubo_reunion, conteo_visitantes)
-SELECT pg_temp.id('ev', g), pg_temp.id('gr', g), pg_temp.d('h') - 7, false, 0 FROM generate_series(1, 2) AS g;
+SELECT pg_temp.id('ev', x.ev), pg_temp.id('gr', x.g), pg_temp.d('h') - x.dias, x.no_hubo, 0
+  FROM (VALUES (1, 1, 7, false), (2, 2, 7, false), (3, 1, 14, true), (4, 2, 14, false)) AS x(ev, g, dias, no_hubo);
 INSERT INTO public.asistencia (evento_grupo_id, usuario_id, presente, tipo_presencia)
 SELECT pg_temp.id('ev', a.ev), pg_temp.id('us', a.u), a.p, CASE WHEN a.p THEN 'presente' ELSE 'ausente' END
-  FROM (VALUES (1, 20, true), (1, 21, true), (2, 20, true), (2, 22, false)) AS a(ev, u, p);
+  FROM (VALUES (1, 20, true), (1, 21, true), (2, 20, true), (2, 22, false), (3, 21, true), (4, 22, true))
+       AS a(ev, u, p);
 
 INSERT INTO public.uno_a_uno (id, estado, fecha_hora, realizado_en)
 VALUES (pg_temp.id('uo', 1), 'realizado', now() - interval '1 hour', now() - interval '1 hour');
@@ -321,12 +344,40 @@ SELECT pg_temp.assert_eq('t2: per taller P counts under each taller (A: P, Q; B:
   $q$SELECT pg_temp.talls(pg_temp.llamar(1, 'SELECT public.talleres_por_taller_resumen()'))$q$,
   'Taller A:1:2,Taller B:1:1');
 
+-- A couple inscripción: C1 principal and C2 companero, one row, aprobado in TGA.
+INSERT INTO t_cd3_base (k, v) VALUES ('tal2', pg_temp.llamar(1, 'SELECT public.talleres_iglesia_resumen()'));
+INSERT INTO public.taller_inscripciones (id, taller_id, cohorte_id, persona_principal_id, companero_id, link_type,
+                                         estado, grupo_id)
+VALUES (pg_temp.id('in', 8), pg_temp.id('ed', 1), pg_temp.id('co', 1), pg_temp.id('us', 45), pg_temp.id('us', 46),
+        'matrimonio', 'aprobado', pg_temp.id('tg', 1));
+SELECT pg_temp.assert_eq('t3: one couple inscripción counts two persons: inscritos activos +2; Taller A P, Q, C1, C2',
+  $q$SELECT pg_temp.delta(pg_temp.llamar(1, 'SELECT public.talleres_iglesia_resumen()'), pg_temp.base('tal2'),
+                          ARRAY['ediciones_abiertas', 'inscritos_activos', 'inscripciones_por_aprobar',
+                                'aprobados_sin_grupo', 'certificados_del_mes'])
+            || ' / ' || pg_temp.talls(pg_temp.llamar(1, 'SELECT public.talleres_por_taller_resumen()'))$q$,
+  '0|2|0|0|0 / Taller A:1:4,Taller B:1:1');
+-- C2, companero above, is also principal of their own inscripción, aprobado in TGB.
+INSERT INTO public.taller_inscripciones (id, taller_id, cohorte_id, persona_principal_id, estado, grupo_id)
+VALUES (pg_temp.id('in', 9), pg_temp.id('ed', 2), pg_temp.id('co', 2), pg_temp.id('us', 46), 'aprobado',
+        pg_temp.id('tg', 2));
+SELECT pg_temp.assert_eq('t4: C2, companero in one inscripción and principal in another, counts once; Taller B P, C2',
+  $q$SELECT pg_temp.delta(pg_temp.llamar(1, 'SELECT public.talleres_iglesia_resumen()'), pg_temp.base('tal2'),
+                          ARRAY['ediciones_abiertas', 'inscritos_activos', 'inscripciones_por_aprobar',
+                                'aprobados_sin_grupo', 'certificados_del_mes'])
+            || ' / ' || pg_temp.talls(pg_temp.llamar(1, 'SELECT public.talleres_por_taller_resumen()'))$q$,
+  '0|2|0|0|0 / Taller A:1:4,Taller B:1:2');
+
 -- ── g. Grupos de Vida ────────────────────────────────────────────────
 
 SELECT pg_temp.assert_eq('g1: M present in G1 and G2 the same week counts once (2 people), porcentaje over marks 3 of 4',
   format($q$SELECT pg_temp.gdv_sem(pg_temp.llamar(1, %L)) || ' / ' || pg_temp.gdv_sem(pg_temp.llamar(2, 'SELECT public.gdv_iglesia_salud(1)'))$q$,
          format('SELECT public.gdv_iglesia_salud(1, %L::uuid)', pg_temp.id('sg', 1))),
   '75:2:2 / 75:2:2');
+SELECT pg_temp.assert_eq('g2: two weeks for the admin and the Dirección de GdV (Seg 1): the no_hubo_reunion marks (N in G1) never count; the week before X 1 of 1',
+  format($q$SELECT pg_temp.gdv_sem(pg_temp.llamar(1, %1$L)) || ' / ' || (pg_temp.llamar(3, %1$L) ->> 'alcance') || '|'
+                   || pg_temp.gdv_sem(pg_temp.llamar(3, %1$L))$q$,
+         format('SELECT public.gdv_iglesia_salud(2, %L::uuid)', pg_temp.id('sg', 1))),
+  '75:2:2,100:1:2 / direccion_gdv|75:2:2,100:1:2');
 
 -- ── i. interest in Grupos de Vida ────────────────────────────────────
 

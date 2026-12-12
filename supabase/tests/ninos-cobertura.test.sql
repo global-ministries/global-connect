@@ -14,9 +14,10 @@
 --      per turno (S6): without a director minimum the área's minimum is the
 --      sum of its salón minimums; the director's value wins (0 included);
 --      esperados = distinct people (a person with two servicios in the área
---      once; a person called by two áreas once, in the first by label); salón
---      rows are detail (each person in one salón that day, the day row first)
---      and never enter the totals (totals equal the área filas' sums, and stay
+--      once; a person called by two áreas once: in the área with puestos that
+--      turno, else the first by label, the same for every caller); salón
+--      rows are detail (each person in one salón that day, the day row first,
+--      a salón of the área they count in) and never enter the totals (totals equal the área filas' sums, and stay
 --      when a salón minimum changes under a director minimum); a weekday
 --      turno and a turno the área does not serve are not listed; each
 --      audience narrowed to its áreas.
@@ -76,7 +77,7 @@
 --   salón W1 and (129) Líderes de grupo T1 salón U1 (Waumba and UpStreet).
 -- Minimums written (c1): Waumba T1 3 (NIN), Waumba T2 1 (COORD-W), Waumba T4
 --   4 (NIN), UpStreet T3 2 (EXP), Otra Niños T1 1 (ADMIN), UpStreet T2 5 then
---   0 (NIN).
+--   0 (NIN); last (b10) UpStreet T1 0 (NIN).
 
 BEGIN;
 
@@ -418,16 +419,16 @@ SELECT pg_temp.assert_eq('b1: fecha is the next Sunday for every audience',
 SELECT pg_temp.assert_eq('b2: before any director minimum, each área''s minimum is the sum of its salón minimums',
   $q$SELECT pg_temp.filas(a) || ' / ' || pg_temp.tot(a)
        FROM (SELECT v AS a FROM t_nc_base WHERE fase = 'antes' AND n = 4 AND fn = 'ninos_cobertura_resumen') x$q$,
-  '09:00|UpStreet|area|UpStreet|1|1|0,09:00|UpStreet|salon|U1|1|0|1,'
-  || '09:00|Waumba|area|Waumba|2|4|0,09:00|Waumba|salon|W1|2|3|0,'
+  '09:00|UpStreet|area|UpStreet|1|1|0,09:00|UpStreet|salon|U1|1|1|0,'
+  || '09:00|Waumba|area|Waumba|2|4|0,09:00|Waumba|salon|W1|2|2|0,'
   || '11:30|UpStreet|area|UpStreet|1|1|0,11:30|UpStreet|salon|U1|1|1|0,'
   || '11:30|Waumba|area|Waumba|2|2|0,11:30|Waumba|salon|W1|2|0|2,'
   || '17:00|UpStreet|area|UpStreet|1|0|1,17:00|UpStreet|salon|U1|1|0|1'
   || ' / dream_team|7|6|86|1');
 SELECT pg_temp.assert_eq('b3: the director''s value wins (UpStreet T2 at 0 drops the área and its detail)',
   $q$SELECT pg_temp.filas(j) || ' / ' || pg_temp.tot(j) FROM (SELECT pg_temp.resumen(4) AS j) x$q$,
-  '09:00|UpStreet|area|UpStreet|1|1|0,09:00|UpStreet|salon|U1|1|0|1,'
-  || '09:00|Waumba|area|Waumba|3|4|0,09:00|Waumba|salon|W1|2|3|0,'
+  '09:00|UpStreet|area|UpStreet|1|1|0,09:00|UpStreet|salon|U1|1|1|0,'
+  || '09:00|Waumba|area|Waumba|3|4|0,09:00|Waumba|salon|W1|2|2|0,'
   || '11:30|Waumba|area|Waumba|1|2|0,11:30|Waumba|salon|W1|2|0|2,'
   || '17:00|UpStreet|area|UpStreet|2|0|2,17:00|UpStreet|salon|U1|1|0|1'
   || ' / dream_team|7|5|71|1');
@@ -442,11 +443,11 @@ SELECT pg_temp.assert_eq('b4: área total = distinct people: 7 servicios, 5 peop
                  WHERE f ->> 'tipo' = 'area' AND f ->> 'turno_id' = %1$L)$q$,
          pg_temp.id('tu', 1), pg_temp.d('d'), pg_temp.id('eq', 3), pg_temp.id('eq', 6)),
   '7|5|UpStreet:1,Waumba:4');
-SELECT pg_temp.assert_eq('b5: salón detail counts each person once: V28 (two servicios) and V29 (W1 and U1) only in W1',
+SELECT pg_temp.assert_eq('b5: salón detail counts each person once, under the área they count in: V28 (two servicios) in W1; V29 (W1 and U1, counted in UpStreet) in U1',
   $q$SELECT string_agg(replace(f ->> 'salon', 'ZZ Nc ', '') || ':' || (f ->> 'esperados'), ',' ORDER BY f ->> 'salon')
        FROM jsonb_array_elements(pg_temp.resumen(4) -> 'filas') f
       WHERE f ->> 'tipo' = 'salon' AND left(f ->> 'hora', 5) = '09:00'$q$,
-  'U1:0,W1:3');
+  'U1:1,W1:2');
 SELECT pg_temp.assert_eq('b6: totals are the área filas'' sums; salón filas never enter them',
   $q$SELECT concat_ws('|',
        (SELECT sum((f ->> 'minimo')::int) FROM jsonb_array_elements(j -> 'filas') f WHERE f ->> 'tipo' = 'area'),
@@ -462,13 +463,13 @@ SELECT pg_temp.assert_eq('b6: totals are the área filas'' sums; salón filas ne
   '7|7|5|5|1|1|13');
 SELECT pg_temp.assert_eq('b7: the Waumba coordinator: Waumba only',
   $q$SELECT pg_temp.filas(j) || ' / ' || pg_temp.tot(j) FROM (SELECT pg_temp.resumen(5) AS j) x$q$,
-  '09:00|Waumba|area|Waumba|3|4|0,09:00|Waumba|salon|W1|2|3|0,'
+  '09:00|Waumba|area|Waumba|3|4|0,09:00|Waumba|salon|W1|2|2|0,'
   || '11:30|Waumba|area|Waumba|1|2|0,11:30|Waumba|salon|W1|2|0|2 / ninos|4|4|100|0');
 SELECT pg_temp.assert_eq('b8: the admin also gets the Niños área of another dirección',
   $q$SELECT pg_temp.filas(pg_temp.resumen(1))$q$,
   '09:00|Otra Niños|area|Otra Niños|1|1|0,09:00|Otra Niños|salon|O1|1|1|0,'
-  || '09:00|UpStreet|area|UpStreet|1|1|0,09:00|UpStreet|salon|U1|1|0|1,'
-  || '09:00|Waumba|area|Waumba|3|4|0,09:00|Waumba|salon|W1|2|3|0,'
+  || '09:00|UpStreet|area|UpStreet|1|1|0,09:00|UpStreet|salon|U1|1|1|0,'
+  || '09:00|Waumba|area|Waumba|3|4|0,09:00|Waumba|salon|W1|2|2|0,'
   || '11:30|Otra Niños|area|Otra Niños|1|0|1,11:30|Otra Niños|salon|O1|1|0|1,'
   || '11:30|Waumba|area|Waumba|1|2|0,11:30|Waumba|salon|W1|2|0|2,'
   || '17:00|Otra Niños|area|Otra Niños|1|0|1,17:00|Otra Niños|salon|O1|1|0|1,'
@@ -621,6 +622,22 @@ SELECT pg_temp.assert_eq('b9: dropping W1''s salón minimum under Waumba''s dire
        FROM (SELECT v AS a FROM t_nc_base WHERE fase = 'b9') x
        CROSS JOIN (SELECT pg_temp.resumen(4) AS j) y$q$,
   'dream_team|7|5|71|1 8 / dream_team|7|5|71|1 6');
+
+-- ── b10 (after b9: W1's minimum back to 2, UpStreet T1 set to 0) ────────────
+
+UPDATE public.ninos_salones SET min_voluntarios = 2 WHERE id = pg_temp.id('sa', 1);
+SELECT pg_temp.assert_eq('b10a: UpStreet T1 minimum set to 0',
+  $q$SELECT pg_temp.fijar(4, pg_temp.id('eq', 6), pg_temp.id('tu', 1), 0)$q$, '0');
+SELECT pg_temp.assert_eq('b10b: V29 (Waumba and UpStreet at T1, UpStreet without puestos) counts in Waumba and sits in W1',
+  $q$SELECT pg_temp.filas(j) || ' / ' || pg_temp.tot(j) FROM (SELECT pg_temp.resumen(4) AS j) x$q$,
+  '09:00|Waumba|area|Waumba|3|5|0,09:00|Waumba|salon|W1|2|3|0,'
+  || '11:30|Waumba|area|Waumba|1|2|0,11:30|Waumba|salon|W1|2|0|2,'
+  || '17:00|UpStreet|area|UpStreet|2|0|2,17:00|UpStreet|salon|U1|1|0|1'
+  || ' / dream_team|6|4|67|1');
+SELECT pg_temp.assert_eq('b10c: the Waumba coordinator sees the same Waumba count',
+  $q$SELECT pg_temp.filas(j) || ' / ' || pg_temp.tot(j) FROM (SELECT pg_temp.resumen(5) AS j) x$q$,
+  '09:00|Waumba|area|Waumba|3|5|0,09:00|Waumba|salon|W1|2|3|0,'
+  || '11:30|Waumba|area|Waumba|1|2|0,11:30|Waumba|salon|W1|2|0|2 / ninos|4|4|100|0');
 
 DO $$
 BEGIN
