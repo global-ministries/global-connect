@@ -40,7 +40,9 @@
 --     it. semanas_sin_reporte = the window's weeks it ran without a report;
 --     semanas_activo = the window's weeks it ran (fewer for a group that
 --     started inside the window); ultimo_reporte = the date of its latest
---     meeting with marks or «no hubo reunión» event, any time (null: never);
+--     meeting with marks or «no hubo reunión» event in a week that counts
+--     as reported by the rule above, up to the end of the last complete
+--     week (null: never);
 --     segmento and campus names (campus null without one); lideres = its
 --     current Líder rows (estado activo, no fecha_salida) with name and
 --     phone, by name. Order: semanas_sin_reporte desc, segmento, nombre, id.
@@ -144,13 +146,23 @@ BEGIN
        GROUP BY pg.id
     ), filas AS (
       SELECT gr.id, gr.nombre, sg.nombre AS segmento, c.nombre AS campus, sr.semanas_sin_reporte, sr.semanas_activo,
-             (SELECT max(e.fecha)
-                FROM public.eventos_grupo e
-               WHERE e.grupo_id = gr.id
-                 AND (e.no_hubo_reunion IS TRUE
-                      OR EXISTS (SELECT 1 FROM public.asistencia a WHERE a.evento_grupo_id = e.id))) AS ultimo_reporte,
+             -- The last week it reported by the same rule as con_reporte (any week up to the end of the last
+             -- counted week, never after it): the date of its latest meeting with marks or «no hubo reunión».
+             (SELECT max(w.ultimo)
+                FROM (SELECT max(e.fecha) FILTER (WHERE e.no_hubo_reunion IS TRUE OR a.evento_grupo_id IS NOT NULL) AS ultimo,
+                             count(DISTINCT e.id) FILTER (WHERE e.no_hubo_reunion IS NOT TRUE) AS reuniones,
+                             count(a.evento_grupo_id) FILTER (WHERE e.no_hubo_reunion IS NOT TRUE) AS marcas
+                        FROM public.eventos_grupo e
+                        LEFT JOIN public.asistencia a ON a.evento_grupo_id = e.id
+                       WHERE e.grupo_id = gr.id
+                         AND e.fecha <= (SELECT u.desde + 6 FROM ultima u)
+                       GROUP BY e.fecha - (extract(isodow FROM e.fecha)::int - 1)) w
+               WHERE w.marcas > 0 OR w.reuniones = 0) AS ultimo_reporte,
              coalesce((
-               SELECT jsonb_agg(jsonb_build_object('id', u.id, 'nombre', u.nombre || ' ' || u.apellido, 'telefono', u.telefono)
+               -- concat_ws: a missing or empty nombre or apellido never drops the leader nor leaves a stray space.
+               SELECT jsonb_agg(jsonb_build_object('id', u.id,
+                                                   'nombre', concat_ws(' ', nullif(btrim(u.nombre), ''), nullif(btrim(u.apellido), '')),
+                                                   'telefono', u.telefono)
                                 ORDER BY u.nombre, u.apellido, u.id)
                  FROM public.grupo_miembros gm
                  JOIN public.usuarios u ON u.id = gm.usuario_id

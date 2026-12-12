@@ -14,8 +14,12 @@
 --      last week, marks the week before, nothing the third, «no hubo
 --      reunión» the fourth) 2 of 4, last report H-14, campus, two current
 --      leaders (the one who left is out); G5 (created the week before) 2 of
---      2; G8 (season from the last complete week) 1 of 1. Order by weeks
---      without report, segmento, nombre. p_semanas 1.
+--      2; G8 (season from the last complete week) 1 of 1; G9 (the last
+--      week a «no hubo reunión» and a meeting without marks: not a report,
+--      so its last report is H-21) 3 of 4, its leader without apellido
+--      named without a trailing space; G10 (marks in the current incomplete
+--      week, after the window, which do not count) 3 of 4, last report
+--      H-14. Order by weeks without report, segmento, nombre. p_semanas 1.
 --   w. semana (Monday of the last complete week) and p_semanas bounded to
 --      1..12 (the weeks G2, which never reported, ran in the window).
 --   s. Scopes: the director general his Seg 1 (gdv_dg_grupos_visibles); the
@@ -46,17 +50,19 @@
 -- H - 21 and H - 28 in the three before); L1 = the Monday of the last
 -- complete week.
 --
--- People (usuario n, «ZZ GsrP», apellido 'L' || n; account for 1-6):
+-- People (usuario n, «ZZ GsrP», apellido 'L' || n but 13 ''; account for 1-6):
 --   1 ADMIN · 2 DG (director-general, Seg 1) · 3 DGDV (dream_team.direct on
 --   the staging Grupos de Vida root) · 4 MIEMBRO (no role) · 5 DE
 --   (director-etapa, linked to G1, G2, G5) · 6 DE without links · 10, 11
---   leaders of G3 (10 with phone) · 12 left G3 · 20, 21 members.
+--   leaders of G3 (10 with phone) · 12 left G3 · 13 leader of G9 · 20-23
+--   members.
 -- Grupos de Vida (group: segmento, season, events):
 --   Seg 1: G1 H-7 1/1 · G2 none · G3 (campus) H-7 a meeting without marks,
 --   H-14 1/1, H-28 «no hubo reunión» · G4 H-7 «no hubo reunión» · G7
 --   activo false, none.
 --   Seg 2: G5 created L1 - 4, none · G6 season ended L1 - 1, none · G8
---   season from L1, none.
+--   season from L1, none · G9 L1 «no hubo reunión», L1 + 6 a meeting
+--   without marks, H-21 1/1 · G10 H-14 1/1, L1 + 7 (current week) 1/1.
 
 BEGIN;
 
@@ -180,10 +186,10 @@ SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'zz-gsr-' || n || 
   FROM generate_series(1, 6) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, telefono, estado_civil, genero)
-SELECT pg_temp.id('us', n), CASE WHEN n <= 6 THEN pg_temp.id('au', n) END, 'ZZ GsrP', 'L' || n,
+SELECT pg_temp.id('us', n), CASE WHEN n <= 6 THEN pg_temp.id('au', n) END, 'ZZ GsrP', CASE WHEN n = 13 THEN '' ELSE 'L' || n END,
        CASE WHEN n <= 6 THEN 'zz-gsr-' || n || '@example.test' END,
        CASE WHEN n = 10 THEN '04147820010' END, 'Soltero', 'Femenino'
-  FROM (SELECT generate_series(1, 6) UNION ALL SELECT generate_series(10, 12) UNION ALL SELECT generate_series(20, 21)) AS s(n);
+  FROM (SELECT generate_series(1, 6) UNION ALL SELECT generate_series(10, 13) UNION ALL SELECT generate_series(20, 23)) AS s(n);
 
 -- Only what the fixture grants.
 DELETE FROM public.dream_team_capability_grants
@@ -209,7 +215,8 @@ SELECT pg_temp.id('gr', x.n), 'ZZ Gsr G' || x.n, pg_temp.id('te', x.te), pg_temp
        CASE WHEN x.campus THEN (SELECT v::uuid FROM t_gsr_ctx WHERE k = 'campus') END
   FROM (VALUES (1, 1, 1, true, NULL::int, false), (2, 1, 1, true, NULL, false), (3, 1, 1, true, NULL, true),
                (4, 1, 1, true, NULL, false), (5, 2, 1, true, 4, false), (6, 2, 3, true, NULL, false),
-               (7, 1, 1, false, NULL, false), (8, 2, 2, true, NULL, false))
+               (7, 1, 1, false, NULL, false), (8, 2, 2, true, NULL, false), (9, 2, 1, true, NULL, false),
+               (10, 2, 1, true, NULL, false))
        AS x(n, sg, te, activo, antes, campus);
 
 -- (grupo, usuario, rol, left).
@@ -217,7 +224,8 @@ INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, estado, fecha_asig
 SELECT pg_temp.id('gr', m.g), pg_temp.id('us', m.u), m.rol::public.enum_rol_grupo, 'activo', pg_temp.d('h') - 100,
        CASE WHEN m.salio THEN pg_temp.d('h') - 30 END
   FROM (VALUES (3, 10, 'Líder', false), (3, 11, 'Líder', false), (3, 12, 'Líder', true),
-               (1, 20, 'Miembro', false), (3, 21, 'Miembro', false)) AS m(g, u, rol, salio);
+               (1, 20, 'Miembro', false), (3, 21, 'Miembro', false), (9, 13, 'Líder', false),
+               (9, 22, 'Miembro', false), (10, 23, 'Miembro', false)) AS m(g, u, rol, salio);
 
 -- (evento, grupo, days before H, no_hubo_reunion).
 INSERT INTO public.eventos_grupo (id, grupo_id, fecha, no_hubo_reunion, conteo_visitantes)
@@ -227,6 +235,16 @@ SELECT pg_temp.id('ev', x.ev), pg_temp.id('gr', x.g), pg_temp.d('h') - x.dias, x
 INSERT INTO public.asistencia (evento_grupo_id, usuario_id, presente, tipo_presencia) VALUES
   (pg_temp.id('ev', 1), pg_temp.id('us', 20), true, 'presente'),
   (pg_temp.id('ev', 3), pg_temp.id('us', 21), true, 'presente');
+-- G9 and G10 by date: (evento, grupo, fecha, no_hubo_reunion, presente mark of 22 / 23 or none).
+INSERT INTO public.eventos_grupo (id, grupo_id, fecha, no_hubo_reunion, conteo_visitantes)
+SELECT pg_temp.id('ev', x.ev), pg_temp.id('gr', x.g), x.fecha, x.no_hubo, 0
+  FROM (VALUES (6, 9, pg_temp.d('lunes1'), true), (7, 9, pg_temp.d('lunes1') + 6, false),
+               (8, 9, pg_temp.d('h') - 21, false), (9, 10, pg_temp.d('h') - 14, false),
+               (10, 10, pg_temp.d('lunes1') + 7, false)) AS x(ev, g, fecha, no_hubo);
+INSERT INTO public.asistencia (evento_grupo_id, usuario_id, presente, tipo_presencia) VALUES
+  (pg_temp.id('ev', 8), pg_temp.id('us', 22), true, 'presente'),
+  (pg_temp.id('ev', 9), pg_temp.id('us', 23), true, 'presente'),
+  (pg_temp.id('ev', 10), pg_temp.id('us', 23), true, 'presente');
 
 INSERT INTO public.director_general_segmentos (usuario_id, segmento_id, alcance) VALUES
   (pg_temp.id('us', 2), pg_temp.id('sg', 1), 'segmento');
@@ -250,12 +268,14 @@ SELECT pg_temp.assert_eq('a0: staging holds the Grupos de Vida root and a campus
 
 -- ── l. the list ──────────────────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('l1: the admin, 4 weeks: G2 4/4 never; G3 2/4 last H-14 with campus and its two current leaders; G5 2/2; G8 1/1; G1, G4, G6, G7 out',
+SELECT pg_temp.assert_eq('l1: the admin, 4 weeks: G2 4/4 never; G10 3/4 last H-14 (not the current week); G9 3/4 last H-21 (the mixed week is no report), its leader without apellido; G3 2/4 last H-14 with campus and its two current leaders; G5 2/2; G8 1/1; G1, G4, G6, G7 out',
   $q$SELECT pg_temp.grupos(pg_temp.lista(1, NULL))$q$,
-  'G2|4/4|-|Seg 1|-|-|id ok ; G3|2/4|H-14|Seg 1|campus|L10:04147820010+L11:-|id ok ; G5|2/2|-|Seg 2|-|-|id ok ; G8|1/1|-|Seg 2|-|-|id ok');
-SELECT pg_temp.assert_eq('l2: p_semanas 1: every group 1/1, by segmento and nombre',
+  'G2|4/4|-|Seg 1|-|-|id ok ; G10|3/4|H-14|Seg 2|-|-|id ok ; G9|3/4|H-21|Seg 2|-|ZZ GsrP:-|id ok'
+  || ' ; G3|2/4|H-14|Seg 1|campus|L10:04147820010+L11:-|id ok ; G5|2/2|-|Seg 2|-|-|id ok ; G8|1/1|-|Seg 2|-|-|id ok');
+SELECT pg_temp.assert_eq('l2: p_semanas 1: every group 1/1, by segmento and nombre; the last report is not cut by the window''s start',
   $q$SELECT pg_temp.grupos(pg_temp.lista(1, 1))$q$,
-  'G2|1/1|-|Seg 1|-|-|id ok ; G3|1/1|H-14|Seg 1|campus|L10:04147820010+L11:-|id ok ; G5|1/1|-|Seg 2|-|-|id ok ; G8|1/1|-|Seg 2|-|-|id ok');
+  'G2|1/1|-|Seg 1|-|-|id ok ; G3|1/1|H-14|Seg 1|campus|L10:04147820010+L11:-|id ok ; G10|1/1|H-14|Seg 2|-|-|id ok'
+  || ' ; G5|1/1|-|Seg 2|-|-|id ok ; G8|1/1|-|Seg 2|-|-|id ok ; G9|1/1|H-21|Seg 2|-|ZZ GsrP:-|id ok');
 
 -- ── w. weeks ─────────────────────────────────────────────────────────
 

@@ -147,6 +147,18 @@ describe('the list', () => {
     expect(within(panel).getByRole('link', { name: 'Ver grupo' })).toHaveAttribute('href', `/grupos-vida/${G1}`)
   })
 
+  it('a number with no digits is no number: Llamar and WhatsApp disabled, «Sin teléfono registrado»', async () => {
+    const grupo = { ...PAYLOAD.grupos[0], lideres: [{ id: 'l-3', nombre: 'Eva Ruiz', telefono: ' - ' }] }
+    await renderizar({ data: { ...PAYLOAD, grupos: [grupo] }, error: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Matrimonios 5' }))
+
+    const panel = screen.getByRole('dialog', { name: 'Matrimonios 5' })
+    expect(within(panel).queryByRole('link', { name: /Llamar|WhatsApp/ })).toBeNull()
+    expect(within(panel).getByRole('button', { name: 'Llamar' })).toBeDisabled()
+    expect(within(panel).getByRole('button', { name: 'WhatsApp' })).toBeDisabled()
+    expect(within(panel).getByText('Sin teléfono registrado.')).toBeInTheDocument()
+  })
+
   it('every group reported: «Todos los grupos reportaron»', async () => {
     await renderizar({ data: { ...PAYLOAD, grupos: [] }, error: null })
     expect(screen.getByText('Todos los grupos reportaron')).toBeInTheDocument()

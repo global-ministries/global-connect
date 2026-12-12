@@ -53,7 +53,9 @@ function resumen({ grupos, semana }: GruposSinReporte): string {
 /** WhatsApp and Llamar of one leader, the Usuarios panel's links; disabled (and said why) without a usable number. */
 function ContactoLider({ lider }: { readonly lider: LiderSinReporte }): ReactElement {
   const whatsapp = enlaceWhatsapp(lider.telefono)
-  const llamar = lider.telefono ? `tel:${(normalizarTelefono(lider.telefono) ?? lider.telefono).replace(/[^\d+]/g, '')}` : null
+  // A stored value with no digits (« - ») is no number: Llamar disabled with «Sin teléfono registrado».
+  const numero = lider.telefono ? (normalizarTelefono(lider.telefono) ?? lider.telefono).replace(/[^\d+]/g, '') : ''
+  const llamar = numero ? `tel:${numero}` : null
   return (
     <li className="grid gap-2">
       <span className="truncate text-[15px] font-medium text-foreground">{lider.nombre}</span>
