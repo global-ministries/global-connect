@@ -57,9 +57,9 @@ beforeEach(() => {
   tablas = {
     usuarios: [{ id: U_DG }],
     segmentos: [
-      { id: SEG_MAT, nombre: 'Matrimonios' },
-      { id: SEG_MUJ, nombre: 'Mujeres +36' },
-      { id: SEG_VACIO, nombre: 'Nuevo' },
+      { id: SEG_MAT, nombre: 'Matrimonios', genero: 'mixto' },
+      { id: SEG_MUJ, nombre: 'Mujeres +36', genero: 'mujeres' },
+      { id: SEG_VACIO, nombre: 'Nuevo', genero: null },
     ],
     grupos: [
       { id: 'g1', segmento_id: SEG_MAT, activo: true, eliminado: false, estado_aprobacion: 'aprobado' },
@@ -136,6 +136,15 @@ describe('cargarVistaSegmentos — data', () => {
     expect(mat?.bloqueo).toMatch(/^No se puede eliminar Matrimonios: tiene 1 grupo activo, 1 otro grupo, 1 líder asignado y 1 director general asignado\./)
     expect(res?.vista.filas.find((f) => f.id === SEG_VACIO)?.bloqueo).toBeNull()
     expect(res?.vista.pie).toBe('3 segmentos · 2 directores de etapa · 2 grupos activos')
+  })
+
+  it('gives the gender of each segment it shows (T5 of recesos-y-temporadas); an unknown one is left out', async () => {
+    const res = await cargarVistaSegmentos({ authId: 'auth-x', roles: ['admin'] })
+    expect(res?.generos).toEqual({ [SEG_MAT]: 'mixto', [SEG_MUJ]: 'mujeres' })
+    expect(llamadas.find((l) => l.table === 'segmentos')?.ops).toEqual([{ method: 'select', args: ['id, nombre, genero'] }])
+    tablas.usuarios = [{ id: U_DE }]
+    const etapa = await cargarVistaSegmentos({ authId: 'auth-x', roles: ['director-etapa'] })
+    expect(etapa?.generos).toEqual({ [SEG_MAT]: 'mixto' })
   })
 
   it('reads each table once, whatever the number of segments', async () => {

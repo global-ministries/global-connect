@@ -4,16 +4,20 @@ import { useState, useTransition, useCallback, type FormEvent } from "react"
 import { Plus, Edit, X } from "lucide-react"
 import { crearSegmento, editarSegmento, eliminarSegmento } from "@/lib/actions/segmentos.actions"
 import {
-    TarjetaSistema, BotonSistema, InputSistema,
+    TarjetaSistema, BotonSistema, InputSistema, SelectSistema,
     TituloSistema, TextoSistema,
     PieAccionesSistema,
 } from "@/components/ui/sistema-diseno"
 import { BotonFlotante } from "@/components/ui/BotonFlotante"
 import { useNotificaciones } from "@/hooks/use-notificaciones"
 import { cn } from "@/lib/utils"
+import { ETIQUETA_GENERO_SEGMENTO, GENEROS_SEGMENTO, leerGeneroSegmento, type GeneroSegmento } from "@/lib/grupos-vida/genero/genero"
 
 // ---------- Types ----------
-type Segmento = { id: string; nombre: string }
+/** genero: segmentos.genero (T5 of odd/tasks/recesos-y-temporadas.md); without it, editing leaves it as it is. */
+type Segmento = { id: string; nombre: string; genero?: GeneroSegmento }
+
+const OPCIONES_GENERO = GENEROS_SEGMENTO.map((g) => ({ valor: g, etiqueta: ETIQUETA_GENERO_SEGMENTO[g] }))
 
 type ModalMode = "crear" | "editar" | "eliminar" | null
 
@@ -57,15 +61,19 @@ export default function GestionSegmentosModales({
 
     // Form state
     const [nombre, setNombre] = useState("")
+    // null: the gender is not known (editing without it), so it is neither shown nor sent.
+    const [genero, setGenero] = useState<GeneroSegmento | null>(null)
 
     const openCrear = useCallback(() => {
         setNombre("")
+        setGenero("mixto")
         setSelectedSegmento(null)
         setModalMode("crear")
     }, [])
 
     const openEditar = useCallback((seg: Segmento) => {
         setNombre(seg.nombre)
+        setGenero(seg.genero ?? null)
         setSelectedSegmento(seg)
         setModalMode("editar")
     }, [])
@@ -84,7 +92,7 @@ export default function GestionSegmentosModales({
                 return
             }
             startTransition(async () => {
-                const formData = { nombre: nombre.trim() }
+                const formData = genero ? { nombre: nombre.trim(), genero } : { nombre: nombre.trim() }
                 const result =
                     modalMode === "editar" && selectedSegmento
                         ? await editarSegmento(selectedSegmento.id, formData)
@@ -98,7 +106,7 @@ export default function GestionSegmentosModales({
                 }
             })
         },
-        [nombre, modalMode, selectedSegmento, toast, closeModal]
+        [nombre, genero, modalMode, selectedSegmento, toast, closeModal]
     )
 
     const handleEliminar = useCallback(() => {
@@ -199,6 +207,19 @@ export default function GestionSegmentosModales({
                                         required
                                         autoFocus
                                     />
+                                    {genero && (
+                                        <div className="space-y-1.5">
+                                            <SelectSistema
+                                                label="Género"
+                                                opciones={OPCIONES_GENERO}
+                                                value={genero}
+                                                onValueChange={(valor) => setGenero(leerGeneroSegmento(valor) ?? genero)}
+                                            />
+                                            <TextoSistema variante="muted" tamaño="sm">
+                                                Para quién son los grupos del segmento. Avisamos si alguien no corresponde; no bloquea.
+                                            </TextoSistema>
+                                        </div>
+                                    )}
                                     <PieAccionesSistema fijo={false} className="bg-transparent">
                                         <BotonSistema variante="outline" type="button" onClick={closeModal} disabled={isPending}>
                                             Cancelar

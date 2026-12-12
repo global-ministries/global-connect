@@ -140,6 +140,22 @@ describe('crearSegmento and editarSegmento — columns', () => {
     expect(await editarSegmento(SEG, { nombre: 'Jóvenes', descripcion: 'ignorada' } as never)).toMatchObject({ success: true })
     expect(escrituras).toEqual([{ method: 'update', row: { nombre: 'Jóvenes' } }])
   })
+
+  // T5 of odd/tasks/recesos-y-temporadas.md: segmentos.genero (mujeres, hombres, mixto), same admin gate.
+  it('sends the gender of the segment when it is given', async () => {
+    expect(await crearSegmento({ nombre: 'Mujeres +36', genero: 'mujeres' })).toMatchObject({ success: true })
+    expect(await editarSegmento(SEG, { nombre: 'Hombres', genero: 'hombres' })).toMatchObject({ success: true })
+    expect(escrituras).toEqual([
+      { method: 'insert', row: { nombre: 'Mujeres +36', genero: 'mujeres' } },
+      { method: 'update', row: { nombre: 'Hombres', genero: 'hombres' } },
+    ])
+  })
+
+  it('refuses another gender and writes nothing', async () => {
+    expect(await crearSegmento({ nombre: 'X', genero: 'otro' } as never)).toMatchObject({ success: false })
+    expect(await editarSegmento(SEG, { nombre: 'X', genero: 'Femenino' } as never)).toMatchObject({ success: false })
+    expect(escrituras).toEqual([])
+  })
 })
 
 describe('eliminarSegmento — role gate (unchanged)', () => {

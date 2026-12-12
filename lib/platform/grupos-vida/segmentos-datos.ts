@@ -13,13 +13,21 @@
  *
  * One read per table, aggregated by the pure view model: no query per segment.
  * A failed read throws instead of showing partial numbers.
+ *
+ * `generos` is the gender of each shown segment (segmentos.genero, T5 of
+ * odd/tasks/recesos-y-temporadas.md) for the edit form; a value it does not
+ * know is left out.
  */
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
-import { leer, leerPaginado } from '@/lib/platform/grupos-vida/lectura-supabase'
+import { leer, leerPaginado, type Respuesta } from '@/lib/platform/grupos-vida/lectura-supabase'
 import { construirVistaSegmentos, type VistaSegmentos } from '@/lib/platform/grupos-vida/segmentos-vista'
+import { leerGeneroSegmento, type GeneroSegmento } from '@/lib/grupos-vida/genero/genero'
 
 const ROLES_QUE_ENTRAN = ['admin', 'pastor', 'director-general', 'director-etapa']
 const TIPO_DIRECTOR_ETAPA = 'director_etapa'
+
+/** A segmentos row as read here; genero (20261208500000) is not in database.types.ts yet. */
+type FilaSegmentoLeida = { id: string; nombre: string; genero: unknown }
 
 export interface ParametrosCargaSegmentos {
   readonly authId: string
@@ -32,6 +40,8 @@ export interface DatosSegmentos {
   readonly puedeGestionar: boolean
   /** A director general with no segment gets a message that tells them to ask the administrator. */
   readonly esGeneralSinSegmentos: boolean
+  /** Segment id → segmentos.genero, for the segments shown. */
+  readonly generos: Readonly<Record<string, GeneroSegmento>>
 }
 
 export async function cargarVistaSegmentos({ authId, roles }: ParametrosCargaSegmentos): Promise<DatosSegmentos | null> {
@@ -45,7 +55,7 @@ export async function cargarVistaSegmentos({ authId, roles }: ParametrosCargaSeg
 
   const [usuarios, segmentos, grupos, lideres, enlaces, generales] = await Promise.all([
     veTodos ? Promise.resolve([]) : leer('usuarios', adminDb.from('usuarios').select('id').eq('auth_id', authId)),
-    leer('segmentos', adminDb.from('segmentos').select('id, nombre')),
+    leer('segmentos', adminDb.from('segmentos').select('id, nombre, genero') as unknown as Respuesta<FilaSegmentoLeida>),
     leerPaginado('grupos', (desde, hasta) =>
       adminDb
         .from('grupos')
@@ -79,8 +89,15 @@ export async function cargarVistaSegmentos({ authId, roles }: ParametrosCargaSeg
     visibles = new Set(propios)
   }
 
+  const mostrados = segmentos.filter((s) => !visibles || visibles.has(s.id))
+  const generos: Record<string, GeneroSegmento> = {}
+  mostrados.forEach((s) => {
+    const genero = leerGeneroSegmento(s.genero)
+    if (genero) generos[s.id] = genero
+  })
+
   const vista = construirVistaSegmentos({
-    segmentos: segmentos.filter((s) => !visibles || visibles.has(s.id)).map((s) => ({ id: s.id, nombre: s.nombre })),
+    segmentos: mostrados.map((s) => ({ id: s.id, nombre: s.nombre })),
     grupos: grupos.map((g) => ({
       id: g.id,
       segmentoId: g.segmento_id,
@@ -93,5 +110,5 @@ export async function cargarVistaSegmentos({ authId, roles }: ParametrosCargaSeg
     directoresGenerales: generales.map((g) => ({ segmentoId: g.segmento_id })),
   })
 
-  return { vista, puedeGestionar: esAdmin, esGeneralSinSegmentos: esGeneral && vista.filas.length === 0 }
+  return { vista, puedeGestionar: esAdmin, esGeneralSinSegmentos: esGeneral && vista.filas.length === 0, generos }
 }

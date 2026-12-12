@@ -4,7 +4,10 @@
  * Six numbers (groups, people, leaders, aprendices, couples who lead
  * together, people ready to lead, highlighted), the groups suggested for the
  * new season (current + one per two ready, a guide) and where the groups
- * meet and the people live. The same component in the assistant and in the
+ * meet and the people live, and, as a warning that never blocks, who is in
+ * a group whose segment is not for their gender with a link to the list to
+ * fix it (T5 of odd/tasks/recesos-y-temporadas.md; S5, S7). The same
+ * component in the assistant and in the
  * planner's "Diagnóstico de cierre" page. The numbers come from
  * lib/platform/grupos-vida/planner/diagnostico.ts. Server-safe.
  *
@@ -14,8 +17,12 @@
  * 13px rows.
  */
 import type { ReactElement } from 'react'
+import Link from 'next/link'
 
+import { PuntoEstado } from '@/components/ui/punto-estado'
+import { contar } from '@/lib/platform/grupos-vida/planner'
 import type { DiagnosticoCierre, Reparto } from '@/lib/platform/grupos-vida/planner/diagnostico'
+import type { FueraDeGenero } from '@/lib/platform/grupos-vida/planner/genero'
 import { cn } from '@/lib/utils'
 
 import { CLASE_SUPERFICIE, CLASE_TITULO_SECCION } from './estilo-planner'
@@ -58,6 +65,34 @@ function ListaReparto({ titulo, filas, unidad }: { readonly titulo: string; read
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+/** The list of people placed in a group whose segment is not for their gender (/grupos-vida/reportes/genero). */
+export const RUTA_LISTA_GENERO = '/grupos-vida/reportes/genero'
+
+function FueraDeGeneroBloque({ filas }: { readonly filas: readonly FueraDeGenero[] }): ReactElement {
+  return (
+    <section aria-label="En un grupo que no corresponde a su género" className={CLASE_SUPERFICIE}>
+      <h3 className={cn(CLASE_CABEZA_BLOQUE, 'gap-2')}>
+        <PuntoEstado tono="warning" />
+        {contar(filas.length, 'persona', 'personas')} en un grupo que no corresponde a su género
+      </h3>
+      <ul>
+        {filas.map((f) => (
+          <li key={`${f.grupoId}:${f.usuarioId}`} className="grid min-h-11 gap-0.5 border-b border-border/60 px-4 py-2 text-[13px] last:border-b-0">
+            <span className="min-w-0 break-words text-foreground">{f.motivo}</span>
+            <span className="min-w-0 break-words text-xs text-muted-foreground">{f.grupo}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-4 py-2">
+        <p className="text-xs text-muted-foreground">Es un aviso: no bloquea. Mueve a cada persona a un grupo de su segmento.</p>
+        <Link href={RUTA_LISTA_GENERO} className="focus-ring inline-flex min-h-11 items-center rounded-md text-[13px] font-medium text-brand-text hover:underline">
+          Ver la lista para corregir
+        </Link>
+      </div>
     </section>
   )
 }
@@ -111,6 +146,7 @@ export function DiagnosticoCierreVista({ diagnostico: d, origen, destino }: Diag
           </div>
         </section>
       </div>
+      {d.fueraDeGenero.length > 0 && <FueraDeGeneroBloque filas={d.fueraDeGenero} />}
     </div>
   )
 }

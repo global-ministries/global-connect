@@ -16,9 +16,15 @@
  *   an aprendiz couple): grupos + floor(listos / 2). A guide, not a limit.
  * - Where: groups by localidad ("Sin localidad" last) and people by the
  *   municipio where they live ("Sin dirección" last), most first.
+ * - Fuera de género (T5 of odd/tasks/recesos-y-temporadas.md, S7): who is
+ *   in a group whose segment is not for their gender (genero.ts), with the
+ *   segments' genders; none without them.
  *
  * Pure: no Supabase, no React.
  */
+import type { GeneroSegmento } from '@/lib/grupos-vida/genero/genero'
+
+import { personasFueraDeGenero, type FueraDeGenero } from './genero'
 import { personasDelGrupo } from './grupo'
 import type { GrupoTablero, PersonaBanco } from './tipos'
 
@@ -37,6 +43,7 @@ export interface DiagnosticoCierre {
   readonly gruposSugeridos: number
   readonly porLocalidad: readonly Reparto[]
   readonly dondeViven: readonly Reparto[]
+  readonly fueraDeGenero: readonly FueraDeGenero[]
 }
 
 export const SIN_LOCALIDAD = 'Sin localidad'
@@ -53,7 +60,11 @@ function repartir(nombres: readonly string[], ultimo: string): Reparto[] {
     .sort((a, b) => Number(a.nombre === ultimo) - Number(b.nombre === ultimo) || b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-export function diagnosticarCierre(grupos: readonly GrupoTablero[], banco: readonly PersonaBanco[]): DiagnosticoCierre {
+export function diagnosticarCierre(
+  grupos: readonly GrupoTablero[],
+  banco: readonly PersonaBanco[],
+  generos: ReadonlyMap<string, GeneroSegmento> = new Map(),
+): DiagnosticoCierre {
   const vigentes = gruposQueCuentan(grupos)
   const fichas = new Map(banco.map((p) => [p.usuario_id, p]))
   const integrantes = new Set(vigentes.flatMap((g) => personasDelGrupo(g).map((p) => p.usuario_id)))
@@ -86,5 +97,6 @@ export function diagnosticarCierre(grupos: readonly GrupoTablero[], banco: reado
       [...integrantes].map((id) => fichas.get(id)?.municipio_nombre ?? SIN_DIRECCION_DIAGNOSTICO),
       SIN_DIRECCION_DIAGNOSTICO,
     ),
+    fueraDeGenero: personasFueraDeGenero(vigentes, fichas, generos),
   }
 }

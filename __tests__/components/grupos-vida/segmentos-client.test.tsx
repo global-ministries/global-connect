@@ -186,4 +186,10 @@ describe('SegmentosClient — editing', () => {
     expect(screen.getByText('Editar Segmento')).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toHaveValue('Matrimonios')
   })
+
+  it('opens the edit form with the gender of the segment (T5 of recesos-y-temporadas)', async () => {
+    render(<SegmentosClient vista={vista()} puedeGestionar generos={{ [HOMBRES]: 'hombres' }} />)
+    await userEvent.click(within(filaDe('Hombre +36')).getByRole('button', { name: 'Editar' }))
+    expect(screen.getByRole('combobox', { name: 'Género' })).toHaveValue('hombres')
+  })
 })

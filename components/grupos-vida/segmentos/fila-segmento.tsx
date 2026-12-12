@@ -19,6 +19,7 @@ import GestionSegmentosModales from '@/components/grupos/FormularioSegmento.clie
 import { BadgeSistema } from '@/components/ui/sistema-diseno'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import type { GeneroSegmento } from '@/lib/grupos-vida/genero/genero'
 import type { FilaSegmento } from '@/lib/platform/grupos-vida/segmentos-vista'
 import { ANILLO } from '../directores/franja-por-ordenar'
 
@@ -26,6 +27,8 @@ export interface FilaSegmentoProps {
   readonly fila: FilaSegmento
   readonly puedeGestionar: boolean
   readonly segmentos: readonly { readonly id: string; readonly nombre: string }[]
+  /** segmentos.genero, for the edit form; without it the form leaves it as it is. */
+  readonly genero?: GeneroSegmento
 }
 
 const BOTON_SECUNDARIO = cn(
@@ -33,7 +36,7 @@ const BOTON_SECUNDARIO = cn(
   ANILLO,
 )
 
-export function FilaSegmentoLista({ fila, puedeGestionar, segmentos }: FilaSegmentoProps): ReactElement {
+export function FilaSegmentoLista({ fila, puedeGestionar, segmentos, genero }: FilaSegmentoProps): ReactElement {
   const [avisoAbierto, setAvisoAbierto] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
 
@@ -69,7 +72,7 @@ export function FilaSegmentoLista({ fila, puedeGestionar, segmentos }: FilaSegme
               <GestionSegmentosModales
                 segmentos={segmentos}
                 trigger="editar"
-                segmentoEditar={{ id: fila.id, nombre: fila.nombre }}
+                segmentoEditar={{ id: fila.id, nombre: fila.nombre, genero }}
                 claseBoton={cn('flex-1 md:flex-none')}
               />
             )}

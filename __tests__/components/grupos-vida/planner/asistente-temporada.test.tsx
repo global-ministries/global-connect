@@ -299,7 +299,13 @@ const exigirAcceso = jest.fn(async (ruta: string) => {
 })
 jest.mock('@/lib/navegacion/acceso', () => ({ exigirAcceso: (ruta: string) => exigirAcceso(ruta) }))
 const rpc = jest.fn()
-jest.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ rpc: (...a: unknown[]) => rpc(...a), from: jest.fn() }) }))
+// The diagnosis also reads segmentos (id, genero) for the gender warning (T5 of recesos-y-temporadas): none here.
+jest.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: async () => ({
+    rpc: (...a: unknown[]) => rpc(...a),
+    from: () => ({ select: () => ({ order: async () => ({ data: [], error: null }) }) }),
+  }),
+}))
 
 const respuestaTemporadas = (puede = true) => ({
   data: { ...capacidades(), puede_crear_temporada: puede, puede_publicar: puede },

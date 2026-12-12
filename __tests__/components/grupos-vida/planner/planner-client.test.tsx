@@ -204,6 +204,17 @@ describe('season header', () => {
 })
 
 describe('board', () => {
+  it('warns, without blocking, on a man placed in a group for women (T5 of recesos-y-temporadas, S5)', () => {
+    const capacidades = { ...DIRECTOR_GENERAL, segmentos: DIRECTOR_GENERAL.segmentos.map((sg) => ({ ...sg, genero: sg.id === 'seg-muj' ? ('mujeres' as const) : ('mixto' as const) })) }
+    const banco = bancoDe([TORREALBA, VALIENTES]).map((p) => ({ ...p, genero: p.usuario_id === 'm4' ? 'Masculino' : 'Femenino' }))
+    render(<PlannerClient datos={datos({ capacidades, banco })} />)
+    const tarjeta = screen.getByRole('article', { name: 'Mujeres Valientes' })
+    expect(within(tarjeta).getByText('1 de otro género')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: 'Grupo #9 Familia Torrealba' })).queryByText(/de otro género/)).not.toBeInTheDocument()
+    // Blockers stay the two of planner_bloqueos.
+    expect(screen.getByRole('button', { name: /^Alertas: 2 bloqueos y \d+ avisos?$/ })).toBeInTheDocument()
+  })
+
   it('opens one lane per segment with "Sin localidad" first', () => {
     render(<PlannerClient datos={datos()} />)
 

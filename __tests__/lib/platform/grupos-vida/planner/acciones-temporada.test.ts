@@ -89,7 +89,8 @@ const grupoFila = (grupo_id: string, lideres: string[], extra: Record<string, un
 
 function clientePlanner(respuestas: Record<string, Respuesta>) {
   const llamadas: { nombre: string; args?: Record<string, unknown>; rango?: [number, number] }[] = []
-  const cliente: Pick<ClientePlanner, 'rpc'> = {
+  const tablas: { tabla: string; ops: [string, unknown[]][] }[] = []
+  const cliente: Pick<ClientePlanner, 'rpc' | 'from'> = {
     rpc: (nombre, args) => {
       const llamada: (typeof llamadas)[number] = { nombre, args }
       llamadas.push(llamada)
@@ -103,8 +104,18 @@ function clientePlanner(respuestas: Record<string, Respuesta>) {
         },
       }
     },
+    from: (tabla) => {
+      const consulta = { tabla, ops: [] as [string, unknown[]][] }
+      tablas.push(consulta)
+      const cadena = {
+        select: (...a: unknown[]) => (consulta.ops.push(['select', a]), cadena),
+        eq: (...a: unknown[]) => (consulta.ops.push(['eq', a]), cadena),
+        order: (...a: unknown[]) => (consulta.ops.push(['order', a]), Promise.resolve(respuestas[`tabla:${tabla}`] ?? { data: [], error: null })),
+      }
+      return cadena
+    },
   }
-  return { cliente, llamadas }
+  return { cliente, llamadas, tablas }
 }
 
 describe('cargarCierre', () => {
@@ -125,6 +136,37 @@ describe('cargarCierre', () => {
       ['planner_tablero', [0, 999]],
       ['planner_banco', [0, 999]],
     ])
+  })
+
+  it('lists who is in a group whose segment is not for their gender, with the segments\' genero (T5 of recesos-y-temporadas)', async () => {
+    const { cliente, tablas } = clientePlanner({
+      [`planner_tablero:${T_ORIGEN}`]: {
+        data: [grupoFila('g1', ['u1'], { segmento_id: 'seg-muj', segmento_nombre: 'Mujeres +36', miembros: [{ usuario_id: 'u2', nombre: 'Juan', apellido: 'Gil', lideres_origen: [] }] })],
+        error: null,
+      },
+      [`planner_banco:${T_ORIGEN}`]: { data: [{ usuario_id: 'u1', genero: 'Femenino' }, { usuario_id: 'u2', genero: 'Masculino' }], error: null },
+      'tabla:segmentos': { data: [{ id: 'seg-muj', genero: 'mujeres' }], error: null },
+    })
+
+    const r = await cargarCierre(cliente, { origenId: T_ORIGEN })
+
+    expect(tablas).toEqual([{ tabla: 'segmentos', ops: [['select', ['id, genero']], ['order', ['id']]] }])
+    expect(r.ok && r.diagnostico.fueraDeGenero.map((f) => [f.usuarioId, f.motivo])).toEqual([['u2', 'Juan Gil es hombre y Mujeres +36 es para mujeres']])
+  })
+
+  it('diagnoses without the genders when segmentos cannot be read', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { cliente } = clientePlanner({
+      [`planner_tablero:${T_ORIGEN}`]: { data: [grupoFila('g1', ['u1'], { segmento_id: 'seg-muj' })], error: null },
+      [`planner_banco:${T_ORIGEN}`]: { data: [{ usuario_id: 'u1', genero: 'Masculino' }], error: null },
+      'tabla:segmentos': { data: null, error: { code: '42501', message: 'permission denied' } },
+    })
+
+    const r = await cargarCierre(cliente, { origenId: T_ORIGEN })
+
+    expect(r.ok && r.diagnostico).toMatchObject({ grupos: 1, fueraDeGenero: [] })
+    expect(consola).toHaveBeenCalledWith('[grupos-vida/planificar] segmentos.genero failed', expect.objectContaining({ code: '42501' }))
+    consola.mockRestore()
   })
 
   it('counts the groups the destination already has', async () => {
@@ -209,6 +251,7 @@ describe('server actions', () => {
 
   it('cargarCierreAction reads without revalidating', async () => {
     sesion.rpc.mockImplementation(() => ({ range: async () => ({ data: [], error: null }) }))
+    sesion.from.mockImplementation(() => ({ select: () => ({ order: async () => ({ data: [], error: null }) }) }))
     const { cargarCierreAction } = await import('@/app/(auth)/grupos-vida/planificar/actions')
     const r = await cargarCierreAction({ origenId: T_ORIGEN })
     expect(r).toMatchObject({ ok: true, grupos: [], diagnostico: { grupos: 0 } })

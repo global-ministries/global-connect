@@ -16,6 +16,8 @@
  * a row missing a required value is dropped and counted in `descartadas`,
  * a nested entry (a person, a leader, a season) the same way, never a crash.
  */
+import type { GeneroSegmento } from '@/lib/grupos-vida/genero/genero'
+
 import { Descartes, booleano, entero, esObjeto, id, ids, lista, textoOpcional, textoOVacio, type Objeto } from './campos'
 
 /** The rows a reader kept and how many rows or nested entries it dropped. */
@@ -29,6 +31,11 @@ export type Cohorte = 'I' | 'II'
 export interface SegmentoPlanner {
   readonly id: string
   readonly nombre: string
+  /**
+   * segmentos.genero (T5 of odd/tasks/recesos-y-temporadas.md), added by the
+   * loader (datos.ts) to planner_temporadas().segmentos; null when unknown.
+   */
+  readonly genero?: GeneroSegmento | null
 }
 
 export interface TemporadaPlanner {
