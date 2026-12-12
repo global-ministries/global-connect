@@ -47,15 +47,24 @@ describe('DiagnosticoCierreVista: fuera de género', () => {
   const generos = new Map([['seg-muj', 'mujeres' as const]])
   const fichas = [persona({ usuario_id: 'm1', genero: 'Masculino' }), persona({ usuario_id: 'm2', genero: 'Femenino' })]
 
-  it('lists who is in a group that is not for their gender, as a warning that links to the list', () => {
-    render(<DiagnosticoCierreVista diagnostico={diagnosticarCierre([g], fichas, generos)} origen="2026-I" destino="2027-I" />)
+  it('lists who is in a group that is not for their gender, as a warning that links to the list when the season is the current one', () => {
+    render(<DiagnosticoCierreVista diagnostico={diagnosticarCierre([g], fichas, generos)} origen="2026-I" destino="2027-I" origenEsActual />)
 
     const bloque = screen.getByRole('region', { name: 'En un grupo que no corresponde a su género' })
-    expect(within(bloque).getByRole('heading', { name: '1 persona en un grupo que no corresponde a su género' })).toBeInTheDocument()
+    expect(within(bloque).getByRole('heading', { name: '1 persona en un grupo que no corresponde a su género en la temporada 2026-I' })).toBeInTheDocument()
     expect(within(bloque).getByText('Juan Gil es hombre y Mujeres +36 es para mujeres')).toBeInTheDocument()
     expect(within(bloque).getByText('Mujeres +36 - 1')).toBeInTheDocument()
     expect(within(bloque).getByText(/Es un aviso: no bloquea/)).toBeInTheDocument()
     expect(within(bloque).getByRole('link', { name: 'Ver la lista para corregir' })).toHaveAttribute('href', '/grupos-vida/reportes/genero')
+  })
+
+  it('does not link to the list (of the current season) when the diagnosed season is another one', () => {
+    render(<DiagnosticoCierreVista diagnostico={diagnosticarCierre([g], fichas, generos)} origen="2025 - II" destino="2026-II" />)
+
+    const bloque = screen.getByRole('region', { name: 'En un grupo que no corresponde a su género' })
+    expect(within(bloque).getByRole('heading', { name: '1 persona en un grupo que no corresponde a su género en la temporada 2025 - II' })).toBeInTheDocument()
+    expect(within(bloque).getByText(/Es un aviso: no bloquea/)).toBeInTheDocument()
+    expect(within(bloque).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('has no such block when everyone matches', () => {

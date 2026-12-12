@@ -5,15 +5,19 @@
 --
 --   1. segmentos.genero text NOT NULL DEFAULT 'mixto', one of 'mujeres',
 --      'hombres', 'mixto' (CHECK segmentos_genero_check). Backfilled from the
---      name: a name that starts with «Mujer» (case-insensitive, after
---      trimming) is 'mujeres', «Hombre» is 'hombres', anything else stays
---      'mixto'. A NOTICE lists the resulting mapping («nombre → genero»).
+--      name only when this migration creates the column (a re-run never
+--      overwrites a gender an admin chose): a name that starts with «Mujer»
+--      (case-insensitive, after trimming) is 'mujeres', «Hombre» is
+--      'hombres', anything else stays 'mixto'. A NOTICE lists the resulting
+--      mapping («nombre → genero»).
 --      Editable as the rest of the segment: same table, same policies.
 --
 --   2. gdv_genero_no_coincide() RETURNS jsonb
 --      {alcance, casos: [{grupo_id, grupo, segmento_id, segmento,
 --      segmento_genero, campus, usuario_id, nombre, apellido, genero, rol}]}:
---      the current members (grupo_miembros.fecha_salida IS NULL) of the
+--      the current members (grupo_miembros.fecha_salida IS NULL and estado
+--      'activo', a NULL estado counting as activo as in
+--      roles_derivados_sincronizacion; 'inactivo' is not current) of the
 --      active groups whose usuarios.genero does not match the genero of the
 --      group's segment: a 'Masculino' in a 'mujeres' segment or a 'Femenino'
 --      in a 'hombres' segment. 'Otro', no gender and 'mixto' segments are
@@ -43,15 +47,18 @@
 
 -- ── 1. segmentos.genero ──────────────────────────────────────────────
 
-ALTER TABLE public.segmentos
-  ADD COLUMN IF NOT EXISTS genero text NOT NULL DEFAULT 'mixto';
-
+-- Column, CHECK and backfill from the name together, only when the column is created: a re-run never
+-- overwrites a gender an admin chose.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                  WHERE conname = 'segmentos_genero_check' AND conrelid = 'public.segmentos'::regclass) THEN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'segmentos' AND column_name = 'genero') THEN
     ALTER TABLE public.segmentos
-      ADD CONSTRAINT segmentos_genero_check CHECK (genero IN ('mujeres', 'hombres', 'mixto'));
+      ADD COLUMN genero text NOT NULL DEFAULT 'mixto'
+      CONSTRAINT segmentos_genero_check CHECK (genero IN ('mujeres', 'hombres', 'mixto'));
+    UPDATE public.segmentos
+       SET genero = CASE WHEN btrim(nombre) ~* '^mujer' THEN 'mujeres' ELSE 'hombres' END
+     WHERE btrim(nombre) ~* '^mujer' OR btrim(nombre) ~* '^hombre';
   END IF;
 END;
 $$;
@@ -59,14 +66,6 @@ $$;
 COMMENT ON COLUMN public.segmentos.genero IS
   'T5 (recesos-y-temporadas, S5/S7): who the segment''s groups are for: mujeres, hombres or mixto. A member whose '
   'usuarios.genero does not match is warned about (planner) and listed (gdv_genero_no_coincide), never blocked.';
-
--- Backfill from the name, once: only rows still at the default.
-UPDATE public.segmentos
-   SET genero = CASE WHEN btrim(nombre) ~* '^mujer' THEN 'mujeres'
-                     WHEN btrim(nombre) ~* '^hombre' THEN 'hombres'
-                     ELSE 'mixto' END
- WHERE genero = 'mixto'
-   AND (btrim(nombre) ~* '^mujer' OR btrim(nombre) ~* '^hombre');
 
 DO $$
 BEGIN
@@ -122,6 +121,7 @@ BEGIN
             JOIN public.temporadas t ON t.id = g.temporada_id
             JOIN public.segmentos s ON s.id = g.segmento_id
             JOIN public.grupo_miembros gm ON gm.grupo_id = g.id AND gm.fecha_salida IS NULL
+                                         AND coalesce(gm.estado, 'activo') = 'activo'
             JOIN public.usuarios u ON u.id = gm.usuario_id
             LEFT JOIN public.campus c ON c.id = coalesce(g.campus_id, s.campus_id)
            WHERE g.activo = true
@@ -146,7 +146,8 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.gdv_genero_no_coincide() IS
-  'T5 (recesos-y-temporadas, S5/S7): current members of the active Grupos de Vida (gdv_iglesia_salud rule: activo, '
+  'T5 (recesos-y-temporadas, S5/S7): current members (no fecha_salida, estado activo) of the active Grupos de Vida '
+  '(gdv_iglesia_salud rule: activo, '
   'not eliminado, season running today) whose usuarios.genero does not match segmentos.genero (Masculino in '
   'mujeres, Femenino in hombres; Otro and mixto never), with group, segmento, campus, person and role. Admin/pastor '
   'and the Dirección de Grupos de Vida every group, a director general gdv_dg_grupos_visibles, a director de etapa '

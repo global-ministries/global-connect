@@ -307,7 +307,8 @@ export type ResultadoDiagnostico =
   | {
       readonly tipo: 'listo'
       readonly temporada: TemporadaPlanner
-      readonly origen: { readonly id: string; readonly nombre: string }
+      /** activa: the origin is the active season (the gender list, /grupos-vida/reportes/genero, is of the current one). */
+      readonly origen: { readonly id: string; readonly nombre: string; readonly activa: boolean }
       readonly diagnostico: DiagnosticoCierre
     }
 
@@ -325,7 +326,11 @@ export async function cargarDiagnostico(supabase: Pick<ClientePlanner, 'rpc' | '
   return {
     tipo: 'listo',
     temporada,
-    origen: { id: temporada.origen_id, nombre: temporada.origen_nombre ?? 'Temporada anterior' },
+    origen: {
+      id: temporada.origen_id,
+      nombre: temporada.origen_nombre ?? 'Temporada anterior',
+      activa: capacidades.temporadas.find((t) => t.id === temporada.origen_id)?.activa === true,
+    },
     diagnostico: cierre.diagnostico,
   }
 }

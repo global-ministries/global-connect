@@ -61,6 +61,12 @@ describe('genero_no_coincide (planner warning)', () => {
     expect(deGenero(avisos).map((a) => a.personaIds)).toEqual([['l1'], ['a1'], ['m1']])
   })
 
+  it('leaves out a cancelled group, as the closing diagnosis does', () => {
+    const cancelado = { ...mujeres, estado_ciclo: 'cancelado' }
+    const enCancelado = bancoDe([cancelado]).map((p) => ({ ...p, genero: 'Masculino' }))
+    expect(deGenero(calcularAvisos({ grupos: [cancelado], banco: enCancelado, localidades: LOCALIDADES, segmentos: SEGMENTOS }))).toEqual([])
+  })
+
   it('does not change the other warnings', () => {
     const sin = calcularAvisos({ grupos: [mujeres, hombres, mixto], banco: banco({}), localidades: LOCALIDADES, segmentos: SEGMENTOS })
     expect(deGenero(sin)).toEqual([])

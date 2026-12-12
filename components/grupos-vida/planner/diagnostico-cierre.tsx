@@ -72,12 +72,16 @@ function ListaReparto({ titulo, filas, unidad }: { readonly titulo: string; read
 /** The list of people placed in a group whose segment is not for their gender (/grupos-vida/reportes/genero). */
 export const RUTA_LISTA_GENERO = '/grupos-vida/reportes/genero'
 
-function FueraDeGeneroBloque({ filas }: { readonly filas: readonly FueraDeGenero[] }): ReactElement {
+/**
+ * The people of the diagnosed season. The list it links to is of the current season, so the link shows
+ * only when the diagnosed season is the current one.
+ */
+function FueraDeGeneroBloque({ filas, origen, origenEsActual }: { readonly filas: readonly FueraDeGenero[]; readonly origen: string; readonly origenEsActual: boolean }): ReactElement {
   return (
     <section aria-label="En un grupo que no corresponde a su género" className={CLASE_SUPERFICIE}>
       <h3 className={cn(CLASE_CABEZA_BLOQUE, 'gap-2')}>
         <PuntoEstado tono="warning" />
-        {contar(filas.length, 'persona', 'personas')} en un grupo que no corresponde a su género
+        {contar(filas.length, 'persona', 'personas')} en un grupo que no corresponde a su género en la temporada {origen}
       </h3>
       <ul>
         {filas.map((f) => (
@@ -89,9 +93,11 @@ function FueraDeGeneroBloque({ filas }: { readonly filas: readonly FueraDeGenero
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-4 py-2">
         <p className="text-xs text-muted-foreground">Es un aviso: no bloquea. Mueve a cada persona a un grupo de su segmento.</p>
-        <Link href={RUTA_LISTA_GENERO} className="focus-ring inline-flex min-h-11 items-center rounded-md text-[13px] font-medium text-brand-text hover:underline">
-          Ver la lista para corregir
-        </Link>
+        {origenEsActual && (
+          <Link href={RUTA_LISTA_GENERO} className="focus-ring inline-flex min-h-11 items-center rounded-md text-[13px] font-medium text-brand-text hover:underline">
+            Ver la lista para corregir
+          </Link>
+        )}
       </div>
     </section>
   )
@@ -103,9 +109,11 @@ export interface DiagnosticoCierreVistaProps {
   readonly origen: string
   /** The season being planned ("2027-I"). */
   readonly destino: string
+  /** The season that closes is the active one: the gender block links to its list. */
+  readonly origenEsActual?: boolean
 }
 
-export function DiagnosticoCierreVista({ diagnostico: d, origen, destino }: DiagnosticoCierreVistaProps): ReactElement {
+export function DiagnosticoCierreVista({ diagnostico: d, origen, destino, origenEsActual = false }: DiagnosticoCierreVistaProps): ReactElement {
   const extra = d.gruposSugeridos - d.grupos
   return (
     <div className="space-y-4">
@@ -146,7 +154,7 @@ export function DiagnosticoCierreVista({ diagnostico: d, origen, destino }: Diag
           </div>
         </section>
       </div>
-      {d.fueraDeGenero.length > 0 && <FueraDeGeneroBloque filas={d.fueraDeGenero} />}
+      {d.fueraDeGenero.length > 0 && <FueraDeGeneroBloque filas={d.fueraDeGenero} origen={origen} origenEsActual={origenEsActual} />}
     </div>
   )
 }

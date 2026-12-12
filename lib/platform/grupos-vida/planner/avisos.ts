@@ -9,6 +9,7 @@
  * place it on a card, a person row or the alerts panel, and filter it by the
  * groups the actor sees (S10).
  */
+import { gruposQueCuentan } from './diagnostico'
 import { generosDeSegmentos, personasFueraDeGenero } from './genero'
 import { esMatrimonios, personasDelGrupo } from './grupo'
 import { contar, enLista, nombrePareja, nombrePersona } from './textos'
@@ -172,7 +173,8 @@ export function calcularAvisos(datos: DatosAvisos): Aviso[] {
     ...avisosConyugeSeparado(contexto),
     ...datos.banco.flatMap(avisoSinUbicar),
     ...datos.banco.flatMap(avisoOtraTemporada),
-    ...personasFueraDeGenero(datos.grupos, contexto.banco, generosDeSegmentos(datos.segmentos ?? [])).map((f) =>
+    // Only the groups that count (not cancelled), as the closing diagnosis.
+    ...personasFueraDeGenero(gruposQueCuentan(datos.grupos), contexto.banco, generosDeSegmentos(datos.segmentos ?? [])).map((f) =>
       aviso('genero_no_coincide', [f.grupoId], [f.usuarioId], f.motivo),
     ),
   ]

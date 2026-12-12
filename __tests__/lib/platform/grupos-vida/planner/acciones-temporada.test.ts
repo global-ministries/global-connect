@@ -199,7 +199,13 @@ describe('cargarDiagnostico (the planner view)', () => {
       [`planner_tablero:${T_ORIGEN}`]: { data: [grupoFila('g1', ['u1'])], error: null },
     })
     const r = await cargarDiagnostico(cliente, null)
-    expect(r).toMatchObject({ tipo: 'listo', temporada: { id: T_DESTINO }, origen: { id: T_ORIGEN, nombre: '2025 - II' }, diagnostico: { grupos: 1 } })
+    expect(r).toMatchObject({ tipo: 'listo', temporada: { id: T_DESTINO }, origen: { id: T_ORIGEN, nombre: '2025 - II', activa: false }, diagnostico: { grupos: 1 } })
+  })
+
+  it('says whether the season it closes is the active one (T5 of recesos-y-temporadas: the gender list is of the current season)', async () => {
+    const origen = { id: T_ORIGEN, nombre: '2025 - II', activa: true, estado: 'activa', cohorte: 'II', origen_id: null, origen_nombre: null }
+    const { cliente } = clientePlanner({ planner_temporadas: temporadas([T2026_II, origen]) })
+    expect(await cargarDiagnostico(cliente, null)).toMatchObject({ tipo: 'listo', origen: { id: T_ORIGEN, activa: true } })
   })
 
   it('says when the season closes nothing, or there is no season, or no access', async () => {

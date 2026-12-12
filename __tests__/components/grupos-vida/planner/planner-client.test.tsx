@@ -211,8 +211,8 @@ describe('board', () => {
     const tarjeta = screen.getByRole('article', { name: 'Mujeres Valientes' })
     expect(within(tarjeta).getByText('1 de otro género')).toBeInTheDocument()
     expect(within(screen.getByRole('article', { name: 'Grupo #9 Familia Torrealba' })).queryByText(/de otro género/)).not.toBeInTheDocument()
-    // Blockers stay the two of planner_bloqueos.
-    expect(screen.getByRole('button', { name: /^Alertas: 2 bloqueos y \d+ avisos?$/ })).toBeInTheDocument()
+    // Blockers stay the two of planner_bloqueos; the warnings are Valientes' two otra_ciudad and grupo_pequeno, plus this one.
+    expect(screen.getByRole('button', { name: 'Alertas: 2 bloqueos y 4 avisos' })).toBeInTheDocument()
   })
 
   it('opens one lane per segment with "Sin localidad" first', () => {

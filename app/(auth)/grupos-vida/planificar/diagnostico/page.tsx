@@ -95,7 +95,12 @@ export default async function DiagnosticoCierrePage({ searchParams }: Diagnostic
         </>
       }
     >
-      <DiagnosticoCierreVista diagnostico={resultado.diagnostico} origen={resultado.origen.nombre} destino={temporada.nombre} />
+      <DiagnosticoCierreVista
+        diagnostico={resultado.diagnostico}
+        origen={resultado.origen.nombre}
+        destino={temporada.nombre}
+        origenEsActual={resultado.origen.activa}
+      />
     </MarcoPlanner>
   )
 }

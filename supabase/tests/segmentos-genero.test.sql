@@ -12,8 +12,9 @@
 --      as a NOTICE before the result. Column: text NOT NULL, default
 --      'mixto' (b3); CHECK rejects another value (b4).
 --   l. The list (admin): G1 (Mujeres) its Masculino Miembro and Masculino
---      Líder, not its Femenino, its Otro nor its Masculino who left
---      (fecha_salida); G2 (Hombres) its Femenino Colíder, not its
+--      Líder, not its Femenino, its Otro, its Masculino who left
+--      (fecha_salida) nor its Masculino marked inactivo (estado, no
+--      fecha_salida); G2 (Hombres) its Femenino Colíder, not its
 --      Masculino; G3 (Mixto) nobody; G4 (inactive), G5 (eliminado), G6
 --      (season ended), G8 (season not started) nobody; G7 (Mujeres, Seg 4)
 --      its Masculino. Campus: the group's (G1), else the segment's (G2),
@@ -47,7 +48,7 @@
 --   campus K) · Seg 3 Mixto (mixto) · Seg 4 Mujeres B (mujeres).
 -- Groups (segmento; members: n genero rol, «salió» = fecha_salida set):
 --   G1 (Seg 1, campus K): 20 F Miembro · 21 M Miembro · 22 Otro Miembro ·
---      23 M Miembro salió · 24 M Líder
+--      23 M Miembro salió · 24 M Líder · 34 M Miembro estado inactivo
 --   G2 (Seg 2, no campus): 25 F Colíder · 26 M Miembro
 --   G3 (Seg 3): 27 M · 28 F
 --   G4 (Seg 1, activo false): 29 M · G5 (Seg 1, eliminado): 30 M
@@ -198,10 +199,11 @@ SELECT pg_temp.id('us', s.n), CASE WHEN s.n <= 7 THEN pg_temp.id('au', s.n) END,
         UNION ALL
         SELECT * FROM (VALUES (20, 'Femenino'), (21, 'Masculino'), (22, 'Otro'), (23, 'Masculino'), (24, 'Masculino'),
                               (25, 'Femenino'), (26, 'Masculino'), (27, 'Masculino'), (28, 'Femenino'), (29, 'Masculino'),
-                              (30, 'Masculino'), (31, 'Masculino'), (32, 'Masculino'), (33, 'Masculino')) v(n, g)) AS s(n, g);
+                              (30, 'Masculino'), (31, 'Masculino'), (32, 'Masculino'), (33, 'Masculino'),
+                              (34, 'Masculino')) v(n, g)) AS s(n, g);
 
 DELETE FROM public.dream_team_capability_grants
- WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 33) n);
+ WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 34) n);
 -- DGDV directs the Grupos de Vida root; a missing root must never become a global grant (a0 reports it).
 INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, experience, scope_type, scope_id)
 SELECT pg_temp.id('us', 3), 'dream_team.direct', 'dream_team', 'equipo', v FROM t_gen_ctx
@@ -242,21 +244,22 @@ SELECT pg_temp.id('us', x.n), rs.id
   FROM (VALUES (1, 'admin'), (2, 'director-general'), (5, 'pastor'), (6, 'director-etapa'), (7, 'director-etapa')) AS x(n, rol)
   JOIN public.roles_sistema rs ON rs.nombre_interno = x.rol
 ON CONFLICT ON CONSTRAINT usuario_roles_unico DO NOTHING;
--- (grupo, person, rol, left).
+-- (grupo, person, rol, left); 34 is inactivo without fecha_salida, everyone else activo.
 INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, estado, fecha_asignacion, fecha_salida)
-SELECT pg_temp.id('gr', m.g), pg_temp.id('us', m.n), m.rol::public.enum_rol_grupo, 'activo', pg_temp.ctx('h')::date - 100,
+SELECT pg_temp.id('gr', m.g), pg_temp.id('us', m.n), m.rol::public.enum_rol_grupo,
+       CASE WHEN m.n = 34 THEN 'inactivo' ELSE 'activo' END, pg_temp.ctx('h')::date - 100,
        CASE WHEN m.salio THEN pg_temp.ctx('h')::date - 10 END
   FROM (VALUES (1, 20, 'Miembro', false), (1, 21, 'Miembro', false), (1, 22, 'Miembro', false), (1, 23, 'Miembro', true),
                (1, 24, 'Líder', false), (2, 25, 'Colíder', false), (2, 26, 'Miembro', false), (3, 27, 'Miembro', false),
                (3, 28, 'Miembro', false), (4, 29, 'Miembro', false), (5, 30, 'Miembro', false), (6, 31, 'Miembro', false),
-               (7, 32, 'Miembro', false), (8, 33, 'Miembro', false)) AS m(g, n, rol, salio);
+               (7, 32, 'Miembro', false), (8, 33, 'Miembro', false), (1, 34, 'Miembro', false)) AS m(g, n, rol, salio);
 
 SELECT pg_temp.assert_eq('a0: staging holds the Grupos de Vida root and a campus',
   $q$SELECT (pg_temp.ctx('gdv_raiz') IS NOT NULL AND pg_temp.ctx('campus_id') IS NOT NULL)::text$q$, 'true');
 
 -- ── l. the list ──────────────────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('l1: admin: G1 its Masculino Miembro and Líder (campus K), G2 its Femenino Colíder (segment campus K), G7 its Masculino (no campus); nobody of G3, G4, G5, G6, G8, nor Otro, nor who left',
+SELECT pg_temp.assert_eq('l1: admin: G1 its Masculino Miembro and Líder (campus K), G2 its Femenino Colíder (segment campus K), G7 its Masculino (no campus); nobody of G3, G4, G5, G6, G8, nor Otro, nor who left, nor U34 (estado inactivo)',
   $q$SELECT (p ->> 'alcance') || ' / ' || pg_temp.casos(p) FROM (SELECT pg_temp.llamar(1) AS p) x$q$,
   'iglesia / G1:U21:Miembro:Masculino:mujeres:K,G1:U24:Líder:Masculino:mujeres:K,G2:U25:Colíder:Femenino:hombres:K,'
   || 'G7:U32:Miembro:Masculino:mujeres:-');

@@ -22,6 +22,8 @@ const U_DE = 'u-de'
 let tablas: Record<string, unknown[]>
 let llamadas: { table: string; ops: { method: string; args: unknown[] }[] }[]
 let error: string | null
+/** A select whose columns include this one fails (the genero read, T5). */
+let errorColumna: string | null
 
 function recorder() {
   return {
@@ -34,7 +36,11 @@ function recorder() {
           get: (_t, prop) => {
             if (prop === 'then') {
               return (resolve: (v: unknown) => unknown, reject: (r: unknown) => unknown) =>
-                Promise.resolve(error === table ? { data: null, error: { message: 'boom' } } : { data: tablas[table] ?? [], error: null }).then(
+                Promise.resolve(
+                  error === table || (errorColumna !== null && call.ops.some((o) => o.method === 'select' && String(o.args[0]).includes(errorColumna as string)))
+                    ? { data: null, error: { message: 'boom' } }
+                    : { data: tablas[table] ?? [], error: null },
+                ).then(
                   resolve,
                   reject,
                 )
@@ -54,6 +60,7 @@ function recorder() {
 beforeEach(() => {
   llamadas = []
   error = null
+  errorColumna = null
   tablas = {
     usuarios: [{ id: U_DG }],
     segmentos: [
@@ -141,17 +148,30 @@ describe('cargarVistaSegmentos — data', () => {
   it('gives the gender of each segment it shows (T5 of recesos-y-temporadas); an unknown one is left out', async () => {
     const res = await cargarVistaSegmentos({ authId: 'auth-x', roles: ['admin'] })
     expect(res?.generos).toEqual({ [SEG_MAT]: 'mixto', [SEG_MUJ]: 'mujeres' })
-    expect(llamadas.find((l) => l.table === 'segmentos')?.ops).toEqual([{ method: 'select', args: ['id, nombre, genero'] }])
+    expect(llamadas.filter((l) => l.table === 'segmentos').map((l) => l.ops)).toEqual([
+      [{ method: 'select', args: ['id, nombre'] }],
+      [{ method: 'select', args: ['id, genero'] }],
+    ])
     tablas.usuarios = [{ id: U_DE }]
     const etapa = await cargarVistaSegmentos({ authId: 'auth-x', roles: ['director-etapa'] })
     expect(etapa?.generos).toEqual({ [SEG_MAT]: 'mixto' })
   })
 
-  it('reads each table once, whatever the number of segments', async () => {
+  it('still shows the page, without genders, when the genero read fails', async () => {
+    const consola = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    errorColumna = 'genero'
+    const res = await cargarVistaSegmentos({ authId: 'auth-x', roles: ['admin'] })
+    expect(nombres(res)).toEqual(['Matrimonios', 'Mujeres +36', 'Nuevo'])
+    expect(res?.generos).toEqual({})
+    expect(consola).toHaveBeenCalledWith('[grupos-vida/segmentos] segmentos.genero failed', expect.any(Error))
+    consola.mockRestore()
+  })
+
+  it('reads each table once (segmentos twice: the list and its genero), whatever the number of segments', async () => {
     await cargarVistaSegmentos({ authId: 'auth-x', roles: ['admin'] })
     const porTabla = llamadas.reduce<Record<string, number>>((acc, l) => ({ ...acc, [l.table]: (acc[l.table] ?? 0) + 1 }), {})
     expect(porTabla).toEqual({
-      segmentos: 1,
+      segmentos: 2,
       grupos: 1,
       segmento_lideres: 1,
       director_etapa_grupos: 1,
