@@ -56,18 +56,18 @@ export type PersonasIglesia = { personas: number | null; nuevos: number | null }
 /** The «Me interesa» funnel of the last weeks; porUbicar = not in a group yet. */
 export type EmbudoInteresados = { interesados: number; cortoPlazo: number; grupoVida: number; porUbicar: number }
 
-type Registro = Record<string, unknown>
+export type Registro = Record<string, unknown>
 
-const objeto = (v: unknown): Registro | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Registro) : null)
-const conteo = (v: unknown): number | null => {
+export const objeto = (v: unknown): Registro | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Registro) : null)
+export const conteo = (v: unknown): number | null => {
   const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n) : null
 }
-const fecha = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
-const porFecha = <T extends { semana?: string; fecha?: string }>(a: T, b: T) => ((a.semana ?? a.fecha ?? '') < (b.semana ?? b.fecha ?? '') ? -1 : 1)
+export const fecha = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
+export const porFecha = <T extends { semana?: string; fecha?: string }>(a: T, b: T) => ((a.semana ?? a.fecha ?? '') < (b.semana ?? b.fecha ?? '') ? -1 : 1)
 
 /** Every key of `claves` as a count, or null when one is missing. */
-function conteos<K extends string>(f: Registro | null, claves: Record<K, string>): Record<K, number> | null {
+export function conteos<K extends string>(f: Registro | null, claves: Record<K, string>): Record<K, number> | null {
   if (!f) return null
   const salida = {} as Record<K, number>
   for (const [clave, columna] of Object.entries(claves) as [K, string][]) {

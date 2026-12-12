@@ -168,6 +168,38 @@ describe('cargarHechosInicio', () => {
     expect(hechos.pendientes).toMatchObject({ reportesSinCargar: 1, lideresSinReporte: 4, marcarProximoPaso: 3, solicitudesGrupo: 2 })
   })
 
+  // odd/tasks/copiloto.md T5 (S4): the dirección the person directs, from the equipo of their director servicio.
+  it('lee las direcciones que dirige: línea 1 por su raíz, las de Experiencia por su área', async () => {
+    const raiz = (experiencia: string) => ({ experiencia, parent_equipo_id: null })
+    const area = (experiencia: string) => ({ experiencia, parent_equipo_id: 'eq-padre' })
+    const cliente = preparar({
+      tablas: {
+        dream_team_servicios: ok([
+          { id: 's-1', equipo_id: 'eq-exp', rol: { nivel: 'director' }, equipo: raiz('experiencia') },
+          { id: 's-2', equipo_id: 'eq-con', rol: { nivel: 'director' }, equipo: raiz('talleres_crecimiento') },
+          { id: 's-3', equipo_id: 'eq-gdv', rol: { nivel: 'director' }, equipo: raiz('grupos_vida') },
+          { id: 's-4', equipo_id: 'eq-ninos', rol: { nivel: 'director' }, equipo: area('ninos') },
+          { id: 's-5', equipo_id: 'eq-dps', rol: { nivel: 'director' }, equipo: area('dps') },
+          { id: 's-6', equipo_id: 'eq-est', rol: { nivel: 'director' }, equipo: area('estudiantes') },
+          // A taller director under Grupos de Corto Plazo, a coordinador and the Dream Team node: no dirección.
+          { id: 's-7', equipo_id: 'eq-taller', rol: { nivel: 'director' }, equipo: area('talleres_crecimiento') },
+          { id: 's-8', equipo_id: 'eq-ninos', rol: { nivel: 'coordinador' }, equipo: area('ninos') },
+          { id: 's-9', equipo_id: 'eq-dt', rol: { nivel: 'director' }, equipo: area('dream_team') },
+        ]),
+      },
+    })
+
+    const hechos = await cargar(cliente)
+
+    expect(hechos.direcciones).toEqual(['experiencia', 'conexion', 'grupos-vida', 'ninos', 'dps', 'estudiantes'])
+    expect(hechos.serviciosActivos).toHaveLength(9)
+  })
+
+  it('sin el equipo del servicio no hay dirección; si los servicios fallan, tampoco', async () => {
+    await expect(cargar(preparar())).resolves.toMatchObject({ direcciones: [] })
+    await expect(cargar(preparar({ tablas: { dream_team_servicios: fallo('permission denied') } }))).resolves.toMatchObject({ direcciones: [], serviciosActivos: [] })
+  })
+
   it('sin cargos no busca pendientes de cargo', async () => {
     const cliente = preparar({ tablas: { grupo_miembros: ok([]), segmento_lideres: ok([]), director_general_segmentos: ok([]), dream_team_servicios: ok([]) } })
 
