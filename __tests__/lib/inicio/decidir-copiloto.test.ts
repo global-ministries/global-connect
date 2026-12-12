@@ -194,8 +194,10 @@ describe('decidirCopiloto · copilotos de dirección', () => {
     const turno = { campus_id: 'c-1', turno_id: 't-1', turno: 'Primer servicio', hora: '09:00:00', salieron: 0, esperados: 7, voluntarios_faltantes: 2, adentro: 40 }
     const h = directora('ninos', { ninos: parseResumenNinosInicio({ coordinador: { en_vivo: [turno], turnos_sin_cubrir: 0 } }) })
     expect(decidir(h)?.loTuyo.find((s) => s.id === 'ninos-hoy')).toMatchObject({ sinConteosEnVivo: true })
+    expect(decidir(h)?.enVivo).toMatchObject({ hora: '09:00:00', ninosAdentro: 40 })
     // Conexión shows no En vivo: the section stays whole.
     const conexion = directora('conexion', { ninos: h.ninos })
     expect(decidir(conexion)?.loTuyo.find((s) => s.id === 'ninos-hoy')).not.toHaveProperty('sinConteosEnVivo')
+    expect(decidir(conexion)?.enVivo).toBeNull()
   })
 })

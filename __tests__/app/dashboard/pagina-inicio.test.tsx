@@ -309,9 +309,38 @@ describe('PaginaInicio', () => {
 
       const atencion = screen.getByRole('region', { name: 'Requiere atención hoy' })
       expect(within(atencion).getByText('No pudimos leer: Dream Team, 1 a 1, Cobertura de Niños')).toBeInTheDocument()
+      // Nothing lost (S5): the home's pendientes the dirección covers stay in «Requiere atención hoy», not in «Lo tuyo».
+      expect(within(atencion).getByRole('link', { name: /Marcar Próximo Paso/ })).toHaveTextContent('3')
+      expect(within(screen.getByRole('region', { name: 'Lo tuyo' })).queryByText('Marcar Próximo Paso')).not.toBeInTheDocument()
       expect(within(screen.getByRole('region', { name: 'Voluntarios' })).getByText('No pudimos leer la cobertura de Niños')).toBeInTheDocument()
       expect(screen.getByRole('region', { name: 'Lo tuyo' })).toBeInTheDocument()
       consola.mockRestore()
+    })
+
+    // «En vivo» and «Niños hoy» without its totals come from the same decision (decidirCopiloto).
+    it.each([
+      ['ninos', true],
+      ['experiencia', true],
+      ['estudiantes', true],
+      ['conexion', false],
+      ['grupos-vida', false],
+      ['dps', false],
+    ] as const)('con un turno en vivo, la dirección %s muestra «En vivo»: %s', async (direccion, muestra) => {
+      const enCurso = { campusId: 'c', turnoId: 't-1', turno: 'Primer servicio', hora: '09:00', adentro: 40, salieron: 0, esperados: 45, voluntariosFaltantes: 1 }
+      const estudiante = { ambitoId: 'a', ambito: null, campusId: null, campus: null, turnoId: 't-1', turno: 'Primer servicio', hora: '09:00', fecha: null, grupos: 6, presentes: 61, ausentes: 3, visitantes: 2, sinMarcar: 0 }
+      cargarHechosInicio.mockResolvedValue(
+        directora({
+          direcciones: [direccion],
+          ninos: { coordinador: { turnosSinCubrir: 0, enVivo: [enCurso] } },
+          estudiantes: { subarea: { enVivo: [estudiante], voluntarios: [], totales: [] } },
+        } as Partial<HechosInicio>),
+      )
+
+      render(await PaginaInicio())
+
+      expect(cargarDireccion).toHaveBeenCalledWith(supabase, direccion)
+      if (muestra) expect(screen.getByRole('region', { name: /^En vivo/ })).toBeInTheDocument()
+      else expect(screen.queryByRole('region', { name: /^En vivo/ })).not.toBeInTheDocument()
     })
 
     it('un coordinador de área (sin dirección) conserva su inicio sin copiloto', async () => {

@@ -77,7 +77,7 @@ import { AvisoSinAcceso } from '@/components/navegacion/aviso-sin-acceso'
 import { MigasInicio } from '@/components/inicio/partes-inicio'
 import { RUTA_MODO_REUNION } from '@/components/inicio/textos-inicio'
 import { BotonSistema, PaginaSistema } from '@/components/ui/sistema-diseno'
-import { enVivo, itemsAtencion } from '@/lib/copiloto/atencion'
+import { itemsAtencion } from '@/lib/copiloto/atencion'
 import { itemsAtencionDireccion } from '@/lib/copiloto/atencion-direccion'
 import { cargarCopiloto, copilotoSinLeer, type DatosCopiloto } from '@/lib/copiloto/cargar'
 import { cargarDireccion, direccionSinLeer, type DatosDireccion } from '@/lib/copiloto/cargar-direccion'
@@ -89,7 +89,7 @@ import { cargarHechosInicio } from '@/lib/inicio/cargar-hechos'
 import { cargarNotasLideres, type NotaLider } from '@/lib/inicio/cargar-notas-lideres'
 import { cargarTalleresAbiertos } from '@/lib/inicio/cargar-talleres-abiertos'
 import { resolverCredenciales } from '@/lib/navegacion/acceso'
-import { decidirCopiloto, DIRECCIONES_EN_VIVO } from '@/lib/inicio/decidir-copiloto'
+import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones } from '@/lib/inicio/decidir-secciones'
 import { HECHOS_VACIOS } from '@/lib/inicio/hechos'
 import { sinRomper } from '@/lib/inicio/intentar'
@@ -260,7 +260,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
           datos={datosCopiloto}
           personas={personasDelTablero(tablero)}
           atencion={itemsAtencion(datosCopiloto, hechos.pendientes)}
-          enVivo={datosCopiloto.alcance === 'iglesia' ? enVivo(hechos) : null}
+          enVivo={copiloto?.enVivo ?? null}
           gruposSinCasa={hechos.pendientes.gruposSinCasa}
           teTocaResponder={teToca}
           contextos={tablero?.contextos}
@@ -272,7 +272,7 @@ export default async function PaginaInicio({ searchParams }: PaginaInicioProps =
           hoy={hoy}
           datos={datosDireccion}
           atencion={itemsAtencionDireccion(datosDireccion, hechos.pendientes)}
-          enVivo={DIRECCIONES_EN_VIVO.includes(datosDireccion.direccion) ? enVivo(hechos) : null}
+          enVivo={copiloto?.enVivo ?? null}
           gruposSinCasa={hechos.pendientes.gruposSinCasa}
           teTocaResponder={teToca}
           contextos={tablero?.contextos}

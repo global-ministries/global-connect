@@ -26,7 +26,7 @@
  *   director keeps their área in «A tu cargo» (its Próximo Paso list is where
  *   «Marcar Próximo Paso» leads).
  */
-import { enVivo, PENDIENTES_DEL_COPILOTO } from '@/lib/copiloto/atencion'
+import { enVivo, PENDIENTES_DEL_COPILOTO, type EnVivo } from '@/lib/copiloto/atencion'
 import { PENDIENTES_DE_LA_DIRECCION } from '@/lib/copiloto/atencion-direccion'
 import type { AlcanceCopiloto } from '@/lib/copiloto/datos'
 
@@ -36,6 +36,8 @@ import type { Direccion, HechosInicio } from './hechos'
 type Comun = {
   /** DPS services waiting for an answer, shown on top as «Te toca responder»; 0 for none. */
   readonly teTocaResponder: number
+  /** The copiloto's «En vivo»: null when its scope has none or no turno is live; the same decision as sinConteosEnVivo. */
+  readonly enVivo: EnVivo | null
   readonly loTuyo: SeccionInicio[]
 }
 
@@ -45,7 +47,7 @@ export type DecisionCopiloto = Comun & ({ readonly alcance: AlcanceCopiloto } | 
 export const ORDEN_DIRECCIONES: readonly Direccion[] = ['experiencia', 'conexion', 'grupos-vida', 'ninos', 'dps', 'estudiantes']
 
 /** The direcciones whose copiloto shows «En vivo» (06, 07, 10, 11). */
-export const DIRECCIONES_EN_VIVO: readonly Direccion[] = ['experiencia', 'ninos', 'estudiantes']
+const DIRECCIONES_EN_VIVO: readonly Direccion[] = ['experiencia', 'ninos', 'estudiantes']
 
 function quien(h: HechosInicio): { alcance: AlcanceCopiloto } | { alcance: 'direccion'; direccion: Direccion } | null {
   if (h.esAdminOPastor) return { alcance: 'iglesia' }
@@ -61,7 +63,7 @@ export function decidirCopiloto(h: HechosInicio, secciones: readonly SeccionInic
   const delCopiloto: readonly TipoPendiente[] = decision.alcance === 'direccion' ? PENDIENTES_DE_LA_DIRECCION[decision.direccion] : PENDIENTES_DEL_COPILOTO[decision.alcance]
   const cubiertos = new Set<string>([...delCopiloto, ...(teTocaResponder > 0 ? ['servicios-por-confirmar'] : [])])
   const muestraEnVivo = decision.alcance === 'direccion' ? DIRECCIONES_EN_VIVO.includes(decision.direccion) : decision.alcance === 'iglesia'
-  const conEnVivo = muestraEnVivo && enVivo(h) !== null
+  const vivo = muestraEnVivo ? enVivo(h) : null
 
   const loTuyo = secciones.flatMap((s): SeccionInicio[] => {
     switch (s.id) {
@@ -70,7 +72,7 @@ export function decidirCopiloto(h: HechosInicio, secciones: readonly SeccionInic
         return items.length > 0 ? [{ ...s, items }] : []
       }
       case 'ninos-hoy':
-        return conEnVivo && s.salones.length === 0 ? [{ ...s, sinConteosEnVivo: true }] : [s]
+        return vivo && s.salones.length === 0 ? [{ ...s, sinConteosEnVivo: true }] : [s]
       case 'a-cargo': {
         const cargos = decision.alcance === 'director-general' ? s.cargos.filter((c) => c.tipo !== 'segmento') : s.cargos
         return cargos.length > 0 ? [{ ...s, cargos }] : []
@@ -81,5 +83,5 @@ export function decidirCopiloto(h: HechosInicio, secciones: readonly SeccionInic
         return [s]
     }
   })
-  return { ...decision, teTocaResponder, loTuyo }
+  return { ...decision, teTocaResponder, enVivo: vivo, loTuyo }
 }

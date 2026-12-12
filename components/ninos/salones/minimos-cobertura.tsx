@@ -22,6 +22,7 @@ import { DIAS_SEMANA } from '@/lib/platform/ninos/eventos'
 import type { AreaMinimos, TurnoMinimo } from './minimos-cobertura-datos'
 
 const MINIMO_INVALIDO = 'El mínimo por turno va de 0 a 100.'
+const NO_SE_GUARDO = 'No se pudo guardar el mínimo. Intenta de nuevo.'
 
 const nombreDia = (dia: number): string => {
   const d = DIAS_SEMANA[dia] ?? ''
@@ -40,7 +41,8 @@ function FilaMinimo({ areaId, area, turno }: { readonly areaId: string; readonly
   const cuando = `${nombreDia(turno.dia)} ${turno.hora}`
   const efectivo = guardado ?? turno.sumaSalones
   const idPista = `${id}-pista`
-  const describe = [guardado === null && idPista, error && `${id}-error`].filter(Boolean).join(' ') || undefined
+  // With an error InputSistema describes the field with it; otherwise only the hint, when shown.
+  const describe = !error && guardado === null ? { 'aria-describedby': idPista } : {}
 
   const guardar = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -52,14 +54,20 @@ function FilaMinimo({ areaId, area, turno }: { readonly areaId: string; readonly
     }
     setEstado('guardando')
     setError(null)
-    const r = await fijarMinimoCobertura({ areaId, turnoId: turno.turnoId, minimo: Number(limpio) })
-    if (r.ok) {
-      setGuardado(r.data.minimo)
-      setTexto(String(r.data.minimo))
-      setEstado('guardado')
-    } else {
+    try {
+      const r = await fijarMinimoCobertura({ areaId, turnoId: turno.turnoId, minimo: Number(limpio) })
+      if (r.ok) {
+        setGuardado(r.data.minimo)
+        setTexto(String(r.data.minimo))
+        setEstado('guardado')
+      } else {
+        setEstado('error')
+        setError(r.message)
+      }
+    } catch {
+      // A network failure or a thrown action: the row leaves «Guardando…» and can be retried.
       setEstado('error')
-      setError(r.message)
+      setError(NO_SE_GUARDO)
     }
   }
 
@@ -85,12 +93,15 @@ function FilaMinimo({ areaId, area, turno }: { readonly areaId: string; readonly
             max={100}
             step={1}
             aria-label={`Mínimo de ${area}, ${cuando}`}
-            aria-describedby={describe}
+            {...describe}
             value={texto}
             error={error ?? undefined}
             onChange={(e) => {
               setTexto(e.target.value)
-              if (estado !== 'guardando') setEstado('inactivo')
+              if (estado !== 'guardando') {
+                setEstado('inactivo')
+                setError(null)
+              }
             }}
             className="font-mono tabular-nums"
           />
