@@ -24,6 +24,12 @@ export interface AccesoGruposVida {
    * Absent reads as no.
    */
   lidera?: boolean
+  /**
+   * Directs the Grupos de Vida root without a direction role, the Dirección de GdV of the copiloto
+   * (gdv_dirige_grupos_vida; odd/tasks/recesos-y-temporadas.md T6): opens the reportes. Only asked with a Dream
+   * Team direction capability; absent reads as no.
+   */
+  direccion?: boolean
 }
 
 export const SIN_ACCESO_GRUPOS_VIDA: AccesoGruposVida = { pertenece: false, lidera: false }
