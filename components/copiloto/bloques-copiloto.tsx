@@ -8,7 +8,7 @@
  *
  * Server-safe: no hooks; the charts are the client graficos-copiloto.
  */
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { CalendarDays, GraduationCap, HeartHandshake, MessagesSquare, Users } from 'lucide-react'
 
 import { EnlaceSeccion, Numero } from '@/components/inicio/partes-inicio'
@@ -106,7 +106,7 @@ export function BloqueDreamTeam({ bloque }: { readonly bloque: Bloque<ResumenDre
   )
 }
 
-function ContenidoDreamTeam({ dt }: { readonly dt: ResumenDreamTeam }): ReactElement {
+export function ContenidoDreamTeam({ dt }: { readonly dt: ResumenDreamTeam }): ReactElement {
   return (
     <div className="grid gap-5 md:grid-cols-2">
       <div className="min-w-0">
@@ -134,22 +134,24 @@ function ContenidoDreamTeam({ dt }: { readonly dt: ResumenDreamTeam }): ReactEle
   )
 }
 
-export function BloqueNinosEstudiantes({ ninos, estudiantes }: { readonly ninos: Bloque<PuntoDomingo[]>; readonly estudiantes: Bloque<PuntoDomingo[]> }): ReactElement {
+/** Niños and Estudiantes per Sunday; a null series is outside the scope (the Estudiantes dirección), an error one is named. */
+export function BloqueNinosEstudiantes({ ninos, estudiantes }: { readonly ninos: Bloque<PuntoDomingo[]> | null; readonly estudiantes: Bloque<PuntoDomingo[]> | null }): ReactElement {
   const id = 'copiloto-ninos-estudiantes'
-  const n = ninos.estado === 'ok' ? ninos.datos : null
-  const e = estudiantes.estado === 'ok' ? estudiantes.datos : null
+  const n = ninos?.estado === 'ok' ? ninos.datos : null
+  const e = estudiantes?.estado === 'ok' ? estudiantes.datos : null
   const fechas = [...new Set([...(n ?? []), ...(e ?? [])].map((p) => p.fecha))].sort()
   // A Sunday missing in one series stays empty (null), not 0.
   const valor = (serie: PuntoDomingo[] | null, fecha: string) => serie?.find((p) => p.fecha === fecha)?.valor ?? null
   const domingos = fechas.map((fecha) => ({ etiqueta: diaMes(fecha), ninos: valor(n, fecha), estudiantes: valor(e, fecha) }))
   const vacio = domingos.every((d) => !d.ninos && !d.estudiantes)
-  const fallo = [!n && 'Niños', !e && 'Estudiantes'].filter((x): x is string => Boolean(x))
+  const fallo = [ninos?.estado === 'error' && 'Niños', estudiantes?.estado === 'error' && 'Estudiantes'].filter((x): x is string => Boolean(x))
   const anterior = fechas.at(-5)
+  const titulo = [ninos && 'Niños', estudiantes && 'Estudiantes'].filter(Boolean).join(' y ')
 
   return (
-    <TarjetaBloque id={id} titulo="Niños y Estudiantes por domingo">
+    <TarjetaBloque id={id} titulo={`${titulo} por domingo`}>
       {!n && !e ? (
-        <ErrorBloque que="Niños ni Estudiantes" />
+        <ErrorBloque que={fallo.join(' ni ')} />
       ) : (
         <>
           {fallo.length > 0 && <p className="text-sm text-warning-text">No pudimos leer {fallo.join(' ni ')}</p>}
@@ -263,7 +265,18 @@ export function BloqueTalleres({ bloque }: { readonly bloque: Bloque<ResumenTall
   )
 }
 
-export function BloqueLiderazgo({ unoAUno, soporte, alcance }: { readonly unoAUno: Bloque<ResumenUnoAUno>; readonly soporte: Bloque<ResumenSoporte> | null; readonly alcance: AlcanceCopiloto }): ReactElement {
+/** 1 a 1 in counts only (S3) and, for the church, support; `children`: rows of a dirección (per segmento, 09). */
+export function BloqueLiderazgo({
+  unoAUno,
+  soporte,
+  alcance,
+  children,
+}: {
+  readonly unoAUno: Bloque<ResumenUnoAUno>
+  readonly soporte: Bloque<ResumenSoporte> | null
+  readonly alcance: AlcanceCopiloto | 'direccion'
+  readonly children?: ReactNode
+}): ReactElement {
   const u = unoAUno.estado === 'ok' ? unoAUno.datos : null
   const tickets = soporte?.estado === 'ok' ? soporte.datos.abiertos : null
   return (
@@ -287,6 +300,7 @@ export function BloqueLiderazgo({ unoAUno, soporte, alcance }: { readonly unoAUn
         ]}
       />
       {soporte?.estado === 'error' && <PuntoEstado tono="warning" etiqueta="No pudimos leer Soporte" className="mt-2" />}
+      {children}
     </TarjetaBloque>
   )
 }

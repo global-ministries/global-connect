@@ -244,7 +244,8 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
               { clave: 'servidores', etiqueta: 'Servidores activos', valor: numero(dt?.servidoresActivos), pie: 'en todas las áreas', leido: dt !== null },
               { clave: 'en-orden', etiqueta: 'Fichas en orden', valor: numero(dt?.porcentajeEnOrden, '%'), pie: dt ? `${dt.personasEnOrden} de ${dt.personas} personas` : '', leido: dt !== null },
               { clave: 'turnos', etiqueta: 'Turnos sin cubrir', valor: numero(dt?.turnosSinCubrir), pie: 'en los próximos 7 días', leido: dt !== null },
-              { clave: 'pendientes', etiqueta: 'Pendientes', valor: numero(dt?.pendientes.reduce((t, p) => t + p.cantidad, 0)), pie: 'fichas y cuentas por completar', leido: dt !== null },
+              // S6: people with something to complete, each once (not the sum of the types: one person can miss two).
+              { clave: 'pendientes', etiqueta: 'Fichas por completar', valor: numero(dt ? dt.personas - dt.personasEnOrden : undefined), pie: 'personas, cada una una vez', leido: dt !== null },
             ]}
           />
           <TarjetaTV id="tv-pendientes" titulo="Pendientes por tipo" subtitulo="Fichas de servidores por completar">
