@@ -565,7 +565,7 @@ SELECT pg_temp.assert_eq('e1: exact key sets',
   || ' ; equipo,equipo_id,nivel,padre_id,personas,personas_en_orden,por_activar,por_activar_sin_proximo_paso,'
   || 'porcentaje_cobertura,porcentaje_en_orden,puestos,puestos_cubiertos,servidores_activos,sin_cuenta,turnos_sin_cubrir'
   || ' ; alcance,ediciones,terminados_30_dias,voluntarios_sin_marca ; edicion_id,fecha_inicio,inscritos'
-  || ' ; alcance,domingos ; fecha,por_programa,primera_vez ; checkins,ninos,primera_vez,programa'
+  || ' ; alcance,domingos ; en_receso,fecha,por_programa,primera_vez ; checkins,ninos,primera_vez,programa'
   || ' ; alcance,segmentos ; grupos,porcentaje,segmento,segmento_id');
 SELECT pg_temp.assert_eq('e2: no person''s name or id in any payload (admin, DG, directors)',
   $q$WITH p AS (

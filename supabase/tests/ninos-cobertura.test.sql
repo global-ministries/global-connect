@@ -552,7 +552,7 @@ SELECT pg_temp.assert_eq('d2: … eight payloads, no error, and not trivial (DPS
 SELECT pg_temp.assert_eq('e1: exact key sets',
   $q$SELECT pg_temp.claves(j) || ' ; ' || pg_temp.claves_filas(j -> 'filas')
        FROM (SELECT pg_temp.resumen(4) AS j) x$q$,
-  'alcance,fecha,filas,porcentaje_cobertura,puestos,puestos_cubiertos,turnos_sin_cubrir ; '
+  'alcance,en_receso,fecha,filas,porcentaje_cobertura,puestos,puestos_cubiertos,turnos_sin_cubrir ; '
   || 'area,area_id,esperados,faltan,hora,minimo,salon,salon_id,tipo,turno,turno_id');
 SELECT pg_temp.assert_eq('e2: no person''s name or id in any payload',
   $q$WITH p AS (SELECT string_agg(pg_temp.resumen(n)::text, ' ') AS t FROM generate_series(1, 5) AS n)

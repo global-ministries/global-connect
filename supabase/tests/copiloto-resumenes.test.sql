@@ -678,8 +678,8 @@ SELECT pg_temp.assert_eq('e1: exact key sets',
   || ' ; alcance,pendientes,personas,personas_en_orden,porcentaje_en_orden,servidores_activos,turnos_sin_cubrir'
   || ' ; areas_sin_servidores,fecha_nacimiento,genero_estado_civil,invitaciones_vencidas,por_activar,sin_cedula,sin_cuenta,'
   || 'sin_telefono,sin_turno,solicitudes'
-  || ' ; alcance,domingos ; checkins,fecha,ninos'
-  || ' ; alcance,domingos ; fecha,por_turno,presentes ; presentes,turno,turno_id'
+  || ' ; alcance,domingos ; checkins,en_receso,fecha,ninos'
+  || ' ; alcance,domingos ; en_receso,fecha,por_turno,presentes ; presentes,turno,turno_id'
   || ' ; alcance,aprobados_sin_grupo,certificados_del_mes,ediciones_abiertas,inscripciones_por_aprobar,inscritos_activos'
   || ' ; abiertos,alcance,sin_asignar ; al_dia,alcance,atrasados,lideres');
 SELECT pg_temp.assert_eq('e2: no person''s name or id in any payload (admin, DG, Dream Team director)',
