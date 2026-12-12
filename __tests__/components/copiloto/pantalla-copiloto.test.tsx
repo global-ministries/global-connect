@@ -20,7 +20,7 @@ const ok = <T,>(datos: T) => ({ estado: 'ok' as const, datos })
 const ERROR = { estado: 'error' as const }
 const dia = (inicio: number, i: number) => new Date(Date.UTC(2026, 9, inicio + i * 7)).toISOString().slice(0, 10)
 // Mondays from 12 oct and Sundays from 18 oct, 8 weeks.
-const semanas = [70, 71, 72, 72, 74, 75, 74, 76].map((porcentaje, i) => ({ semana: dia(12, i), porcentaje, presentes: 400 + i * 10, gruposConReporte: 50 }))
+const semanas = [70, 71, 72, 72, 74, 75, 74, 76].map((porcentaje, i) => ({ semana: dia(12, i), porcentaje, presentes: 400 + i * 10, gruposConReporte: 50, gruposActivos: 62 }))
 const domingos = (valores: number[]) => valores.map((valor, i) => ({ fecha: dia(18, i), valor }))
 
 const IGLESIA: DatosCopiloto = {
@@ -189,12 +189,14 @@ describe('PantallaCopiloto · errores por bloque', () => {
 // L23/L24: the production week of 30 nov, 18 of 71 groups reported, 147 distinct people present in them.
 const REPORTARON = [60, 58, 55, 50, 41, 30, 25, 18]
 const PORCENTAJES = [60, 58, 55, 50, 41, 30, 25, 19]
+// M of each week: the groups running that week (grupos_activos), not today's total.
+const ACTIVOS = [64, 65, 66, 68, 69, 70, 71, 71]
 const SALUD_S7 = {
   grupos: 71,
   sanos: 16,
   requierenAtencion: 53,
   enRiesgo: 2,
-  porSemana: REPORTARON.map((gruposConReporte, i) => ({ semana: dia(12, i), porcentaje: PORCENTAJES[i], presentes: 147, gruposConReporte })),
+  porSemana: REPORTARON.map((gruposConReporte, i) => ({ semana: dia(12, i), porcentaje: PORCENTAJES[i], presentes: 147, gruposConReporte, gruposActivos: ACTIVOS[i] })),
 }
 const NINGUNO = { ...SALUD_S7, sanos: 0, requierenAtencion: 71, enRiesgo: 0, porSemana: SALUD_S7.porSemana.map((s, i) => (i === 7 ? { ...s, porcentaje: 0, presentes: 0, gruposConReporte: 0 } : s)) }
 
@@ -218,9 +220,23 @@ describe('PantallaCopiloto · Grupos de Vida: cuántos grupos reportaron (S7, S8
   it('la tendencia de cuántos grupos reportan cada semana, nombrada «N de M»', () => {
     pintar({ datos: { ...IGLESIA, gruposVida: ok(SALUD_S7) } })
     expect(within(region('Grupos de Vida')).getByRole('img', { name: /^Grupos que reportaron por semana: / })).toHaveAccessibleName(
-      'Grupos que reportaron por semana: 60 de 71 la semana del 12 oct, 58 de 71 la semana del 19 oct, 55 de 71 la semana del 26 oct, 50 de 71 la semana del 2 nov, ' +
-        '41 de 71 la semana del 9 nov, 30 de 71 la semana del 16 nov, 25 de 71 la semana del 23 nov, 18 de 71 la semana del 30 nov',
+      'Grupos que reportaron por semana: 60 de 64 la semana del 12 oct, 58 de 65 la semana del 19 oct, 55 de 66 la semana del 26 oct, 50 de 68 la semana del 2 nov, ' +
+        '41 de 69 la semana del 9 nov, 30 de 70 la semana del 16 nov, 25 de 71 la semana del 23 nov, 18 de 71 la semana del 30 nov',
     )
+  })
+
+  it('M es el de los grupos activos de la semana: el titular y la fila del celular no usan el total de hoy', () => {
+    pintar({ datos: { ...IGLESIA, gruposVida: ok({ ...SALUD_S7, grupos: 75 }) } })
+    expect(within(region('Grupos de Vida')).getByText(frase('18 de 71 grupos reportaron · semana del 30 nov'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Grupos de Vida · 18 de 71 reportaron/ })).toBeInTheDocument()
+  })
+
+  it('una semana sin grupos activos dice «Sin grupos activos», sin conteo ni %', () => {
+    const primera = { semana: dia(12, 0), porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0 }
+    pintar({ datos: { ...IGLESIA, gruposVida: ok({ ...SALUD_S7, porSemana: [primera, ...SALUD_S7.porSemana.slice(1)] }) } })
+    const gdv = within(region('Grupos de Vida'))
+    expect(gdv.getByRole('img', { name: /^Grupos que reportaron por semana: / })).toHaveAccessibleName(expect.stringMatching(/^Grupos que reportaron por semana: Sin grupos activos la semana del 12 oct, 58 de 65 la semana del 19 oct/))
+    expect(gdv.getByRole('img', { name: /^Asistencia de los grupos activos, últimas 8 semanas: / })).toHaveAccessibleName(expect.stringMatching(/: sin grupos activos la semana del 12 oct, 58% la semana del 19 oct/))
   })
 
   it('la salud: «Reportaron bien · Sin reporte · Asistencia baja» y qué es asistencia baja', () => {

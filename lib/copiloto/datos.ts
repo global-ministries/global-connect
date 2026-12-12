@@ -12,8 +12,11 @@ import type { MetricaEmbudo } from '@/lib/platform/interes/grupo-vida'
 /** Who the copiloto is for: admin/pastor see the whole church, a director general their segmentos (S2). */
 export type AlcanceCopiloto = 'iglesia' | 'director-general'
 
-/** porcentaje: the RPC's average over every active group, one without a report counting 0 % (S8); presentes: distinct people. */
-export type SemanaGruposVida = { semana: string; porcentaje: number | null; presentes: number; gruposConReporte: number }
+/**
+ * porcentaje: the RPC's average over every active group, one without a report counting 0 % (S8; null without a group in
+ * it); presentes: distinct people; gruposConReporte of gruposActivos (the groups running that week, the «M» of «N de M»).
+ */
+export type SemanaGruposVida = { semana: string; porcentaje: number | null; presentes: number; gruposConReporte: number; gruposActivos: number }
 
 /** gdv_iglesia_salud: totals of the last complete week and the weeks oldest first. */
 export type SaludGruposVida = {
@@ -89,7 +92,7 @@ export function leerSaludGdv(raw: unknown): SaludGruposVida | null {
       const r = objeto(s)
       const semana = fecha(r?.semana)
       return semana && r
-        ? [{ semana, porcentaje: conteo(r.porcentaje), presentes: conteo(r.presentes) ?? 0, gruposConReporte: conteo(r.grupos_con_reporte) ?? 0 }]
+        ? [{ semana, porcentaje: conteo(r.porcentaje), presentes: conteo(r.presentes) ?? 0, gruposConReporte: conteo(r.grupos_con_reporte) ?? 0, gruposActivos: conteo(r.grupos_activos) ?? 0 }]
         : []
     })
     .sort(porFecha)

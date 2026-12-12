@@ -21,8 +21,9 @@ describe('leerSaludGdv', () => {
       alcance: 'iglesia',
       totales: { grupos: 62, sanos: 47, requieren_atencion: 10, en_riesgo: 5 },
       por_semana: [
-        { semana: '2026-11-30', porcentaje: 76, presentes: 486, grupos_con_reporte: 52 },
-        { semana: '2026-11-23', porcentaje: null, presentes: 0, grupos_con_reporte: 0 },
+        { semana: '2026-11-30', porcentaje: 76, presentes: 486, grupos_con_reporte: 52, grupos_activos: 62 },
+        // A week with no group running: porcentaje NULL, grupos_activos 0.
+        { semana: '2026-11-23', porcentaje: null, presentes: 0, grupos_con_reporte: 0, grupos_activos: 0 },
       ],
     })
     expect(salud).toEqual({
@@ -31,8 +32,8 @@ describe('leerSaludGdv', () => {
       requierenAtencion: 10,
       enRiesgo: 5,
       porSemana: [
-        { semana: '2026-11-23', porcentaje: null, presentes: 0, gruposConReporte: 0 },
-        { semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52 },
+        { semana: '2026-11-23', porcentaje: null, presentes: 0, gruposConReporte: 0, gruposActivos: 0 },
+        { semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52, gruposActivos: 62 },
       ],
     })
   })

@@ -44,7 +44,8 @@ import {
   TarjetaBloque,
   VacioBloque,
   miles,
-  ningunoReporto,
+  puntosAsistencia,
+  semanaSinReporte,
 } from './partes-copiloto'
 
 /** The value of four weeks (or Sundays) before the last one, for the trend. */
@@ -79,14 +80,14 @@ function ContenidoGruposVida({ salud, iglesia, gruposSinCasa }: { readonly salud
         (reporto ? (
           <>
             <NumeroGrande valor={miles(ultima.gruposConReporte)}>
-              {' '}de <Numero>{miles(salud.grupos)}</Numero> grupos reportaron · semana del {diaMes(ultima.semana)}
+              {' '}de <Numero>{miles(ultima.gruposActivos)}</Numero> grupos reportaron · semana del {diaMes(ultima.semana)}
             </NumeroGrande>
             <p className="mt-1.5 text-sm text-muted-foreground">
               <Numero>{miles(ultima.presentes)}</Numero> personas en esos grupos
             </p>
           </>
         ) : (
-          <p className="mt-2 text-base font-semibold text-foreground">{ningunoReporto(ultima.semana)}</p>
+          <p className="mt-2 text-base font-semibold text-foreground">{semanaSinReporte(ultima)}</p>
         ))}
       <p className="mt-3 text-sm text-muted-foreground">
         {ASISTENCIA_GRUPOS.titulo}
@@ -102,7 +103,7 @@ function ContenidoGruposVida({ salud, iglesia, gruposSinCasa }: { readonly salud
       {conPorcentaje ? (
         <GraficoAsistencia
           titulo={`${ASISTENCIA_GRUPOS.titulo}, últimas ${salud.porSemana.length} semanas`}
-          puntos={salud.porSemana.map((s) => ({ etiqueta: diaMes(s.semana), valor: s.porcentaje }))}
+          puntos={puntosAsistencia(salud.porSemana)}
           className="mt-3"
         />
       ) : (
@@ -111,7 +112,7 @@ function ContenidoGruposVida({ salud, iglesia, gruposSinCasa }: { readonly salud
       {salud.porSemana.length > 0 && (
         <>
           <h3 className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Grupos que reportaron por semana</h3>
-          <BarrasReportes semanas={salud.porSemana} grupos={salud.grupos} className="mt-2" />
+          <BarrasReportes semanas={salud.porSemana} className="mt-2" />
         </>
       )}
       <div className="mt-4 flex min-h-11 flex-wrap items-center gap-x-3">

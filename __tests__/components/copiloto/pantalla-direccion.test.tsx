@@ -112,7 +112,7 @@ const CONEXION: DatosDireccion = {
 const GDV: DatosDireccion = {
   ...direccionSinLeer('grupos-vida'),
   unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
-  gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52 }] }),
+  gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 10, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52, gruposActivos: 62 }] }),
   segmentos: ok([{ segmentoId: 's-1', segmento: 'Matrimonios', grupos: 18, porcentaje: 83 }]),
   unoAUnoSegmentos: ok([{ segmentoId: 's-1', segmento: 'Matrimonios', lideres: 20, alDia: 18, atrasados: 2 }]),
 }

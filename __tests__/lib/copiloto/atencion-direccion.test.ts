@@ -183,7 +183,7 @@ describe('itemsAtencionDireccion · Dirección de Grupos de Vida (09)', () => {
     const gdv: DatosDireccion = {
       ...direccionSinLeer('grupos-vida'),
       unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
-      gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 9, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52 }] }),
+      gruposVida: ok({ grupos: 62, sanos: 47, requierenAtencion: 9, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 52, gruposActivos: 62 }] }),
       segmentos: ok([]),
       unoAUnoSegmentos: ok([]),
     }

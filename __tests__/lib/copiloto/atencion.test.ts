@@ -16,7 +16,7 @@ const IGLESIA: DatosCopiloto = {
     sanos: 47,
     requierenAtencion: 9,
     enRiesgo: 5,
-    porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 53 }],
+    porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 53, gruposActivos: 62 }],
   }),
   unoAUno: ok({ lideres: 52, alDia: 48, atrasados: 4 }),
   interesados: ok({ interesados: 46, cortoPlazo: 21, grupoVida: 14, porUbicar: 32 }),
@@ -53,7 +53,7 @@ describe('itemsAtencion', () => {
   })
 
   it('un solo grupo sin reporte se nombra en singular', () => {
-    const uno: DatosCopiloto = { ...IGLESIA, gruposVida: ok({ grupos: 62, sanos: 56, requierenAtencion: 1, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 61 }] }) }
+    const uno: DatosCopiloto = { ...IGLESIA, gruposVida: ok({ grupos: 62, sanos: 56, requierenAtencion: 1, enRiesgo: 5, porSemana: [{ semana: '2026-11-30', porcentaje: 76, presentes: 486, gruposConReporte: 61, gruposActivos: 62 }] }) }
     expect(itemsAtencion(uno, pendientes({})).items.find((i) => i.id === 'grupos-sin-reporte')).toMatchObject({ titulo: '1 grupo sin reporte', cantidad: 1, tono: 'warning' })
   })
 

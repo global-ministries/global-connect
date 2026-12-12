@@ -32,7 +32,7 @@ import { diaMes } from '@/lib/copiloto/datos'
 import { cn } from '@/lib/utils'
 
 import { GraficoAsistencia, GraficoDomingos } from './graficos-copiloto'
-import { ASISTENCIA_GRUPOS, BarraProporcion, BarrasConteo, BarrasReportes, SaludApilada, miles, ningunoReporto, personasEnEsosGrupos, reportaron } from './partes-copiloto'
+import { ASISTENCIA_GRUPOS, BarraProporcion, BarrasConteo, BarrasReportes, SaludApilada, miles, personasEnEsosGrupos, puntosAsistencia, reportaron, semanaSinReporte } from './partes-copiloto'
 
 export const MS_VISTA = 20_000
 export const MS_REFRESCO = 60_000
@@ -116,16 +116,18 @@ function Atencion({ datos }: { readonly datos: DatosPantalla }): ReactElement {
   )
 }
 
-/** S7: how many groups reported the last complete week, of the active ones. */
+/** S7: how many groups reported the last complete week, of the ones running that week («Sin grupos activos» without any). */
 function tileReportaron(d: DatosPantalla): Tile {
   const gdv = ok(d.gruposVida)
   const ultima = gdv?.porSemana.at(-1)
+  const sinGrupos = ultima?.gruposActivos === 0
   return {
     clave: 'reportaron',
     etiqueta: 'Grupos que reportaron',
-    valor: numero(ultima?.gruposConReporte),
-    pie: gdv && ultima ? `de ${miles(gdv.grupos)} · semana del ${diaMes(ultima.semana)}` : '',
+    valor: sinGrupos ? null : numero(ultima?.gruposConReporte),
+    pie: ultima ? `de ${miles(ultima.gruposActivos)} · semana del ${diaMes(ultima.semana)}` : '',
     leido: gdv !== null,
+    vacio: ultima && sinGrupos ? semanaSinReporte(ultima) : undefined,
   }
 }
 
@@ -146,7 +148,7 @@ function tilesResumen(d: DatosPantalla): Tile[] {
 function GraficoGdv({ d, className }: { readonly d: DatosPantalla; readonly className?: string }): ReactElement {
   const gdv = ok(d.gruposVida)
   const ultima = gdv?.porSemana.at(-1)
-  const subtitulo = gdv && ultima ? (ultima.gruposConReporte > 0 ? `${reportaron(ultima, gdv.grupos)} · ${personasEnEsosGrupos(ultima.presentes)}` : ningunoReporto(ultima.semana)) : undefined
+  const subtitulo = gdv && ultima ? (ultima.gruposConReporte > 0 ? `${reportaron(ultima)} · ${personasEnEsosGrupos(ultima.presentes)}` : semanaSinReporte(ultima)) : undefined
   return (
     <TarjetaTV id="tv-gdv" titulo={ASISTENCIA_GRUPOS.titulo} subtitulo={subtitulo} className={className}>
       {gdv ? (
@@ -154,11 +156,11 @@ function GraficoGdv({ d, className }: { readonly d: DatosPantalla; readonly clas
           <GraficoAsistencia
             grande
             titulo={`${ASISTENCIA_GRUPOS.titulo}, últimas ${gdv.porSemana.length} semanas`}
-            puntos={gdv.porSemana.map((s) => ({ etiqueta: diaMes(s.semana), valor: s.porcentaje }))}
+            puntos={puntosAsistencia(gdv.porSemana)}
             className="h-[38vh]"
           />
           <p className="mt-2 text-lg text-muted-foreground">{ASISTENCIA_GRUPOS.nota}</p>
-          <BarrasReportes grande semanas={gdv.porSemana} grupos={gdv.grupos} className="mt-4" />
+          <BarrasReportes grande semanas={gdv.porSemana} className="mt-4" />
         </>
       ) : (
         <SinLeer que="Grupos de Vida" />
@@ -252,7 +254,7 @@ function VistaRotando({ indice, d }: { readonly indice: number; readonly d: Dato
                 valor: reporto ? numero(ultima.porcentaje, '%') : null,
                 pie: ASISTENCIA_GRUPOS.nota,
                 leido: gdv !== null,
-                vacio: ultima && !reporto ? ningunoReporto(ultima.semana) : undefined,
+                vacio: ultima && !reporto ? semanaSinReporte(ultima) : undefined,
               },
               { clave: 'personas', etiqueta: 'Personas en esos grupos', valor: numero(ultima?.presentes), pie: ultima ? `presentes la semana del ${diaMes(ultima.semana)}` : '', leido: gdv !== null },
               { clave: 'sin-casa', etiqueta: 'Sin casa anfitriona', valor: numero(d.gruposSinCasa), pie: 'grupos activos', leido: d.gruposSinCasa !== null },

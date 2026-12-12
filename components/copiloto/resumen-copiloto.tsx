@@ -45,7 +45,7 @@ import { rutaPendientes } from '@/lib/platform/talleres/rutas'
 import { cn } from '@/lib/utils'
 
 import { hace4 } from './bloques-copiloto'
-import { miles, ningunoReporto, personasEnEsosGrupos } from './partes-copiloto'
+import { miles, personasEnEsosGrupos, semanaSinReporte } from './partes-copiloto'
 
 const ICONO_ATENCION: Record<IdAtencion, LucideIcon> = {
   'turnos-sin-cubrir': CalendarClock,
@@ -157,7 +157,7 @@ export function metricasGruposVida(gdv: SaludGruposVida | null): { readonly grup
   const ultima = gdv?.porSemana.at(-1)
   const reporto = ultima !== undefined && ultima.gruposConReporte > 0
   const tGdv = palabraTendencia(tendencia(ultima?.porcentaje ?? null, gdv ? (hace4(gdv.porSemana)?.porcentaje ?? null) : null), 'frente a hace 4 semanas')
-  const ninguno = ultima && !reporto ? ningunoReporto(ultima.semana) : undefined
+  const ninguno = ultima && !reporto ? semanaSinReporte(ultima) : undefined
   return {
     grupos: { id: 'grupos', etiqueta: 'Grupos activos', valor: gdv?.grupos ?? null, tono: 'muted' },
     asistencia: { id: 'asistencia', etiqueta: 'Asistencia de grupos activos', valor: reporto ? ultima.porcentaje : null, sufijo: '%', total: 100, tono: 'success', pista: ninguno ?? tGdv ?? undefined },
@@ -253,7 +253,9 @@ export function FilasMovil({ datos, personas }: { readonly datos: DatosCopiloto;
     {
       clave: 'gdv',
       // S7: how many groups reported leads; the % only when someone did.
-      titulo: gdv && ultima ? (reporto ? `Grupos de Vida · ${miles(ultima.gruposConReporte)} de ${miles(gdv.grupos)} reportaron` : 'Grupos de Vida · ningún grupo reportó') : 'Grupos de Vida',
+      titulo: gdv && ultima ? (reporto
+            ? `Grupos de Vida · ${miles(ultima.gruposConReporte)} de ${miles(ultima.gruposActivos)} reportaron`
+            : `Grupos de Vida · ${ultima.gruposActivos === 0 ? 'sin grupos activos' : 'ningún grupo reportó'}`) : 'Grupos de Vida',
       detalle: gdv ? (ultima ? [`Semana del ${diaMes(ultima.semana)}`, reporto && personasEnEsosGrupos(ultima.presentes)].filter(Boolean).join(' · ') : `${miles(gdv.grupos)} grupos`) : SIN_LEER,
       icono: Users,
       porcentaje: reporto ? (ultima.porcentaje ?? undefined) : undefined,
