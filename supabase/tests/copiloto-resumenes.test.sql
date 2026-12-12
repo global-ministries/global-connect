@@ -644,18 +644,23 @@ SELECT pg_temp.assert_eq('c6: the DG''s chain: DE and L2 atrasados, L1 al día',
 SELECT pg_temp.assert_eq('d7: the Dream Team director''s chain: V atrasado',
   $q$SELECT pg_temp.llamar(4, 'SELECT public.uno_a_uno_iglesia_resumen()')::text$q$,
   jsonb_build_object('alcance', 'cadena', 'lideres', 1, 'al_dia', 0, 'atrasados', 1)::text);
-SELECT pg_temp.assert_eq('b14: admin and pastor get the counts of their own uno_a_uno_supervision_lideres',
+-- S6 (20261208450000): distinct persons (usuario_id), atrasado in any of their filas.
+SELECT pg_temp.assert_eq('b14: admin and pastor get the distinct leaders of their own uno_a_uno_supervision_lideres',
   $q$SELECT pg_temp.llamar(1, 'SELECT public.uno_a_uno_iglesia_resumen()')::text || ' / '
             || pg_temp.llamar(2, 'SELECT public.uno_a_uno_iglesia_resumen()')::text$q$,
   (SELECT pg_temp.llamar(1, $s$SELECT jsonb_build_object('alcance', 'iglesia', 'lideres', count(*)::int,
-                                  'al_dia', (count(*) FILTER (WHERE NOT l.atrasado))::int,
-                                  'atrasados', (count(*) FILTER (WHERE l.atrasado))::int)
-                                FROM public.uno_a_uno_supervision_lideres() l$s$)::text
+                                  'al_dia', (count(*) FILTER (WHERE NOT p.atrasado))::int,
+                                  'atrasados', (count(*) FILTER (WHERE p.atrasado))::int)
+                                FROM (SELECT l.usuario_id, bool_or(coalesce(l.atrasado, false)) AS atrasado
+                                        FROM public.uno_a_uno_supervision_lideres() l
+                                       GROUP BY l.usuario_id) p$s$)::text
           || ' / '
           || pg_temp.llamar(2, $s$SELECT jsonb_build_object('alcance', 'iglesia', 'lideres', count(*)::int,
-                                  'al_dia', (count(*) FILTER (WHERE NOT l.atrasado))::int,
-                                  'atrasados', (count(*) FILTER (WHERE l.atrasado))::int)
-                                FROM public.uno_a_uno_supervision_lideres() l$s$)::text));
+                                  'al_dia', (count(*) FILTER (WHERE NOT p.atrasado))::int,
+                                  'atrasados', (count(*) FILTER (WHERE p.atrasado))::int)
+                                FROM (SELECT l.usuario_id, bool_or(coalesce(l.atrasado, false)) AS atrasado
+                                        FROM public.uno_a_uno_supervision_lideres() l
+                                       GROUP BY l.usuario_id) p$s$)::text));
 
 -- ── e. counts only ───────────────────────────────────────────────────
 
