@@ -7,7 +7,7 @@
  */
 import { decidirCopiloto } from '@/lib/inicio/decidir-copiloto'
 import { decidirSecciones, type SeccionInicio } from '@/lib/inicio/decidir-secciones'
-import { HECHOS_VACIOS, type HechosInicio, type PendientesInicio } from '@/lib/inicio/hechos'
+import { HECHOS_VACIOS, type Direccion, type HechosInicio, type PendientesInicio } from '@/lib/inicio/hechos'
 import { parseResumenNinosInicio } from '@/lib/platform/ninos/inicio'
 
 type Ajustes = Omit<Partial<HechosInicio>, 'pendientes'> & { pendientes?: Partial<PendientesInicio> }
@@ -135,5 +135,67 @@ describe('decidirCopiloto · Lo tuyo (S5)', () => {
 
   it('director general solo con su segmento: sin «A tu cargo»', () => {
     expect(ids(decidir(hechos({ segmentosDirigidos: ['seg-1'] }))?.loTuyo ?? [])).not.toContain('a-cargo')
+  })
+})
+
+// odd/tasks/copiloto.md T5 (S4, S5, L7, L9; artboards 06-11).
+describe('decidirCopiloto · copilotos de dirección', () => {
+  const directora = (direccion: Direccion, a: Ajustes = {}) =>
+    hechos({ direcciones: [direccion], serviciosActivos: [{ servicioId: 's-1', equipoId: `eq-${direccion}`, nivel: 'director' }], ...a })
+
+  it.each<Direccion>(['experiencia', 'conexion', 'grupos-vida', 'ninos', 'dps', 'estudiantes'])('%s: el copiloto de su dirección', (direccion) => {
+    expect(decidir(directora(direccion))).toMatchObject({ alcance: 'direccion', direccion })
+  })
+
+  it('quien dirige dos: gana la línea 1 (Experiencia antes que Niños)', () => {
+    expect(decidir(hechos({ direcciones: ['ninos', 'experiencia'] }))).toMatchObject({ alcance: 'direccion', direccion: 'experiencia' })
+  })
+
+  it('admin o pastor, o director general, que además dirige: su copiloto de siempre', () => {
+    expect(decidir(directora('ninos', { esAdminOPastor: true }))?.alcance).toBe('iglesia')
+    expect(decidir(directora('grupos-vida', { segmentosDirigidos: ['seg-1'] }))?.alcance).toBe('director-general')
+  })
+
+  it('su «Para responder» de dirección pasa a «Requiere atención hoy»; lo personal queda', () => {
+    const d = decidir(directora('ninos', { grupos: [{ grupoId: 'g-1', nombre: 'A', rol: 'Líder' }], pendientes: { reportesSinCargar: 1, marcarProximoPaso: 3, interesServir: 3, dreamTeam: 4 } }))
+
+    expect(responder(d?.loTuyo ?? [])?.items).toEqual([{ tipo: 'reportes-sin-cargar', cantidad: 1, grupoId: 'g-1' }])
+  })
+
+  it('Conexión: sus talleres pasan a la atención; Grupos de Vida: reportes, solicitudes, casas y grupos sin casa', () => {
+    const talleres = { inscripcionesTaller: 2, retirosTaller: 1, aprobadosSinGrupoTaller: 1, reportesTallerPorRevisar: 1, edicionesAbiertasTaller: 3, reportesTallerSinEnviar: 1 }
+    expect(responder(decidir(directora('conexion', { pendientes: talleres }))?.loTuyo ?? [])?.items.map((i) => i.tipo)).toEqual(['reportes-taller-sin-enviar'])
+
+    const gdv = { lideresSinReporte: 2, solicitudesGrupo: 1, casasPorRevisar: 1, gruposSinCasa: 1, dreamTeam: 2 }
+    // A Dirección de GdV who also directs a Dream Team área keeps its pendientes: not in this copiloto.
+    expect(responder(decidir(directora('grupos-vida', { pendientes: gdv }))?.loTuyo ?? [])?.items.map((i) => i.tipo)).toEqual(['dream-team'])
+  })
+
+  it('nada se pierde (S5): cada sección de su inicio sigue en «Lo tuyo», salvo los 1 a 1 que muestra Liderazgo', () => {
+    const h = directora('experiencia', {
+      grupos: [{ grupoId: 'g-1', nombre: 'A', rol: 'Líder' }, { grupoId: 'g-2', nombre: 'B', rol: 'Miembro' }],
+      etapasDirigidas: ['sl-1'],
+      unoAUnoAtrasados: 2,
+      hijos: 1,
+      convocadoEnDps: true,
+      misTalleres: { talleres: [], certificados: [{ id: 'c-1', taller: 'Mujer de Hoy', fecha: '2026-12-01' }] },
+      pendientes: { reportesSinCargar: 1 },
+    })
+    const antes = ids(decidirSecciones(h))
+
+    const d = decidir(h)
+
+    expect(ids(d?.loTuyo ?? [])).toEqual(antes.filter((id) => id !== 'uno-a-uno-atrasados'))
+    // His Dream Team área keeps its block (and the «Marcar Próximo Paso» list it anchors).
+    expect(d?.loTuyo.find((s) => s.id === 'a-cargo')).toEqual(decidirSecciones(h).find((s) => s.id === 'a-cargo'))
+  })
+
+  it('Niños en vivo: «Niños hoy» queda con sus atajos, sin los totales que ya muestra el copiloto', () => {
+    const turno = { campus_id: 'c-1', turno_id: 't-1', turno: 'Primer servicio', hora: '09:00:00', salieron: 0, esperados: 7, voluntarios_faltantes: 2, adentro: 40 }
+    const h = directora('ninos', { ninos: parseResumenNinosInicio({ coordinador: { en_vivo: [turno], turnos_sin_cubrir: 0 } }) })
+    expect(decidir(h)?.loTuyo.find((s) => s.id === 'ninos-hoy')).toMatchObject({ sinConteosEnVivo: true })
+    // Conexión shows no En vivo: the section stays whole.
+    const conexion = directora('conexion', { ninos: h.ninos })
+    expect(decidir(conexion)?.loTuyo.find((s) => s.id === 'ninos-hoy')).not.toHaveProperty('sinConteosEnVivo')
   })
 })
