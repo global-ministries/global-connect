@@ -61,14 +61,28 @@
 --    view v_salud_miembros_grupo is read with the service client and calls
 --    it; the attendance functions run as definer).
 --
--- Every function runs with definer rights and search_path ''; EXECUTE for
--- authenticated only (2-4) or service_role only (5).
+-- 6. gdv_receso_semana(p_grupo uuid, p_fecha date) → jsonb (T4, the
+--    leader's notice «Estás en vacaciones: esta asistencia no cuenta»)
+--      {"en_receso": boolean, "motivo": text|null, "fecha_inicio": date|null,
+--       "fecha_fin": date|null}
+--    en_receso = gdv_semana_en_receso(p_grupo, p_fecha) (5, the same rule).
+--    When en_receso, motivo and dates of the grupos_vida receso of the
+--    group's scope that covers most days of that Monday-Sunday week (ties:
+--    latest fecha_inicio, then id); all three NULL otherwise. Callers:
+--    whoever sees the group (public.puede_ver_grupo, the rule of the group
+--    and attendance screens: its leaders and members, its directors, admin
+--    and pastor). Errors: sin_autoridad (42501: no session, or the caller
+--    does not see the group).
 --
--- Blast radius: one new table and five new functions. No existing function,
+-- Every function runs with definer rights and search_path ''; EXECUTE for
+-- authenticated only (2-4, 6) or service_role only (5).
+--
+-- Blast radius: one new table and six new functions. No existing function,
 -- table, row or policy changes (20261208480000 makes the attendance
 -- functions read 5).
 --
 -- Rollback:
+--   DROP FUNCTION IF EXISTS public.gdv_receso_semana(uuid, date);
 --   DROP FUNCTION IF EXISTS public.gdv_semana_en_receso(uuid, date);
 --   DROP FUNCTION IF EXISTS public.recesos_eliminar(uuid);
 --   DROP FUNCTION IF EXISTS public.recesos_guardar(text, date, date, text, uuid, uuid, uuid, uuid);
@@ -100,7 +114,7 @@ COMMENT ON TABLE public.recesos IS
   'Recesos (recesos-y-temporadas T1, S1-S3): date ranges without activity of an ámbito (grupos_vida, dream_team, '
   'ninos, estudiantes) that do not count in its statistics, for the whole church or a segmento (grupos_vida), '
   'campus or Dream Team equipo (every non-NULL scope column must match). Written only by recesos_guardar and '
-  'recesos_eliminar, read through recesos_listar and gdv_semana_en_receso.';
+  'recesos_eliminar, read through recesos_listar, gdv_semana_en_receso and gdv_receso_semana.';
 
 ALTER TABLE public.recesos ENABLE ROW LEVEL SECURITY;
 -- Default privileges hand anon and authenticated everything; start from none.
@@ -323,3 +337,54 @@ COMMENT ON FUNCTION public.gdv_semana_en_receso(uuid, date) IS
 
 REVOKE ALL ON FUNCTION public.gdv_semana_en_receso(uuid, date) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.gdv_semana_en_receso(uuid, date) TO service_role;
+
+-- ── 6. the week of a group, for whoever sees it (T4) ──────────────────
+
+CREATE OR REPLACE FUNCTION public.gdv_receso_semana(p_grupo uuid, p_fecha date)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_yo uuid := public.ninos_usuario_actual();
+  v_lunes date := p_fecha - (extract(isodow FROM p_fecha)::int - 1);
+  v_en_receso boolean;
+  v_motivo text;
+  v_inicio date;
+  v_fin date;
+BEGIN
+  IF v_yo IS NULL OR NOT coalesce(public.puede_ver_grupo(v_yo, p_grupo), false) THEN
+    RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501',
+      HINT = 'Solo quien ve el grupo consulta si su semana es de receso.';
+  END IF;
+
+  v_en_receso := coalesce(public.gdv_semana_en_receso(p_grupo, p_fecha), false);
+  IF v_en_receso THEN
+    -- The receso of the group's scope covering most days of the week; ties: the latest.
+    SELECT r.motivo, r.fecha_inicio, r.fecha_fin INTO v_motivo, v_inicio, v_fin
+      FROM public.grupos g
+      JOIN public.recesos r
+        ON r.ambito = 'grupos_vida'
+       AND (r.segmento_id IS NULL OR r.segmento_id = g.segmento_id)
+       AND (r.campus_id IS NULL OR r.campus_id = g.campus_id)
+       AND r.fecha_inicio <= v_lunes + 6
+       AND r.fecha_fin >= v_lunes
+     WHERE g.id = p_grupo
+     ORDER BY least(r.fecha_fin, v_lunes + 6) - greatest(r.fecha_inicio, v_lunes) DESC, r.fecha_inicio DESC, r.id
+     LIMIT 1;
+  END IF;
+
+  RETURN jsonb_build_object('en_receso', v_en_receso, 'motivo', v_motivo,
+                            'fecha_inicio', v_inicio, 'fecha_fin', v_fin);
+END;
+$function$;
+
+COMMENT ON FUNCTION public.gdv_receso_semana(uuid, date) IS
+  'Recesos T4 (S1, S2): whether the Monday-Sunday week of p_fecha is a receso week for that Grupo de Vida (the '
+  'rule of gdv_semana_en_receso) and, if so, motivo and dates of the receso covering most of it (ties: the latest '
+  'fecha_inicio). For whoever sees the group (puede_ver_grupo). Errors: sin_autoridad.';
+
+REVOKE ALL ON FUNCTION public.gdv_receso_semana(uuid, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.gdv_receso_semana(uuid, date) TO authenticated;

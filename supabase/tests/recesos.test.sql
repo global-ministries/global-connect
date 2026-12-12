@@ -1,6 +1,7 @@
 -- Recesos T1 (odd/tasks/recesos-y-temporadas.md, S1-S3) — migration
 -- 20261208470000_recesos.sql: table public.recesos, recesos_listar,
--- recesos_guardar, recesos_eliminar and gdv_semana_en_receso.
+-- recesos_guardar, recesos_eliminar, gdv_semana_en_receso and
+-- gdv_receso_semana.
 --
 -- Covers:
 --   g. recesos_guardar: admin and pastor every ámbito, the Dirección de
@@ -18,9 +19,14 @@
 --      at least 4 of its 7 days covered (union of the recesos); whole church,
 --      segmento, campus and segmento + campus scopes; other ámbitos ignored;
 --      «las últimas dos semanas de diciembre» typed 19-31 dic.
+--   s. gdv_receso_semana (T4, the leader's notice): the same rule; motivo
+--      and dates of the receso covering most of the week (ties: latest
+--      fecha_inicio), NULL when the week is not in receso; whoever sees the
+--      group (puede_ver_grupo: its leader, the admin, its director de etapa);
+--      a member of another group and anon 42501; exact keys.
 --   c. catalog: RLS on and no table privilege for anon/authenticated;
 --      definer functions with empty search_path; EXECUTE for authenticated
---      (2-4) and service_role only (helper).
+--      (2-4, 6) and service_role only (helper).
 --
 -- Run against STAGING, after applying the migration, inside a transaction
 -- that is discarded. The last statement raises 'SUITE_RESULT: ALL OK' (or the
@@ -33,7 +39,8 @@
 --
 -- People (usuario n, «ZZ RecP», account for all): 1 ADMIN · 2 PASTOR · 3 DGDV
 -- (dream_team.direct on the Grupos de Vida root) · 4 DG (director-general) ·
--- 5 DE (director de etapa of Seg 1) · 6 MIEMBRO (no role).
+-- 5 DE (director de etapa of Seg 1) · 6 MIEMBRO (no role) · 7 LIDER (Líder
+-- of GA) · 8 MIEMBRO GD (Miembro of GD).
 -- Segments Seg 1, Seg 2; campus C1. Groups: GA (Seg 1, C1), GB (Seg 1, no
 -- campus), GC (Seg 2, C1), GD (Seg 2, no campus).
 
@@ -161,6 +168,25 @@ CREATE OR REPLACE FUNCTION pg_temp.semana(p_dia date) RETURNS text LANGUAGE sql 
     FROM (VALUES (1, 'GA'), (2, 'GB'), (3, 'GC'), (4, 'GD')) AS x(n, nombre);
 $$;
 
+-- gdv_receso_semana of group p_grupo on p_dia as person p_n:
+-- 'en_receso|motivo|inicio|fin' ('-' for NULL); the error otherwise.
+-- VOLATILE and called in its own statement, after the recesos are written.
+CREATE OR REPLACE FUNCTION pg_temp.aviso(p_n int, p_grupo int, p_dia date, p_rol text DEFAULT 'authenticated')
+RETURNS text LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  v_r text := pg_temp.llamar(p_n, format('SELECT public.gdv_receso_semana(%L::uuid, %L::date)::text',
+                                         pg_temp.id('gr', p_grupo), p_dia), p_rol);
+  v jsonb;
+BEGIN
+  IF v_r IS NULL OR left(v_r, 1) <> '{' THEN
+    RETURN v_r;
+  END IF;
+  v := v_r::jsonb;
+  RETURN concat_ws('|', v ->> 'en_receso', coalesce(v ->> 'motivo', '-'), coalesce(v ->> 'fecha_inicio', '-'),
+                   coalesce(v ->> 'fecha_fin', '-'));
+END;
+$$;
+
 -- A receso written directly (as the connection role) for the helper cases.
 CREATE OR REPLACE FUNCTION pg_temp.receso(p_n int, p_ambito text, p_inicio date, p_fin date, p_seg int, p_campus int,
                                           p_equipo uuid DEFAULT NULL)
@@ -182,13 +208,13 @@ INSERT INTO t_rec_ctx (k, v) VALUES
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'zz-rec-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 6) AS n;
+  FROM generate_series(1, 8) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, cedula, telefono, fecha_nacimiento, estado_civil, genero)
 SELECT pg_temp.id('us', n), pg_temp.id('au', n), 'ZZ RecP', 'U' || n, 'zz-rec-' || n || '@example.test',
        '98767' || lpad(n::text, 3, '0'), '0414782' || lpad(n::text, 4, '0'), DATE '1990-05-17',
        'Soltero'::public.enum_estado_civil, 'Femenino'::public.enum_genero
-  FROM generate_series(1, 6) AS n;
+  FROM generate_series(1, 8) AS n;
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.id('us', x.n), rs.id
@@ -196,7 +222,7 @@ SELECT pg_temp.id('us', x.n), rs.id
   JOIN public.roles_sistema rs ON rs.nombre_interno = x.rol;
 
 DELETE FROM public.dream_team_capability_grants
- WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 6) n);
+ WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 8) n);
 -- DGDV directs the Grupos de Vida root; a missing root must never become a
 -- global (NULL scope) grant: a0 reports it.
 INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, experience, scope_type, scope_id)
@@ -217,6 +243,10 @@ INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VA
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 5), 'director_etapa');
 INSERT INTO public.director_etapa_grupos (director_etapa_id, grupo_id) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('gr', 1));
+-- LIDER leads GA; MIEMBRO GD belongs to GD only.
+INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, estado, fecha_salida) VALUES
+  (pg_temp.id('gr', 1), pg_temp.id('us', 7), 'Líder', 'activo', NULL),
+  (pg_temp.id('gr', 4), pg_temp.id('us', 8), 'Miembro', 'activo', NULL);
 
 SELECT pg_temp.assert_eq('a0: staging holds the Grupos de Vida root and a Dream Team equipo',
   $q$SELECT (pg_temp.ctx('gdv_raiz') IS NOT NULL AND pg_temp.ctx('equipo') IS NOT NULL)::text$q$, 'true');
@@ -425,6 +455,33 @@ SELECT pg_temp.assert_eq('h7: «las últimas dos semanas de diciembre» typed 19
 SELECT pg_temp.assert_eq('h8: an unknown group is never in receso',
   $q$SELECT public.gdv_semana_en_receso(pg_temp.id('gr', 99), DATE '2031-06-04')::text$q$, 'false');
 
+-- ── s. gdv_receso_semana (T4: the leader's notice) ───────────────────
+
+SELECT pg_temp.assert_eq('s1: the leader of GA, a day of «las últimas dos semanas de diciembre» (21-27 dic): en receso, with motivo and dates',
+  $q$SELECT pg_temp.aviso(7, 1, DATE '2037-12-23')$q$, 'true|ZZ RecH 9|2037-12-19|2037-12-31');
+SELECT pg_temp.assert_eq('s2: … the week 14-20 dic (2 days covered): not in receso, motivo and dates NULL',
+  $q$SELECT pg_temp.aviso(7, 1, DATE '2037-12-16')$q$, 'false|-|-|-');
+SELECT pg_temp.assert_eq('s3: 16-22 jun 2031 (3 + 2 days, union 5): in receso, the receso covering most of the week (Mon-Wed)',
+  $q$SELECT pg_temp.aviso(7, 1, DATE '2031-06-22')$q$, 'true|ZZ RecH 2|2031-06-16|2031-06-18');
+SELECT pg_temp.assert_eq('s4: a Seg 2 + C1 receso does not reach GA (Seg 1): not in receso, NULLs',
+  $q$SELECT pg_temp.aviso(7, 1, DATE '2031-07-16')$q$, 'false|-|-|-');
+
+SELECT pg_temp.receso(10, 'grupos_vida', DATE '2031-06-23', DATE '2031-06-24', NULL, NULL);
+SELECT pg_temp.receso(11, 'grupos_vida', DATE '2031-06-28', DATE '2031-06-29', NULL, NULL);
+SELECT pg_temp.assert_eq('s5: 23-29 jun 2031, two recesos of 2 days each (union 4): in receso, the tie goes to the latest fecha_inicio',
+  $q$SELECT pg_temp.aviso(7, 1, DATE '2031-06-23')$q$, 'true|ZZ RecH 11|2031-06-28|2031-06-29');
+SELECT pg_temp.assert_eq('s6: the admin and the director de etapa of GA see the same',
+  $q$SELECT pg_temp.aviso(1, 1, DATE '2037-12-23') || ' ; ' || pg_temp.aviso(5, 1, DATE '2037-12-23')$q$,
+  'true|ZZ RecH 9|2037-12-19|2037-12-31 ; true|ZZ RecH 9|2037-12-19|2037-12-31');
+SELECT pg_temp.assert_eq('s7: a member of another group (GD) asking for GA, and anon (no EXECUTE): 42501',
+  $q$SELECT pg_temp.aviso(8, 1, DATE '2037-12-23') || ' ; ' || left(pg_temp.aviso(NULL, 1, DATE '2037-12-23', 'anon'), 5)$q$,
+  '42501 sin_autoridad ; 42501');
+SELECT pg_temp.assert_eq('s8: exact keys',
+  $q$SELECT string_agg(k, ',' ORDER BY k COLLATE "C")
+       FROM jsonb_object_keys(pg_temp.llamar(7, format('SELECT public.gdv_receso_semana(%L::uuid, %L::date)::text',
+                                                       pg_temp.id('gr', 1), DATE '2037-12-16'))::jsonb) k$q$,
+  'en_receso,fecha_fin,fecha_inicio,motivo');
+
 -- ── c. catalog ───────────────────────────────────────────────────────
 
 SELECT pg_temp.assert_eq('c1: recesos: RLS on, no privilege for anon nor authenticated',
@@ -437,7 +494,7 @@ SELECT pg_temp.assert_eq('c1: recesos: RLS on, no privilege for anon nor authent
        FROM pg_class c WHERE c.oid = 'public.recesos'::regclass$q$,
   -- concat_ws prints booleans with their output function: t / f.
   't|f|f|f|f|f|f');
-SELECT pg_temp.assert_eq('c2: definer, empty search_path; EXECUTE authenticated (not anon, not PUBLIC) for the RPCs, none of them for the helper',
+SELECT pg_temp.assert_eq('c2: definer, empty search_path; EXECUTE authenticated (not anon, not PUBLIC) for the RPCs, none of them for the internal helper',
   $q$SELECT string_agg(concat_ws('|', p.proname, pg_get_function_identity_arguments(p.oid), p.prosecdef,
                                  p.provolatile::text, array_to_string(p.proconfig, ','),
                                  has_function_privilege('authenticated', p.oid, 'EXECUTE'),
@@ -446,9 +503,10 @@ SELECT pg_temp.assert_eq('c2: definer, empty search_path; EXECUTE authenticated 
                        ' ; ' ORDER BY p.proname COLLATE "C")
        FROM pg_proc p
       WHERE p.pronamespace = 'public'::regnamespace
-        AND p.proname IN ('recesos_listar', 'recesos_guardar', 'recesos_eliminar', 'gdv_semana_en_receso')$q$,
+        AND p.proname IN ('recesos_listar', 'recesos_guardar', 'recesos_eliminar', 'gdv_semana_en_receso', 'gdv_receso_semana')$q$,
   -- concat_ws prints booleans with their output function: t / f.
-  'gdv_semana_en_receso|p_grupo uuid, p_desde date|t|s|search_path=""|f|f|f'
+  'gdv_receso_semana|p_grupo uuid, p_fecha date|t|s|search_path=""|t|f|f'
+  || ' ; gdv_semana_en_receso|p_grupo uuid, p_desde date|t|s|search_path=""|f|f|f'
   || ' ; recesos_eliminar|p_id uuid|t|v|search_path=""|t|f|f'
   || ' ; recesos_guardar|p_ambito text, p_fecha_inicio date, p_fecha_fin date, p_motivo text, p_segmento uuid, p_campus uuid, p_equipo uuid, p_id uuid|t|v|search_path=""|t|f|f'
   || ' ; recesos_listar|p_ambito text|t|s|search_path=""|t|f|f');
