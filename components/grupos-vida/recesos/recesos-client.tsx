@@ -128,8 +128,9 @@ function PanelReceso({
     onCerrar()
     router.refresh()
   }
+  // Escape or the overlay cannot close the panel while a save or delete is running.
   const cambio = (valor: boolean) => {
-    if (!valor) onCerrar()
+    if (!valor && !guardando && !eliminando) onCerrar()
   }
 
   if (!puedeEditar && receso) {
@@ -254,6 +255,8 @@ export function RecesosClient({ datos, segmentos, campus }: RecesosClientProps):
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const puedeEditar = datos?.puedeEditar === true
   const nuevo = () => setAbierto({ receso: null })
+  // Closes only the panel it was given to: a late save or delete never closes one opened afterwards.
+  const cerrar = (panel: Abierto) => setAbierto((actual) => (actual === panel ? null : actual))
   return (
     <PaginaSistema
       titulo={TITULO}
@@ -275,7 +278,7 @@ export function RecesosClient({ datos, segmentos, campus }: RecesosClientProps):
           <Lista datos={datos} onAbrir={(receso) => setAbierto({ receso })} />
           {puedeEditar && <BotonFlotante onClick={nuevo} label="Nuevo receso" />}
           {abierto && (
-            <PanelReceso key={abierto.receso?.id ?? 'nuevo'} abierto={abierto} puedeEditar={puedeEditar} segmentos={segmentos} campus={campus} onCerrar={() => setAbierto(null)} />
+            <PanelReceso key={abierto.receso?.id ?? 'nuevo'} abierto={abierto} puedeEditar={puedeEditar} segmentos={segmentos} campus={campus} onCerrar={() => cerrar(abierto)} />
           )}
         </>
       ) : (

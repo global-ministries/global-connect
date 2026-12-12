@@ -8,6 +8,7 @@ import { PaginaSistema, TituloSistema, BotonSistema } from "@/components/ui/sist
 import { obtenerConfiguracionGrupos } from "@/lib/actions/configuracion-grupos-vida.actions"
 import { RegistroAsistenciaConReceso } from "@/components/grupos-vida/asistencia/registro-con-receso"
 import { leerRecesoSemanaGrupo } from "@/lib/grupos-vida/recesos/semana-grupo"
+import { hoyEnCaracas } from "@/lib/platform/ninos/fecha"
 
 /** Forma mínima del resultado de obtener_detalle_grupo relevante para asistencia */
 interface GrupoDetalle {
@@ -25,8 +26,8 @@ export default async function RegistrarAsistenciaPage({ params }: { params: Prom
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/")
 
-  // The date the form starts with (its own default) and saves: the week the receso notice reads (recesos T4, S1).
-  const fecha = new Date().toISOString().slice(0, 10)
+  // The date the form starts with and saves, today in Caracas (the server runs on UTC): the week the receso notice reads (recesos T4, S1).
+  const fecha = hoyEnCaracas()
   const [{ data: grupoRaw }, { data: puedeEditar }, configResult, receso] = await Promise.all([
     supabase.rpc("obtener_detalle_grupo", { p_auth_id: user.id, p_grupo_id: id }),
     supabase.rpc("puede_editar_grupo", { p_auth_id: user.id, p_grupo_id: id }),

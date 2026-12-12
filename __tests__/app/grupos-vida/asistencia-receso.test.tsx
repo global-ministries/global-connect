@@ -82,6 +82,15 @@ describe('registrar asistencia', () => {
     expect(formulario).toHaveBeenCalledWith(expect.objectContaining({ grupoId: 'g-1', initialData: { fecha: '2026-12-22', hora: '19:30' } }))
   })
 
+  it('la fecha inicial es la de Caracas: a las 01:30Z todavía es el día anterior', async () => {
+    jest.setSystemTime(new Date('2026-12-23T01:30:00Z'))
+    respuestas()
+    leerRecesoSemanaGrupo.mockResolvedValue(null)
+    await registrar()
+    expect(leerRecesoSemanaGrupo).toHaveBeenCalledWith(expect.anything(), 'g-1', '2026-12-22')
+    expect(formulario).toHaveBeenCalledWith(expect.objectContaining({ initialData: { fecha: '2026-12-22', hora: '19:30' } }))
+  })
+
   it('fuera de receso: sin aviso', async () => {
     respuestas()
     leerRecesoSemanaGrupo.mockResolvedValue(null)

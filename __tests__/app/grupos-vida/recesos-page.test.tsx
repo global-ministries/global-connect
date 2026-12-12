@@ -174,6 +174,52 @@ describe('editing (puede_editar)', () => {
     expect(guardarReceso).toHaveBeenCalledTimes(1)
   })
 
+  it('while a save runs, Escape does not close the panel; it closes when the save ends', async () => {
+    let responder: (r: unknown) => void = () => {}
+    guardarReceso.mockImplementation(() => new Promise((r) => (responder = r)))
+    await pintar(lista(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Vacaciones de diciembre' }))
+    const panel = await screen.findByRole('dialog', { name: 'Editar receso' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar receso' }))
+    await waitFor(() => expect(guardarReceso).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(panel, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Editar receso' })).toBeInTheDocument()
+    responder({ ok: true, id: 'r-2' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('while a delete runs, Escape does not close the panel', async () => {
+    let responder: (r: unknown) => void = () => {}
+    eliminarReceso.mockImplementation(() => new Promise((r) => (responder = r)))
+    await pintar(lista(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Receso de agosto' }))
+    const panel = await screen.findByRole('dialog', { name: 'Editar receso' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Eliminar' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sí, eliminar' }))
+    await waitFor(() => expect(eliminarReceso).toHaveBeenCalledWith('r-1'))
+    fireEvent.keyDown(panel, { key: 'Escape' })
+    expect(screen.getByText('Esas semanas vuelven a contar en las estadísticas.')).toBeInTheDocument()
+    responder({ ok: true, id: 'r-1' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('a save that ends late does not close another panel opened afterwards', async () => {
+    let responder: (r: unknown) => void = () => {}
+    guardarReceso.mockImplementation(() => new Promise((r) => (responder = r)))
+    await pintar(lista(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Vacaciones de diciembre' }))
+    const panel = await screen.findByRole('dialog', { name: 'Editar receso' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar receso' }))
+    await waitFor(() => expect(guardarReceso).toHaveBeenCalledTimes(1))
+    // The list sits behind the modal panel (hidden from the accessibility tree).
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Receso de agosto', hidden: true }))
+    await waitFor(() => expect(screen.getByLabelText('Motivo')).toHaveValue('Receso de agosto'))
+    responder({ ok: true, id: 'r-2' })
+    await waitFor(() => expect(toastExito).toHaveBeenCalledWith('Receso guardado'))
+    expect(screen.getByRole('dialog', { name: 'Editar receso' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Receso de agosto')
+  })
+
   it('deletes after confirming', async () => {
     eliminarReceso.mockResolvedValue({ ok: true, id: 'r-1' })
     await pintar(lista(true))
