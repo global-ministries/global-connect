@@ -52,7 +52,16 @@
 --        22023 'turno_invalido'    a turno the área does not serve
 --                                  (dream_team_turnos_del_equipo).
 --
---   3. ninos_cobertura_resumen() -> jsonb. Session-bound, as the copilot
+--   3. ninos_cobertura_area_turnos(p_areas uuid[]) -> table (campus_id,
+--      area_id, turno_id, minimo_guardado, suma_salones, minimo_efectivo).
+--      Internal (no API role executes it): the minimum rule above, in one
+--      place, for every active turno each listed área serves in its campus
+--      (dream_team_turnos_del_equipo), any day of the week. minimo_guardado =
+--      the stored row or NULL; suma_salones = sum of min_voluntarios of the
+--      área's active salones in that campus (0 without any); minimo_efectivo =
+--      coalesce(minimo_guardado, suma_salones). Read by 4 and 5.
+--
+--   4. ninos_cobertura_resumen() -> jsonb. Session-bound, as the copilot
 --      RPCs (20261208410000, 20261208420000). Audience, the higher wins:
 --        'iglesia'     admin or pastor (es_admin_o_pastor): every área.
 --        'dream_team'  a Dream Team director whose subtree holds a Niños área
@@ -81,14 +90,27 @@
 --      order). The roster is read with ninos_voluntarios_del_turno (STABLE;
 --      the next Sunday is never frozen). No person's name or id leaves.
 --
--- Every function runs with definer rights and search_path ''; EXECUTE for
--- authenticated only.
+--   5. ninos_cobertura_minimos_leer() -> jsonb. The director's editor at
+--      /ninos/salones. Exactly the Niños áreas the caller can write with 2
+--      (ninos_puede_configurar: admin/pastor every área), each with every
+--      turno it serves (3; not only the next Sunday's):
+--      {"areas": [{"area_id", "area", "campus_id",
+--                  "turnos": [{"turno_id", "turno", "dia" (dia_semana 0-6),
+--                              "hora", "minimo_guardado" (NULL = none saved),
+--                              "suma_salones", "minimo_efectivo"}]}]}
+--      Áreas by label, id, campus; turnos by dia, hora, orden, nombre, id.
+--      No session, or no editable área: sin_autoridad (42501). Counts only.
 --
--- Blast radius: one new table and two new functions. No existing function,
+-- Every function runs with definer rights and search_path ''; EXECUTE for
+-- authenticated only (2, 4, 5) or for no API role (3).
+--
+-- Blast radius: one new table and four new functions. No existing function,
 -- table, row or policy changes.
 --
 -- Rollback:
+--   DROP FUNCTION IF EXISTS public.ninos_cobertura_minimos_leer();
 --   DROP FUNCTION IF EXISTS public.ninos_cobertura_resumen();
+--   DROP FUNCTION IF EXISTS public.ninos_cobertura_area_turnos(uuid[]);
 --   DROP FUNCTION IF EXISTS public.ninos_cobertura_minimo_fijar(uuid, uuid, integer);
 --   DROP TABLE IF EXISTS public.ninos_cobertura_minimos;
 
@@ -106,7 +128,7 @@ CREATE INDEX IF NOT EXISTS ninos_cobertura_minimos_turno_idx ON public.ninos_cob
 COMMENT ON TABLE public.ninos_cobertura_minimos IS
   'Minimum of Niños volunteers a Niños área (Waumba Land, UpStreet…) needs on a turno (0 = none); without a '
   'row the área''s salón minimums add up. Separate from the Dream Team minimum. Written only by '
-  'ninos_cobertura_minimo_fijar, read by ninos_cobertura_resumen.';
+  'ninos_cobertura_minimo_fijar, read through ninos_cobertura_area_turnos.';
 
 ALTER TABLE public.ninos_cobertura_minimos ENABLE ROW LEVEL SECURITY;
 -- Default privileges hand anon and authenticated everything; start from none.
@@ -170,7 +192,40 @@ COMMENT ON FUNCTION public.ninos_cobertura_minimo_fijar(uuid, uuid, integer) IS
 REVOKE ALL ON FUNCTION public.ninos_cobertura_minimo_fijar(uuid, uuid, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.ninos_cobertura_minimo_fijar(uuid, uuid, integer) TO authenticated;
 
--- ── 3. coverage of the next Sunday ───────────────────────────────────
+-- ── 3. the minimum rule ──────────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION public.ninos_cobertura_area_turnos(p_areas uuid[])
+RETURNS TABLE (campus_id uuid, area_id uuid, turno_id uuid, minimo_guardado integer, suma_salones integer,
+               minimo_efectivo integer)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT x.campus_id, x.area_id, x.turno_id, x.minimo_guardado, x.suma_salones,
+         coalesce(x.minimo_guardado, x.suma_salones)
+    FROM (
+      SELECT a.campus_id, a.area_id, t.id AS turno_id,
+             (SELECT m.minimo FROM public.ninos_cobertura_minimos m
+               WHERE m.equipo_id = a.area_id AND m.turno_id = t.id) AS minimo_guardado,
+             (SELECT coalesce(sum(s.min_voluntarios), 0)::int FROM public.ninos_salones s
+               WHERE s.equipo_id = a.area_id AND s.campus_id = a.campus_id AND s.activo) AS suma_salones
+        FROM (SELECT DISTINCT q.campus_id, q.area_id
+                FROM public.ninos_voluntarios_equipos(NULL) q
+               WHERE q.area_id = ANY (p_areas)) a
+        JOIN public.dream_team_turnos t ON t.campus_id = a.campus_id AND t.activo
+       WHERE t.id IN (SELECT d.turno_id FROM public.dream_team_turnos_del_equipo(a.area_id, a.campus_id) AS d(turno_id))
+    ) x;
+$function$;
+
+COMMENT ON FUNCTION public.ninos_cobertura_area_turnos(uuid[]) IS
+  'Cobertura de Niños (S6), internal: each listed Niños área with every active turno it serves and its minimum '
+  '(the director''s stored value, else the sum of its active salones'' min_voluntarios). Read by '
+  'ninos_cobertura_resumen and ninos_cobertura_minimos_leer; no API role executes it.';
+
+REVOKE ALL ON FUNCTION public.ninos_cobertura_area_turnos(uuid[]) FROM PUBLIC, anon, authenticated;
+
+-- ── 4. coverage of the next Sunday ───────────────────────────────────
 
 CREATE OR REPLACE FUNCTION public.ninos_cobertura_resumen()
 RETURNS jsonb
@@ -229,17 +284,11 @@ BEGIN
          AND t.campus_id IN (SELECT a.campus_id FROM areas a)
          AND public.ninos_turno_ocurre_en(t.id, v_fecha)
     ),
-    -- Each área and turno it serves that day, with its minimum: the director's, else its salones' sum.
+    -- Each área and turno it serves that day, with its minimum (the rule of ninos_cobertura_area_turnos).
     area_turnos AS MATERIALIZED (
-      SELECT a.campus_id, a.area_id, t.id AS turno_id,
-             coalesce((SELECT m.minimo FROM public.ninos_cobertura_minimos m
-                        WHERE m.equipo_id = a.area_id AND m.turno_id = t.id),
-                      (SELECT sum(s.min_voluntarios) FROM public.ninos_salones s
-                        WHERE s.equipo_id = a.area_id AND s.campus_id = a.campus_id AND s.activo),
-                      0)::int AS minimo
-        FROM areas a
-        JOIN turnos t ON t.campus_id = a.campus_id
-       WHERE t.id IN (SELECT d.turno_id FROM public.dream_team_turnos_del_equipo(a.area_id, a.campus_id) AS d(turno_id))
+      SELECT h.campus_id, h.area_id, h.turno_id, h.minimo_efectivo AS minimo
+        FROM public.ninos_cobertura_area_turnos(v_areas) h
+       WHERE h.turno_id IN (SELECT t.id FROM turnos t)
     ),
     -- Every servicio the roster calls that day (all áreas, whatever the scope), with its salón of the day.
     llamados AS MATERIALIZED (
@@ -313,3 +362,64 @@ COMMENT ON FUNCTION public.ninos_cobertura_resumen() IS
 
 REVOKE ALL ON FUNCTION public.ninos_cobertura_resumen() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.ninos_cobertura_resumen() TO authenticated;
+
+-- ── 5. the director's editor ─────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION public.ninos_cobertura_minimos_leer()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_areas uuid[];
+BEGIN
+  IF public.ninos_usuario_actual() IS NULL THEN
+    RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
+  END IF;
+
+  -- The áreas ninos_cobertura_minimo_fijar accepts from this caller.
+  SELECT coalesce(array_agg(x.area_id), '{}'::uuid[]) INTO v_areas
+    FROM (SELECT DISTINCT q.area_id FROM public.ninos_voluntarios_equipos(NULL) q) x
+   WHERE public.ninos_puede_configurar(x.area_id);
+  IF cardinality(v_areas) = 0 THEN
+    RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501',
+      HINT = 'Solo la dirección o la coordinación de Niños fija el mínimo por turno.';
+  END IF;
+
+  RETURN (
+    WITH
+    areas AS (
+      SELECT DISTINCT q.campus_id, q.area_id
+        FROM public.ninos_voluntarios_equipos(NULL) q
+       WHERE q.area_id = ANY (v_areas)
+    ),
+    minimos AS MATERIALIZED (
+      SELECT h.* FROM public.ninos_cobertura_area_turnos(v_areas) h
+    )
+    SELECT jsonb_build_object('areas', coalesce(jsonb_agg(jsonb_build_object(
+             'area_id', a.area_id, 'area', e.label, 'campus_id', a.campus_id,
+             'turnos', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                                 'turno_id', t.id, 'turno', t.nombre, 'dia', t.dia_semana, 'hora', t.hora,
+                                 'minimo_guardado', m.minimo_guardado, 'suma_salones', m.suma_salones,
+                                 'minimo_efectivo', m.minimo_efectivo)
+                               ORDER BY t.dia_semana, t.hora, t.orden, t.nombre, t.id), '[]'::jsonb)
+                          FROM minimos m
+                          JOIN public.dream_team_turnos t ON t.id = m.turno_id
+                         WHERE m.area_id = a.area_id AND m.campus_id = a.campus_id))
+           ORDER BY e.label, a.area_id, a.campus_id), '[]'::jsonb))
+      FROM areas a
+      JOIN public.dream_team_equipos e ON e.id = a.area_id
+  );
+END;
+$function$;
+
+COMMENT ON FUNCTION public.ninos_cobertura_minimos_leer() IS
+  'Cobertura de Niños (editor of /ninos/salones, L16, S6): the Niños áreas the caller can set minimums on '
+  '(ninos_puede_configurar; admin/pastor every área), each with every turno it serves: the saved minimum (NULL '
+  'when none), the sum of its salón minimums and the effective minimum ninos_cobertura_resumen uses. Counts '
+  'only; others sin_autoridad.';
+
+REVOKE ALL ON FUNCTION public.ninos_cobertura_minimos_leer() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ninos_cobertura_minimos_leer() TO authenticated;

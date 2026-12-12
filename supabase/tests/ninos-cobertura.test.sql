@@ -1,7 +1,8 @@
 -- T5 (odd/tasks/copiloto.md, S4, S6; L16 «Cobertura propia de Niños», L19
 -- «no debería contar el mismo voluntario en dos filas») — migration
 -- 20261208440000_ninos_cobertura.sql: ninos_cobertura_minimos,
--- ninos_cobertura_minimo_fijar and ninos_cobertura_resumen.
+-- ninos_cobertura_minimo_fijar, ninos_cobertura_area_turnos,
+-- ninos_cobertura_resumen and ninos_cobertura_minimos_leer.
 --
 -- Covers:
 --   a. Audience of ninos_cobertura_resumen: admin and pastor 'iglesia' (same
@@ -34,8 +35,17 @@
 --      directors), and they are not trivial (the DPS turno below its minimum).
 --   e. Counts only: exact key sets; no person's name or id in any payload.
 --   f. Catalog: definer, volatility, empty search_path, one signature each,
---      EXECUTE for authenticated only; anon gets 42501; RLS on the table with
+--      EXECUTE for authenticated only (none for the internal
+--      ninos_cobertura_area_turnos); anon gets 42501; RLS on the table with
 --      no policy and no privilege for authenticated.
+--   g. The editor's read, ninos_cobertura_minimos_leer: exact payload for the
+--      Niños director (before and after the minimums), the Waumba coordinator
+--      and the admin (the pastor and the Experiencia director read the same as
+--      the admin and the Niños director); saved 0 (a number) vs none (null);
+--      a turno not on the next Sunday (T4) listed; minimo_efectivo is the
+--      minimum ninos_cobertura_resumen uses; sin_autoridad for a sub-área
+--      coordinator, the DPS director, a member and no session; exact key sets;
+--      no person's name or id.
 --
 -- Run against STAGING, after applying the migration, inside a transaction that
 -- is discarded. The last statement raises 'SUITE_RESULT: ALL OK' (or the
@@ -144,6 +154,33 @@ $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.resumen(p_n int) RETURNS jsonb LANGUAGE sql AS $$
   SELECT pg_temp.llamar(p_n, 'SELECT public.ninos_cobertura_resumen()');
+$$;
+
+CREATE OR REPLACE FUNCTION pg_temp.leer(p_n int) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT pg_temp.llamar(p_n, 'SELECT public.ninos_cobertura_minimos_leer()');
+$$;
+
+-- The fixture number n of a uuid built by pg_temp.id(p_kind, n); '?' for any other.
+CREATE OR REPLACE FUNCTION pg_temp.n(p_kind text, p uuid) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN left(p::text, 24) = left(pg_temp.id(p_kind, 0)::text, 24)
+              THEN ('x' || right(p::text, 8))::bit(32)::int::text ELSE '?' END;
+$$;
+
+-- The fixture áreas of a ninos_cobertura_minimos_leer payload in payload order:
+-- 'área(eq n,ca n):T n/turno/dia/hh:mm/minimo_guardado/suma_salones/minimo_efectivo …'
+-- («ZZ Nc » cut, NULL minimo_guardado = '-'), ' ; '-joined; 'none' without any.
+CREATE OR REPLACE FUNCTION pg_temp.leer_txt(p jsonb) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN p ? 'error' THEN (p ->> 'error') || ' ' || (p ->> 'msg') ELSE coalesce((
+    SELECT string_agg(replace(a ->> 'area', 'ZZ Nc ', '') || '(eq' || pg_temp.n('eq', (a ->> 'area_id')::uuid)
+                      || ',ca' || pg_temp.n('ca', (a ->> 'campus_id')::uuid) || '):'
+                      || coalesce((SELECT string_agg(concat_ws('/', 'T' || pg_temp.n('tu', (t ->> 'turno_id')::uuid),
+                                                         replace(t ->> 'turno', 'ZZ Nc ', ''), t ->> 'dia',
+                                                         left(t ->> 'hora', 5), coalesce(t ->> 'minimo_guardado', '-'),
+                                                         t ->> 'suma_salones', t ->> 'minimo_efectivo'), ' ' ORDER BY o2)
+                                     FROM jsonb_array_elements(a -> 'turnos') WITH ORDINALITY AS y(t, o2)), 'none'),
+                      ' ; ' ORDER BY o)
+      FROM jsonb_array_elements(p -> 'areas') WITH ORDINALITY AS x(a, o)
+     WHERE a ->> 'area' LIKE 'ZZ Nc %'), 'none') END;
 $$;
 
 -- 'alcance|puestos|puestos_cubiertos|porcentaje_cobertura|turnos_sin_cubrir' (NULL = '-').
@@ -291,6 +328,7 @@ SELECT pg_temp.id('us', x.n), x.cap, 'dream_team', 'equipo', pg_temp.id('eq', x.
 
 SELECT pg_temp.foto_dream_team('antes');
 INSERT INTO t_nc_base (fase, n, fn, v) VALUES ('antes', 4, 'ninos_cobertura_resumen', pg_temp.resumen(4));
+INSERT INTO t_nc_base (fase, n, fn, v) VALUES ('antes', 4, 'ninos_cobertura_minimos_leer', pg_temp.leer(4));
 
 -- ── c. writes ────────────────────────────────────────────────────────
 
@@ -436,6 +474,63 @@ SELECT pg_temp.assert_eq('b8: the admin also gets the Niños área of another di
   || '17:00|Otra Niños|area|Otra Niños|1|0|1,17:00|Otra Niños|salon|O1|1|0|1,'
   || '17:00|UpStreet|area|UpStreet|2|0|2,17:00|UpStreet|salon|U1|1|0|1');
 
+-- ── g. the editor's read ─────────────────────────────────────────
+
+SELECT pg_temp.assert_eq('g1: before any minimum the director reads no saved value and the salones'' sum as effective',
+  $q$SELECT pg_temp.leer_txt(v) FROM t_nc_base WHERE fase = 'antes' AND n = 4 AND fn = 'ninos_cobertura_minimos_leer'$q$,
+  'UpStreet(eq6,ca1):T1/9:00/0/09:00/-/1/1 T2/11:30/0/11:30/-/1/1 T3/17:00/0/17:00/-/1/1 T4/Miércoles/3/19:00/-/1/1'
+  || ' ; Waumba(eq3,ca1):T1/9:00/0/09:00/-/2/2 T2/11:30/0/11:30/-/2/2 T4/Miércoles/3/19:00/-/2/2');
+SELECT pg_temp.assert_eq('g2: the Niños director after c1: their áreas, every turno they serve (T4 on Wednesday too), 0 saved vs none',
+  $q$SELECT pg_temp.leer_txt(pg_temp.leer(4))$q$,
+  'UpStreet(eq6,ca1):T1/9:00/0/09:00/-/1/1 T2/11:30/0/11:30/0/1/0 T3/17:00/0/17:00/2/1/2 T4/Miércoles/3/19:00/-/1/1'
+  || ' ; Waumba(eq3,ca1):T1/9:00/0/09:00/3/2/3 T2/11:30/0/11:30/1/2/1 T4/Miércoles/3/19:00/4/2/4');
+SELECT pg_temp.assert_eq('g3: the Waumba coordinator: Waumba only; the Experiencia director reads what the Niños director reads',
+  $q$SELECT pg_temp.leer_txt(pg_temp.leer(5)) || ' / '
+            || (NOT pg_temp.leer(4) ? 'error' AND pg_temp.leer(3) = pg_temp.leer(4))::text$q$,
+  'Waumba(eq3,ca1):T1/9:00/0/09:00/3/2/3 T2/11:30/0/11:30/1/2/1 T4/Miércoles/3/19:00/4/2/4 / true');
+SELECT pg_temp.assert_eq('g4: the admin also gets the Niños área of another dirección; the pastor reads what the admin reads',
+  $q$SELECT pg_temp.leer_txt(pg_temp.leer(1)) || ' / '
+            || (NOT pg_temp.leer(1) ? 'error' AND pg_temp.leer(2) = pg_temp.leer(1))::text$q$,
+  'Otra Niños(eq12,ca1):T1/9:00/0/09:00/1/1/1 T2/11:30/0/11:30/-/1/1 T3/17:00/0/17:00/-/1/1 T4/Miércoles/3/19:00/-/1/1'
+  || ' ; UpStreet(eq6,ca1):T1/9:00/0/09:00/-/1/1 T2/11:30/0/11:30/0/1/0 T3/17:00/0/17:00/2/1/2 T4/Miércoles/3/19:00/-/1/1'
+  || ' ; Waumba(eq3,ca1):T1/9:00/0/09:00/3/2/3 T2/11:30/0/11:30/1/2/1 T4/Miércoles/3/19:00/4/2/4 / true');
+SELECT pg_temp.assert_eq('g5: saved 0 is the number 0, none is JSON null (UpStreet T2, T1)',
+  format($q$SELECT string_agg(jsonb_typeof(t -> 'minimo_guardado') || ':' || coalesce(t ->> 'minimo_guardado', '-')
+                              || ':' || (t ->> 'minimo_efectivo'), ',' ORDER BY t ->> 'turno_id')
+            FROM jsonb_array_elements(pg_temp.leer(4) -> 'areas') a
+            CROSS JOIN LATERAL jsonb_array_elements(a -> 'turnos') t
+           WHERE a ->> 'area_id' = %L AND t ->> 'turno_id' IN (%L, %L)$q$,
+         pg_temp.id('eq', 6), pg_temp.id('tu', 1), pg_temp.id('tu', 2)),
+  'null:-:1,number:0:0');
+SELECT pg_temp.assert_eq('g6: minimo_efectivo is the minimum the coverage uses (every Sunday área fila of the director, none missing)',
+  $q$SELECT (r.s = l.s)::text || '|' || r.c
+       FROM (SELECT string_agg(concat_ws('|', f ->> 'area_id', f ->> 'turno_id', f ->> 'minimo'), ','
+                               ORDER BY f ->> 'area_id', f ->> 'turno_id') AS s, count(*) AS c
+               FROM jsonb_array_elements(pg_temp.resumen(4) -> 'filas') f WHERE f ->> 'tipo' = 'area') r,
+            (SELECT string_agg(concat_ws('|', a ->> 'area_id', t ->> 'turno_id', t ->> 'minimo_efectivo'), ','
+                               ORDER BY a ->> 'area_id', t ->> 'turno_id') AS s
+               FROM jsonb_array_elements(pg_temp.leer(4) -> 'areas') a
+               CROSS JOIN LATERAL jsonb_array_elements(a -> 'turnos') t
+              WHERE (t ->> 'dia')::int = 0 AND (t ->> 'minimo_efectivo')::int > 0) l$q$,
+  'true|4');
+SELECT pg_temp.assert_eq('g7: sin_autoridad for a sub-área coordinator, the DPS director, a member and no session',
+  $q$SELECT concat_ws(',', pg_temp.leer_txt(pg_temp.leer(6)), pg_temp.leer_txt(pg_temp.leer(7)),
+                      pg_temp.leer_txt(pg_temp.leer(8)), pg_temp.leer_txt(pg_temp.leer(NULL)))$q$,
+  (SELECT string_agg('42501 sin_autoridad', ',') FROM generate_series(1, 4)));
+SELECT pg_temp.assert_eq('g8: exact key sets',
+  $q$SELECT pg_temp.claves(j) || ' ; ' || pg_temp.claves_filas(j -> 'areas') || ' ; '
+            || (SELECT pg_temp.claves_filas(jsonb_agg(t))
+                  FROM jsonb_array_elements(j -> 'areas') a CROSS JOIN LATERAL jsonb_array_elements(a -> 'turnos') t)
+       FROM (SELECT pg_temp.leer(1) AS j) x$q$,
+  'areas ; area,area_id,campus_id,turnos ; dia,hora,minimo_efectivo,minimo_guardado,suma_salones,turno,turno_id');
+SELECT pg_temp.assert_eq('g9: no person''s name or id in any payload',
+  $q$WITH p AS (SELECT string_agg(pg_temp.leer(n)::text, ' ') AS t FROM generate_series(1, 5) AS n)
+     SELECT (p.t LIKE '%"error"%' OR p.t LIKE '%ZZ NcP%' OR p.t LIKE '%"nombre"%' OR p.t LIKE '%"apellido"%'
+             OR EXISTS (SELECT 1 FROM generate_series(1, 129) AS n
+                         WHERE p.t LIKE '%' || pg_temp.id('us', n) || '%' OR p.t LIKE '%' || pg_temp.id('se', n) || '%'))::text
+       FROM p$q$,
+  'false');
+
 -- ── d. Dream Team untouched ──────────────────────────────────────────
 
 SELECT pg_temp.assert_eq('d1: Dream Team coverage and áreas payloads identical before and after the Niños minimums',
@@ -477,9 +572,12 @@ SELECT pg_temp.assert_eq('f1: definer, volatility, empty search_path, authentica
                        ' ; ' ORDER BY p.proname COLLATE "C")
        FROM pg_proc p
       WHERE p.pronamespace = 'public'::regnamespace
-        AND p.proname IN ('ninos_cobertura_minimo_fijar', 'ninos_cobertura_resumen')$q$,
+        AND p.proname IN ('ninos_cobertura_area_turnos', 'ninos_cobertura_minimo_fijar', 'ninos_cobertura_minimos_leer',
+                          'ninos_cobertura_resumen')$q$,
   -- concat_ws prints booleans with their output function: t / f.
-  'ninos_cobertura_minimo_fijar|p_equipo uuid, p_turno uuid, p_minimo integer|t|v|search_path=""|t|f|f'
+  'ninos_cobertura_area_turnos|p_areas uuid[]|t|s|search_path=""|f|f|f'
+  || ' ; ninos_cobertura_minimo_fijar|p_equipo uuid, p_turno uuid, p_minimo integer|t|v|search_path=""|t|f|f'
+  || ' ; ninos_cobertura_minimos_leer||t|s|search_path=""|t|f|f'
   || ' ; ninos_cobertura_resumen||t|s|search_path=""|t|f|f');
 SELECT pg_temp.assert_eq('f2: RLS on, no policy, no privilege for anon or authenticated',
   $q$SELECT concat_ws('|', c.relrowsecurity,
@@ -501,11 +599,17 @@ EXCEPTION
     RETURN SQLSTATE;
 END;
 $$;
-SELECT pg_temp.assert_eq('f3: anon cannot execute either function',
+SELECT pg_temp.assert_eq('f3: anon cannot execute any of the functions',
   format($q$SELECT pg_temp.como_anon('SELECT public.ninos_cobertura_resumen()') || ','
-                   || pg_temp.como_anon(%L)$q$,
+                   || pg_temp.como_anon(%L) || ','
+                   || pg_temp.como_anon('SELECT public.ninos_cobertura_minimos_leer()') || ','
+                   || pg_temp.como_anon('SELECT count(*) FROM public.ninos_cobertura_area_turnos(NULL)')$q$,
          format('SELECT public.ninos_cobertura_minimo_fijar(%L::uuid, %L::uuid, 1)', pg_temp.id('eq', 3), pg_temp.id('tu', 1))),
-  '42501,42501');
+  '42501,42501,42501,42501');
+SELECT pg_temp.assert_eq('f4: authenticated cannot execute the internal ninos_cobertura_area_turnos',
+  format($q$SELECT pg_temp.llamar(4, %L) ->> 'error'$q$,
+         format('SELECT to_jsonb(count(*)) FROM public.ninos_cobertura_area_turnos(ARRAY[%L]::uuid[])', pg_temp.id('eq', 3))),
+  '42501');
 
 -- ── b9 (last: it changes a salón rule) ───────────────────────────────
 
