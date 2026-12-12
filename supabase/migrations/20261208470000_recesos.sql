@@ -9,7 +9,9 @@
 --   S3 «Admin, pastor y Dirección de GdV» configure them.
 --
 -- 1. public.recesos (new table): id, ambito ('grupos_vida', 'dream_team',
---    'ninos', 'estudiantes'), fecha_inicio, fecha_fin (>= fecha_inicio),
+--    'ninos', 'estudiantes'), fecha_inicio, fecha_fin (>= fecha_inicio, at
+--    most 366 days after it: a receso is a vacation or a holiday, not a
+--    season; a longer range is a typing mistake that would erase a year),
 --    motivo (not blank), scope columns segmento_id (only grupos_vida),
 --    campus_id (any ámbito), equipo_id (any ámbito but grupos_vida),
 --    created_by, created_at, updated_at. Scope: every non-NULL scope column
@@ -39,7 +41,8 @@
 --    Errors, in this order: sin_autoridad (42501: no session, or not an
 --    editor), ambito_invalido, receso_no_encontrado (P0002), sin_autoridad
 --    (the ámbito is not the caller's), fechas_invalidas (a date missing or
---    fecha_fin < fecha_inicio), motivo_vacio, segmento_invalido (unknown, or
+--    fecha_fin < fecha_inicio), rango_demasiado_largo (fecha_fin -
+--    fecha_inicio > 366 days), motivo_vacio, segmento_invalido (unknown, or
 --    the ámbito is not grupos_vida), campus_invalido (unknown),
 --    equipo_invalido (unknown, or the ámbito is grupos_vida); the others
 --    22023. Nothing is written on error.
@@ -57,9 +60,12 @@
 --    however the dates are typed: 19 dic-31 dic 2026 marks the weeks of
 --    21-27 dic (7 days) and 28 dic-3 ene (4 days), not 14-20 dic (2 days);
 --    a one-day holiday does not remove a week. The rule reads only the
---    group's segmento_id and campus_id. EXECUTE for service_role only (the
---    view v_salud_miembros_grupo is read with the service client and calls
---    it; the attendance functions run as definer).
+--    group's segmento_id and campus_id. EXECUTE for authenticated and
+--    service_role: the view v_salud_miembros_grupo calls it, and a view
+--    runs its functions with the privileges of the role reading it (the
+--    service client, the definer functions that read the view, or a session
+--    the view is granted to); it only says whether a group's week is in
+--    receso. The attendance functions run as definer.
 --
 -- 6. gdv_receso_semana(p_grupo uuid, p_fecha date) → jsonb (T4, the
 --    leader's notice «Estás en vacaciones: esta asistencia no cuenta»)
@@ -75,7 +81,7 @@
 --    does not see the group).
 --
 -- Every function runs with definer rights and search_path ''; EXECUTE for
--- authenticated only (2-4, 6) or service_role only (5).
+-- authenticated (2-6) and service_role (5), never anon.
 --
 -- Blast radius: one new table and six new functions. No existing function,
 -- table, row or policy changes (20261208480000 makes the attendance
@@ -106,6 +112,7 @@ CREATE TABLE IF NOT EXISTS public.recesos (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT recesos_fechas_check CHECK (fecha_fin >= fecha_inicio),
+  CONSTRAINT recesos_rango_check CHECK (fecha_fin - fecha_inicio <= 366),
   CONSTRAINT recesos_segmento_check CHECK (segmento_id IS NULL OR ambito = 'grupos_vida'),
   CONSTRAINT recesos_equipo_check CHECK (equipo_id IS NULL OR ambito <> 'grupos_vida')
 );
@@ -221,6 +228,10 @@ BEGIN
     RAISE EXCEPTION 'fechas_invalidas' USING ERRCODE = '22023',
       HINT = 'Indica la fecha de inicio y la de fin; la de fin no puede ser anterior.';
   END IF;
+  IF p_fecha_fin - p_fecha_inicio > 366 THEN
+    RAISE EXCEPTION 'rango_demasiado_largo' USING ERRCODE = '22023',
+      HINT = 'Un receso dura como máximo un año (366 días); revisa las fechas.';
+  END IF;
   IF p_motivo IS NULL OR btrim(p_motivo) = '' THEN
     RAISE EXCEPTION 'motivo_vacio' USING ERRCODE = '22023',
       HINT = 'Indica el motivo del receso.';
@@ -260,7 +271,8 @@ COMMENT ON FUNCTION public.recesos_guardar(text, date, date, text, uuid, uuid, u
   'Recesos T1 (S1-S3): creates (p_id NULL) or replaces a receso of an ámbito for the whole church or a segmento '
   '(grupos_vida), campus or Dream Team equipo; past dates allowed; returns its id. Admin and pastor every ámbito, '
   'the Dirección de Grupos de Vida grupos_vida only. Errors: sin_autoridad, ambito_invalido, receso_no_encontrado, '
-  'fechas_invalidas, motivo_vacio, segmento_invalido, campus_invalido, equipo_invalido.';
+  'fechas_invalidas, rango_demasiado_largo (more than 366 days), motivo_vacio, segmento_invalido, campus_invalido, '
+  'equipo_invalido.';
 
 REVOKE ALL ON FUNCTION public.recesos_guardar(text, date, date, text, uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.recesos_guardar(text, date, date, text, uuid, uuid, uuid, uuid) TO authenticated;
@@ -332,11 +344,11 @@ $function$;
 COMMENT ON FUNCTION public.gdv_semana_en_receso(uuid, date) IS
   'Recesos T1 (S1, S2): whether the Monday-Sunday week of p_desde is a receso week for that Grupo de Vida: the '
   'grupos_vida recesos of its scope (whole church, its segmento, its campus) cover at least 4 of the 7 days. Its '
-  'attendance that week is kept but does not count, nor does a missing report. Internal (service_role for the view '
-  'v_salud_miembros_grupo).';
+  'attendance that week is kept but does not count, nor does a missing report. Called by the view '
+  'v_salud_miembros_grupo, so every role that reads the view runs it (authenticated, service_role).';
 
-REVOKE ALL ON FUNCTION public.gdv_semana_en_receso(uuid, date) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.gdv_semana_en_receso(uuid, date) TO service_role;
+REVOKE ALL ON FUNCTION public.gdv_semana_en_receso(uuid, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.gdv_semana_en_receso(uuid, date) TO authenticated, service_role;
 
 -- ── 6. the week of a group, for whoever sees it (T4) ──────────────────
 

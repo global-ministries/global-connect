@@ -9,7 +9,9 @@
 --      scope columns as given (S2); motivo trimmed; created_by the caller;
 --      replacing by p_id. Director general, director de etapa, a plain
 --      member and anon: 42501, table unchanged.
---   v. validation: each error code and message, table unchanged.
+--   v. validation: each error code and message, table unchanged; a range of
+--      more than 366 days (fecha_fin - fecha_inicio) rango_demasiado_largo,
+--      366 accepted.
 --   l. recesos_listar: readers per ámbito (grupos_vida: admin, pastor,
 --      Dirección de GdV, director general, director de etapa; others: admin
 --      and pastor), puede_editar, order, scope names, exact keys; member and
@@ -26,7 +28,9 @@
 --      a member of another group and anon 42501; exact keys.
 --   c. catalog: RLS on and no table privilege for anon/authenticated;
 --      definer functions with empty search_path; EXECUTE for authenticated
---      (2-4, 6) and service_role only (helper).
+--      (2-6; the helper for whoever reads v_salud_miembros_grupo) and
+--      service_role (helper), never anon; the table CHECK rejects a range of
+--      more than 366 days written directly.
 --
 -- Run against STAGING, after applying the migration, inside a transaction
 -- that is discarded. The last statement raises 'SUITE_RESULT: ALL OK' (or the
@@ -187,6 +191,21 @@ BEGIN
 END;
 $$;
 
+-- p_sql run as the connection role: 'ok', or 'SQLSTATE constraint' on error
+-- (rolled back). VOLATILE, in its own statement.
+CREATE OR REPLACE FUNCTION pg_temp.error_sql(p_sql text) RETURNS text LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  v_c text;
+BEGIN
+  EXECUTE p_sql;
+  RETURN 'ok';
+EXCEPTION
+  WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_c = CONSTRAINT_NAME;
+    RETURN SQLSTATE || ' ' || coalesce(nullif(v_c, ''), SQLERRM);
+END;
+$$;
+
 -- A receso written directly (as the connection role) for the helper cases.
 CREATE OR REPLACE FUNCTION pg_temp.receso(p_n int, p_ambito text, p_inicio date, p_fin date, p_seg int, p_campus int,
                                           p_equipo uuid DEFAULT NULL)
@@ -331,6 +350,17 @@ SELECT pg_temp.assert_eq('v7: a member with an invalid input still gets 42501; u
   $q$SELECT pg_temp.guardar(6, 'otro', NULL, NULL, NULL)$q$,
   '42501 sin_autoridad');
 SELECT pg_temp.assert_eq('v7b: … unchanged', $q$SELECT pg_temp.sin_cambios()$q$, 'true');
+SELECT pg_temp.assert_eq('v8: a range of 367 days (fin - inicio) is too long: rango_demasiado_largo; unchanged',
+  $q$SELECT pg_temp.guardar(1, 'grupos_vida', DATE '2030-05-05', DATE '2031-05-07', 'ZZ Rec Anio')$q$,
+  '22023 rango_demasiado_largo');
+SELECT pg_temp.assert_eq('v8b: … unchanged', $q$SELECT pg_temp.sin_cambios()$q$, 'true');
+SELECT pg_temp.assert_eq('v9: 366 days (fin - inicio) is accepted',
+  $q$SELECT pg_temp.guardar(1, 'grupos_vida', DATE '2030-05-05', DATE '2031-05-06', 'ZZ Rec Anio')$q$,
+  'ok');
+SELECT pg_temp.assert_eq('v9b: … saved with those dates',
+  $q$SELECT (pg_temp.estado() LIKE '%ZZ Rec Anio|grupos_vida|2030-05-05|2031-05-06|-|-|-|U1%')::text$q$, 'true');
+DELETE FROM public.recesos WHERE motivo = 'ZZ Rec Anio';
+SELECT pg_temp.assert_eq('v9c: … removed again (as the connection role)', $q$SELECT pg_temp.sin_cambios()$q$, 'true');
 
 -- ── replace ──────────────────────────────────────────────────────────
 
@@ -494,7 +524,7 @@ SELECT pg_temp.assert_eq('c1: recesos: RLS on, no privilege for anon nor authent
        FROM pg_class c WHERE c.oid = 'public.recesos'::regclass$q$,
   -- concat_ws prints booleans with their output function: t / f.
   't|f|f|f|f|f|f');
-SELECT pg_temp.assert_eq('c2: definer, empty search_path; EXECUTE authenticated (not anon, not PUBLIC) for the RPCs, none of them for the internal helper',
+SELECT pg_temp.assert_eq('c2: definer, empty search_path; EXECUTE authenticated (not anon, not PUBLIC) for the RPCs and the helper (whoever reads v_salud_miembros_grupo runs it)',
   $q$SELECT string_agg(concat_ws('|', p.proname, pg_get_function_identity_arguments(p.oid), p.prosecdef,
                                  p.provolatile::text, array_to_string(p.proconfig, ','),
                                  has_function_privilege('authenticated', p.oid, 'EXECUTE'),
@@ -506,12 +536,18 @@ SELECT pg_temp.assert_eq('c2: definer, empty search_path; EXECUTE authenticated 
         AND p.proname IN ('recesos_listar', 'recesos_guardar', 'recesos_eliminar', 'gdv_semana_en_receso', 'gdv_receso_semana')$q$,
   -- concat_ws prints booleans with their output function: t / f.
   'gdv_receso_semana|p_grupo uuid, p_fecha date|t|s|search_path=""|t|f|f'
-  || ' ; gdv_semana_en_receso|p_grupo uuid, p_desde date|t|s|search_path=""|f|f|f'
+  || ' ; gdv_semana_en_receso|p_grupo uuid, p_desde date|t|s|search_path=""|t|f|f'
   || ' ; recesos_eliminar|p_id uuid|t|v|search_path=""|t|f|f'
   || ' ; recesos_guardar|p_ambito text, p_fecha_inicio date, p_fecha_fin date, p_motivo text, p_segmento uuid, p_campus uuid, p_equipo uuid, p_id uuid|t|v|search_path=""|t|f|f'
   || ' ; recesos_listar|p_ambito text|t|s|search_path=""|t|f|f');
 SELECT pg_temp.assert_eq('c3: service_role may run the helper (the view v_salud_miembros_grupo is read with the service client)',
   $q$SELECT has_function_privilege('service_role', 'public.gdv_semana_en_receso(uuid, date)', 'EXECUTE')::text$q$, 'true');
+SELECT pg_temp.assert_eq('c4: the table rejects a range of more than 366 days written directly (CHECK recesos_rango_check)',
+  $q$SELECT pg_temp.error_sql($s$INSERT INTO public.recesos (ambito, fecha_inicio, fecha_fin, motivo)
+                                 VALUES ('grupos_vida', DATE '2030-05-05', DATE '2031-05-07', 'ZZ Rec Check')$s$)$q$,
+  '23514 recesos_rango_check');
+SELECT pg_temp.assert_eq('c4b: … nothing written',
+  $q$SELECT count(*)::text FROM public.recesos r WHERE r.motivo = 'ZZ Rec Check'$q$, '0');
 
 DO $$
 BEGIN

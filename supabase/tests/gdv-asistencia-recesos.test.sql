@@ -21,14 +21,22 @@
 --   e. gdv_etapa_salud: % NULL in receso weeks, semanas_sin_reporte skips
 --      them (G4: 1, was 3).
 --   w. obtener_reporte_semanal_asistencia: kpis, segments and trend without
---      the groups in receso; the church-wide week leaves the trend.
+--      the groups in receso; the church-wide week leaves the trend; the
+--      variación compares with the last week not entirely in receso (w1: k4,
+--      k3 skipped); p_incluir_todos = true (w3); a caller with no visible
+--      active group keeps the 8 weeks in 0, before and after the recesos
+--      (b8, w4).
 --   d. obtener_dashboard_riesgo: trend without receso events; no group «sin
 --      reunión» when this week is in receso.
 --   g. obtener_reporte_asistencia_grupo and obtener_ranking_asistencia_grupo:
 --      the receso week's event leaves kpis, series and ranking, stays in the
 --      history.
 --   v. v_salud_miembros_grupo: pct_asistencia and totals without the receso
---      event; semanas_ausente without the receso weeks (u25: 2 fewer).
+--      event; semanas_ausente without the receso weeks (u25: 2 fewer); a
+--      member whose only events are in receso weeks (u26) is 'normal' with 0
+--      weeks absent, not 'critico' by 99; a member without any event (u27)
+--      stays 'critico' (99) as before; read as authenticated through its
+--      consumer obtener_miembros_en_riesgo (DG3).
 --   k. gdv_iglesia_salud keys: por_semana adds en_receso, reunidos_en_receso.
 --   x. obtener_reporte_semanal_asistencia audience: the Dirección de Grupos
 --      de Vida without a director role reads the whole church (the admin's
@@ -50,15 +58,18 @@
 -- complete week); every event is on Lk + 2 (Wednesday). Every group is in the
 -- 2000-2099 season and was created on 2000-01-01.
 --
--- People (usuario n, «ZZ ArcP», apellido 'U' || n; account for 1-5):
+-- People (usuario n, «ZZ ArcP», apellido 'U' || n; account for 1-7):
 --   1 ADMIN · 2 DG (director-general, Seg 1 and Seg 2) · 3 DE (director de
 --   etapa of G1-G4) · 4 DGDV (dream_team.direct on the Grupos de Vida root,
---   no director role) · 5 MIEMBRO (no role) · 20-25 GdV members.
+--   no director role) · 5 MIEMBRO (no role) · 6 DG0 (director-general without
+--   segments: no visible group) · 7 DG3 (director-general, Seg 3) · 20-27
+--   GdV members.
 -- Grupos de Vida (marks presente/total per week):
 --   Seg 1: G1 (u20, u21) k1 2/2, k2 1/2 (u21 absent), k4 1/1 (u20)
 --          G2 (u22, u23) k1 1/2, k4 1/1
 --          G4 (u25)      k4 1/1
 --   Seg 2: G3 (u24)      k2 1/1, k3 1/1, k4 1/1
+--   Seg 3: G5 (u26, u27) k3 1/1 (u26); u27 has no event
 -- Recesos (saved in the test): Seg 1 on week k = 2; whole church on k = 3.
 
 BEGIN;
@@ -177,13 +188,13 @@ CREATE OR REPLACE FUNCTION pg_temp.etapa(p jsonb) RETURNS text LANGUAGE sql IMMU
   END;
 $$;
 
--- obtener_reporte_semanal_asistencia (DE) for week p_k: kpis
+-- obtener_reporte_semanal_asistencia (DE) for week p_k (p_incluir_todos = p_todos): kpis
 -- 'porcentaje|variacion|reuniones|grupos_con_reunion|grupos_activos|asistentes|miembros'
 -- / segments 'segmento:porcentaje:reuniones' / trend 'k:porcentaje' for k 2..4.
-CREATE OR REPLACE FUNCTION pg_temp.semanal(p_k int) RETURNS text LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION pg_temp.semanal(p_k int, p_todos boolean DEFAULT false) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
-  p jsonb := pg_temp.llamar(3, format('SELECT public.obtener_reporte_semanal_asistencia(%L::uuid, %L::date, false)',
-                                      pg_temp.id('au', 3), pg_temp.lunes(p_k)));
+  p jsonb := pg_temp.llamar(3, format('SELECT public.obtener_reporte_semanal_asistencia(%L::uuid, %L::date, %L::boolean)',
+                                      pg_temp.id('au', 3), pg_temp.lunes(p_k), p_todos));
 BEGIN
   IF p ? 'error' THEN RETURN p::text; END IF;
   RETURN concat_ws('|', p -> 'kpis_globales' ->> 'porcentaje_asistencia_global', p -> 'kpis_globales' ->> 'variacion_semana_anterior',
@@ -249,6 +260,41 @@ CREATE OR REPLACE FUNCTION pg_temp.ausente(p_n int) RETURNS int LANGUAGE sql STA
   SELECT v.semanas_ausente FROM public.v_salud_miembros_grupo v WHERE v.usuario_id = pg_temp.id('us', p_n);
 $$;
 
+-- v_salud_miembros_grupo (as the connection role) for usuario p_n: 'nivel_riesgo:total_eventos:semanas_ausente'.
+-- VOLATILE and called in its own statement, after the recesos are written.
+CREATE OR REPLACE FUNCTION pg_temp.riesgo(p_n int) RETURNS text LANGUAGE sql VOLATILE AS $$
+  SELECT concat_ws(':', v.nivel_riesgo, v.total_eventos, v.semanas_ausente)
+    FROM public.v_salud_miembros_grupo v WHERE v.usuario_id = pg_temp.id('us', p_n);
+$$;
+
+-- obtener_miembros_en_riesgo (the view's consumer) as person p_n, authenticated: 'U<n>:nivel,…' by name, 'none'
+-- when empty, the error otherwise. VOLATILE and called in its own statement.
+CREATE OR REPLACE FUNCTION pg_temp.en_riesgo(p_n int) RETURNS text LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  p jsonb := pg_temp.llamar(p_n, format('SELECT public.obtener_miembros_en_riesgo(%L::uuid)', pg_temp.id('au', p_n)));
+BEGIN
+  IF jsonb_typeof(p) <> 'array' THEN RETURN p::text; END IF;
+  RETURN coalesce((SELECT string_agg(split_part(m ->> 'nombre_completo', ' ', 3) || ':' || (m ->> 'nivel_riesgo'), ','
+                                     ORDER BY m ->> 'nombre_completo')
+                     FROM jsonb_array_elements(p) m), 'none');
+END;
+$$;
+
+-- tendencia_asistencia_global of person p_n's weekly report of week p_k: 'weeks:distinct porcentajes'; 'none'
+-- without a trend, the error otherwise. VOLATILE and called in its own statement.
+CREATE OR REPLACE FUNCTION pg_temp.tendencia(p_n int, p_k int) RETURNS text LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  p jsonb := pg_temp.llamar(p_n, format('SELECT public.obtener_reporte_semanal_asistencia(%L::uuid, %L::date, false)',
+                                        pg_temp.id('au', p_n), pg_temp.lunes(p_k)));
+BEGIN
+  IF p ? 'error' THEN RETURN p::text; END IF;
+  RETURN coalesce((SELECT count(*) || ':' || string_agg(DISTINCT t ->> 'porcentaje', ',')
+                     FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p -> 'tendencia_asistencia_global') = 'array'
+                                                    THEN p -> 'tendencia_asistencia_global' ELSE '[]'::jsonb END) t),
+                  'none');
+END;
+$$;
+
 -- ── fixture (as the connection role) ─────────────────────────────────
 
 INSERT INTO t_arc_ctx (k, v) VALUES
@@ -265,39 +311,40 @@ SELECT pg_temp.assert_eq('a0: staging holds no Grupos de Vida receso from week 4
 INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'zz-arc-' || n || '@example.test', now(),
        '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
-  FROM generate_series(1, 5) AS n;
+  FROM generate_series(1, 7) AS n;
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, cedula, telefono, fecha_nacimiento, estado_civil, genero)
-SELECT pg_temp.id('us', n), CASE WHEN n <= 5 THEN pg_temp.id('au', n) END, 'ZZ ArcP', 'U' || n,
-       CASE WHEN n <= 5 THEN 'zz-arc-' || n || '@example.test' END,
+SELECT pg_temp.id('us', n), CASE WHEN n <= 7 THEN pg_temp.id('au', n) END, 'ZZ ArcP', 'U' || n,
+       CASE WHEN n <= 7 THEN 'zz-arc-' || n || '@example.test' END,
        '98768' || lpad(n::text, 3, '0'), '0414783' || lpad(n::text, 4, '0'), DATE '1990-05-17',
        'Soltero'::public.enum_estado_civil, 'Femenino'::public.enum_genero
-  FROM (SELECT generate_series(1, 5) UNION ALL SELECT generate_series(20, 25)) AS s(n);
+  FROM (SELECT generate_series(1, 7) UNION ALL SELECT generate_series(20, 27)) AS s(n);
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.id('us', x.n), rs.id
-  FROM (VALUES (1, 'admin'), (2, 'director-general')) AS x(n, rol)
+  FROM (VALUES (1, 'admin'), (2, 'director-general'), (6, 'director-general'), (7, 'director-general')) AS x(n, rol)
   JOIN public.roles_sistema rs ON rs.nombre_interno = x.rol;
 
 -- Only what the fixture grants. DGDV directs the Grupos de Vida root; a
 -- missing root must never become a global (NULL scope) grant: a2 reports it.
 DELETE FROM public.dream_team_capability_grants
- WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 25) n);
+ WHERE persona_id IN (SELECT pg_temp.id('us', n) FROM generate_series(1, 27) n);
 INSERT INTO public.dream_team_capability_grants (persona_id, capability_key, experience, scope_type, scope_id)
 SELECT pg_temp.id('us', 4), 'dream_team.direct', 'dream_team', 'equipo', v FROM t_arc_ctx
  WHERE k = 'gdv_raiz' AND v IS NOT NULL;
 
 INSERT INTO public.segmentos (id, nombre)
-SELECT pg_temp.id('sg', n), 'ZZ Arc Seg ' || n FROM generate_series(1, 2) AS n;
+SELECT pg_temp.id('sg', n), 'ZZ Arc Seg ' || n FROM generate_series(1, 3) AS n;
 INSERT INTO public.temporadas (id, nombre, fecha_inicio, fecha_fin, activa, estado) VALUES
   (pg_temp.id('te', 1), 'ZZ Arc Temporada', DATE '2000-01-01', DATE '2099-12-31', true, 'activa');
 INSERT INTO public.grupos (id, nombre, temporada_id, segmento_id, activo, estado_aprobacion, eliminado, fecha_creacion)
 SELECT pg_temp.id('gr', x.n), 'ZZ Arc G' || x.n, pg_temp.id('te', 1), pg_temp.id('sg', x.sg), true, 'aprobado', false,
        DATE '2000-01-01'::timestamptz
-  FROM (VALUES (1, 1), (2, 1), (3, 2), (4, 1)) AS x(n, sg);
+  FROM (VALUES (1, 1), (2, 1), (3, 2), (4, 1), (5, 3)) AS x(n, sg);
 INSERT INTO public.director_general_segmentos (usuario_id, segmento_id, alcance) VALUES
   (pg_temp.id('us', 2), pg_temp.id('sg', 1), 'segmento'),
-  (pg_temp.id('us', 2), pg_temp.id('sg', 2), 'segmento');
+  (pg_temp.id('us', 2), pg_temp.id('sg', 2), 'segmento'),
+  (pg_temp.id('us', 7), pg_temp.id('sg', 3), 'segmento');
 -- DE: director de etapa of G1-G4 (the roles trigger gives director-etapa).
 INSERT INTO public.segmento_lideres (id, segmento_id, usuario_id, tipo_lider) VALUES
   (pg_temp.id('sl', 1), pg_temp.id('sg', 1), pg_temp.id('us', 3), 'director_etapa');
@@ -306,11 +353,12 @@ SELECT pg_temp.id('sl', 1), pg_temp.id('gr', n) FROM generate_series(1, 4) AS n;
 -- (grupo, usuario).
 INSERT INTO public.grupo_miembros (grupo_id, usuario_id, rol, estado, fecha_asignacion, fecha_salida)
 SELECT pg_temp.id('gr', m.g), pg_temp.id('us', m.u), 'Miembro'::public.enum_rol_grupo, 'activo', public.talleres_hoy() - 100, NULL
-  FROM (VALUES (1, 20), (1, 21), (2, 22), (2, 23), (3, 24), (4, 25)) AS m(g, u);
+  FROM (VALUES (1, 20), (1, 21), (2, 22), (2, 23), (3, 24), (4, 25), (5, 26), (5, 27)) AS m(g, u);
 -- (evento, grupo, week k): on the week's Wednesday.
 INSERT INTO public.eventos_grupo (id, grupo_id, fecha, no_hubo_reunion, conteo_visitantes)
 SELECT pg_temp.id('ev', x.ev), pg_temp.id('gr', x.g), pg_temp.lunes(x.k) + 2, false, 0
-  FROM (VALUES (1, 1, 1), (2, 1, 2), (3, 1, 4), (4, 2, 1), (5, 2, 4), (6, 3, 2), (7, 3, 3), (8, 3, 4), (9, 4, 4))
+  FROM (VALUES (1, 1, 1), (2, 1, 2), (3, 1, 4), (4, 2, 1), (5, 2, 4), (6, 3, 2), (7, 3, 3), (8, 3, 4), (9, 4, 4),
+               (10, 5, 3))
        AS x(ev, g, k);
 -- (evento, usuario, presente).
 INSERT INTO public.asistencia (evento_grupo_id, usuario_id, presente, tipo_presencia)
@@ -318,14 +366,14 @@ SELECT pg_temp.id('ev', a.ev), pg_temp.id('us', a.u), a.p, CASE WHEN a.p THEN 'p
   FROM (VALUES (1, 20, true), (1, 21, true), (2, 20, true), (2, 21, false), (3, 20, true),
                (4, 22, true), (4, 23, false), (5, 22, true),
                (6, 24, true), (7, 24, true), (8, 24, true),
-               (9, 25, true)) AS a(ev, u, p);
+               (9, 25, true), (10, 26, true)) AS a(ev, u, p);
 
-SELECT pg_temp.assert_eq('a1: DE holds director-etapa, DG director-general',
+SELECT pg_temp.assert_eq('a1: DE holds director-etapa; DG, DG0 and DG3 director-general',
   $q$SELECT string_agg(u.apellido || ':' || rs.nombre_interno, ' ' ORDER BY u.apellido)
        FROM public.usuario_roles ur JOIN public.roles_sistema rs ON rs.id = ur.rol_id
        JOIN public.usuarios u ON u.id = ur.usuario_id
       WHERE u.nombre = 'ZZ ArcP' AND rs.nombre_interno IN ('director-etapa', 'director-general')$q$,
-  'U2:director-general U3:director-etapa');
+  'U2:director-general U3:director-etapa U6:director-general U7:director-general');
 SELECT pg_temp.assert_eq('a2: staging holds the Grupos de Vida root; DGDV and MIEMBRO hold none of admin, pastor, director-general, director-etapa',
   $q$SELECT ((SELECT v FROM t_arc_ctx WHERE k = 'gdv_raiz') IS NOT NULL)::text || ' '
             || (SELECT count(*) FROM public.usuario_roles ur JOIN public.roles_sistema rs ON rs.id = ur.rol_id
@@ -355,6 +403,14 @@ SELECT pg_temp.assert_eq('b6: G1 report and ranking (admin) without recesos: 3 m
   '83.3|3|k4:100.0,k2:50.0,k1:100.0|3 / 3|U20:3:0,U21:1:1');
 SELECT pg_temp.assert_eq('b7: v_salud_miembros_grupo u21 without recesos: 2 events, 1 absence, 50 %',
   $q$SELECT pg_temp.salud_miembro(21)$q$, '2|1|1|50.0|k1');
+
+SELECT pg_temp.assert_eq('b8: weekly report of a caller with no visible active group (DG0) without recesos: the 8 weeks in 0',
+  $q$SELECT pg_temp.tendencia(6, 2)$q$, '8:0');
+SELECT pg_temp.assert_eq('b9: v_salud_miembros_grupo without recesos: u26 (present on k3) normal with 1 event; u27 (no event) critico, 99',
+  $q$SELECT split_part(pg_temp.riesgo(26), ':', 1) || ':' || split_part(pg_temp.riesgo(26), ':', 2) || ' / ' || pg_temp.riesgo(27)$q$,
+  'normal:1 / critico:0:99');
+SELECT pg_temp.assert_eq('b10: its consumer obtener_miembros_en_riesgo as DG3 (authenticated): only u27',
+  $q$SELECT pg_temp.en_riesgo(7)$q$, 'U27:critico');
 
 INSERT INTO t_arc_ctx (k, v) VALUES ('ausente25', pg_temp.ausente(25)::text);
 
@@ -404,12 +460,17 @@ SELECT pg_temp.assert_eq('e1: DE: % NULL in receso weeks (con_reporte still says
 
 -- ── w. weekly report ─────────────────────────────────────────────────
 
-SELECT pg_temp.assert_eq('w1: DE, week 2: only G3 (Seg 2) counts: 100 %, 1 of 1 group, 1 member; the week before (church-wide) has none; Seg 1 leaves the segments; the church-wide week 3 leaves the trend',
+SELECT pg_temp.assert_eq('w1: DE, week 2: only G3 (Seg 2) counts: 100 %, 1 of 1 group, 1 member; the week before (k3) is church-wide in receso, so the variación compares with k4 (4 of 4, 100): 0; Seg 1 leaves the segments; the church-wide week 3 leaves the trend',
   $q$SELECT pg_temp.semanal(2)$q$,
-  '100.0|100.0|1|1|1|1|1 / Seg 2:100.0:1 / k4:100.0,k2:100.0');
+  '100.0|0.0|1|1|1|1|1 / Seg 2:100.0:1 / k4:100.0,k2:100.0');
 SELECT pg_temp.assert_eq('w2: DE, the church-wide week 3: no group counts',
   $q$SELECT split_part(split_part(pg_temp.semanal(3), ' / ', 1), '|', 5) || ' / ' || split_part(pg_temp.semanal(3), ' / ', 2)$q$,
   '0 / none');
+SELECT pg_temp.assert_eq('w3: DE, week 1, p_incluir_todos = true: average of G1 100, G2 50, G3 0, G4 0 = 37.5; variación against k2 where only G3 counts (100): -62.5; segments Seg 1 (100, 50, 0) 50, Seg 2 0; trend k2 only G3, k3 left out',
+  $q$SELECT pg_temp.semanal(1, true)$q$,
+  '37.5|-62.5|2|2|4|3|6 / Seg 1:50.0:2,Seg 2:0.0:0 / k4:100.0,k2:100.0');
+SELECT pg_temp.assert_eq('w4: a caller with no visible active group (DG0) after the recesos still gets the 8 weeks in 0',
+  $q$SELECT pg_temp.tendencia(6, 2)$q$, '8:0');
 
 -- ── x. weekly report audience ───────────────────────────────────────
 
@@ -444,6 +505,10 @@ SELECT pg_temp.assert_eq('v1: u21: the receso-week absence leaves the totals: 1 
   $q$SELECT pg_temp.salud_miembro(21)$q$, '1|1|0|100.0|k1');
 SELECT pg_temp.assert_eq('v2: u25 (G4, last present week 4): weeks 3 and 2 were receso weeks, 2 fewer absent weeks',
   $q$SELECT ((SELECT v::int FROM t_arc_ctx WHERE k = 'ausente25') - pg_temp.ausente(25))::text$q$, '2');
+SELECT pg_temp.assert_eq('v3: u26, whose only event is in the church-wide receso week k3: no data that counts, normal with 0 weeks absent (not critico by 99); u27 (no event) still critico, 99',
+  $q$SELECT pg_temp.riesgo(26) || ' / ' || pg_temp.riesgo(27)$q$, 'normal:0:0 / critico:0:99');
+SELECT pg_temp.assert_eq('v4: its consumer obtener_miembros_en_riesgo as DG3 (authenticated) reads the view with the receso: only u27',
+  $q$SELECT pg_temp.en_riesgo(7)$q$, 'U27:critico');
 
 -- ── k. keys ──────────────────────────────────────────────────────────
 

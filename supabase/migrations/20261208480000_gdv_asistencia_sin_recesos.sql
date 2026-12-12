@@ -34,9 +34,13 @@
 --     (last 20261002110000) The groups in receso in the report's week leave
 --     kpis_globales (porcentaje, reuniones, grupos con reunión, grupos
 --     activos, asistentes, miembros), asistencia_por_segmento and the three
---     group lists; those in receso in the week before leave the variación.
+--     group lists. variacion_semana_anterior compares with the last week
+--     before, up to 53 back, not entirely in receso (some visible active group
+--     not in receso, or no visible active group at all), without its groups
+--     in receso; the week before when there is none (as without recesos).
 --     tendencia_asistencia_global: each week without its groups in receso; a
---     week where every visible active group is in receso is left out.
+--     week where every visible active group is in receso (at least one) is
+--     left out, so a caller with no visible active group keeps the 8 weeks.
 --     Audience: the Dirección de Grupos de Vida (copiloto_es_direccion_gdv)
 --     without admin, pastor, director-general or director-etapa now reads
 --     every group (as admin/pastor) instead of 'No tienes permisos para ver
@@ -55,8 +59,13 @@
 --  8. view v_salud_miembros_grupo (last 20260318_001) The events of the
 --     group's receso weeks leave ultima_vez_presente and the totals (so
 --     pct_asistencia); semanas_ausente no longer counts the group's receso
---     weeks after the last presence. Same columns; its grants (none for anon
---     and authenticated, 20261004100000) are kept by CREATE OR REPLACE VIEW.
+--     weeks after the last presence. A member whose only events are in the
+--     group's receso weeks has no data that counts: nivel_riesgo 'normal' and
+--     semanas_ausente 0 (not 'critico' by 99; nivel_riesgo keeps its four
+--     values); a member without any event keeps 99 and 'critico'. Same
+--     columns; its grants (none for anon and authenticated, 20261004100000)
+--     are kept by CREATE OR REPLACE VIEW. It calls gdv_semana_en_receso,
+--     which authenticated and service_role may run (20261208470000).
 --
 -- Not replaced: obtener_kpis_grupos_para_usuario (only the (uuid, uuid)
 -- overload is left, 20261003150000 dropped (uuid)) computes no attendance
@@ -438,6 +447,7 @@ DECLARE
   v_numero_semana int;
   v_fecha_inicio_anterior date;
   v_fecha_fin_anterior date;
+  v_n int;
   v_result jsonb;
   v_kpis_globales jsonb;
   v_tendencia jsonb;
@@ -489,8 +499,23 @@ BEGIN
   v_fecha_inicio := p_fecha_semana - (((EXTRACT(ISODOW FROM p_fecha_semana)::int + 6) % 7));
   v_fecha_fin := v_fecha_inicio + INTERVAL '6 days';
   v_numero_semana := EXTRACT(WEEK FROM v_fecha_inicio)::int;
-  v_fecha_inicio_anterior := v_fecha_inicio - INTERVAL '7 days';
-  v_fecha_fin_anterior := v_fecha_fin - INTERVAL '7 days';
+  -- Recesos (T2, S1): the variación compares with the last week before (up to 53 back) not entirely in receso:
+  -- some visible active group is not in receso, or there is no visible active group (as the trend). None: the
+  -- week before, as without recesos.
+  v_fecha_inicio_anterior := v_fecha_inicio - 7;
+  FOR v_n IN 1..53 LOOP
+    IF EXISTS (SELECT 1 FROM public.grupos g
+                WHERE g.activo = true
+                  AND (v_toda_iglesia OR public.puede_ver_grupo_reporte_asistencia(p_auth_id, g.id))
+                  AND NOT public.gdv_semana_en_receso(g.id, v_fecha_inicio - 7 * v_n))
+       OR NOT EXISTS (SELECT 1 FROM public.grupos g
+                       WHERE g.activo = true
+                         AND (v_toda_iglesia OR public.puede_ver_grupo_reporte_asistencia(p_auth_id, g.id))) THEN
+      v_fecha_inicio_anterior := v_fecha_inicio - 7 * v_n;
+      EXIT;
+    END IF;
+  END LOOP;
+  v_fecha_fin_anterior := v_fecha_inicio_anterior + 6;
 
   -- Recesos (T2, S1): a group in receso in a week (gdv_semana_en_receso) is out of that week's figures.
   WITH grupos_visibles AS (
@@ -635,13 +660,20 @@ BEGIN
        AND (v_toda_iglesia OR public.puede_ver_grupo_reporte_asistencia(p_auth_id, eg.grupo_id))
        AND NOT public.gdv_semana_en_receso(eg.grupo_id, s.semana_inicio::date)
       LEFT JOIN public.asistencia a ON a.evento_grupo_id = eg.id
-      -- A week where every visible active group is in receso is left out.
+      -- A week where every visible active group (at least one) is in receso is left out; with no visible active
+      -- group every week stays, in 0, as without recesos.
       WHERE EXISTS (
         SELECT 1
         FROM public.grupos g
         WHERE g.activo = true
           AND (v_toda_iglesia OR public.puede_ver_grupo_reporte_asistencia(p_auth_id, g.id))
           AND NOT public.gdv_semana_en_receso(g.id, s.semana_inicio::date)
+      )
+      OR NOT EXISTS (
+        SELECT 1
+        FROM public.grupos g
+        WHERE g.activo = true
+          AND (v_toda_iglesia OR public.puede_ver_grupo_reporte_asistencia(p_auth_id, g.id))
       )
       GROUP BY s.semana_inicio, s.semana_fin
       ORDER BY s.semana_inicio
@@ -1305,6 +1337,15 @@ ultima_asistencia AS (
                        AND sr.lunes = eg.fecha - (extract(isodow FROM eg.fecha)::int - 1))
   GROUP BY a.usuario_id, eg.grupo_id
 ),
+eventos_en_receso AS (
+  -- Members with an event in one of the group's receso weeks. Without any other event (no ultima_asistencia
+  -- row) they have no data that counts: 'normal', 0 weeks absent, not 'critico' by 99.
+  SELECT DISTINCT a.usuario_id, eg.grupo_id
+  FROM semanas_receso sr
+  JOIN public.eventos_grupo eg ON eg.grupo_id = sr.grupo_id AND eg.fecha BETWEEN sr.lunes AND sr.lunes + 6
+  JOIN public.asistencia a ON a.evento_grupo_id = eg.id
+  WHERE eg.tipo = 'regular' AND NOT eg.no_hubo_reunion
+),
 semanas_sin_ir AS (
   SELECT
     gm.usuario_id,
@@ -1356,8 +1397,12 @@ SELECT
     THEN ROUND(ua.total_presencias::numeric / ua.total_eventos * 100, 1)
     ELSE 0
   END AS pct_asistencia,
-  COALESCE(sw.semanas_ausente, 99) AS semanas_ausente,
+  CASE WHEN ua.usuario_id IS NULL AND er.usuario_id IS NOT NULL THEN 0
+       ELSE COALESCE(sw.semanas_ausente, 99)
+  END AS semanas_ausente,
   CASE
+    -- Recesos T2: solo eventos en semanas de receso = sin datos que cuenten, 'normal' (no 'critico' por 99)
+    WHEN ua.usuario_id IS NULL AND er.usuario_id IS NOT NULL THEN 'normal'
     -- Si no tiene ausencias reales y tiene eventos registrados, siempre es 'normal'
     WHEN COALESCE(ua.total_ausencias, 0) = 0 AND COALESCE(ua.total_eventos, 0) > 0 THEN 'normal'
     -- Si tiene ausencias o no tiene eventos, usar semanas_ausente + umbrales
@@ -1372,6 +1417,7 @@ JOIN public.grupos g ON g.id = gm.grupo_id
 LEFT JOIN config_efectiva ce ON ce.grupo_id = gm.grupo_id
 LEFT JOIN ultima_asistencia ua ON ua.usuario_id = gm.usuario_id AND ua.grupo_id = gm.grupo_id
 LEFT JOIN semanas_sin_ir sw ON sw.usuario_id = gm.usuario_id AND sw.grupo_id = gm.grupo_id
+LEFT JOIN eventos_en_receso er ON er.usuario_id = gm.usuario_id AND er.grupo_id = gm.grupo_id
 WHERE gm.estado = 'activo';
 
-COMMENT ON VIEW public.v_salud_miembros_grupo IS 'Vista de salud por miembro: asistencia, semanas ausente, nivel de riesgo dinámico. Usa COALESCE para config campus y solo marca riesgo con ausencias reales. Recesos T2: las semanas de receso del grupo (gdv_semana_en_receso) no cuentan.';
+COMMENT ON VIEW public.v_salud_miembros_grupo IS 'Vista de salud por miembro: asistencia, semanas ausente, nivel de riesgo dinámico. Usa COALESCE para config campus y solo marca riesgo con ausencias reales. Recesos T2: las semanas de receso del grupo (gdv_semana_en_receso) no cuentan; con eventos solo en semanas de receso, normal y 0 semanas ausente.';
