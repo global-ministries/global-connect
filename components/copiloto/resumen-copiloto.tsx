@@ -45,7 +45,7 @@ import { rutaPendientes } from '@/lib/platform/talleres/rutas'
 import { cn } from '@/lib/utils'
 
 import { hace4 } from './bloques-copiloto'
-import { miles, personasEnEsosGrupos, semanaSinReporte } from './partes-copiloto'
+import { esSemanaReceso, miles, personasEnEsosGrupos, semanaSinReporte } from './partes-copiloto'
 
 const ICONO_ATENCION: Record<IdAtencion, LucideIcon> = {
   'turnos-sin-cubrir': CalendarClock,
@@ -255,7 +255,7 @@ export function FilasMovil({ datos, personas }: { readonly datos: DatosCopiloto;
       // S7: how many groups reported leads; the % only when someone did.
       titulo: gdv && ultima ? (reporto
             ? `Grupos de Vida · ${miles(ultima.gruposConReporte)} de ${miles(ultima.gruposActivos)} reportaron`
-            : `Grupos de Vida · ${ultima.gruposActivos === 0 ? 'sin grupos activos' : 'ningún grupo reportó'}`) : 'Grupos de Vida',
+            : `Grupos de Vida · ${esSemanaReceso(ultima) ? 'receso' : ultima.gruposActivos === 0 ? 'sin grupos activos' : 'ningún grupo reportó'}`) : 'Grupos de Vida',
       detalle: gdv ? (ultima ? [`Semana del ${diaMes(ultima.semana)}`, reporto && personasEnEsosGrupos(ultima.presentes)].filter(Boolean).join(' · ') : `${miles(gdv.grupos)} grupos`) : SIN_LEER,
       icono: Users,
       porcentaje: reporto ? (ultima.porcentaje ?? undefined) : undefined,

@@ -139,22 +139,46 @@ export function BarrasConteo({ filas, tono }: { readonly filas: readonly { reado
 /** S8 (L24): the weekly % is over every active group, a group without a report counting 0 %. */
 export const ASISTENCIA_GRUPOS = { titulo: 'Asistencia de los grupos activos', nota: 'Los grupos sin reporte cuentan 0 %' } as const
 
-/** S7: a week without a report, said instead of a %: no group running that week, or none of them reported. */
+/** Recesos (odd/tasks/recesos-y-temporadas.md T4, S1): every group running that week is in receso, so it has no %. */
+export const esSemanaReceso = (s: SemanaGruposVida): boolean => s.gruposActivos === 0 && (s.enReceso ?? 0) > 0
+
+/** S7: a week without a report, said instead of a %: a receso, no group running that week, or none of them reported. */
 export const semanaSinReporte = (s: SemanaGruposVida): string =>
-  `${s.gruposActivos === 0 ? 'Sin grupos activos' : 'Ningún grupo reportó'} la semana del ${diaMes(s.semana)}`
+  `${esSemanaReceso(s) ? 'Receso' : s.gruposActivos === 0 ? 'Sin grupos activos' : 'Ningún grupo reportó'} la semana del ${diaMes(s.semana)}`
 
 /** S7: «18 de 71 grupos reportaron · semana del 30 nov», of the groups running that week. */
 export const reportaron = (s: SemanaGruposVida): string => `${miles(s.gruposConReporte)} de ${miles(s.gruposActivos)} grupos reportaron · semana del ${diaMes(s.semana)}`
 
-/** The weekly % as chart points; a week without groups running is named so, not «sin reportes». */
+/** The weekly % as chart points; a receso week or one without groups running is named so, not «sin reportes». */
 export const puntosAsistencia = (semanas: readonly SemanaGruposVida[]) =>
-  semanas.map((s) => ({ etiqueta: diaMes(s.semana), valor: s.porcentaje, vacio: s.gruposActivos === 0 ? 'sin grupos activos' : undefined }))
+  semanas.map((s) =>
+    esSemanaReceso(s)
+      ? { etiqueta: diaMes(s.semana), valor: null, vacio: 'receso', receso: true }
+      : { etiqueta: diaMes(s.semana), valor: s.porcentaje, vacio: s.gruposActivos === 0 ? 'sin grupos activos' : undefined },
+  )
+
+/**
+ * Recesos (T4, S1: "si me gustaria saber que grupos se reunen esas semanas"): «N grupos se reunieron en receso» for
+ * each week where some group in receso met anyway; nothing when none did.
+ */
+export function ReunidosEnReceso({ semanas, grande = false, className }: { readonly semanas: readonly SemanaGruposVida[]; readonly grande?: boolean; readonly className?: string }): ReactElement | null {
+  const conReunidos = semanas.filter((s) => (s.reunidosEnReceso ?? 0) > 0)
+  if (conReunidos.length === 0) return null
+  return (
+    <ul className={cn('grid gap-0.5 text-muted-foreground', grande ? 'text-lg' : 'text-xs', className)}>
+      {conReunidos.map((s) => {
+        const n = s.reunidosEnReceso ?? 0
+        return <li key={s.semana}>{`${miles(n)} ${n === 1 ? 'grupo se reunió' : 'grupos se reunieron'} en receso · semana del ${diaMes(s.semana)}`}</li>
+      })}
+    </ul>
+  )
+}
 
 export const personasEnEsosGrupos = (presentes: number): string => `${miles(presentes)} personas en esos grupos`
 
 /**
  * S7: how many groups reported each week, one bar per week against the groups running that week; one image named
- * «N de M» per week, «Sin grupos activos» (no value) for a week without any.
+ * «N de M» per week, «Sin grupos activos» (no value) for a week without any and «Receso» for a receso week.
  */
 export function BarrasReportes({ semanas, grande = false, className }: { readonly semanas: readonly SemanaGruposVida[]; readonly grande?: boolean; readonly className?: string }): ReactElement {
   const nombre = `Grupos que reportaron por semana: ${semanas
@@ -164,7 +188,12 @@ export function BarrasReportes({ semanas, grande = false, className }: { readonl
     <div role="img" aria-label={nombre} className={cn('grid gap-1.5', className)} style={{ gridTemplateColumns: `repeat(${Math.max(1, semanas.length)}, minmax(0, 1fr))` }}>
       {semanas.map((s) => (
         <span key={s.semana} className="grid min-w-0 justify-items-center gap-1">
-          <span className={cn('font-mono font-semibold tabular-nums text-foreground', grande ? 'text-lg' : 'text-xs')}>{s.gruposActivos === 0 ? '—' : miles(s.gruposConReporte)}</span>
+          {esSemanaReceso(s) ? (
+            // A word, not a count: the date label's size so it fits a phone's narrow column.
+            <span className={cn('max-w-full truncate font-semibold text-muted-foreground', grande ? 'text-base' : 'text-[11px]')}>Receso</span>
+          ) : (
+            <span className={cn('font-mono font-semibold tabular-nums text-foreground', grande ? 'text-lg' : 'text-xs')}>{s.gruposActivos === 0 ? '—' : miles(s.gruposConReporte)}</span>
+          )}
           <span className={cn('flex w-full items-end overflow-hidden rounded-sm bg-muted', grande ? 'h-16' : 'h-8')}>
             <span className={cn('block w-full', FONDO_TONO.info)} style={{ height: `${s.gruposActivos > 0 ? Math.min(100, Math.round((s.gruposConReporte / s.gruposActivos) * 100)) : 0}%` }} />
           </span>

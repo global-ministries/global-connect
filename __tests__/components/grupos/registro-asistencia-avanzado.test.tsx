@@ -220,3 +220,23 @@ describe('RegistroAsistenciaAvanzado — attendance list', () => {
     expect(screen.getByRole('button', { name: /Todos presentes/ })).toBeDisabled()
   })
 })
+
+// odd/tasks/recesos-y-temporadas.md T4: the receso notice follows the date the leader picks.
+describe('RegistroAsistenciaAvanzado — onFechaCambio', () => {
+  it('tells each date the leader picks, not the starting one', () => {
+    const onFechaCambio = jest.fn()
+    montar({ onFechaCambio })
+    expect(onFechaCambio).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-12-22' } })
+    expect(onFechaCambio).toHaveBeenCalledWith('2026-12-22')
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '20:00' } })
+    expect(onFechaCambio).toHaveBeenCalledTimes(1)
+  })
+
+  it('without it, the picked date is still the one saved', async () => {
+    montar()
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-12-22' } })
+    expect(await guardarYLeerPayload()).toMatchObject({ fecha: '2026-12-22' })
+  })
+})

@@ -15,8 +15,18 @@ export type AlcanceCopiloto = 'iglesia' | 'director-general'
 /**
  * porcentaje: the RPC's average over every active group, one without a report counting 0 % (S8; null without a group in
  * it); presentes: distinct people; gruposConReporte of gruposActivos (the groups running that week, the «M» of «N de M»).
+ * Recesos (odd/tasks/recesos-y-temporadas.md T4, S1; 20261208480000): gruposActivos leaves the groups in receso that
+ * week; enReceso counts them and reunidosEnReceso those of them that met anyway. Absent reads as 0.
  */
-export type SemanaGruposVida = { semana: string; porcentaje: number | null; presentes: number; gruposConReporte: number; gruposActivos: number }
+export type SemanaGruposVida = {
+  semana: string
+  porcentaje: number | null
+  presentes: number
+  gruposConReporte: number
+  gruposActivos: number
+  enReceso?: number
+  reunidosEnReceso?: number
+}
 
 /** gdv_iglesia_salud: totals of the last complete week and the weeks oldest first. */
 export type SaludGruposVida = {
@@ -92,7 +102,17 @@ export function leerSaludGdv(raw: unknown): SaludGruposVida | null {
       const r = objeto(s)
       const semana = fecha(r?.semana)
       return semana && r
-        ? [{ semana, porcentaje: conteo(r.porcentaje), presentes: conteo(r.presentes) ?? 0, gruposConReporte: conteo(r.grupos_con_reporte) ?? 0, gruposActivos: conteo(r.grupos_activos) ?? 0 }]
+        ? [
+            {
+              semana,
+              porcentaje: conteo(r.porcentaje),
+              presentes: conteo(r.presentes) ?? 0,
+              gruposConReporte: conteo(r.grupos_con_reporte) ?? 0,
+              gruposActivos: conteo(r.grupos_activos) ?? 0,
+              enReceso: conteo(r.en_receso) ?? 0,
+              reunidosEnReceso: conteo(r.reunidos_en_receso) ?? 0,
+            },
+          ]
         : []
     })
     .sort(porFecha)

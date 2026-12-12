@@ -122,16 +122,23 @@ const GRUPOS_VIDA_DIRECCION = [
   '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo', '/notas-lideres', '/grupos-vida/solicitudes',
   // «Interesados» joined last (odd/tasks/recien-llegados.md T4, S3, S4): dirección and the director de etapa.
   '/grupos-vida/interesados',
+  // «Semanas sin Grupos de Vida» after it (odd/tasks/recesos-y-temporadas.md T4, S3): whoever reads the recesos.
+  '/grupos-vida/configuracion/recesos',
 ]
 // Solicitudes left the director de etapa's menu with the page rule (odd/tasks/guardian-unico.md, S6): the page sends them to their own requests,
 // which the menu links as «Mis solicitudes» (odd/tasks/gdv-lider-miembro.md, S1).
 const GRUPOS_VIDA_ETAPA = [
   ...GRUPOS_VIDA_DIRECCION.filter(
     (href) =>
-      href !== '/grupos-vida/directores' && href !== '/grupos-vida/temporadas' && href !== '/grupos-vida/solicitudes' && href !== '/grupos-vida/interesados',
+      href !== '/grupos-vida/directores' &&
+      href !== '/grupos-vida/temporadas' &&
+      href !== '/grupos-vida/solicitudes' &&
+      href !== '/grupos-vida/interesados' &&
+      href !== '/grupos-vida/configuracion/recesos',
   ),
   '/grupos-vida/solicitudes/mis-solicitudes',
   '/grupos-vida/interesados',
+  '/grupos-vida/configuracion/recesos',
 ]
 const PIE = ['/actualizaciones', '/ayuda', '/perfil']
 const FUSIONAR = '/admin/personas/fusionar'

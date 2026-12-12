@@ -24,18 +24,22 @@ const CONFIG_PROGRAMAS = {
   upstreet: { label: 'UpStreet', color: 'var(--chart-2)' },
 } satisfies ChartConfig
 
-/** `vacio`: what a point without a value means in the chart's name (default «sin reportes»). */
-export type PuntoGrafico = { readonly etiqueta: string; readonly valor: number | null; readonly vacio?: string }
+/**
+ * `vacio`: what a point without a value means in the chart's name (default «sin reportes»). `receso`: a receso week
+ * (odd/tasks/recesos-y-temporadas.md T4, S1), no point and «Receso» under it instead of its date.
+ */
+export type PuntoGrafico = { readonly etiqueta: string; readonly valor: number | null; readonly vacio?: string; readonly receso?: boolean }
 
 export function GraficoAsistencia({ titulo, puntos, grande = false, className }: { readonly titulo: string; readonly puntos: readonly PuntoGrafico[]; readonly grande?: boolean; readonly className?: string }): ReactElement {
   const datos = puntos.map((p) => ({ semana: p.etiqueta, porcentaje: p.valor }))
   const nombre = `${titulo}: ${puntos.map((p) => `${p.valor === null ? (p.vacio ?? 'sin reportes') : `${p.valor}%`} la semana del ${p.etiqueta}`).join(', ')}`
+  const recesos = new Set(puntos.filter((p) => p.receso).map((p) => p.etiqueta))
   const letra = grande ? 20 : 12
   return (
     <ChartContainer config={CONFIG_ASISTENCIA} role="img" aria-label={nombre} className={cn('aspect-auto w-full', grande ? 'h-full min-h-60' : 'h-60', className)}>
       <LineChart data={datos} margin={{ top: letra * 2, right: letra, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} />
-        <XAxis dataKey="semana" tickLine={false} axisLine={false} tick={{ fontSize: letra }} />
+        <XAxis dataKey="semana" tickLine={false} axisLine={false} tick={{ fontSize: letra }} tickFormatter={(semana: string) => (recesos.has(semana) ? 'Receso' : semana)} />
         <YAxis tickLine={false} axisLine={false} width={letra * 3.4} tick={{ fontSize: letra }} unit="%" domain={['dataMin - 5', 'dataMax + 5']} allowDecimals={false} />
         <ChartTooltip content={<ChartTooltipContent />} />
         <Line dataKey="porcentaje" type="monotone" stroke="var(--color-porcentaje)" strokeWidth={grande ? 4 : 2} dot={{ r: grande ? 5 : 3 }} connectNulls isAnimationActive={false}>
