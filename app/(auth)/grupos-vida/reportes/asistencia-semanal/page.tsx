@@ -1,9 +1,12 @@
 import { exigirAcceso } from '@/lib/navegacion/acceso'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { ClipboardList } from 'lucide-react'
 
-import { PaginaSistema } from '@/components/ui/sistema-diseno'
+import { BotonSistema, PaginaSistema } from '@/components/ui/sistema-diseno'
 import ReporteSemanal from '@/components/reportes/ReporteSemanal.client'
+import { RUTA_GRUPOS_SIN_REPORTE } from '@/lib/grupos-vida/sin-reporte/datos'
 
 type PageProps = {
   searchParams: Promise<{ semana?: string; todos?: string }>
@@ -94,6 +97,10 @@ export default async function ReporteSemanalPage({ searchParams }: PageProps) {
           timeZone: 'UTC'
         })}`}
       >
+        {/* The groups that did not report, with their leaders (odd/tasks/recesos-y-temporadas.md T6, S6). */}
+        <BotonSistema asChild variante="outline" tamaño="sm" icono={ClipboardList}>
+          <Link href={RUTA_GRUPOS_SIN_REPORTE}>Grupos sin reporte</Link>
+        </BotonSistema>
         <ReporteSemanal reporte={reporteData as any} incluirTodosInicial={incluirTodos} />
       </PaginaSistema>
 )

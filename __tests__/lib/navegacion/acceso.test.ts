@@ -491,3 +491,59 @@ describe('resolverCredenciales: Quiero servir', () => {
     await expect(atiende()).resolves.toBe(false)
   })
 })
+
+// odd/tasks/recesos-y-temporadas.md, T6: the Dirección de Grupos de Vida (whoever directs the Grupos de Vida root,
+// copiloto_es_direccion_gdv) opens the reportes the copiloto sends them to, with no direction role. One light RPC
+// (gdv_dirige_grupos_vida), asked only with a Dream Team direction capability and no direction role; fails closed.
+describe('resolverCredenciales: the Dirección de Grupos de Vida', () => {
+  const RUTAS = ['/grupos-vida/reportes/sin-reporte', '/grupos-vida/reportes/asistencia-semanal']
+  const sesion = (roles: string[], key?: string) => ({
+    ...snapshot(roles),
+    usuario: { id: 'u-1' },
+    platformSession: key
+      ? { personaId: 'u-1', subjectAuthId: 'auth-1', globalRoles: [], contexts: [], capabilities: [{ key, experience: 'dream_team', scopeType: 'equipo', scopeId: 'eq-1', source: 'dream-team' }] }
+      : null,
+  })
+  const dirige = (respuesta: { data: unknown; error: unknown } | Error) =>
+    rpc.mockImplementation(async (nombre: string) => {
+      const r = nombre === 'gdv_dirige_grupos_vida' ? respuesta : RESPUESTAS[nombre] ?? { data: null, error: { message: 'desconocida' } }
+      if (r instanceof Error) throw r
+      return r
+    })
+
+  it('a Dirección de GdV without a direction role opens sin-reporte and asistencia-semanal', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(sesion(['miembro'], 'dream_team.direct'))
+    dirige({ data: true, error: null })
+
+    expect((await resolverCredenciales()).gruposVida).toEqual({ pertenece: false, lidera: false, direccion: true })
+    for (const ruta of RUTAS) await expect(exigirAcceso(ruta)).resolves.toBeTruthy()
+    expect(rpc.mock.calls.filter(([nombre]) => nombre === 'gdv_dirige_grupos_vida')).toHaveLength(1)
+  })
+
+  it('a member cannot, and is never asked', async () => {
+    resolveCurrentUserSnapshot.mockResolvedValue(sesion(['miembro']))
+    dirige({ data: true, error: null })
+
+    for (const ruta of RUTAS) await expect(exigirAcceso(ruta)).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+    expect(rpc).not.toHaveBeenCalledWith('gdv_dirige_grupos_vida')
+  })
+
+  it.each([
+    ['another dirección', { data: false, error: null }],
+    ['an error', { data: null, error: { message: 'boom' } }],
+    ['a throw', new Error('red caída')],
+  ])('a Dream Team director of %s cannot (fails closed)', async (_caso, respuesta) => {
+    resolveCurrentUserSnapshot.mockResolvedValue(sesion(['miembro'], 'dream_team.org.manage'))
+    dirige(respuesta)
+
+    expect((await resolverCredenciales()).gruposVida.direccion).toBe(false)
+    for (const ruta of RUTAS) await expect(exigirAcceso(ruta)).rejects.toThrow('redirect:/dashboard?sin-acceso=1')
+  })
+
+  it.each(['admin', 'pastor', 'director-general', 'director-etapa'])('%s opens both by role, without the RPC', async (rol) => {
+    resolveCurrentUserSnapshot.mockResolvedValue(sesion([rol], 'dream_team.direct'))
+
+    for (const ruta of RUTAS) await expect(exigirAcceso(ruta)).resolves.toBeTruthy()
+    expect(rpc).not.toHaveBeenCalledWith('gdv_dirige_grupos_vida')
+  })
+})

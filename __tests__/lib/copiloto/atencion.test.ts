@@ -43,8 +43,8 @@ describe('itemsAtencion', () => {
       ['Personas que quieren servir', 1, 'warning'],
       ['Tickets de soporte abiertos', 3, 'info'],
     ])
-    // S8 (L24): every group should report; the ones that did not are an alert, to the weekly report.
-    expect(items.find((i) => i.id === 'grupos-sin-reporte')).toMatchObject({ detalle: 'Semana del 30 nov al 6 dic', href: '/grupos-vida/reportes/asistencia-semanal' })
+    // S8 (L24): every group should report; the ones that did not are an alert, to their list (recesos-y-temporadas T6, S6).
+    expect(items.find((i) => i.id === 'grupos-sin-reporte')).toMatchObject({ detalle: 'Semana del 30 nov al 6 dic', href: '/grupos-vida/reportes/sin-reporte' })
     expect(items.find((i) => i.id === 'lideres-atrasados')).toMatchObject({
       detalle: 'Pasaron más días de los esperados para su cargo sin hacer 1 a 1 con alguien de su equipo',
       href: '/mis-uno-a-uno?vista=supervision',

@@ -15,7 +15,8 @@
  * datosPantalla: what the pantalla grande receives, counts and fixed labels
  * only (S3).
  */
-import { PENDIENTES, RUTA_PENDIENTES_DREAM_TEAM, RUTA_REPORTE_SEMANAL, RUTA_SUPERVISION_UNO_A_UNO, RUTA_TABLERO_GRUPOS, RUTA_TALLERES_POR_APROBAR, RUTA_TICKETS_ABIERTOS } from '@/components/inicio/textos-inicio'
+import { PENDIENTES, RUTA_PENDIENTES_DREAM_TEAM, RUTA_SUPERVISION_UNO_A_UNO, RUTA_TABLERO_GRUPOS, RUTA_TALLERES_POR_APROBAR, RUTA_TICKETS_ABIERTOS } from '@/components/inicio/textos-inicio'
+import { RUTA_GRUPOS_SIN_REPORTE } from '@/lib/grupos-vida/sin-reporte/datos'
 import type { TipoPendiente } from '@/lib/inicio/decidir-secciones'
 import type { HechosInicio, PendientesInicio } from '@/lib/inicio/hechos'
 
@@ -102,7 +103,10 @@ export function lectorBloques(): { readonly sinLeer: string[]; readonly leer: <T
   }
 }
 
-/** «N grupos sin reporte» of the last complete week: every group should report, so each one missing is an alert (S8, L24). */
+/**
+ * «N grupos sin reporte» of the last complete week: every group should report, so each one missing is an alert (S8, L24),
+ * to their list with leaders (odd/tasks/recesos-y-temporadas.md T6, S6).
+ */
 export function filaGruposSinReporte(gdv: SaludGruposVida): ItemAtencion {
   const semana = gdv.porSemana.at(-1)?.semana
   const n = gdv.requierenAtencion
@@ -112,7 +116,7 @@ export function filaGruposSinReporte(gdv: SaludGruposVida): ItemAtencion {
     detalle: semana ? `Semana del ${diaMes(semana)} al ${diaMes(semana, 6)}` : 'La semana pasada',
     cantidad: n,
     tono: 'warning',
-    href: RUTA_REPORTE_SEMANAL,
+    href: RUTA_GRUPOS_SIN_REPORTE,
   }
 }
 

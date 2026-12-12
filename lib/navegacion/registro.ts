@@ -91,6 +91,7 @@ export type ClaveAcceso =
   | 'gruposVida.ver'
   | 'gruposVida.lidera'
   | 'gruposVida.misSolicitudes'
+  | 'gruposVida.reportes'
   | 'talleres.pendientes'
   | 'misHijos'
 
@@ -243,7 +244,8 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
       // The season planner (odd/tasks/planner-gdv.md T9; S10: a director de etapa plans their segments).
       { id: 'gv-planificar', label: 'Planificar temporada', href: '/grupos-vida/planificar', icon: CalendarRange, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/planificar'] },
       { id: 'gv-mapa', label: 'Mapa', href: '/grupos-vida/mapa', icon: MapPin, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/mapa'] },
-      { id: 'gv-reportes', label: 'Reportes', href: '/grupos-vida/reportes/asistencia-semanal', icon: BarChart3, roles: ROLES_DIRECCION_ETAPA, rutas: ['/grupos-vida/reportes'] },
+      // Director de etapa and above, and the Dirección de GdV the copiloto sends here (gruposVida.reportes).
+      { id: 'gv-reportes', label: 'Reportes', href: '/grupos-vida/reportes/asistencia-semanal', icon: BarChart3, acceso: ['gruposVida.reportes'], rutas: ['/grupos-vida/reportes'] },
       // Named after the page it opens ("Salud de los Grupos"), not its URL.
       {
         id: 'gv-riesgo',
@@ -507,6 +509,9 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   // (admin, pastor and director general have Solicitudes).
   'gruposVida.misSolicitudes': (h) =>
     (h.gruposVida?.lidera === true || (h.roles ?? []).includes('director-etapa')) && !(h.roles ?? []).some((rol) => ROLES_DIRECCION.includes(rol)),
+  // The reportes (odd/tasks/recesos-y-temporadas.md T6): director de etapa and above by role, or the Dirección de GdV
+  // without one (lib/navegacion/acceso.ts, resolverDireccionGruposVida).
+  'gruposVida.reportes': (h) => (h.roles ?? []).some((rol) => ROLES_DIRECCION_ETAPA.includes(rol)) || h.gruposVida?.direccion === true,
   // The Talleres section of Pendientes, as the Talleres submenu showed its item (components/talleres/nav-submenu.tsx):
   // the kill switch off and the item's capability (talleres_crecimiento.metrics.read). Only the menu entry and the
   // section switch read it: the route is open and its page decides (odd/tasks/talleres-rol.md L9).

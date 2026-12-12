@@ -7,7 +7,8 @@
  * facts the database decides through RPCs (Niños, Estudiantes, Mis 1 a 1, DPS,
  * who may register people in Dream Team, who has an active Dream Team
  * servicio, who may take Dream Team attendance somewhere, who handles «Quiero servir» requests, Mis hijos) and whether the person belongs or
- * belonged to a Grupo de Vida (S8) and leads one (odd/tasks/gdv-lider-miembro.md, S1). The (auth) layout hands them to the
+ * belonged to a Grupo de Vida (S8), leads one (odd/tasks/gdv-lider-miembro.md, S1) or directs them (the Dirección de
+ * GdV; odd/tasks/recesos-y-temporadas.md T6). The (auth) layout hands them to the
  * menu providers and exigirAcceso decides each page with the registry rule of
  * its route (lib/navegacion/registro.ts), so the two never disagree.
  *
@@ -127,8 +128,11 @@ async function resolverPasaAsistencia(supabase: Cliente | null, habilitado: bool
   }
 }
 
-// The capabilities interes_servir_es_director reads on the Dream Team node (20261208380000).
+// The capabilities interes_servir_es_director reads on the Dream Team node (20261208380000), the same ones
+// copiloto_equipos_dirigidos reads for the Dirección de Grupos de Vida (resolverDireccionGruposVida).
 const CAPACIDADES_DIRECTOR_DREAM_TEAM = new Set(['dream_team.direct', 'dream_team.org.manage', 'dream_team.director.coordinate'])
+const tieneCapacidadDirector = (snapshot: CurrentUserSnapshot | null) =>
+  (snapshot?.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key))
 
 /**
  * «Quiero servir» (odd/tasks/recien-llegados.md, T4, S5): whether the person handles the requests, the fact of
@@ -147,7 +151,7 @@ async function resolverAtiendeInteresServir(
   if (dps.planificar || estudiantes.gestiona || ninos.puedeConfigurar === true) return true
   const roles = snapshot?.roles ?? []
   if (roles.includes('admin') || roles.includes('pastor')) return true
-  if (!(snapshot?.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key))) return false
+  if (!tieneCapacidadDirector(snapshot)) return false
   try {
     const { data, error } = await supabase.rpc('interes_servir_bandeja')
     return !error && leerBandejaServir(data)?.directorDreamTeam === true
@@ -182,11 +186,28 @@ export const cargarMisGruposVida = cache(async (usuarioId: string): Promise<MiGr
 
 // Grupos de Vida (S8; gdv-lider-miembro S1): only read for whoever has no direction role, whose role already
 // opens the list and makes them a real leader. A bare `lider` role is read too: only an active Líder row leads.
-async function resolverGruposVida(snapshot: CurrentUserSnapshot | null): Promise<AccesoGruposVida> {
+// The Dirección de Grupos de Vida opens the reportes (odd/tasks/recesos-y-temporadas.md T6): gdv_dirige_grupos_vida,
+// asked only of a session with a Dream Team direction capability (the grants copiloto_es_direccion_gdv reads).
+// Fails closed.
+async function resolverDireccionGruposVida(supabase: Cliente | null, snapshot: CurrentUserSnapshot | null): Promise<boolean> {
+  if (!supabase || !tieneCapacidadDirector(snapshot)) return false
+  try {
+    // Not in the generated types until `pnpm gen:types` runs after 20261208490000.
+    const rpc = supabase.rpc.bind(supabase) as unknown as (fn: 'gdv_dirige_grupos_vida') => PromiseLike<{ data: unknown; error: unknown }>
+    const { data, error } = await rpc('gdv_dirige_grupos_vida')
+    return !error && data === true
+  } catch {
+    return false
+  }
+}
+
+async function resolverGruposVida(supabase: Cliente | null, snapshot: CurrentUserSnapshot | null): Promise<AccesoGruposVida> {
   const usuarioId = snapshot?.usuario?.id
   if (!usuarioId || tieneRolDireccionGruposVida(snapshot.roles)) return SIN_ACCESO_GRUPOS_VIDA
-  const grupos = await cargarMisGruposVida(usuarioId)
-  return { pertenece: grupos.length > 0, lidera: esLiderDeGrupoActual(grupos) }
+  const pideDireccion = tieneCapacidadDirector(snapshot)
+  const [grupos, direccion] = await Promise.all([cargarMisGruposVida(usuarioId), resolverDireccionGruposVida(supabase, snapshot)])
+  // direccion only when asked: absent reads as no.
+  return { pertenece: grupos.length > 0, lidera: esLiderDeGrupoActual(grupos), ...(pideDireccion && { direccion }) }
 }
 
 /** The request's credentials, read once however many callers (the layout, the page) ask. */
@@ -208,7 +229,7 @@ export const resolverCredenciales = cache(async (): Promise<CredencialesServidor
   ])
   // Each needs a fact read above (the person's id, the ministries' facts), so they follow.
   const [gruposVida, atiendeInteresServir] = await Promise.all([
-    resolverGruposVida(snapshot),
+    resolverGruposVida(supabase, snapshot),
     resolverAtiendeInteresServir(supabase, dreamTeamHabilitado, { snapshot, dps, estudiantes, ninos }),
   ])
   return {
