@@ -13,9 +13,13 @@
  * each salón today (for «Probar reglas»). Query: ?campus=, ?salon=.
  * The rule columns, ninos_carpetas and the RPCs are not in database.types.ts
  * yet: they go through an untyped client (lib/platform/ninos/salones-reglas.ts).
+ * Also «Mínimo de voluntarios por turno» (odd/tasks/copiloto.md T5, L16):
+ * ninos_cobertura_minimos_leer(), the áreas of this campus; on error
+ * (sin_autoridad included) the section is not shown.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import { leerMinimosCobertura } from '@/components/ninos/salones/minimos-cobertura-datos'
 import { SalonesClient } from '@/components/ninos/salones/salones-client'
 import { consultarPermiso } from '@/lib/platform/ninos/eventos'
 import { fechaServicioPorDefecto, hoyEnCaracas } from '@/lib/platform/ninos/fecha'
@@ -65,12 +69,14 @@ export default async function NinosSalonesPage({ searchParams }: Props) {
     )
   }
 
-  const [salonesR, carpetasR, adentroR] = await Promise.all([
+  const [salonesR, carpetasR, adentroR, minimosR] = await Promise.all([
     cliente.from('ninos_salones').select(COLUMNAS_SALON).eq('campus_id', actual.id).eq('activo', true).order('orden'),
     // ninos_carpetas.distribucion is no longer read (S9.5): the salones that fit fill in order.
     cliente.from('ninos_carpetas').select('area, mantener_regulares').eq('campus_id', actual.id),
     supabase.from('ninos_checkins').select('salon_id').eq('campus_id', actual.id).eq('fecha', hoy).is('salida_at', null),
+    cliente.rpc('ninos_cobertura_minimos_leer'),
   ])
+  const minimosCobertura = minimosR.error ? [] : leerMinimosCobertura(minimosR.data).filter((a) => a.campusId === actual.id)
   const salones = leerSalones(salonesR.data)
   const equipos = [...new Set(salones.map((s) => s.equipoId))]
   const equiposEditables = (
@@ -95,6 +101,7 @@ export default async function NinosSalonesPage({ searchParams }: Props) {
       fechaServicio={fechaServicio}
       errorLectura={salonesR.error ? 'No se pudieron leer los salones. Recarga la página.' : null}
       salonInicial={query.salon}
+      minimosCobertura={minimosCobertura}
     />
   )
 }
