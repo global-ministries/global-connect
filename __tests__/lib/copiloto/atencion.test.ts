@@ -110,6 +110,29 @@ describe('enVivo', () => {
     expect(enVivo({ ninos, estudiantes })).toEqual({ hora: '11:00', ninosAdentro: 121, llegando: 14, voluntariosFaltantes: 2, estudiantesPresentes: 61 })
   })
 
+  // S6: a child or student who stays for both services is in two turno rows; the numbers are one service's.
+  it('cuenta un solo servicio, nunca la suma de los turnos', () => {
+    const dosTurnos = {
+      coordinador: {
+        turnosSinCubrir: 0,
+        enVivo: [
+          { campusId: 'c', turnoId: 't1', turno: 'Primer servicio', hora: '09:00', adentro: 30, salieron: 10, esperados: 40, voluntariosFaltantes: 1 },
+          { campusId: 'c', turnoId: 't2', turno: 'Segundo servicio', hora: '11:00', adentro: 121, salieron: 0, esperados: 130, voluntariosFaltantes: 2 },
+        ],
+      },
+      operador: {
+        prechecks: [
+          { campusId: 'c', turnoId: 't1', turno: 'Primer servicio', hora: '09:00', pendientes: 5 },
+          { campusId: 'c', turnoId: 't2', turno: 'Segundo servicio', hora: '11:00', pendientes: 14 },
+        ],
+      },
+    }
+    const fila = (hora: string, presentes: number) => ({ ambitoId: 'a', ambito: null, campusId: null, campus: null, turnoId: `t-${hora}`, turno: null, hora, fecha: null, grupos: 6, presentes, ausentes: 0, visitantes: 0, sinMarcar: 0 })
+    const estudiantes = { subarea: { enVivo: [fila('09:00', 20), fila('11:00', 61)], voluntarios: [], totales: [] } }
+
+    expect(enVivo({ ninos: dosTurnos, estudiantes })).toEqual({ hora: '11:00', ninosAdentro: 121, llegando: 14, voluntariosFaltantes: 2, estudiantesPresentes: 61 })
+  })
+
   it('fuera de un turno (nadie adentro ni presente) no se muestra', () => {
     expect(enVivo({ ninos: {}, estudiantes: {} })).toBeNull()
     const sinNadie = { coordinador: { turnosSinCubrir: 0, enVivo: [{ ...ninos.coordinador.enVivo[0] }] } }
