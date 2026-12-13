@@ -125,7 +125,7 @@ describe('/users Seleccionar', () => {
     expect(mockRecargar).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('region', { name: 'Personas seleccionadas' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Seleccionar' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByText('Rol actualizado para 2 personas')).toBeInTheDocument()
+    expect(screen.getByText('Rol actualizado para 2 personas. Se conservan Miembro y los roles que vienen de Grupos de Vida (Líder, Director de etapa).')).toBeInTheDocument()
   })
 
   it('a refused change keeps the dialog, the selection and says why', async () => {
