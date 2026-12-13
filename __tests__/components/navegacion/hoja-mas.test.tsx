@@ -179,7 +179,7 @@ describe('the "Más" sheet', () => {
     // Grupos de Vida and Configuración keep their sub-pages as blocks (S10); Niños and Dream Team are tabs.
     // Pendientes is a General entry (odd/tasks/talleres-rol.md T5b) without a tab slot left, so it is a row here.
     expect(enlaces).toEqual([
-      '/perfil', '/pendientes', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno',
+      '/perfil', '/pendientes', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/configuracion/recesos',
       '/grupos-vida/casas-anfitrionas', '/grupos-vida/segmentos', '/grupos-vida/directores', '/grupos-vida/temporadas',
       '/grupos-vida/planificar', '/grupos-vida/mapa', '/grupos-vida/reportes/asistencia-semanal', '/grupos-vida/dashboard-riesgo',
       '/notas-lideres', '/grupos-vida/solicitudes', '/grupos-vida/interesados', '/grupos-vida/configuracion/recesos', '/grupos-vida/configuracion',

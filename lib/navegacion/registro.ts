@@ -86,6 +86,7 @@ export type ClaveAcceso =
   | 'dreamTeam.miServicio'
   | 'dreamTeam.asistencia'
   | 'dreamTeam.interesServir'
+  | 'dreamTeam.dirige'
   | 'dps.ver'
   | 'dps.planificar'
   | 'dps.asistencia'
@@ -157,6 +158,12 @@ export interface HechosAcceso {
 }
 
 export type CredencialesAcceso = CredencialesNavegacion & HechosAcceso
+
+/**
+ * The Dream Team direction capabilities: the grants copiloto_equipos_dirigidos reads (any scope; none = every
+ * equipo), and interes_servir_es_director on the Dream Team node.
+ */
+export const CAPACIDADES_DIRECTOR_DREAM_TEAM: ReadonlySet<string> = new Set(['dream_team.direct', 'dream_team.org.manage', 'dream_team.director.coordinate'])
 
 export const ROLES_DIRECCION = ['admin', 'pastor', 'director-general']
 const ROLES_DIRECCION_ETAPA = [...ROLES_DIRECCION, 'director-etapa']
@@ -307,6 +314,10 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
       },
     ],
   },
+  // The domingos sin servicio of Dream Team, Niños and Estudiantes (odd/tasks/recesos-y-temporadas.md T3, S2) for the
+  // directors of an área, who cannot open Grupos de Vida's configuración: whoever holds a Dream Team direction
+  // capability. The route ('recesos' in REGLAS_RUTAS) is open: recesos_listar decides per ámbito.
+  { id: 'recesos', label: 'Domingos sin servicio', icon: CalendarOff, href: '/configuracion/recesos', seccion: 'administracion', acceso: ['dreamTeam.dirige'] },
   {
     id: 'soporte-admin',
     label: 'Cola de soporte',
@@ -353,6 +364,9 @@ export const REGLAS_RUTAS: readonly ReglaRuta[] = [
   // The receso weeks: the page reads recesos_listar('grupos_vida'), whose sin_autoridad sends anyone else to Inicio
   // (admin, pastor, the Dirección de GdV, director general and director de etapa read; recesos-y-temporadas T4, S3).
   { id: 'gv-recesos', rutas: ['/grupos-vida/configuracion/recesos'] },
+  // The same screen for the directors of an área («Domingos sin servicio», T3, S2): recesos_listar of each ámbito
+  // decides on the page; nobody reading any goes to Inicio. Below Configuración General's admin/pastor rule.
+  { id: 'recesos', rutas: ['/configuracion/recesos'] },
   { id: 'gv-temporada-editar', rutas: ['/grupos-vida/temporadas/crear', '/grupos-vida/temporadas/[id]/edit'], roles: ['admin'] },
   { id: 'gv-planificar-temporada', rutas: ['/grupos-vida/planificar/nueva', '/grupos-vida/planificar/publicar'], roles: ROLES_DIRECCION },
   // Whoever asked: the page lists only their own requests.
@@ -506,6 +520,8 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   'dreamTeam.miServicio': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.tieneServicio === true,
   'dreamTeam.asistencia': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.pasaAsistencia === true,
   'dreamTeam.interesServir': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.atiendeInteresServir === true,
+  // Directs some Dream Team equipo (a direction capability of any scope); which área is the database's.
+  'dreamTeam.dirige': (h) => (h.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key)),
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),

@@ -164,7 +164,7 @@ const MENU_PRINCIPAL: Record<string, string[]> = {
     // Pendientes moved from Dream Team to one General entry for Dream Team and Talleres (odd/tasks/talleres-rol.md T5b).
     '/dream-team/mi-equipo', '/dream-team/mi-equipo', '/pendientes', '/admin/dream-team/servidores', '/admin/dream-team/estructura',
     '/ninos/checkin', '/ninos/checkin', '/ninos/familias', '/ninos/eventos', '/ninos/salones', '/ninos/etiquetas', '/ninos/en-vivo', '/ninos/salon', '/ninos/cartel', '/ninos/reportes',
-    '/configuracion', '/configuracion', ...PIE,
+    '/configuracion', '/configuracion', '/configuracion/recesos', ...PIE,
   ],
   // Added with "Mis 1 a 1" (uno-a-uno T4): right after Dashboard, server-fed like Niños.
   'lider-uno-a-uno': ['/dashboard', '/mis-uno-a-uno', '/users', '/grupos-vida', ...PIE],
@@ -225,7 +225,7 @@ const SIDEBAR: Record<string, string[]> = {
   'admin-dream-team-ninos': [
     '/dashboard', '/pendientes', '/grupos-vida', ...GRUPOS_VIDA_DIRECCION, '/grupos-vida/configuracion', ...NINOS,
     ...DREAM_TEAM,
-    '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/configuracion', '/configuracion', ...PIE_SIDEBAR,
+    '/users', FUSIONAR, CONFIG_UNO_A_UNO, '/configuracion', '/configuracion', '/configuracion/recesos', ...PIE_SIDEBAR,
   ],
   'lider-uno-a-uno': ['/dashboard', '/mis-uno-a-uno', '/grupos-vida', '/users', ...PIE_SIDEBAR],
   'coordinador-servidor-ninos': [

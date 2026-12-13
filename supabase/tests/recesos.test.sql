@@ -411,7 +411,7 @@ SELECT pg_temp.assert_eq('k1: exact keys of the payload and of an item',
   $q$SELECT (SELECT string_agg(k, ',' ORDER BY k COLLATE "C") FROM jsonb_object_keys(p) k) || ' ; '
             || (SELECT string_agg(k, ',' ORDER BY k COLLATE "C") FROM jsonb_object_keys(p -> 'recesos' -> 0) k)
        FROM (SELECT pg_temp.llamar(1, 'SELECT public.recesos_listar(''dream_team'')::text')::jsonb AS p) x$q$,
-  'ambito,puede_editar,recesos ; campus,campus_id,equipo,equipo_id,fecha_fin,fecha_inicio,id,motivo,segmento,segmento_id');
+  'ambito,equipos,puede_editar,recesos ; campus,campus_id,equipo,equipo_id,fecha_fin,fecha_inicio,id,motivo,puede_editar,segmento,segmento_id');
 
 -- ── e. delete ────────────────────────────────────────────────────────
 
