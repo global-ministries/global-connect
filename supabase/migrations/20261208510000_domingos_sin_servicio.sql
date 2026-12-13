@@ -8,7 +8,8 @@
 -- simply not counted.
 --
 -- 1. receso_cubre(p_ambito text, p_fecha date, p_campus uuid, p_equipo uuid)
---      → boolean (STABLE, definer rights, search_path '', EXECUTE authenticated)
+--      → boolean (STABLE, definer rights, search_path ''; internal: no EXECUTE
+--      for PUBLIC, anon or authenticated — every reader is a definer function)
 --    True when a receso of that ámbito covers p_fecha (fecha_inicio <= p_fecha
 --    <= fecha_fin) and applies to the scope: its campus_id is NULL or
 --    p_campus, its equipo_id is NULL or p_equipo or an ancestor of p_equipo
@@ -18,9 +19,11 @@
 -- 2. recesos_equipos_dirigidos(p_ambito text) → uuid[] (internal: no EXECUTE
 --    for PUBLIC, anon or authenticated). The equipos of the caller's Dream
 --    Team director subtrees (copiloto_equipos_dirigidos) that belong to the
---    ámbito: ninos → the Niños equipos (ninos_voluntarios_equipos), estudiantes
---    → the Estudiantes equipos (estudiantes_voluntarios_equipos), dream_team →
---    the equipos outside both (dream_team_asistencia_propias) and outside the
+--    ámbito: ninos → the Niños equipos (ninos_voluntarios_equipos) and their
+--    ancestors (the Niños root: «todo Niños»), estudiantes → the Estudiantes
+--    equipos (estudiantes_voluntarios_equipos, the ámbito Transit included)
+--    and their ancestors, dream_team → the equipos outside the Niños and
+--    Estudiantes ones (dream_team_asistencia_propias) and outside the
 --    subtrees of experiencia 'grupos_vida' (Grupos de Vida has its own ámbito
 --    and recesos); '{}' for any other ámbito or nobody.
 --
@@ -29,7 +32,9 @@
 --    (every ámbito) and the Dirección de Grupos de Vida (grupos_vida), a
 --    Dream Team director now configures dream_team, ninos and estudiantes
 --    recesos of the equipos of 2: listar reads such an ámbito (puede_editar
---    true) when 2 is not empty; guardar and eliminar need the receso's
+--    true) when 2 is not empty, and each item gains puede_editar (the caller
+--    may save or delete that receso: the rule below); guardar and eliminar
+--    need the receso's
 --    equipo_id (the stored one and, when saving, the new one) in 2. A receso
 --    of those ámbitos without equipo (the whole church or a whole campus)
 --    stays admin and pastor only. Error order unchanged: sin_autoridad first
@@ -56,8 +61,13 @@
 --        receso that day are not counted (0 when the whole scope is).
 --      ninos_reporte_asistencia: check-ins of a salón in receso that day leave
 --        salones, dias, meses and totales (ninos, checkins, dias, promedio,
---        turnos, areas). nuevos (first visits) and ausentes are about people
---        and are not changed.
+--        turnos, areas). nuevos: a child whose first check-in ever is on a
+--        day in receso for its salón is not new (as ninos_programas_serie).
+--        ausentes: the windows are measured in the Sundays not in receso for
+--        each salón (the 2 newest up to the reference Sunday are «recent»,
+--        the 4 before them «before»; without recesos the previous 14 and 35
+--        days), and check-ins on days in receso do not count, so recesos do
+--        not make regulars «dejaron de venir».
 --      ninos_reporte_voluntarios: the services of a volunteer whose equipo is
 --        in receso that day leave servicios and voluntarios; faltas_seguidas
 --        skips them.
@@ -85,7 +95,8 @@
 -- Blast radius: two new functions (1, 2) and the bodies of fourteen functions
 -- (3 and 4). No table, policy, privilege or row changes. New keys:
 -- domingos[].en_receso (ninos_iglesia_serie, ninos_programas_serie,
--- estudiantes_iglesia_serie) and en_receso (ninos_cobertura_resumen).
+-- estudiantes_iglesia_serie), en_receso (ninos_cobertura_resumen) and
+-- recesos[].puede_editar (recesos_listar).
 --
 -- Rollback: re-run the bodies named above from their migrations, then
 --   DROP FUNCTION IF EXISTS public.recesos_equipos_dirigidos(text);
@@ -127,8 +138,7 @@ COMMENT ON FUNCTION public.receso_cubre(text, date, uuid, uuid) IS
   'equipo NULL or p_equipo or an ancestor; segmento recesos never match. Read by the Dream Team, Niños and '
   'Estudiantes statistics.';
 
-REVOKE ALL ON FUNCTION public.receso_cubre(text, date, uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.receso_cubre(text, date, uuid, uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.receso_cubre(text, date, uuid, uuid) FROM PUBLIC, anon, authenticated;
 
 -- ── 2. the caller's directed equipos of an ámbito (internal) ─────────
 
@@ -148,13 +158,27 @@ AS $function$
       FROM public.dream_team_equipos h
       JOIN gdv g ON h.parent_equipo_id = g.id
      WHERE g.profundidad < 16
+  ),
+  -- The Niños / Estudiantes equipos of the ámbito and their ancestors (a receso on the Niños root or on Transit
+  -- covers the whole ministry or ámbito).
+  ministerio AS (
+    SELECT x.id, 0 AS profundidad
+      FROM (SELECT q.equipo_id AS id FROM public.ninos_voluntarios_equipos(NULL::uuid) q WHERE p_ambito = 'ninos'
+            UNION
+            SELECT s.equipo_id FROM public.estudiantes_voluntarios_equipos() s WHERE p_ambito = 'estudiantes') x
+    UNION ALL
+    SELECT e.parent_equipo_id, m.profundidad + 1
+      FROM ministerio m
+      JOIN public.dream_team_equipos e ON e.id = m.id
+     WHERE e.parent_equipo_id IS NOT NULL AND m.profundidad < 16
   )
   SELECT coalesce(array_agg(d.id), '{}'::uuid[])
     FROM unnest(public.copiloto_equipos_dirigidos()) AS d(id)
    WHERE CASE p_ambito
-           WHEN 'ninos' THEN d.id IN (SELECT q.equipo_id FROM public.ninos_voluntarios_equipos(NULL::uuid) q)
-           WHEN 'estudiantes' THEN d.id IN (SELECT s.equipo_id FROM public.estudiantes_voluntarios_equipos() s)
-           WHEN 'dream_team' THEN d.id NOT IN (SELECT p.equipo_id FROM public.dream_team_asistencia_propias() p)
+           WHEN 'ninos' THEN d.id IN (SELECT m.id FROM ministerio m)
+           WHEN 'estudiantes' THEN d.id IN (SELECT m.id FROM ministerio m)
+           WHEN 'dream_team' THEN NOT EXISTS (SELECT 1 FROM public.dream_team_asistencia_propias() p
+                                               WHERE p.equipo_id = d.id)
                                 AND d.id NOT IN (SELECT g.id FROM gdv g)
            ELSE false
          END;
@@ -162,7 +186,8 @@ $function$;
 
 COMMENT ON FUNCTION public.recesos_equipos_dirigidos(text) IS
   'Recesos T3: the equipos of the caller''s Dream Team director subtrees that belong to the ámbito (ninos: Niños '
-  'equipos; estudiantes: Estudiantes equipos; dream_team: the rest but the Grupos de Vida subtrees). Internal.';
+  'equipos and their ancestors; estudiantes: Estudiantes equipos and their ancestors; dream_team: the rest but the '
+  'Grupos de Vida subtrees). Internal.';
 
 REVOKE ALL ON FUNCTION public.recesos_equipos_dirigidos(text) FROM PUBLIC, anon, authenticated;
 
@@ -177,6 +202,9 @@ SET search_path TO ''
 AS $function$
 DECLARE
   v_edita boolean;
+  v_admin boolean;
+  v_dgdv boolean;
+  v_dirigidos uuid[];
 BEGIN
   IF public.ninos_usuario_actual() IS NULL THEN
     RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
@@ -185,9 +213,11 @@ BEGIN
     RAISE EXCEPTION 'ambito_invalido' USING ERRCODE = '22023',
       HINT = 'El ámbito es grupos_vida, dream_team, ninos o estudiantes.';
   END IF;
-  v_edita := public.es_admin_o_pastor(auth.uid())
-             OR (p_ambito = 'grupos_vida' AND public.copiloto_es_direccion_gdv())
-             OR (p_ambito <> 'grupos_vida' AND cardinality(public.recesos_equipos_dirigidos(p_ambito)) > 0);
+  v_admin := coalesce(public.es_admin_o_pastor(auth.uid()), false);
+  v_dgdv := p_ambito = 'grupos_vida' AND coalesce(public.copiloto_es_direccion_gdv(), false);
+  v_dirigidos := CASE WHEN p_ambito <> 'grupos_vida' THEN public.recesos_equipos_dirigidos(p_ambito)
+                      ELSE '{}'::uuid[] END;
+  v_edita := v_admin OR v_dgdv OR cardinality(v_dirigidos) > 0;
   IF NOT v_edita
      AND NOT (p_ambito = 'grupos_vida'
               AND coalesce(public.obtener_roles_usuario(auth.uid()), ARRAY[]::text[])
@@ -203,7 +233,10 @@ BEGIN
                'id', r.id, 'fecha_inicio', r.fecha_inicio, 'fecha_fin', r.fecha_fin, 'motivo', r.motivo,
                'segmento_id', r.segmento_id, 'segmento', s.nombre,
                'campus_id', r.campus_id, 'campus', c.nombre,
-               'equipo_id', r.equipo_id, 'equipo', e.label)
+               'equipo_id', r.equipo_id, 'equipo', e.label,
+               -- The rule of recesos_guardar / recesos_eliminar for this row.
+               'puede_editar', v_admin OR v_dgdv
+                               OR (r.equipo_id IS NOT NULL AND r.equipo_id = ANY (v_dirigidos)))
              ORDER BY r.fecha_inicio DESC, r.fecha_fin DESC, r.id)
         FROM public.recesos r
         LEFT JOIN public.segmentos s ON s.id = r.segmento_id
@@ -214,8 +247,9 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.recesos_listar(text) IS
-  'Recesos T1/T3 (S1-S3): the recesos of an ámbito, newest first, with their scope names and whether the caller may '
-  'edit them. grupos_vida: admin, pastor, Dirección de Grupos de Vida, director general, director de etapa; other '
+  'Recesos T1/T3 (S1-S3): the recesos of an ámbito, newest first, with their scope names, whether the caller may '
+  'edit the ámbito (puede_editar) and each receso (recesos[].puede_editar, the rule of recesos_guardar). Readers: '
+  'grupos_vida: admin, pastor, Dirección de Grupos de Vida, director general, director de etapa; other '
   'ámbitos: admin, pastor and the Dream Team directors of some equipo of the ámbito (recesos_equipos_dirigidos). '
   'Errors: sin_autoridad, ambito_invalido.';
 
@@ -714,6 +748,7 @@ AS $$
 DECLARE
   v_salones uuid[];
   v_receso boolean;
+  v_receso_aus boolean;
   v_ref date;
   v_salones_json jsonb;
   v_dias jsonb;
@@ -804,6 +839,8 @@ BEGIN
       ) h
      WHERE p.salon_id = ANY (v_salones) AND p.fecha BETWEEN p_desde AND p_hasta
        AND (p_turno_id IS NULL OR p.turno_id = p_turno_id)
+       -- A first visit on a day in receso for its salón is not new (as ninos_programas_serie).
+       AND (NOT v_receso OR NOT public.receso_cubre('ninos', p.fecha, ps.campus_id, ps.equipo_id))
   ), familia AS (
     SELECT n.*,
            CASE WHEN bool_or(n.estado = 'volvio') OVER w THEN 'volvio'
@@ -920,16 +957,35 @@ BEGIN
        LEFT JOIN periodo r ON r.tipo = 'rango')
     INTO v_dias, v_meses, v_totales;
 
-  -- Stopped coming, measured on the last Sunday up to `hasta`.
+  -- Stopped coming, measured on the last Sunday up to `hasta`. Recesos T3: the windows count Sundays not in
+  -- receso for each salón (s3 = the 3rd newest up to v_ref, s6 = the 6th; without recesos v_ref - 14 and
+  -- v_ref - 35, the previous windows) and a check-in on a day in receso does not count.
   v_ref := p_hasta - extract(dow FROM p_hasta)::int;
-  WITH a AS (
-    SELECT c.nino_id, c.fecha, c.salon_id, c.entrada_at FROM public.ninos_checkins c
-     WHERE c.salon_id = ANY (v_salones) AND c.fecha BETWEEN v_ref - 35 AND v_ref
+  v_receso_aus := EXISTS (SELECT 1 FROM public.recesos r
+                           WHERE r.ambito = 'ninos' AND r.fecha_inicio <= v_ref AND r.fecha_fin >= v_ref - 364);
+  WITH domingos AS (
+    SELECT s.id AS salon_id, d.fecha,
+           row_number() OVER (PARTITION BY s.id ORDER BY d.fecha DESC) AS n
+      FROM public.ninos_salones s
+      CROSS JOIN LATERAL (SELECT v_ref - 7 * g AS fecha FROM generate_series(0, 52) AS g) d
+     WHERE s.id = ANY (v_salones)
+       AND (NOT v_receso_aus OR NOT public.receso_cubre('ninos', d.fecha, s.campus_id, s.equipo_id))
+  ), cortes AS (
+    SELECT x.salon_id, max(x.fecha) FILTER (WHERE x.n = 3) AS s3, max(x.fecha) FILTER (WHERE x.n = 6) AS s6
+      FROM domingos x
+     WHERE x.n <= 6
+     GROUP BY x.salon_id
+  ), a AS (
+    SELECT c.nino_id, c.fecha, c.salon_id, c.entrada_at, k.s3 FROM public.ninos_checkins c
+      JOIN cortes k ON k.salon_id = c.salon_id
+      JOIN public.ninos_salones s ON s.id = c.salon_id
+     WHERE c.fecha BETWEEN k.s6 AND v_ref
        AND (p_turno_id IS NULL OR c.turno_id = p_turno_id)
+       AND (NOT v_receso_aus OR NOT public.receso_cubre('ninos', c.fecha, s.campus_id, s.equipo_id))
   ), cuenta AS (
     SELECT a.nino_id,
-           count(DISTINCT a.fecha) FILTER (WHERE a.fecha <= v_ref - 14) AS antes,
-           count(DISTINCT a.fecha) FILTER (WHERE a.fecha > v_ref - 14) AS recientes
+           count(DISTINCT a.fecha) FILTER (WHERE a.fecha <= a.s3) AS antes,
+           count(DISTINCT a.fecha) FILTER (WHERE a.fecha > a.s3) AS recientes
       FROM a GROUP BY a.nino_id
   ), ultima AS (
     SELECT DISTINCT ON (a.nino_id) a.nino_id, a.fecha, a.salon_id FROM a ORDER BY a.nino_id, a.fecha DESC, a.entrada_at DESC

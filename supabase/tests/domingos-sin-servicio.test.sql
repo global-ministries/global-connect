@@ -18,27 +18,34 @@
 --      receso that day leaves its absences out.
 --   n. Niños (Waumba in receso on D1, the Niños root on D2, campus 2 on D3):
 --      ninos_iglesia_serie and ninos_programas_serie (counts, primera vez,
---      en_receso), ninos_reporte_asistencia (salones, dias, totales; nuevos
---      kept), ninos_reporte_voluntarios (services, faltas seguidas skip the
---      receso), ninos_cobertura_resumen (next Sunday: one área in receso,
---      then all: en_receso, puestos 0).
+--      en_receso), ninos_reporte_asistencia (salones, dias, totales; a first
+--      visit on a receso day is not new; ausentes measured in Sundays not in
+--      receso: two receso Sundays do not make the regular K25 «dejó de
+--      venir»), ninos_reporte_voluntarios (services, faltas seguidas skip the
+--      receso), multi-day recesos crossing the report's desde and hasta,
+--      ninos_cobertura_resumen (next Sunday: one área in receso, then all:
+--      en_receso, puestos 0).
 --   e. Estudiantes (Grupos de Chicas in receso on D1, Transit on D2,
 --      Grupos de Chicos in campus 2 on D3): estudiantes_iglesia_serie,
 --      estudiantes_reporte_fechas (and its consumers
 --      estudiantes_reporte_asistencia and _detalle: esperadas / sin_marcar),
---      estudiantes_reporte_voluntarios.
+--      estudiantes_reporte_voluntarios; a multi-day Transit receso crossing
+--      desde.
 --   i. Identity: with the recesos deleted every payload equals the one before.
 --   p. Permissions: admin every receso; the director of área A saves,
 --      replaces and deletes dream_team recesos of A and its sub-área only
 --      (not B, not the whole church or campus, not another ámbito, not
---      Grupos de Vida), same errors, table unchanged on refusal; the director
+--      Grupos de Vida), same errors, table unchanged on refusal; the Niños
+--      director saves «todo Niños» (the Niños root) and the director above
+--      Transit «todo Transit» through the RPC; recesos_listar items carry
+--      puede_editar (the guardar rule per row); the director
 --      of the Grupos de Vida root gets 42501 on dream_team (save and list:
 --      Grupos de Vida is its own ámbito) and still lists grupos_vida; the
 --      Niños director saves ninos recesos of a Niños área, not estudiantes;
 --      listar per role; a plain member 42501.
 --   k. Keys: domingos gain en_receso; ninos_cobertura_resumen gains en_receso.
---   c. Catalog: receso_cubre definer, STABLE, search_path '', EXECUTE
---      authenticated only; recesos_equipos_dirigidos for no API role; every
+--   c. Catalog: receso_cubre and recesos_equipos_dirigidos definer, STABLE,
+--      search_path '', for no API role (only definer functions read them); every
 --      replaced function keeps its grants and volatility.
 --
 -- Run against STAGING, after applying 20261208470000 and 20261208510000,
@@ -58,7 +65,7 @@
 -- People (usuario n, «ZZ Ds»; account for 1, 2, 3, 6, 7, 8): 1 ADMIN ·
 -- 2 DTA (dream_team.direct on A) · 3 DR (direct on R) · 4 V4, 5 V5 (servers
 -- of A1, weekly TS) · 6 DGDV (direct on the Grupos de Vida root) · 7 MIEMBRO ·
--- 8 DN (direct on the Niños root N0) · 21-24 children K21-K24 · 31 V31
+-- 8 DN (direct on the Niños root N0) · 21-25 children K21-K25 · 31 V31
 -- (Waumba), 32 V32 (UpStreet) Niños volunteers weekly TN · 35 V35 (Grupos de
 -- Chicas), 36 V36 (Grupos de Chicos) Estudiantes volunteers weekly TN ·
 -- 41 E41, 42 E42 students.
@@ -72,7 +79,7 @@
 -- ausente, ausente, presente, ausente; V32 and V36 presente, ausente,
 -- ausente, ausente.
 -- Check-ins (child, salón, Sunday): K24 S1 D3; K21 S1 D2, K23 S2 D2; K21 S1
--- D1, K22 S1 D1, K23 S2 D1.
+-- D1, K22 S1 D1, K23 S2 D1; K25 S1 D9, D8, D7, D6.
 -- Estudiantes meetings (TN, presente): GE1 D3, D2, D1 (E41); GE2 D3, D1 (E42).
 
 BEGIN;
@@ -124,9 +131,9 @@ CREATE OR REPLACE FUNCTION pg_temp.dom(p_k int) RETURNS date LANGUAGE sql STABLE
   SELECT pg_temp.d('d0') - 7 * p_k;
 $$;
 
--- 'D<k>' for D0..D3, the date otherwise.
+-- 'D<k>' for D0..D11, the date otherwise.
 CREATE OR REPLACE FUNCTION pg_temp.k(p_dia date) RETURNS text LANGUAGE sql STABLE AS $$
-  SELECT coalesce((SELECT 'D' || n FROM generate_series(0, 3) n WHERE pg_temp.dom(n) = p_dia), p_dia::text);
+  SELECT coalesce((SELECT 'D' || n FROM generate_series(0, 11) n WHERE pg_temp.dom(n) = p_dia), p_dia::text);
 $$;
 
 -- What p_sql returns to person p_n as authenticated; {"error": SQLSTATE,
@@ -150,13 +157,20 @@ EXCEPTION
 END;
 $$;
 
--- A one-day receso written as the connection role (motivo «ZZ Ds …»).
-CREATE OR REPLACE FUNCTION pg_temp.receso(p_motivo text, p_ambito text, p_fecha date, p_equipo int, p_campus int DEFAULT NULL)
+-- A receso from p_inicio to p_fin written as the connection role (motivo «ZZ Ds …»).
+CREATE OR REPLACE FUNCTION pg_temp.receso_rango(p_motivo text, p_ambito text, p_inicio date, p_fin date, p_equipo int,
+                                                p_campus int DEFAULT NULL)
 RETURNS void LANGUAGE sql AS $$
   INSERT INTO public.recesos (ambito, fecha_inicio, fecha_fin, motivo, campus_id, equipo_id)
-  VALUES (p_ambito, p_fecha, p_fecha, 'ZZ Ds ' || p_motivo,
+  VALUES (p_ambito, p_inicio, p_fin, 'ZZ Ds ' || p_motivo,
           CASE WHEN p_campus IS NOT NULL THEN pg_temp.id('ca', p_campus) END,
           CASE WHEN p_equipo IS NOT NULL THEN pg_temp.id('eq', p_equipo) END);
+$$;
+
+-- A one-day receso.
+CREATE OR REPLACE FUNCTION pg_temp.receso(p_motivo text, p_ambito text, p_fecha date, p_equipo int, p_campus int DEFAULT NULL)
+RETURNS void LANGUAGE sql AS $$
+  SELECT pg_temp.receso_rango(p_motivo, p_ambito, p_fecha, p_fecha, p_equipo, p_campus);
 $$;
 
 -- ── Dream Team readers (as DTA) ──────────────────────────────────────
@@ -204,6 +218,9 @@ BEGIN
     WHEN 'n_prog' THEN pg_temp.llamar(3, 'SELECT public.ninos_programas_serie(4)')
     WHEN 'n_asis' THEN pg_temp.llamar(1, format('SELECT public.ninos_reporte_asistencia(%L::date, %L::date, %L::uuid)',
                                                 pg_temp.dom(3), pg_temp.dom(0), pg_temp.id('ca', 1)))
+    -- Reference Sunday D4: K25's regular visits D9-D6.
+    WHEN 'n_aus' THEN pg_temp.llamar(1, format('SELECT public.ninos_reporte_asistencia(%L::date, %L::date, %L::uuid)',
+                                               pg_temp.dom(11), pg_temp.dom(4), pg_temp.id('ca', 1)))
     WHEN 'n_vol' THEN pg_temp.llamar(1, format('SELECT public.ninos_reporte_voluntarios(%L::date, %L::date, %L::uuid, %L::uuid)',
                                                pg_temp.dom(3), pg_temp.dom(0), pg_temp.id('ca', 1), pg_temp.id('tu', 2)))
     WHEN 'n_cob' THEN pg_temp.llamar(3, 'SELECT public.ninos_cobertura_resumen()')
@@ -259,6 +276,13 @@ CREATE OR REPLACE FUNCTION pg_temp.asis(p jsonb) RETURNS text LANGUAGE sql STABL
                                             ',' ORDER BY o)
                             FROM jsonb_array_elements(p -> 'dias') WITH ORDINALITY AS x(d, o)), '')
     || ' ; ' || jsonb_array_length(p -> 'salones') END;
+$$;
+
+-- ninos_reporte_asistencia ausentes: 'K<n>:veces,…' by name; '' when none.
+CREATE OR REPLACE FUNCTION pg_temp.aus(p jsonb) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN p ? 'error' THEN p::text ELSE
+    coalesce((SELECT string_agg(split_part(x ->> 'nombre', ' ', 3) || ':' || (x ->> 'veces'), ',' ORDER BY x ->> 'nombre')
+                FROM jsonb_array_elements(p -> 'ausentes') x WHERE x ->> 'nombre' LIKE 'ZZ Ds K%'), '') END;
 $$;
 
 -- Volunteer reports: 'V<n>:esperados/presentes/avisos/faltas/sin_marcar/extras/faltas_seguidas,… ; service rows'.
@@ -333,14 +357,16 @@ BEGIN
 END;
 $$;
 
--- recesos_listar as person p_n: 'puede_editar:fixture items «ZZ Ds P …» by motivo' or 'SQLSTATE msg'.
+-- recesos_listar as person p_n: 'puede_editar:fixture items «ZZ Ds P …» by motivo as motivo=t|f (the item''s
+-- puede_editar; '?' when missing)' or 'SQLSTATE msg'.
 CREATE OR REPLACE FUNCTION pg_temp.lista(p_n int, p_ambito text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
   v jsonb := pg_temp.llamar(p_n, format('SELECT public.recesos_listar(%L)', p_ambito));
 BEGIN
   IF v ? 'error' THEN RETURN (v ->> 'error') || ' ' || (v ->> 'msg'); END IF;
   RETURN (v ->> 'puede_editar') || ':' || coalesce((
-    SELECT string_agg(replace(x ->> 'motivo', 'ZZ Ds P ', ''), ',' ORDER BY x ->> 'motivo')
+    SELECT string_agg(replace(x ->> 'motivo', 'ZZ Ds P ', '') || '=' || coalesce(left(x ->> 'puede_editar', 1), '?'), ','
+                      ORDER BY x ->> 'motivo')
       FROM jsonb_array_elements(v -> 'recesos') x WHERE x ->> 'motivo' LIKE 'ZZ Ds P %'), '');
 END;
 $$;
@@ -377,11 +403,11 @@ SELECT pg_temp.id('au', n), 'authenticated', 'authenticated', 'zz-ds-' || n || '
 
 INSERT INTO public.usuarios (id, auth_id, nombre, apellido, email, fecha_nacimiento, estado_civil, genero)
 SELECT pg_temp.id('us', n), CASE WHEN n IN (1, 2, 3, 6, 7, 8) THEN pg_temp.id('au', n) END, 'ZZ Ds',
-       CASE WHEN n IN (1, 2, 3, 6, 7, 8) THEN 'U' WHEN n BETWEEN 21 AND 24 THEN 'K' WHEN n >= 41 THEN 'E' ELSE 'V' END || n,
+       CASE WHEN n IN (1, 2, 3, 6, 7, 8) THEN 'U' WHEN n BETWEEN 21 AND 25 THEN 'K' WHEN n >= 41 THEN 'E' ELSE 'V' END || n,
        CASE WHEN n IN (1, 2, 3, 6, 7, 8) THEN 'zz-ds-' || n || '@example.test' END,
-       CASE WHEN n BETWEEN 21 AND 24 THEN DATE '2019-05-01' ELSE DATE '1990-05-17' END,
+       CASE WHEN n BETWEEN 21 AND 25 THEN DATE '2019-05-01' ELSE DATE '1990-05-17' END,
        'Soltero'::public.enum_estado_civil, 'Femenino'::public.enum_genero
-  FROM unnest(ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 31, 32, 35, 36, 41, 42]) AS n;
+  FROM unnest(ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 31, 32, 35, 36, 41, 42]) AS n;
 
 INSERT INTO public.usuario_roles (usuario_id, rol_id)
 SELECT pg_temp.id('us', 1), rs.id FROM public.roles_sistema rs WHERE rs.nombre_interno = 'admin';
@@ -452,11 +478,13 @@ SELECT pg_temp.id('us', 6), 'dream_team.direct', 'dream_team', 'equipo', v FROM 
  WHERE k = 'gdv_raiz' AND v IS NOT NULL;
 
 -- Niños: check-ins (child, salón, Sunday k) and the minimums on TN.
-INSERT INTO public.ninos_fichas (usuario_id, grado) SELECT pg_temp.id('us', n), 1 FROM generate_series(21, 24) AS n;
+INSERT INTO public.ninos_fichas (usuario_id, grado) SELECT pg_temp.id('us', n), 1 FROM generate_series(21, 25) AS n;
 INSERT INTO public.ninos_checkins (nino_id, salon_id, turno_id, campus_id, fecha, visita_id, codigo, entrada_at, salida_at)
 SELECT pg_temp.id('us', x.n), pg_temp.id('sa', x.s), pg_temp.id('tu', 2), pg_temp.id('ca', 1), pg_temp.dom(x.k),
        gen_random_uuid(), '1234', pg_temp.dom(x.k) + TIME '10:00', pg_temp.dom(x.k) + TIME '11:00'
-  FROM (VALUES (24, 1, 3), (21, 1, 2), (23, 2, 2), (21, 1, 1), (22, 1, 1), (23, 2, 1)) AS x(n, s, k);
+  FROM (VALUES (24, 1, 3), (21, 1, 2), (23, 2, 2), (21, 1, 1), (22, 1, 1), (23, 2, 1),
+               -- K25, a regular of Waumba D9-D6 (before every other window of the suite).
+               (25, 1, 9), (25, 1, 8), (25, 1, 7), (25, 1, 6)) AS x(n, s, k);
 INSERT INTO public.ninos_cobertura_minimos (equipo_id, turno_id, minimo) VALUES
   (pg_temp.id('eq', 6), pg_temp.id('tu', 2), 2),
   (pg_temp.id('eq', 7), pg_temp.id('tu', 2), 1);
@@ -507,10 +535,12 @@ SELECT pg_temp.assert_eq('b11: estudiantes_reporte_detalle GE2: 2 meetings, 1 un
   $q$SELECT pg_temp.det(pg_temp.carga('e_det'))$q$, '2/1');
 SELECT pg_temp.assert_eq('b12: estudiantes_reporte_voluntarios (admin, TN): V35 streak 1, V36 3; 8 service rows',
   $q$SELECT pg_temp.vol(pg_temp.carga('e_vol'))$q$, 'V35:4/1/0/3/0/0/1,V36:4/1/0/3/0/0/3 ; 8');
+SELECT pg_temp.assert_eq('b13: ninos_reporte_asistencia ausentes (reference D4): K25 came D9-D6 (4 times), not D5 nor D4: «dejó de venir»',
+  $q$SELECT pg_temp.aus(pg_temp.carga('n_aus'))$q$, 'K25:4');
 
 INSERT INTO t_ds_base (k, v)
 SELECT q, pg_temp.carga(q)
-  FROM unnest(ARRAY['dt', 'n_serie', 'n_prog', 'n_asis', 'n_vol', 'n_cob', 'e_serie', 'e_rep', 'e_det', 'e_vol',
+  FROM unnest(ARRAY['dt', 'n_serie', 'n_prog', 'n_asis', 'n_aus', 'n_vol', 'n_cob', 'e_serie', 'e_rep', 'e_det', 'e_vol',
                     'e_fechas']) AS q;
 
 SELECT pg_temp.assert_eq('k0: without recesos every en_receso is false (Niños, programs, Estudiantes, coverage)',
@@ -572,10 +602,25 @@ SELECT pg_temp.assert_eq('n1: ninos_iglesia_serie: D1 only UpStreet (K23), D2 no
 SELECT pg_temp.assert_eq('n2: ninos_programas_serie: D1 Waumba out (K22''s first visit too), D2 out (K21 and K23 new there: not counted)',
   $q$SELECT pg_temp.prog(pg_temp.carga('n_prog')) || ' / ' || pg_temp.rec(pg_temp.carga('n_prog'))$q$,
   '0|0/0/0|0/0/0,0|0/0/0|1/1/0,0|0/0/0|0/0/0,1|1/1/1|0/0/0 / f,f,t,f');
-SELECT pg_temp.assert_eq('n3: ninos_reporte_asistencia: K24 (D3) and K23 (D1, UpStreet) left: 2 children, 2 days; the 4 first visits kept',
-  $q$SELECT pg_temp.asis(pg_temp.carga('n_asis'))$q$, '2/2/2/4 ; D3:1:1,D1:1:1 ; 2');
+SELECT pg_temp.assert_eq('n3: ninos_reporte_asistencia: K24 (D3) and K23 (D1, UpStreet) left: 2 children, 2 days; only K24''s first visit (D3) is new, the others were on receso days',
+  $q$SELECT pg_temp.asis(pg_temp.carga('n_asis'))$q$, '2/2/2/1 ; D3:1:1,D1:1:1 ; 2');
 SELECT pg_temp.assert_eq('n4: ninos_reporte_voluntarios: V31 (Waumba) loses D1 and D2, its streak skips them (2); V32 (UpStreet) loses D2 only (2)',
   $q$SELECT pg_temp.vol(pg_temp.carga('n_vol'))$q$, 'V31:2/0/0/2/0/0/2,V32:3/1/0/2/0/0/2 ; 5');
+DELETE FROM public.recesos WHERE motivo LIKE 'ZZ Ds %';
+
+-- Multi-day recesos crossing the report's bounds (D3-D0): Waumba D4-D2, UpStreet D0 to ten days later.
+SELECT pg_temp.receso_rango('N Waumba D4-D2', 'ninos', pg_temp.dom(4), pg_temp.dom(2), 6);
+SELECT pg_temp.receso_rango('N UpStreet D0+', 'ninos', pg_temp.dom(0), pg_temp.dom(0) + 10, 7);
+SELECT pg_temp.assert_eq('n7: ninos_reporte_voluntarios with ranges crossing desde and hasta: V31 keeps D1, D0 (streak 1); V32 keeps D3-D1 (streak 2)',
+  $q$SELECT pg_temp.vol(pg_temp.carga('n_vol'))$q$, 'V31:2/1/0/1/0/0/1,V32:3/1/0/2/0/0/2 ; 5');
+SELECT pg_temp.assert_eq('n8: ninos_reporte_asistencia with the same ranges: K23 (UpStreet D2, D1) and K21, K22 (Waumba D1) left; new: K22 (D1) and K23 (D2)',
+  $q$SELECT pg_temp.asis(pg_temp.carga('n_asis'))$q$, '3/4/2/2 ; D2:1:1,D1:3:3 ; 3');
+DELETE FROM public.recesos WHERE motivo LIKE 'ZZ Ds %';
+
+-- Two receso Sundays (the Niños root D5-D4, eight days) before the reference Sunday D4.
+SELECT pg_temp.receso_rango('N Ninos D5-D4', 'ninos', pg_temp.dom(5), pg_temp.dom(4), 5);
+SELECT pg_temp.assert_eq('n9: ausentes measured in Sundays not in receso: K25''s last two (D7, D6) are recent, so K25 is no longer listed',
+  $q$SELECT pg_temp.aus(pg_temp.carga('n_aus'))$q$, '');
 DELETE FROM public.recesos WHERE motivo LIKE 'ZZ Ds %';
 
 SELECT pg_temp.receso('N Waumba P', 'ninos', pg_temp.d('prox'), 6);
@@ -606,6 +651,13 @@ SELECT pg_temp.assert_eq('e4: estudiantes_reporte_detalle GE2: the unmarked D2 i
   $q$SELECT pg_temp.det(pg_temp.carga('e_det'))$q$, '2/0');
 SELECT pg_temp.assert_eq('e5: estudiantes_reporte_voluntarios: V35 (Chicas) loses D1 and D2 (streak 2); V36 (Chicos) D2 only (streak 2)',
   $q$SELECT pg_temp.vol(pg_temp.carga('e_vol'))$q$, 'V35:2/0/0/2/0/0/2,V36:3/1/0/2/0/0/2 ; 5');
+DELETE FROM public.recesos WHERE motivo LIKE 'ZZ Ds %';
+
+-- A multi-day receso of Transit crossing desde (D4-D2) in a D3-D1 report.
+SELECT pg_temp.receso_rango('E Transit D4-D2', 'estudiantes', pg_temp.dom(4), pg_temp.dom(2), 8);
+SELECT pg_temp.assert_eq('e6: estudiantes_reporte_fechas and _asistencia with Transit in receso D4-D2: only D1 expected',
+  $q$SELECT pg_temp.fechas(1) || ' / ' || pg_temp.fechas(2) || ' / ' || pg_temp.rep(pg_temp.carga('e_rep'))$q$,
+  'D1 / D1 / GE1:3:1:0,GE2:2:1:0');
 DELETE FROM public.recesos WHERE motivo LIKE 'ZZ Ds %';
 
 -- ── p. permissions (dates in 2031: no statistic moves) ───────────────
@@ -657,23 +709,27 @@ UPDATE t_ds_ctx SET v = pg_temp.estado() WHERE k = 'antes';
 SELECT pg_temp.assert_eq('p8: the director of the Grupos de Vida root: dream_team on that root 42501 (Grupos de Vida is its own ámbito)',
   $q$SELECT pg_temp.guardar(6, 'dream_team', pg_temp.ctx('gdv_raiz')::uuid, 'X')$q$,
   '42501 sin_autoridad');
-SELECT pg_temp.assert_eq('p9: the Niños director: a ninos receso of Waumba ok; estudiantes on Waumba and ninos without equipo 42501',
+SELECT pg_temp.assert_eq('p9: the Niños director: ninos recesos of Waumba and of the Niños root («todo Niños») ok; estudiantes on Waumba and ninos without equipo 42501',
   $q$SELECT concat_ws(' ; ', pg_temp.guardar(8, 'ninos', pg_temp.id('eq', 6), 'Waumba'),
+                      pg_temp.guardar(8, 'ninos', pg_temp.id('eq', 5), 'Ninos todo'),
                       pg_temp.guardar(8, 'estudiantes', pg_temp.id('eq', 6), 'X'),
                       pg_temp.guardar(8, 'ninos', NULL, 'X'))$q$,
-  'ok ; 42501 sin_autoridad ; 42501 sin_autoridad');
+  'ok ; ok ; 42501 sin_autoridad ; 42501 sin_autoridad');
+SELECT pg_temp.assert_eq('p9b: DR (director of the root above Transit) saves the «todo Transit» estudiantes receso',
+  $q$SELECT pg_temp.guardar(3, 'estudiantes', pg_temp.id('eq', 8), 'Transit todo')$q$, 'ok');
 SELECT pg_temp.assert_eq('p10: a plain member may not save nor delete: 42501; unchanged but the Niños one',
   $q$SELECT pg_temp.guardar(7, 'dream_team', pg_temp.id('eq', 2), 'X') || ' ; ' || pg_temp.eliminar(7, 'A1 bis')$q$,
   '42501 sin_autoridad ; 42501 sin_autoridad');
-SELECT pg_temp.assert_eq('p10b: … unchanged but the Niños one',
+SELECT pg_temp.assert_eq('p10b: … unchanged but the Niños and Transit ones',
   $q$SELECT pg_temp.estado()$q$,
-  'A1 bis|dream_team|A1|- ; B|dream_team|B|- ; Iglesia|dream_team|-|- ; Waumba|ninos|Waumba|-');
-SELECT pg_temp.assert_eq('p11: listar: DTA reads and edits dream_team (every receso, the whole-church one too); ninos 42501',
+  'A1 bis|dream_team|A1|- ; B|dream_team|B|- ; Iglesia|dream_team|-|- ; Ninos todo|ninos|Niños|-'
+  || ' ; Transit todo|estudiantes|Transit|- ; Waumba|ninos|Waumba|-');
+SELECT pg_temp.assert_eq('p11: listar: DTA reads dream_team (every receso, the whole-church one too) and may edit only its A1 one; ninos 42501',
   $q$SELECT pg_temp.lista(2, 'dream_team') || ' ; ' || pg_temp.lista(2, 'ninos')$q$,
-  'true:A1 bis,B,Iglesia ; 42501 sin_autoridad');
-SELECT pg_temp.assert_eq('p12: listar: the Niños director ninos; DR estudiantes (none); the admin dream_team',
+  'true:A1 bis=t,B=f,Iglesia=f ; 42501 sin_autoridad');
+SELECT pg_temp.assert_eq('p12: listar: the Niños director edits both ninos recesos; DR edits «todo Transit»; the admin every dream_team one',
   $q$SELECT concat_ws(' ; ', pg_temp.lista(8, 'ninos'), pg_temp.lista(3, 'estudiantes'), pg_temp.lista(1, 'dream_team'))$q$,
-  'true:Waumba ; true: ; true:A1 bis,B,Iglesia');
+  'true:Ninos todo=t,Waumba=t ; true:Transit todo=t ; true:A1 bis=t,B=t,Iglesia=t');
 SELECT pg_temp.assert_eq('p13: listar: the director of the Grupos de Vida root gets 42501 on dream_team and still edits grupos_vida; a member 42501',
   $q$SELECT concat_ws(' ; ', pg_temp.lista(6, 'dream_team'), split_part(pg_temp.lista(6, 'grupos_vida'), ':', 1),
                       pg_temp.lista(7, 'dream_team'))$q$,
@@ -730,7 +786,7 @@ SELECT pg_temp.assert_eq('c1: definer, empty search_path, volatility and EXECUTE
   || ' ; ninos_programas_serie|t|s|search_path=""|t|f|f'
   || ' ; ninos_reporte_asistencia|t|s|search_path=""|t|f|f'
   || ' ; ninos_reporte_voluntarios|t|v|search_path=""|t|f|f'
-  || ' ; receso_cubre|t|s|search_path=""|t|f|f'
+  || ' ; receso_cubre|t|s|search_path=""|f|f|f'
   || ' ; recesos_eliminar|t|v|search_path=""|t|f|f'
   || ' ; recesos_equipos_dirigidos|t|s|search_path=""|f|f|f'
   || ' ; recesos_guardar|t|v|search_path=""|t|f|f'
