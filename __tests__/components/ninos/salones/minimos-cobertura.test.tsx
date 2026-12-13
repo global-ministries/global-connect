@@ -205,6 +205,50 @@ describe('MinimosCobertura', () => {
     expect(within(f).getByRole('alert')).toHaveTextContent('El mínimo por turno va de 0 a 100.')
   })
 
+  // odd/tasks/pendientes-tecnicos.md T3, S4: quitar un mínimo guardado vuelve a la suma de los salones.
+  it('«Quitar mínimo» solo aparece en las filas con un mínimo guardado (también un 0)', () => {
+    render(<MinimosCobertura areas={areas()} />)
+    expect(within(fila(/Waumba Land, Domingo 09:00/)).queryByRole('button', { name: /Quitar mínimo/ })).not.toBeInTheDocument()
+    expect(within(fila(/Waumba Land, Domingo 11:30/)).getByRole('button', { name: 'Quitar mínimo de Waumba Land, Domingo 11:30' })).toBeInTheDocument()
+    expect(within(fila(/UpStreet, Domingo 09:00/)).getByRole('button', { name: 'Quitar mínimo de UpStreet, Domingo 09:00' })).toBeInTheDocument()
+  })
+
+  it('quitar llama a la acción con null, muestra «Quitando…» y luego «Mínimo quitado» con la suma de salones', async () => {
+    let resolver: (v: unknown) => void = () => {}
+    fijarMinimoCobertura.mockReturnValue(new Promise((r) => (resolver = r)))
+    render(<MinimosCobertura areas={areas()} />)
+    const f = fila(/UpStreet, Domingo 09:00/)
+    fireEvent.click(within(f).getByRole('button', { name: /Quitar mínimo/ }))
+
+    expect(fijarMinimoCobertura).toHaveBeenCalledWith({ areaId: UPSTREET, turnoId: T9, minimo: null })
+    expect(within(f).getByRole('status')).toHaveTextContent('Quitando…')
+    resolver({ ok: true, data: { minimo: null } })
+
+    await waitFor(() => expect(within(f).getByRole('status')).toHaveTextContent('Mínimo quitado'))
+    expect(f).toHaveTextContent('Mínimo que cuenta: 3')
+    const campo = within(f).getByRole('spinbutton')
+    expect(campo).toHaveValue(null)
+    expect(campo).toHaveAccessibleDescription('Usa la suma de sus salones: 3')
+    expect(within(f).queryByRole('button', { name: /Quitar mínimo/ })).not.toBeInTheDocument()
+  })
+
+  it('si quitar falla, la fila muestra el error y conserva el mínimo guardado', async () => {
+    fijarMinimoCobertura.mockResolvedValueOnce({ ok: false, message: 'Solo la dirección o la coordinación de Niños fija el mínimo por turno.' })
+    render(<MinimosCobertura areas={areas()} />)
+    const f = fila(/UpStreet, Domingo 09:00/)
+    fireEvent.click(within(f).getByRole('button', { name: /Quitar mínimo/ }))
+
+    expect(await within(f).findByRole('alert')).toHaveTextContent('Solo la dirección o la coordinación de Niños fija el mínimo por turno.')
+    expect(within(f).getByRole('status')).toBeEmptyDOMElement()
+    expect(f).toHaveTextContent('Mínimo que cuenta: 5')
+    expect(within(f).getByRole('spinbutton')).toHaveValue(5)
+
+    fijarMinimoCobertura.mockRejectedValueOnce(new Error('Failed to fetch'))
+    fireEvent.click(within(f).getByRole('button', { name: /Quitar mínimo/ }))
+    await waitFor(() => expect(within(f).getByRole('alert')).toHaveTextContent('No se pudo quitar el mínimo. Intenta de nuevo.'))
+    expect(f).toHaveTextContent('Mínimo que cuenta: 5')
+  })
+
   it('un área sin turnos lo dice', () => {
     render(<MinimosCobertura areas={[{ areaId: WAUMBA, area: 'Waumba Land', campusId: CAMPUS, turnos: [] }]} />)
     expect(screen.getByText('Esta área no tiene turnos.')).toBeInTheDocument()
