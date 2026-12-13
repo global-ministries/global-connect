@@ -91,6 +91,7 @@ describe('navigation sections', () => {
       'configuracion-uno-a-uno': 'administracion',
       'grupos-vida': 'ministerios',
       'configuracion-global': 'administracion',
+      recesos: 'administracion',
       'soporte-admin': 'administracion',
       actualizaciones: 'pie',
       ayuda: 'pie',

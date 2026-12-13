@@ -16,16 +16,19 @@
 --    (up to 16 levels), and it has no segmento (segmento recesos are Grupos
 --    de Vida only and never match here). Rule of L10: a receso is per DAY.
 --
--- 2. recesos_equipos_dirigidos(p_ambito text) → uuid[] (internal: no EXECUTE
---    for PUBLIC, anon or authenticated). The equipos of the caller's Dream
---    Team director subtrees (copiloto_equipos_dirigidos) that belong to the
---    ámbito: ninos → the Niños equipos (ninos_voluntarios_equipos) and their
---    ancestors (the Niños root: «todo Niños»), estudiantes → the Estudiantes
---    equipos (estudiantes_voluntarios_equipos, the ámbito Transit included)
---    and their ancestors, dream_team → the equipos outside the Niños and
---    Estudiantes ones (dream_team_asistencia_propias) and outside the
+-- 2. recesos_equipos_ambito(p_ambito text) → uuid[] (internal: no EXECUTE
+--    for PUBLIC, anon or authenticated). The equipos (active or not) that
+--    belong to the ámbito: ninos → the Niños equipos (ninos_voluntarios_equipos)
+--    and their ancestors (the Niños root: «todo Niños»), estudiantes → the
+--    Estudiantes equipos (estudiantes_voluntarios_equipos, the ámbito Transit
+--    included) and their ancestors, dream_team → the equipos outside the Niños
+--    and Estudiantes ones (dream_team_asistencia_propias) and outside the
 --    subtrees of experiencia 'grupos_vida' (Grupos de Vida has its own ámbito
---    and recesos); '{}' for any other ámbito or nobody.
+--    and recesos); '{}' for any other ámbito.
+--    recesos_equipos_dirigidos(p_ambito text) → uuid[] (internal, as above).
+--    The equipos of the caller's Dream Team director subtrees
+--    (copiloto_equipos_dirigidos) that belong to the ámbito
+--    (recesos_equipos_ambito); '{}' for any other ámbito or nobody.
 --
 -- 3. recesos_listar / recesos_guardar / recesos_eliminar (same signatures,
 --    keys, errors and grants as 20261208470000). Besides admin and pastor
@@ -39,7 +42,11 @@
 --    of those ámbitos without equipo (the whole church or a whole campus)
 --    stays admin and pastor only. Error order unchanged: sin_autoridad first
 --    when the caller is none of admin, pastor, Dirección de GdV or a director
---    with some equipo (copiloto_equipos_dirigidos not empty).
+--    with some equipo (copiloto_equipos_dirigidos not empty). listar also
+--    returns equipos [{id, label}] by label: the active equipos the caller may
+--    give a receso of the ámbito (admin and pastor: recesos_equipos_ambito;
+--    a director: recesos_equipos_dirigidos; [] for grupos_vida), the «Área»
+--    choices of the recesos screen.
 --
 -- 4. Statistics that leave a day in receso (same signatures, keys and grants;
 --    with no receso saved every result is the previous one, plus the new
@@ -92,14 +99,15 @@
 -- 20261101130000 for Estudiantes, 20261208470000 for the recesos RPCs) with
 -- only the receso filters, en_receso keys and director authority added.
 --
--- Blast radius: two new functions (1, 2) and the bodies of fourteen functions
+-- Blast radius: three new functions (1, 2) and the bodies of fourteen functions
 -- (3 and 4). No table, policy, privilege or row changes. New keys:
 -- domingos[].en_receso (ninos_iglesia_serie, ninos_programas_serie,
--- estudiantes_iglesia_serie), en_receso (ninos_cobertura_resumen) and
--- recesos[].puede_editar (recesos_listar).
+-- estudiantes_iglesia_serie), en_receso (ninos_cobertura_resumen),
+-- recesos[].puede_editar and equipos (recesos_listar).
 --
 -- Rollback: re-run the bodies named above from their migrations, then
 --   DROP FUNCTION IF EXISTS public.recesos_equipos_dirigidos(text);
+--   DROP FUNCTION IF EXISTS public.recesos_equipos_ambito(text);
 --   DROP FUNCTION IF EXISTS public.receso_cubre(text, date, uuid, uuid);
 
 -- ── 1. helper: a day in receso for a scope ───────────────────────────
@@ -140,9 +148,9 @@ COMMENT ON FUNCTION public.receso_cubre(text, date, uuid, uuid) IS
 
 REVOKE ALL ON FUNCTION public.receso_cubre(text, date, uuid, uuid) FROM PUBLIC, anon, authenticated;
 
--- ── 2. the caller's directed equipos of an ámbito (internal) ─────────
+-- ── 2. the equipos of an ámbito and the caller's directed ones (internal) ──
 
-CREATE OR REPLACE FUNCTION public.recesos_equipos_dirigidos(p_ambito text)
+CREATE OR REPLACE FUNCTION public.recesos_equipos_ambito(p_ambito text)
 RETURNS uuid[]
 LANGUAGE sql
 STABLE
@@ -173,7 +181,7 @@ AS $function$
      WHERE e.parent_equipo_id IS NOT NULL AND m.profundidad < 16
   )
   SELECT coalesce(array_agg(d.id), '{}'::uuid[])
-    FROM unnest(public.copiloto_equipos_dirigidos()) AS d(id)
+    FROM public.dream_team_equipos AS d
    WHERE CASE p_ambito
            WHEN 'ninos' THEN d.id IN (SELECT m.id FROM ministerio m)
            WHEN 'estudiantes' THEN d.id IN (SELECT m.id FROM ministerio m)
@@ -184,10 +192,27 @@ AS $function$
          END;
 $function$;
 
+COMMENT ON FUNCTION public.recesos_equipos_ambito(text) IS
+  'Recesos T3: the equipos that belong to the ámbito (ninos: Niños equipos and their ancestors; estudiantes: '
+  'Estudiantes equipos and their ancestors; dream_team: the rest but the Grupos de Vida subtrees). Internal.';
+
+REVOKE ALL ON FUNCTION public.recesos_equipos_ambito(text) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.recesos_equipos_dirigidos(p_ambito text)
+RETURNS uuid[]
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT coalesce(array_agg(d.id), '{}'::uuid[])
+    FROM unnest(public.copiloto_equipos_dirigidos()) AS d(id)
+   WHERE d.id IN (SELECT a.id FROM unnest(public.recesos_equipos_ambito(p_ambito)) AS a(id));
+$function$;
+
 COMMENT ON FUNCTION public.recesos_equipos_dirigidos(text) IS
-  'Recesos T3: the equipos of the caller''s Dream Team director subtrees that belong to the ámbito (ninos: Niños '
-  'equipos and their ancestors; estudiantes: Estudiantes equipos and their ancestors; dream_team: the rest but the '
-  'Grupos de Vida subtrees). Internal.';
+  'Recesos T3: the equipos of the caller''s Dream Team director subtrees that belong to the ámbito '
+  '(recesos_equipos_ambito). Internal.';
 
 REVOKE ALL ON FUNCTION public.recesos_equipos_dirigidos(text) FROM PUBLIC, anon, authenticated;
 
@@ -205,6 +230,7 @@ DECLARE
   v_admin boolean;
   v_dgdv boolean;
   v_dirigidos uuid[];
+  v_opciones uuid[];
 BEGIN
   IF public.ninos_usuario_actual() IS NULL THEN
     RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
@@ -224,10 +250,18 @@ BEGIN
                   && ARRAY['director-general', 'director-etapa']) THEN
     RAISE EXCEPTION 'sin_autoridad' USING ERRCODE = '42501';
   END IF;
+  -- The equipos the caller may give a receso of the ámbito (the «Área» choices); none for Grupos de Vida.
+  v_opciones := CASE WHEN p_ambito = 'grupos_vida' THEN '{}'::uuid[]
+                     WHEN v_admin THEN public.recesos_equipos_ambito(p_ambito)
+                     ELSE v_dirigidos END;
 
   RETURN jsonb_build_object(
     'ambito', p_ambito,
     'puede_editar', v_edita,
+    'equipos', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', e.id, 'label', e.label) ORDER BY e.label, e.id)
+        FROM public.dream_team_equipos e
+       WHERE e.activo AND e.id = ANY (v_opciones)), '[]'::jsonb),
     'recesos', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
                'id', r.id, 'fecha_inicio', r.fecha_inicio, 'fecha_fin', r.fecha_fin, 'motivo', r.motivo,
@@ -248,7 +282,9 @@ $function$;
 
 COMMENT ON FUNCTION public.recesos_listar(text) IS
   'Recesos T1/T3 (S1-S3): the recesos of an ámbito, newest first, with their scope names, whether the caller may '
-  'edit the ámbito (puede_editar) and each receso (recesos[].puede_editar, the rule of recesos_guardar). Readers: '
+  'edit the ámbito (puede_editar) and each receso (recesos[].puede_editar, the rule of recesos_guardar), and the '
+  'active equipos the caller may give a receso (equipos [{id, label}]: admin and pastor every equipo of the ámbito, '
+  'a director their directed ones, [] for grupos_vida). Readers: '
   'grupos_vida: admin, pastor, Dirección de Grupos de Vida, director general, director de etapa; other '
   'ámbitos: admin, pastor and the Dream Team directors of some equipo of the ámbito (recesos_equipos_dirigidos). '
   'Errors: sin_autoridad, ambito_invalido.';

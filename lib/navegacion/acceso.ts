@@ -26,7 +26,7 @@ import {
   type AccesoGruposVida,
   type MiGrupoVida,
 } from '@/lib/navegacion/grupos-vida'
-import { permiteRegla, reglaDeRuta, type CredencialesAcceso } from '@/lib/navegacion/registro'
+import { CAPACIDADES_DIRECTOR_DREAM_TEAM, permiteRegla, reglaDeRuta, type CredencialesAcceso } from '@/lib/navegacion/registro'
 import { resolverDpsAcceso } from '@/lib/platform/dps/acceso'
 import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
 import { isDreamTeamEnabled } from '@/lib/platform/dream-team/route-access'
@@ -130,7 +130,6 @@ async function resolverPasaAsistencia(supabase: Cliente | null, habilitado: bool
 
 // The capabilities interes_servir_es_director reads on the Dream Team node (20261208380000), the same ones
 // copiloto_equipos_dirigidos reads for the Dirección de Grupos de Vida (resolverDireccionGruposVida).
-const CAPACIDADES_DIRECTOR_DREAM_TEAM = new Set(['dream_team.direct', 'dream_team.org.manage', 'dream_team.director.coordinate'])
 const tieneCapacidadDirector = (snapshot: CurrentUserSnapshot | null) =>
   (snapshot?.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key))
 

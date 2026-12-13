@@ -48,3 +48,46 @@ describe(RUTA, () => {
     expect(entrada).toMatchObject({ label: 'Semanas sin Grupos de Vida', href: RUTA })
   })
 })
+
+/**
+ * «Domingos sin servicio» (T3, S2): the same screen on a route the Dream Team, Niños and Estudiantes directors
+ * reach without Grupos de Vida's configuración. The route is open (recesos_listar decides per ámbito); the menu
+ * entry shows to whoever holds a Dream Team direction capability (the grants copiloto_equipos_dirigidos reads).
+ */
+describe('/configuracion/recesos', () => {
+  const NEUTRA = '/configuracion/recesos'
+  const conCapacidad = (key: string, scopeId?: string): CredencialesAcceso => ({
+    ...sinHechos,
+    platformSession: {
+      personaId: 'p-1',
+      subjectAuthId: 'auth-1',
+      globalRoles: [],
+      contexts: [],
+      capabilities: [{ key, experience: 'dream_team', scopeType: 'equipo', ...(scopeId && { scopeId }), source: 'dream-team' }],
+    },
+  })
+  const visibles = (credenciales: CredencialesAcceso) => filtrarVisibles(ENTRADAS_NAVEGACION, credenciales).map((e) => e.id)
+
+  it('has its own open rule, below Configuración General\'s admin/pastor rule, that the page decides', () => {
+    expect(reglaDeRuta(NEUTRA)).toEqual({ id: 'recesos' })
+    expect(reglaDeRuta('/configuracion')).toMatchObject({ id: 'config-general', roles: ['admin', 'pastor'] })
+  })
+
+  it.each([
+    ['dream_team.direct', 'eq-1'],
+    ['dream_team.director.coordinate', 'eq-1'],
+    ['dream_team.org.manage', undefined],
+  ])('the menu shows «Domingos sin servicio» to a director (%s)', (key, scopeId) => {
+    expect(visibles(conCapacidad(key, scopeId))).toContain('recesos')
+  })
+
+  it('a server, a coordinator or a member without a direction capability does not see it', () => {
+    expect(visibles(conCapacidad('dream_team.coordinate', 'eq-1'))).not.toContain('recesos')
+    expect(visibles({ ...sinHechos, roles: ['miembro'] })).not.toContain('recesos')
+    expect(visibles({ ...sinHechos, roles: ['director-etapa'] })).not.toContain('recesos')
+  })
+
+  it('is named as its page', () => {
+    expect(ENTRADAS_NAVEGACION.find((e) => e.id === 'recesos')).toMatchObject({ label: 'Domingos sin servicio', href: NEUTRA, seccion: 'administracion' })
+  })
+})

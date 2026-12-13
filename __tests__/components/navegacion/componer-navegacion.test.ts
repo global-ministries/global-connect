@@ -170,7 +170,7 @@ describe('shell navigation per role', () => {
       ['general', ['dashboard', 'mis-uno-a-uno', 'pendientes']],
       ['ministerios', ['grupos-vida', 'ninos', 'platform-talleres_participation-taller-global']],
       ['dream-team', ['dream-team']],
-      ['administracion', ['usuarios', 'fusionar-personas', 'configuracion-uno-a-uno', 'configuracion-global']],
+      ['administracion', ['usuarios', 'fusionar-personas', 'configuracion-uno-a-uno', 'configuracion-global', 'recesos']],
       ['pie', ['actualizaciones', 'ayuda']],
       ['cuenta', ['perfil']],
     ])
@@ -180,7 +180,7 @@ describe('shell navigation per role', () => {
     const { principales } = await navegacionDe('admin')
     expect(ids(principales)).toEqual([
       'dashboard', 'mis-uno-a-uno', 'pendientes', 'usuarios', 'fusionar-personas', 'configuracion-uno-a-uno', 'grupos-vida', 'dream-team', 'ninos',
-      'configuracion-global', 'platform-talleres_participation-taller-global',
+      'configuracion-global', 'recesos', 'platform-talleres_participation-taller-global',
     ])
   })
 

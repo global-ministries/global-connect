@@ -42,9 +42,12 @@
 --      of the Grupos de Vida root gets 42501 on dream_team (save and list:
 --      Grupos de Vida is its own ámbito) and still lists grupos_vida; the
 --      Niños director saves ninos recesos of a Niños área, not estudiantes;
---      listar per role; a plain member 42501.
+--      listar per role; a plain member 42501. listar equipos (the «Semanas
+--      sin servicio» Área choices): a director their directed active equipos
+--      of the ámbito by label, the admin every equipo of the ámbito, [] for
+--      grupos_vida; an inactive equipo is left out.
 --   k. Keys: domingos gain en_receso; ninos_cobertura_resumen gains en_receso.
---   c. Catalog: receso_cubre and recesos_equipos_dirigidos definer, STABLE,
+--   c. Catalog: receso_cubre, recesos_equipos_ambito and recesos_equipos_dirigidos definer, STABLE,
 --      search_path '', for no API role (only definer functions read them); every
 --      replaced function keeps its grants and volatility.
 --
@@ -368,6 +371,20 @@ BEGIN
     SELECT string_agg(replace(x ->> 'motivo', 'ZZ Ds P ', '') || '=' || coalesce(left(x ->> 'puede_editar', 1), '?'), ','
                       ORDER BY x ->> 'motivo')
       FROM jsonb_array_elements(v -> 'recesos') x WHERE x ->> 'motivo' LIKE 'ZZ Ds P %'), '');
+END;
+$$;
+
+-- recesos_listar equipos as person p_n: the fixture equipos in payload order, without «ZZ Ds », or 'SQLSTATE msg'.
+CREATE OR REPLACE FUNCTION pg_temp.opciones(p_n int, p_ambito text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE
+  v jsonb := pg_temp.llamar(p_n, format('SELECT public.recesos_listar(%L)', p_ambito));
+BEGIN
+  IF v ? 'error' THEN RETURN (v ->> 'error') || ' ' || (v ->> 'msg'); END IF;
+  RETURN coalesce((
+    SELECT string_agg(replace(x ->> 'label', 'ZZ Ds ', ''), ',' ORDER BY o)
+      FROM jsonb_array_elements(v -> 'equipos') WITH ORDINALITY AS a(x, o)
+     WHERE (x ->> 'id')::uuid IN (SELECT pg_temp.id('eq', n) FROM generate_series(1, 10) n)), '')
+    || '/' || jsonb_typeof(v -> 'equipos');
 END;
 $$;
 
@@ -736,6 +753,15 @@ SELECT pg_temp.assert_eq('p13: listar: the director of the Grupos de Vida root g
   '42501 sin_autoridad ; true ; 42501 sin_autoridad');
 SELECT pg_temp.assert_eq('p14: the admin deletes the whole-church receso',
   $q$SELECT pg_temp.eliminar(1, 'Iglesia')$q$, 'ok');
+SELECT pg_temp.assert_eq('p15: listar equipos: DTA its área and sub-área; the Niños director the Niños root and áreas; DR the Estudiantes ones under R; the admin every Niños equipo and ancestor; grupos_vida none',
+  $q$SELECT concat_ws(' ; ', pg_temp.opciones(2, 'dream_team'), pg_temp.opciones(8, 'ninos'), pg_temp.opciones(3, 'estudiantes'),
+                      pg_temp.opciones(1, 'ninos'), pg_temp.opciones(6, 'grupos_vida'), pg_temp.opciones(1, 'grupos_vida'))$q$,
+  'A,A1/array ; Niños,UpStreet,Waumba/array ; Grupos de Chicas,Grupos de Chicos,Experiencia,Transit/array'
+  || ' ; Experiencia,Niños,UpStreet,Waumba/array ; /array ; /array');
+UPDATE public.dream_team_equipos SET activo = false WHERE id = pg_temp.id('eq', 3);
+SELECT pg_temp.assert_eq('p16: an inactive equipo (A1) is not a choice',
+  $q$SELECT pg_temp.opciones(2, 'dream_team')$q$, 'A/array');
+UPDATE public.dream_team_equipos SET activo = true WHERE id = pg_temp.id('eq', 3);
 
 -- ── i. identity: without recesos every payload is the one before ─────
 
@@ -770,7 +796,8 @@ SELECT pg_temp.assert_eq('c1: definer, empty search_path, volatility and EXECUTE
                        ' ; ' ORDER BY p.proname COLLATE "C")
        FROM pg_proc p
       WHERE p.pronamespace = 'public'::regnamespace
-        AND p.proname IN ('receso_cubre', 'recesos_equipos_dirigidos', 'recesos_listar', 'recesos_guardar', 'recesos_eliminar',
+        AND p.proname IN ('receso_cubre', 'recesos_equipos_ambito', 'recesos_equipos_dirigidos', 'recesos_listar',
+                          'recesos_guardar', 'recesos_eliminar',
                           'dream_team_cobertura_sin_cubrir', 'dream_team_cobertura_resumen', 'ninos_iglesia_serie',
                           'ninos_programas_serie', 'ninos_reporte_asistencia', 'ninos_reporte_voluntarios',
                           'ninos_cobertura_resumen', 'estudiantes_iglesia_serie', 'estudiantes_reporte_fechas',
@@ -788,6 +815,7 @@ SELECT pg_temp.assert_eq('c1: definer, empty search_path, volatility and EXECUTE
   || ' ; ninos_reporte_voluntarios|t|v|search_path=""|t|f|f'
   || ' ; receso_cubre|t|s|search_path=""|f|f|f'
   || ' ; recesos_eliminar|t|v|search_path=""|t|f|f'
+  || ' ; recesos_equipos_ambito|t|s|search_path=""|f|f|f'
   || ' ; recesos_equipos_dirigidos|t|s|search_path=""|f|f|f'
   || ' ; recesos_guardar|t|v|search_path=""|t|f|f'
   || ' ; recesos_listar|t|s|search_path=""|t|f|f');

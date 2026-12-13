@@ -40,7 +40,7 @@ describe('navigation registry', () => {
   it('lists the entries of the requested sections in registry order', () => {
     expect(entradasDeSecciones('pie', 'cuenta').map((e) => e.href)).toEqual(['/actualizaciones', '/ayuda', '/perfil'])
     expect(entradasDeSecciones('general', 'ministerios', 'dream-team', 'administracion').map((e) => e.href)).toEqual([
-      '/dashboard', '/mis-servicios', '/perfil#mis-hijos', '/pendientes', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/ayuda/admin',
+      '/dashboard', '/mis-servicios', '/perfil#mis-hijos', '/pendientes', '/users', '/admin/personas/fusionar', '/admin/uno-a-uno', '/grupos-vida', '/configuracion', '/configuracion/recesos', '/ayuda/admin',
     ])
   })
 
