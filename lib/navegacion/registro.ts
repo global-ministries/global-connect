@@ -316,7 +316,7 @@ export const ENTRADAS_NAVEGACION: readonly EntradaNavegacion[] = [
   },
   // The domingos sin servicio of Dream Team, Niños and Estudiantes (odd/tasks/recesos-y-temporadas.md T3, S2) for the
   // directors of an área, who cannot open Grupos de Vida's configuración: whoever holds a Dream Team direction
-  // capability. The route ('recesos' in REGLAS_RUTAS) is open: recesos_listar decides per ámbito.
+  // capability, with Dream Team on (odd/tasks/pendientes-tecnicos.md T3, S4). The route ('recesos' in REGLAS_RUTAS) is open: recesos_listar decides per ámbito.
   { id: 'recesos', label: 'Domingos sin servicio', icon: CalendarOff, href: '/configuracion/recesos', seccion: 'administracion', acceso: ['dreamTeam.dirige'] },
   {
     id: 'soporte-admin',
@@ -521,7 +521,8 @@ const CLAVES_ACCESO: Record<ClaveAcceso, (h: Partial<CredencialesNavegacion & He
   'dreamTeam.asistencia': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.pasaAsistencia === true,
   'dreamTeam.interesServir': (h) => h.dreamTeam?.habilitado === true && h.dreamTeam.atiendeInteresServir === true,
   // Directs some Dream Team equipo (a direction capability of any scope); which área is the database's.
-  'dreamTeam.dirige': (h) => (h.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key)),
+  'dreamTeam.dirige': (h) =>
+    h.dreamTeam?.habilitado === true && (h.platformSession?.capabilities ?? []).some((c) => CAPACIDADES_DIRECTOR_DREAM_TEAM.has(c.key)),
   'dps.ver': (h) => h.dps?.ver === true,
   'dps.planificar': (h) => h.dps?.planificar === true,
   'dps.asistencia': (h) => !!h.dps && puedeAbrirAsistenciaDps(h.platformSession, h.dps),
