@@ -243,7 +243,7 @@ SELECT pg_temp.assert_eq('d4: the former Líder keeps every other key and the fu
             || '|' || (p ->> 'notas_privadas')
        FROM (SELECT pg_temp.llamar(6, format('SELECT public.obtener_detalle_grupo(%L::uuid, %L::uuid)',
                                              pg_temp.id('au', 6), pg_temp.id('gr', 1))) AS p) x$q$,
-  'activo,direccion,dia_reunion,hora_reunion,id,miembros,nombre,notas_privadas,puede_gestionar_miembros,rol_en_grupo,'
+  'activo,dia_reunion,direccion,hora_reunion,id,miembros,nombre,notas_privadas,puede_gestionar_miembros,rol_en_grupo,'
   || 'segmento_id,segmento_nombre,temporada_id,temporada_nombre|4|true|ZZ Exl nota 1');
 
 -- ── c. catalog ───────────────────────────────────────────────────────
