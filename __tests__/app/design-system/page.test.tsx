@@ -3,7 +3,7 @@
  * page for local and preview review, and a 404 in production.
  */
 import type { ReactElement } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 jest.mock('@/components/ui/desktop-header', () => ({
   DesktopHeader: ({ titulo }: { titulo?: string }) => (
@@ -19,6 +19,20 @@ const notFound = jest.fn(() => {
 jest.mock('next/navigation', () => ({ notFound: () => notFound() }))
 
 import DesignSystemPage from '@/app/(auth)/design-system/page'
+
+/**
+ * PaginaSistema loads its DesktopHeader with React.lazy inside Suspense. Outside
+ * act(), React 19 delays revealing a resolved boundary by up to 300 ms
+ * (FALLBACK_THROTTLE_MS), so findByRole had to poll the whole gallery while the
+ * fallback was still on screen and, under CI load, ran out of its 1 s wait.
+ * Rendering inside an async act() lets the lazy import resolve and commits the
+ * reveal before any query runs.
+ */
+async function renderizarPagina() {
+  await act(async () => {
+    render(DesignSystemPage() as ReactElement)
+  })
+}
 
 const SECCIONES = [
   'Botones',
@@ -46,7 +60,7 @@ describe('Design system gallery page', () => {
     if (entorno === undefined) delete process.env.VERCEL_ENV
     else process.env.VERCEL_ENV = entorno
 
-    render(DesignSystemPage() as ReactElement)
+    await renderizarPagina()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sistema de diseño' })).toBeInTheDocument()
     for (const seccion of SECCIONES) {
@@ -59,7 +73,7 @@ describe('Design system gallery page', () => {
 
   it('wires the sample interactions: metric toggle, sorting and the row detail', async () => {
     delete process.env.VERCEL_ENV
-    render(DesignSystemPage() as ReactElement)
+    await renderizarPagina()
 
     const metrica = await screen.findByRole('button', { name: /Sin cuenta/ })
     expect(metrica).toHaveAttribute('aria-pressed', 'false')
