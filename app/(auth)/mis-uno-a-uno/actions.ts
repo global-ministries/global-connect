@@ -332,7 +332,8 @@ export async function editarAcuerdo(input: EditarAcuerdoInput): Promise<UnoAUnoA
       // No defaults in the function: a cleared date is sent as null.
       p_fecha_limite: fechaLimite(input.fechaLimite),
     }),
-    (client, args) => client.rpc('uno_a_uno_acuerdo_editar', args),
+    // Generated types cannot mark a SQL arg nullable; null clears the date.
+    (client, args) => client.rpc('uno_a_uno_acuerdo_editar', args as typeof args & { p_fecha_limite: string }),
     'No se pudo editar el acuerdo.',
   )
 }
@@ -411,7 +412,8 @@ export async function ajustarLineaPastor(input: AjustarLineaPastorInput): Promis
       p_incluido:
         input.incluido === null || typeof input.incluido === 'boolean' ? input.incluido : invalido('El ajuste no es válido.'),
     }),
-    (client, args) => client.rpc('uno_a_uno_linea_pastor_ajustar', args),
+    // Generated types cannot mark a SQL arg nullable; null resets the override.
+    (client, args) => client.rpc('uno_a_uno_linea_pastor_ajustar', args as typeof args & { p_incluido: boolean }),
     'No se pudo ajustar la línea del pastor.',
   )
 }
