@@ -21,6 +21,7 @@ export type Database = {
           created_at: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           accion: string
           actor_id: string
@@ -88,6 +89,7 @@ export type Database = {
           usuario_id: string
           visitante_nombre: string | null
         }
+        ComputedFields: never
         Insert: {
           es_visitante?: boolean | null
           evento_grupo_id: string
@@ -212,6 +214,7 @@ export type Database = {
           old_data: Json | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_auth_id?: string | null
@@ -236,6 +239,85 @@ export type Database = {
         }
         Relationships: []
       }
+      avisos_persona: {
+        Row: {
+          clave: string | null
+          created_at: string
+          cuerpo: string | null
+          datos: NonNullable<Json>
+          expira_at: string | null
+          id: string
+          leido_at: string | null
+          persona_id: string
+          tipo: string
+          titulo: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clave?: string | null
+          created_at?: string
+          cuerpo?: string | null
+          datos?: NonNullable<Json>
+          expira_at?: string | null
+          id?: string
+          leido_at?: string | null
+          persona_id: string
+          tipo: string
+          titulo: string
+          url?: string | null
+        }
+        Update: {
+          clave?: string | null
+          created_at?: string
+          cuerpo?: string | null
+          datos?: NonNullable<Json>
+          expira_at?: string | null
+          id?: string
+          leido_at?: string | null
+          persona_id?: string
+          tipo?: string
+          titulo?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avisos_persona_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avisos_persona_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "avisos_persona_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "avisos_persona_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "avisos_persona_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       campus: {
         Row: {
           activo: boolean
@@ -248,6 +330,7 @@ export type Database = {
           tipo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           codigo: string
@@ -296,6 +379,7 @@ export type Database = {
           municipio_id: string | null
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           campus_id: string
@@ -334,16 +418,17 @@ export type Database = {
           actor_user_id: string | null
           casa_anfitriona_id: string | null
           created_at: string
-          event_data: Json
+          event_data: NonNullable<Json>
           event_type: string
           grupo_id: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           casa_anfitriona_id?: string | null
           created_at?: string
-          event_data?: Json
+          event_data?: NonNullable<Json>
           event_type: string
           grupo_id?: string | null
           id?: string
@@ -352,7 +437,7 @@ export type Database = {
           actor_user_id?: string | null
           casa_anfitriona_id?: string | null
           created_at?: string
-          event_data?: Json
+          event_data?: NonNullable<Json>
           event_type?: string
           grupo_id?: string | null
           id?: string
@@ -444,6 +529,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           casa_anfitriona_id: string
           created_at?: string
@@ -576,7 +662,7 @@ export type Database = {
           creado_en: string
           descripcion: string | null
           direccion_id: string | null
-          disponibilidad: Json
+          disponibilidad: NonNullable<Json>
           fotos_urls: string[]
           id: string
           nombre_lugar: string
@@ -584,6 +670,7 @@ export type Database = {
           notas_publicas: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           activa?: boolean
           actualizado_en?: string
@@ -595,7 +682,7 @@ export type Database = {
           creado_en?: string
           descripcion?: string | null
           direccion_id?: string | null
-          disponibilidad?: Json
+          disponibilidad?: NonNullable<Json>
           fotos_urls?: string[]
           id?: string
           nombre_lugar: string
@@ -614,7 +701,7 @@ export type Database = {
           creado_en?: string
           descripcion?: string | null
           direccion_id?: string | null
-          disponibilidad?: Json
+          disponibilidad?: NonNullable<Json>
           fotos_urls?: string[]
           id?: string
           nombre_lugar?: string
@@ -762,6 +849,7 @@ export type Database = {
           umbral_riesgo: number | null
           visitantes_habilitados: boolean | null
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string
           campus_id?: string | null
@@ -835,6 +923,7 @@ export type Database = {
           nombre_organizacion: string | null
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string | null
           color_primario?: string | null
@@ -871,6 +960,7 @@ export type Database = {
           id: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -926,6 +1016,7 @@ export type Database = {
           id: string
           segmento_lider_id: string
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           dg_usuario_id: string
@@ -1001,6 +1092,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           creado_por_usuario_id?: string | null
           fecha_creacion?: string
@@ -1091,6 +1183,7 @@ export type Database = {
           parroquia_id: string | null
           referencia: string | null
         }
+        ComputedFields: never
         Insert: {
           barrio?: string | null
           calle: string
@@ -1127,6 +1220,7 @@ export type Database = {
           grupo_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           director_etapa_id: string
           grupo_id: string
@@ -1181,6 +1275,7 @@ export type Database = {
           id: string
           segmento_ubicacion_id: string
         }
+        ComputedFields: never
         Insert: {
           director_etapa_id: string
           id?: string
@@ -1222,6 +1317,7 @@ export type Database = {
           director_general_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           director_etapa_id: string
@@ -1274,6 +1370,7 @@ export type Database = {
           segmento_id: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           alcance?: string
           campus_id?: string | null
@@ -1354,6 +1451,7 @@ export type Database = {
           notas: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string
           dias_disponibles?: string[]
@@ -1414,6 +1512,1434 @@ export type Database = {
           },
         ]
       }
+      dps_asistencias: {
+        Row: {
+          convocado: boolean
+          estado: string
+          marcado_at: string
+          marcado_por: string | null
+          persona_id: string
+          plan_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          convocado: boolean
+          estado: string
+          marcado_at?: string
+          marcado_por?: string | null
+          persona_id: string
+          plan_id: string
+        }
+        Update: {
+          convocado?: boolean
+          estado?: string
+          marcado_at?: string
+          marcado_por?: string | null
+          persona_id?: string
+          plan_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_asistencias_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_asistencias_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "dps_planes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dps_avisos: {
+        Row: {
+          cambio: boolean
+          claves: string[]
+          enviado_at: string
+          enviado_por: string | null
+          estado: string
+          fecha: string
+          fecha_antes: string | null
+          horarios: NonNullable<Json>
+          horarios_antes: Json | null
+          id: string
+          llegada: string
+          llegada_antes: string | null
+          motivo: string | null
+          persona_id: string
+          plan_id: string
+          quitado: boolean
+          respondido_at: string | null
+          roles: NonNullable<Json>
+          roles_antes: Json | null
+          version: number
+          visto_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cambio?: boolean
+          claves: string[]
+          enviado_at?: string
+          enviado_por?: string | null
+          estado?: string
+          fecha: string
+          fecha_antes?: string | null
+          horarios: NonNullable<Json>
+          horarios_antes?: Json | null
+          id?: string
+          llegada: string
+          llegada_antes?: string | null
+          motivo?: string | null
+          persona_id: string
+          plan_id: string
+          quitado?: boolean
+          respondido_at?: string | null
+          roles: NonNullable<Json>
+          roles_antes?: Json | null
+          version?: number
+          visto_at?: string | null
+        }
+        Update: {
+          cambio?: boolean
+          claves?: string[]
+          enviado_at?: string
+          enviado_por?: string | null
+          estado?: string
+          fecha?: string
+          fecha_antes?: string | null
+          horarios?: NonNullable<Json>
+          horarios_antes?: Json | null
+          id?: string
+          llegada?: string
+          llegada_antes?: string | null
+          motivo?: string | null
+          persona_id?: string
+          plan_id?: string
+          quitado?: boolean
+          respondido_at?: string | null
+          roles?: NonNullable<Json>
+          roles_antes?: Json | null
+          version?: number
+          visto_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_avisos_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "dps_planes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dps_avisos_correos: {
+        Row: {
+          clave: string
+          created_at: string
+          datos: NonNullable<Json>
+          disponible_en: string
+          email: string | null
+          enviado_en: string | null
+          error: string | null
+          estado: string
+          id: string
+          intentos: number
+          nombre: string | null
+          persona_id: string | null
+          responder_email: string | null
+          responder_nombre: string | null
+          tipo: string
+          vence: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          created_at?: string
+          datos?: NonNullable<Json>
+          disponible_en?: string
+          email?: string | null
+          enviado_en?: string | null
+          error?: string | null
+          estado?: string
+          id?: string
+          intentos?: number
+          nombre?: string | null
+          persona_id?: string | null
+          responder_email?: string | null
+          responder_nombre?: string | null
+          tipo: string
+          vence?: string | null
+        }
+        Update: {
+          clave?: string
+          created_at?: string
+          datos?: NonNullable<Json>
+          disponible_en?: string
+          email?: string | null
+          enviado_en?: string | null
+          error?: string | null
+          estado?: string
+          id?: string
+          intentos?: number
+          nombre?: string | null
+          persona_id?: string | null
+          responder_email?: string | null
+          responder_nombre?: string | null
+          tipo?: string
+          vence?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_avisos_correos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_correos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_correos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_correos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_avisos_correos_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_avisos_tokens: {
+        Row: {
+          aviso_id: string
+          created_at: string
+          hash: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          aviso_id: string
+          created_at?: string
+          hash: string
+          version: number
+        }
+        Update: {
+          aviso_id?: string
+          created_at?: string
+          hash?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_avisos_tokens_aviso_id_fkey"
+            columns: ["aviso_id"]
+            isOneToOne: false
+            referencedRelation: "dps_avisos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dps_config: {
+        Row: {
+          horarios: NonNullable<Json>
+          id: boolean
+          llegada: string
+          recordatorio_activo: boolean
+          recordatorio_dias: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          horarios?: NonNullable<Json>
+          id?: boolean
+          llegada?: string
+          recordatorio_activo?: boolean
+          recordatorio_dias?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          horarios?: NonNullable<Json>
+          id?: boolean
+          llegada?: string
+          recordatorio_activo?: boolean
+          recordatorio_dias?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_config_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_config_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_config_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_config_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_config_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_convocados: {
+        Row: {
+          automatico: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          persona_id: string
+          plan_id: string
+          puesto_id: string
+          servicio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          automatico?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          persona_id: string
+          plan_id: string
+          puesto_id: string
+          servicio_id: string
+        }
+        Update: {
+          automatico?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          persona_id?: string
+          plan_id?: string
+          puesto_id?: string
+          servicio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_convocados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "dps_planes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_puesto_id_fkey"
+            columns: ["puesto_id"]
+            isOneToOne: false
+            referencedRelation: "dps_puestos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_convocados_servicio_id_fkey"
+            columns: ["servicio_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_servicios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dps_listas_personas: {
+        Row: {
+          agregado_por: string | null
+          created_at: string
+          lista: string
+          persona_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agregado_por?: string | null
+          created_at?: string
+          lista: string
+          persona_id: string
+        }
+        Update: {
+          agregado_por?: string | null
+          created_at?: string
+          lista?: string
+          persona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_listas_personas_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_listas_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_orden_items: {
+        Row: {
+          created_at: string
+          duracion_seg: number
+          fase: string | null
+          id: string
+          notas: string | null
+          plan_id: string
+          posicion: number
+          responsable: string | null
+          tipo: string
+          titulo: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          duracion_seg?: number
+          fase?: string | null
+          id?: string
+          notas?: string | null
+          plan_id: string
+          posicion: number
+          responsable?: string | null
+          tipo: string
+          titulo: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          duracion_seg?: number
+          fase?: string | null
+          id?: string
+          notas?: string | null
+          plan_id?: string
+          posicion?: number
+          responsable?: string | null
+          tipo?: string
+          titulo?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_orden_items_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "dps_planes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_orden_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_orden_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_orden_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_orden_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_orden_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_pasan_asistencia: {
+        Row: {
+          equipo_id: string
+          habilitado: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          equipo_id: string
+          habilitado: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          equipo_id?: string
+          habilitado?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_pasan_asistencia_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: true
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_pasan_asistencia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_pasan_asistencia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_pasan_asistencia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_pasan_asistencia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_pasan_asistencia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_plan_personas: {
+        Row: {
+          columna: string
+          id: string
+          persona_id: string | null
+          plan_id: string
+          posicion: number
+          texto: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          columna: string
+          id?: string
+          persona_id?: string | null
+          plan_id: string
+          posicion: number
+          texto?: string | null
+        }
+        Update: {
+          columna?: string
+          id?: string
+          persona_id?: string | null
+          plan_id?: string
+          posicion?: number
+          texto?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_plan_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_plan_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_plan_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_plan_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_plan_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_plan_personas_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "dps_planes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dps_planes: {
+        Row: {
+          campos: NonNullable<Json>
+          comunicador_persona_id: string | null
+          comunicador_texto: string | null
+          created_at: string
+          evento_id: string | null
+          fecha: string
+          horarios: NonNullable<Json>
+          host_persona_id: string | null
+          host_texto: string | null
+          id: string
+          llegada: string
+          productor_persona_id: string | null
+          productor_texto: string | null
+          semana: number | null
+          serie_id: string | null
+          tipo: string
+          titulo: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campos?: NonNullable<Json>
+          comunicador_persona_id?: string | null
+          comunicador_texto?: string | null
+          created_at?: string
+          evento_id?: string | null
+          fecha: string
+          horarios: NonNullable<Json>
+          host_persona_id?: string | null
+          host_texto?: string | null
+          id?: string
+          llegada: string
+          productor_persona_id?: string | null
+          productor_texto?: string | null
+          semana?: number | null
+          serie_id?: string | null
+          tipo: string
+          titulo?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          campos?: NonNullable<Json>
+          comunicador_persona_id?: string | null
+          comunicador_texto?: string | null
+          created_at?: string
+          evento_id?: string | null
+          fecha?: string
+          horarios?: NonNullable<Json>
+          host_persona_id?: string | null
+          host_texto?: string | null
+          id?: string
+          llegada?: string
+          productor_persona_id?: string | null
+          productor_texto?: string | null
+          semana?: number | null
+          serie_id?: string | null
+          tipo?: string
+          titulo?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_planes_comunicador_persona_id_fkey"
+            columns: ["comunicador_persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planes_comunicador_persona_id_fkey"
+            columns: ["comunicador_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_comunicador_persona_id_fkey"
+            columns: ["comunicador_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_comunicador_persona_id_fkey"
+            columns: ["comunicador_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_comunicador_persona_id_fkey"
+            columns: ["comunicador_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_host_persona_id_fkey"
+            columns: ["host_persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planes_host_persona_id_fkey"
+            columns: ["host_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_host_persona_id_fkey"
+            columns: ["host_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_host_persona_id_fkey"
+            columns: ["host_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_host_persona_id_fkey"
+            columns: ["host_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_productor_persona_id_fkey"
+            columns: ["productor_persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planes_productor_persona_id_fkey"
+            columns: ["productor_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_productor_persona_id_fkey"
+            columns: ["productor_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_productor_persona_id_fkey"
+            columns: ["productor_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_productor_persona_id_fkey"
+            columns: ["productor_persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_serie_id_fkey"
+            columns: ["serie_id"]
+            isOneToOne: false
+            referencedRelation: "dps_series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_planes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_planificadores: {
+        Row: {
+          agregado_por: string | null
+          created_at: string
+          persona_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agregado_por?: string | null
+          created_at?: string
+          persona_id: string
+        }
+        Update: {
+          agregado_por?: string | null
+          created_at?: string
+          persona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_planificadores_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_planificadores_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dps_puestos: {
+        Row: {
+          activo: boolean
+          cantidad: number
+          created_at: string
+          direccion_equipo_id: string | null
+          equipo_id: string
+          id: string
+          nombre: string
+          orden: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          cantidad?: number
+          created_at?: string
+          direccion_equipo_id?: string | null
+          equipo_id: string
+          id?: string
+          nombre: string
+          orden?: number
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          cantidad?: number
+          created_at?: string
+          direccion_equipo_id?: string | null
+          equipo_id?: string
+          id?: string
+          nombre?: string
+          orden?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_puestos_direccion_equipo_id_fkey"
+            columns: ["direccion_equipo_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_puestos_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dps_series: {
+        Row: {
+          color: string
+          created_at: string
+          created_by: string | null
+          enlace_recurso: string | null
+          id: string
+          imagen_path: string | null
+          nombre: string
+          primer_domingo: string
+          semanas: number
+          sinopsis: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          created_by?: string | null
+          enlace_recurso?: string | null
+          id?: string
+          imagen_path?: string | null
+          nombre: string
+          primer_domingo: string
+          semanas: number
+          sinopsis?: string | null
+          updated_at?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          created_by?: string | null
+          enlace_recurso?: string | null
+          id?: string
+          imagen_path?: string | null
+          nombre?: string
+          primer_domingo?: string
+          semanas?: number
+          sinopsis?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dps_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dps_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dps_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dps_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      dream_team_asistencia_designados: {
+        Row: {
+          created_at: string
+          designado_por: string | null
+          equipo_id: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          designado_por?: string | null
+          equipo_id: string
+          usuario_id: string
+        }
+        Update: {
+          created_at?: string
+          designado_por?: string | null
+          equipo_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_team_asistencia_designados_designado_por_fkey"
+            columns: ["designado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_designado_por_fkey"
+            columns: ["designado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_designado_por_fkey"
+            columns: ["designado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_designado_por_fkey"
+            columns: ["designado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_designado_por_fkey"
+            columns: ["designado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dream_team_asistencia_designados_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       dream_team_asistencias: {
         Row: {
           esperado: boolean
@@ -1425,6 +2951,7 @@ export type Database = {
           servicio_id: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           esperado: boolean
           estado: string
@@ -1509,6 +3036,7 @@ export type Database = {
           scope_type: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           capability_key: string
           experience: string
@@ -1540,6 +3068,7 @@ export type Database = {
           min_servidores: number
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           equipo_id: string
@@ -1579,6 +3108,7 @@ export type Database = {
           parent_equipo_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           created_at?: string
@@ -1619,6 +3149,7 @@ export type Database = {
           paused_grants_snapshot: Json | null
           servicio_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_persona_id: string
           detalle_motivo?: string | null
@@ -1651,19 +3182,84 @@ export type Database = {
           },
         ]
       }
+      dream_team_fechas_bloqueadas: {
+        Row: {
+          created_at: string
+          desde: string
+          hasta: string
+          id: string
+          nota: string | null
+          persona_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          desde: string
+          hasta: string
+          id?: string
+          nota?: string | null
+          persona_id: string
+        }
+        Update: {
+          created_at?: string
+          desde?: string
+          hasta?: string
+          id?: string
+          nota?: string | null
+          persona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_team_fechas_bloqueadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_fechas_bloqueadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_fechas_bloqueadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_fechas_bloqueadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dream_team_fechas_bloqueadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       dream_team_participation_eventos: {
         Row: {
           fecha: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           persona_id: string
           servicio_id: string
           tipo_evento: string
         }
+        ComputedFields: never
         Insert: {
           fecha?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           persona_id: string
           servicio_id: string
           tipo_evento: string
@@ -1671,7 +3267,7 @@ export type Database = {
         Update: {
           fecha?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           persona_id?: string
           servicio_id?: string
           tipo_evento?: string
@@ -1697,6 +3293,7 @@ export type Database = {
           rol_id: string
           tipo: Database["public"]["Enums"]["dream_team_requisito_tipo"]
         }
+        ComputedFields: never
         Insert: {
           codigo: string
           created_at?: string
@@ -1746,6 +3343,7 @@ export type Database = {
           updated_at: string
           verificado_por: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           estado?: Database["public"]["Enums"]["dream_team_requisito_estado"]
@@ -1796,6 +3394,7 @@ export type Database = {
           parent_rol_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           created_at?: string
@@ -1841,6 +3440,7 @@ export type Database = {
           servicio_id: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fecha_ancla?: string | null
@@ -1886,6 +3486,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           equipo_id: string
@@ -1964,6 +3565,177 @@ export type Database = {
           },
         ]
       }
+      dream_team_solicitudes_cambio_area: {
+        Row: {
+          created_at: string
+          equipo_destino_id: string
+          equipo_origen_id: string
+          estado: string
+          id: string
+          motivo: string
+          nota: string | null
+          respuesta: string | null
+          resuelto_at: string | null
+          resuelto_por: string | null
+          rol_destino_id: string
+          rol_origen_id: string
+          servicio_destino_id: string | null
+          servicio_id: string
+          solicitante_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          equipo_destino_id: string
+          equipo_origen_id: string
+          estado?: string
+          id?: string
+          motivo: string
+          nota?: string | null
+          respuesta?: string | null
+          resuelto_at?: string | null
+          resuelto_por?: string | null
+          rol_destino_id: string
+          rol_origen_id: string
+          servicio_destino_id?: string | null
+          servicio_id: string
+          solicitante_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          equipo_destino_id?: string
+          equipo_origen_id?: string
+          estado?: string
+          id?: string
+          motivo?: string
+          nota?: string | null
+          respuesta?: string | null
+          resuelto_at?: string | null
+          resuelto_por?: string | null
+          rol_destino_id?: string
+          rol_origen_id?: string
+          servicio_destino_id?: string | null
+          servicio_id?: string
+          solicitante_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_equipo_destino_id_fkey"
+            columns: ["equipo_destino_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_equipo_origen_id_fkey"
+            columns: ["equipo_origen_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_rol_destino_id_fkey"
+            columns: ["rol_destino_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_rol_origen_id_fkey"
+            columns: ["rol_origen_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_servicio_destino_id_fkey"
+            columns: ["servicio_destino_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_servicios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_servicio_id_fkey"
+            columns: ["servicio_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_servicios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "dream_team_solicitudes_cambio_area_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       dream_team_turno_fecha_servidores: {
         Row: {
           created_at: string
@@ -1971,6 +3743,7 @@ export type Database = {
           turno_fecha_id: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           servicio_id: string
@@ -2009,6 +3782,7 @@ export type Database = {
           nota: string | null
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fecha: string
@@ -2048,6 +3822,7 @@ export type Database = {
           tipo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           campus_id: string
@@ -2082,12 +3857,37 @@ export type Database = {
           },
         ]
       }
+      embudo_direcciones_corto_plazo: {
+        Row: {
+          created_at: string
+          equipo_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          equipo_id: string
+        }
+        Update: {
+          created_at?: string
+          equipo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "embudo_direcciones_corto_plazo_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: true
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       estados: {
         Row: {
           id: string
           nombre: string
           pais_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           nombre: string
@@ -2124,6 +3924,7 @@ export type Database = {
           persona_id: string
           reunion_id: string
         }
+        ComputedFields: never
         Insert: {
           era_visitante?: boolean
           estado: string
@@ -2228,6 +4029,7 @@ export type Database = {
           etiqueta: string
           numero: number
         }
+        ComputedFields: never
         Insert: {
           ambito_id: string
           campus_id: string
@@ -2270,6 +4072,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           anio_actual?: number | null
           anio_final?: number | null
@@ -2395,6 +4198,7 @@ export type Database = {
           id: string
           servicio_id: string
         }
+        ComputedFields: never
         Insert: {
           cerrado_por?: string | null
           created_at?: string
@@ -2517,6 +4321,7 @@ export type Database = {
           persona_id: string
           retirado_at: string | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           ambito_id: string
@@ -2676,6 +4481,7 @@ export type Database = {
           updated_at: string
           zona: string | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           ambito_id: string
@@ -2772,6 +4578,80 @@ export type Database = {
           },
         ]
       }
+      estudiantes_promociones: {
+        Row: {
+          aplicada_at: string
+          aplicada_por: string | null
+          campus_id: string
+          decisiones: NonNullable<Json>
+          foto: NonNullable<Json>
+          id: string
+          resumen: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          aplicada_at?: string
+          aplicada_por?: string | null
+          campus_id: string
+          decisiones?: NonNullable<Json>
+          foto?: NonNullable<Json>
+          id?: string
+          resumen?: NonNullable<Json>
+        }
+        Update: {
+          aplicada_at?: string
+          aplicada_por?: string | null
+          campus_id?: string
+          decisiones?: NonNullable<Json>
+          foto?: NonNullable<Json>
+          id?: string
+          resumen?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estudiantes_promociones_aplicada_por_fkey"
+            columns: ["aplicada_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estudiantes_promociones_aplicada_por_fkey"
+            columns: ["aplicada_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_promociones_aplicada_por_fkey"
+            columns: ["aplicada_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_promociones_aplicada_por_fkey"
+            columns: ["aplicada_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_promociones_aplicada_por_fkey"
+            columns: ["aplicada_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_promociones_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       estudiantes_reuniones: {
         Row: {
           created_at: string
@@ -2782,6 +4662,7 @@ export type Database = {
           lugar: string | null
           turno_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -2873,6 +4754,7 @@ export type Database = {
           telefono: string | null
           tipo_relacion: string
         }
+        ComputedFields: never
         Insert: {
           ambito_id: string
           anio: number
@@ -2943,8 +4825,71 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "estudiantes_solicitudes_registro_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
             foreignKeyName: "estudiantes_solicitudes_registro_persona_id_fkey"
             columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_solicitante_id_fkey"
+            columns: ["solicitante_id"]
             isOneToOne: false
             referencedRelation: "usuarios"
             referencedColumns: ["id"]
@@ -2953,8 +4898,29 @@ export type Database = {
             foreignKeyName: "estudiantes_solicitudes_registro_solicitante_id_fkey"
             columns: ["solicitante_id"]
             isOneToOne: false
-            referencedRelation: "usuarios"
-            referencedColumns: ["id"]
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "estudiantes_solicitudes_registro_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
           },
         ]
       }
@@ -2966,6 +4932,7 @@ export type Database = {
           servicio_id: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           ambito_id: string
           equipo_id: string
@@ -3003,6 +4970,7 @@ export type Database = {
           fecha: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           congelado_at?: string
           fecha: string
@@ -3040,6 +5008,7 @@ export type Database = {
           tema: string | null
           tipo: string | null
         }
+        ComputedFields: never
         Insert: {
           conteo_visitantes?: number | null
           descripcion?: string | null
@@ -3096,12 +5065,173 @@ export type Database = {
           },
         ]
       }
+      familia_candidatos: {
+        Row: {
+          candidato_id: string
+          creado_en: string
+          homonimo: boolean
+          token: string
+          usuario_id: string
+          verificado_en: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          candidato_id: string
+          creado_en?: string
+          homonimo: boolean
+          token?: string
+          usuario_id: string
+          verificado_en?: string | null
+        }
+        Update: {
+          candidato_id?: string
+          creado_en?: string
+          homonimo?: boolean
+          token?: string
+          usuario_id?: string
+          verificado_en?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familia_candidatos_candidato_id_fkey"
+            columns: ["candidato_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_candidato_id_fkey"
+            columns: ["candidato_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_candidato_id_fkey"
+            columns: ["candidato_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_candidato_id_fkey"
+            columns: ["candidato_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_candidato_id_fkey"
+            columns: ["candidato_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "familia_candidatos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      familia_intentos: {
+        Row: {
+          creado_en: string
+          exito: boolean | null
+          id: number
+          tipo: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          creado_en?: string
+          exito?: boolean | null
+          id?: never
+          tipo: string
+          usuario_id: string
+        }
+        Update: {
+          creado_en?: string
+          exito?: boolean | null
+          id?: never
+          tipo?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familia_intentos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familia_intentos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "familia_intentos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "familia_intentos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "familia_intentos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       familias: {
         Row: {
           direccion_id: string | null
           id: string
           nombre: string | null
         }
+        ComputedFields: never
         Insert: {
           direccion_id?: string | null
           id?: string
@@ -3141,6 +5271,7 @@ export type Database = {
           rol: Database["public"]["Enums"]["enum_rol_grupo"]
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string | null
           creado_en?: string | null
@@ -3250,6 +5381,7 @@ export type Database = {
           tipo_grupo_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           aprobado_en?: string | null
@@ -3455,6 +5587,7 @@ export type Database = {
           tipo_movimiento: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           grupo_destino_id?: string | null
@@ -3619,6 +5752,270 @@ export type Database = {
           },
         ]
       }
+      interes_grupo_vida: {
+        Row: {
+          campus_id: string | null
+          created_at: string
+          dia_preferido: string | null
+          estado: string
+          id: string
+          usuario_id: string
+          zona: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campus_id?: string | null
+          created_at?: string
+          dia_preferido?: string | null
+          estado?: string
+          id?: string
+          usuario_id: string
+          zona?: string | null
+        }
+        Update: {
+          campus_id?: string | null
+          created_at?: string
+          dia_preferido?: string | null
+          estado?: string
+          id?: string
+          usuario_id?: string
+          zona?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interes_grupo_vida_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interes_grupo_vida_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interes_grupo_vida_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_grupo_vida_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_grupo_vida_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "interes_grupo_vida_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      interes_servir: {
+        Row: {
+          areas: string[]
+          cerrado_at: string | null
+          cerrado_por: string | null
+          comentario: string | null
+          contactado_at: string | null
+          contactado_por: string | null
+          created_at: string
+          destino: string | null
+          enviado_at: string | null
+          enviado_por: string | null
+          estado: string
+          id: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          areas: string[]
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          comentario?: string | null
+          contactado_at?: string | null
+          contactado_por?: string | null
+          created_at?: string
+          destino?: string | null
+          enviado_at?: string | null
+          enviado_por?: string | null
+          estado?: string
+          id?: string
+          usuario_id: string
+        }
+        Update: {
+          areas?: string[]
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          comentario?: string | null
+          contactado_at?: string | null
+          contactado_por?: string | null
+          created_at?: string
+          destino?: string | null
+          enviado_at?: string | null
+          enviado_por?: string | null
+          estado?: string
+          id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interes_servir_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interes_servir_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_contactado_por_fkey"
+            columns: ["contactado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interes_servir_contactado_por_fkey"
+            columns: ["contactado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_contactado_por_fkey"
+            columns: ["contactado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_contactado_por_fkey"
+            columns: ["contactado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_contactado_por_fkey"
+            columns: ["contactado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interes_servir_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interes_servir_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "interes_servir_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       invitaciones_acceso: {
         Row: {
           aceptada_en: string | null
@@ -3640,6 +6037,7 @@ export type Database = {
           updated_at: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           aceptada_en?: string | null
           activando_en?: string | null
@@ -3778,6 +6176,7 @@ export type Database = {
           invitado_por: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           aceptada_at?: string | null
           auth_user_id?: string | null
@@ -3877,6 +6276,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           estado_id: string
           id?: string
@@ -3910,6 +6310,7 @@ export type Database = {
           registrado_at: string
           registrado_por: string
         }
+        ComputedFields: never
         Insert: {
           padre_id: string
           registrado_at?: string
@@ -4003,6 +6404,7 @@ export type Database = {
           relacion: string | null
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           created_at?: string
@@ -4059,13 +6461,142 @@ export type Database = {
           },
         ]
       }
+      ninos_carpetas: {
+        Row: {
+          area: string
+          campus_id: string
+          created_at: string
+          distribucion: string
+          id: string
+          mantener_regulares: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          campus_id: string
+          created_at?: string
+          distribucion?: string
+          id?: string
+          mantener_regulares?: boolean
+          updated_at?: string
+        }
+        Update: {
+          area?: string
+          campus_id?: string
+          created_at?: string
+          distribucion?: string
+          id?: string
+          mantener_regulares?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_carpetas_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ninos_checkin_movimientos: {
+        Row: {
+          checkin_id: string
+          id: string
+          motivo: string | null
+          movido_at: string
+          movido_por: string | null
+          salon_destino_id: string
+          salon_origen_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkin_id: string
+          id?: string
+          motivo?: string | null
+          movido_at?: string
+          movido_por?: string | null
+          salon_destino_id: string
+          salon_origen_id: string
+        }
+        Update: {
+          checkin_id?: string
+          id?: string
+          motivo?: string | null
+          movido_at?: string
+          movido_por?: string | null
+          salon_destino_id?: string
+          salon_origen_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_checkin_movimientos_checkin_id_fkey"
+            columns: ["checkin_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_checkins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_movido_por_fkey"
+            columns: ["movido_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_movido_por_fkey"
+            columns: ["movido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_movido_por_fkey"
+            columns: ["movido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_movido_por_fkey"
+            columns: ["movido_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_movido_por_fkey"
+            columns: ["movido_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_salon_destino_id_fkey"
+            columns: ["salon_destino_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_salones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_checkin_movimientos_salon_origen_id_fkey"
+            columns: ["salon_origen_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_salones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ninos_checkins: {
         Row: {
           campus_id: string
           codigo: string
           entrada_at: string
+          entrada_desde_salon: boolean
           entrada_por: string | null
           fecha: string
+          forzado_por: string | null
           id: string
           nino_id: string
           retirado_por_nombre: string | null
@@ -4077,12 +6608,15 @@ export type Database = {
           turno_id: string
           visita_id: string
         }
+        ComputedFields: never
         Insert: {
           campus_id: string
           codigo: string
           entrada_at?: string
+          entrada_desde_salon?: boolean
           entrada_por?: string | null
           fecha: string
+          forzado_por?: string | null
           id?: string
           nino_id: string
           retirado_por_nombre?: string | null
@@ -4098,8 +6632,10 @@ export type Database = {
           campus_id?: string
           codigo?: string
           entrada_at?: string
+          entrada_desde_salon?: boolean
           entrada_por?: string | null
           fecha?: string
+          forzado_por?: string | null
           id?: string
           nino_id?: string
           retirado_por_nombre?: string | null
@@ -4150,6 +6686,41 @@ export type Database = {
           {
             foreignKeyName: "ninos_checkins_entrada_por_fkey"
             columns: ["entrada_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkins_forzado_por_fkey"
+            columns: ["forzado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_checkins_forzado_por_fkey"
+            columns: ["forzado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkins_forzado_por_fkey"
+            columns: ["forzado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkins_forzado_por_fkey"
+            columns: ["forzado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_checkins_forzado_por_fkey"
+            columns: ["forzado_por"]
             isOneToOne: false
             referencedRelation: "v_solicitudes_pendientes"
             referencedColumns: ["miembro_id"]
@@ -4240,6 +6811,397 @@ export type Database = {
           },
         ]
       }
+      ninos_cobertura_minimos: {
+        Row: {
+          equipo_id: string
+          minimo: number
+          turno_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          equipo_id: string
+          minimo: number
+          turno_id: string
+        }
+        Update: {
+          equipo_id?: string
+          minimo?: number
+          turno_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_cobertura_minimos_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_cobertura_minimos_turno_id_fkey"
+            columns: ["turno_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_turnos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ninos_custodia_restricciones: {
+        Row: {
+          activa: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          nino_id: string
+          notas: string | null
+          persona_nombre: string
+          relacion: string | null
+          respaldo: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activa?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nino_id: string
+          notas?: string | null
+          persona_nombre: string
+          relacion?: string | null
+          respaldo: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          activa?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nino_id?: string
+          notas?: string | null
+          persona_nombre?: string
+          relacion?: string | null
+          respaldo?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_custodia_restricciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_custodia_restricciones_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      ninos_estaciones_impresion: {
+        Row: {
+          activa: boolean
+          alto_mm: number | null
+          ancho_mm: number | null
+          campus_id: string
+          created_at: string
+          created_by: string | null
+          dpi: number
+          id: string
+          nombre: string
+          token_hash: string
+          ultima_conexion: string | null
+          ninos_impresion_estacion_fila: Json | null
+        }
+        ComputedFields: "ninos_impresion_estacion_fila"
+        Insert: {
+          activa?: boolean
+          alto_mm?: number | null
+          ancho_mm?: number | null
+          campus_id: string
+          created_at?: string
+          created_by?: string | null
+          dpi?: number
+          id?: string
+          nombre: string
+          token_hash: string
+          ultima_conexion?: string | null
+        }
+        Update: {
+          activa?: boolean
+          alto_mm?: number | null
+          ancho_mm?: number | null
+          campus_id?: string
+          created_at?: string
+          created_by?: string | null
+          dpi?: number
+          id?: string
+          nombre?: string
+          token_hash?: string
+          ultima_conexion?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_estaciones_impresion_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_estaciones_impresion_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_estaciones_impresion_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_estaciones_impresion_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_estaciones_impresion_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_estaciones_impresion_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      ninos_evento_horarios: {
+        Row: {
+          abre_min_antes: number
+          activo: boolean
+          cierra_min_despues: number
+          created_at: string
+          evento_id: string
+          id: string
+          orden: number
+          turno_creado: boolean
+          turno_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          abre_min_antes?: number
+          activo?: boolean
+          cierra_min_despues?: number
+          created_at?: string
+          evento_id: string
+          id?: string
+          orden?: number
+          turno_creado?: boolean
+          turno_id: string
+          updated_at?: string
+        }
+        Update: {
+          abre_min_antes?: number
+          activo?: boolean
+          cierra_min_despues?: number
+          created_at?: string
+          evento_id?: string
+          id?: string
+          orden?: number
+          turno_creado?: boolean
+          turno_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_evento_horarios_evento_id_fkey"
+            columns: ["evento_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_eventos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_evento_horarios_turno_id_fkey"
+            columns: ["turno_id"]
+            isOneToOne: true
+            referencedRelation: "dream_team_turnos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ninos_eventos: {
+        Row: {
+          activo: boolean
+          anuncio_mesa: string | null
+          avisos_push: boolean
+          campus_id: string
+          created_at: string
+          dia_semana: number | null
+          fecha_fin: string | null
+          fecha_inicio: string | null
+          id: string
+          integracion_dream_team: boolean
+          nombre: string
+          orden: number
+          precheck_app: boolean
+          tipo: string
+          updated_at: string
+          visitante_una_vez: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          anuncio_mesa?: string | null
+          avisos_push?: boolean
+          campus_id: string
+          created_at?: string
+          dia_semana?: number | null
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id?: string
+          integracion_dream_team?: boolean
+          nombre: string
+          orden?: number
+          precheck_app?: boolean
+          tipo: string
+          updated_at?: string
+          visitante_una_vez?: boolean
+        }
+        Update: {
+          activo?: boolean
+          anuncio_mesa?: string | null
+          avisos_push?: boolean
+          campus_id?: string
+          created_at?: string
+          dia_semana?: number | null
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id?: string
+          integracion_dream_team?: boolean
+          nombre?: string
+          orden?: number
+          precheck_app?: boolean
+          tipo?: string
+          updated_at?: string
+          visitante_una_vez?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_eventos_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ninos_fichas: {
         Row: {
           alergias: string | null
@@ -4261,6 +7223,7 @@ export type Database = {
           updated_by: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           alergias?: string | null
           autoriza_imagen?: boolean | null
@@ -4427,6 +7390,7 @@ export type Database = {
           nino_id: string
           origen: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           autorizados_antes?: Json | null
@@ -4520,6 +7484,271 @@ export type Database = {
           },
         ]
       }
+      ninos_impresiones: {
+        Row: {
+          checkin_id: string
+          created_at: string
+          created_by: string | null
+          error: string | null
+          estacion_id: string
+          estado: string
+          id: string
+          impresa_at: string | null
+          intentos: number
+          motivo: string | null
+          nota: string | null
+          payload: NonNullable<Json>
+          reclamada_at: string | null
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkin_id: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          estacion_id: string
+          estado?: string
+          id?: string
+          impresa_at?: string | null
+          intentos?: number
+          motivo?: string | null
+          nota?: string | null
+          payload: NonNullable<Json>
+          reclamada_at?: string | null
+          tipo: string
+        }
+        Update: {
+          checkin_id?: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          estacion_id?: string
+          estado?: string
+          id?: string
+          impresa_at?: string | null
+          intentos?: number
+          motivo?: string | null
+          nota?: string | null
+          payload?: NonNullable<Json>
+          reclamada_at?: string | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_impresiones_checkin_id_fkey"
+            columns: ["checkin_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_checkins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_impresiones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_impresiones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_impresiones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_impresiones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_impresiones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_impresiones_estacion_id_fkey"
+            columns: ["estacion_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_estaciones_impresion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ninos_llamados: {
+        Row: {
+          atendido_at: string | null
+          atendido_por: string | null
+          cancelado_at: string | null
+          checkin_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          motivo: string
+          nino_id: string
+          nota: string | null
+          salon_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atendido_at?: string | null
+          atendido_por?: string | null
+          cancelado_at?: string | null
+          checkin_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          motivo: string
+          nino_id: string
+          nota?: string | null
+          salon_id: string
+        }
+        Update: {
+          atendido_at?: string | null
+          atendido_por?: string | null
+          cancelado_at?: string | null
+          checkin_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          motivo?: string
+          nino_id?: string
+          nota?: string | null
+          salon_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_llamados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_checkin_id_fkey"
+            columns: ["checkin_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_checkins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_nino_id_fkey"
+            columns: ["nino_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "ninos_llamados_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_salones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ninos_prechecks: {
         Row: {
           avisos: number
@@ -4532,6 +7761,7 @@ export type Database = {
           turno_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avisos?: number
           created_at?: string
@@ -4643,6 +7873,7 @@ export type Database = {
           preregistro_id: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fecha: string
@@ -4687,9 +7918,10 @@ export type Database = {
           familia_padre_id: string | null
           id: string
           ip_hash: string | null
-          payload: Json
+          payload: NonNullable<Json>
           solicitado_por: string | null
         }
+        ComputedFields: never
         Insert: {
           aviso_token_hash?: string | null
           campus_id: string
@@ -4700,7 +7932,7 @@ export type Database = {
           familia_padre_id?: string | null
           id?: string
           ip_hash?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           solicitado_por?: string | null
         }
         Update: {
@@ -4713,7 +7945,7 @@ export type Database = {
           familia_padre_id?: string | null
           id?: string
           ip_hash?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           solicitado_por?: string | null
         }
         Relationships: [
@@ -4833,11 +8065,15 @@ export type Database = {
       }
       ninos_salones: {
         Row: {
+          abierto: boolean
           activo: boolean
           area: string
           campus_id: string
           capacidad: number
+          corte_dia: number | null
+          corte_mes: number | null
           created_at: string
+          cupo_visitantes: number
           edad_max_meses: number | null
           edad_min_meses: number | null
           equipo_id: string
@@ -4845,16 +8081,27 @@ export type Database = {
           grado_max: number | null
           grado_min: number | null
           id: string
+          min_voluntarios: number
+          ninos_por_voluntario: number | null
           nombre: string
+          opcion_merienda: boolean
+          opcion_panal: boolean
           orden: number
+          promocion_dia: number | null
+          promocion_mes: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          abierto?: boolean
           activo?: boolean
           area: string
           campus_id: string
           capacidad?: number
+          corte_dia?: number | null
+          corte_mes?: number | null
           created_at?: string
+          cupo_visitantes?: number
           edad_max_meses?: number | null
           edad_min_meses?: number | null
           equipo_id: string
@@ -4862,16 +8109,26 @@ export type Database = {
           grado_max?: number | null
           grado_min?: number | null
           id?: string
+          min_voluntarios?: number
+          ninos_por_voluntario?: number | null
           nombre: string
+          opcion_merienda?: boolean
+          opcion_panal?: boolean
           orden?: number
+          promocion_dia?: number | null
+          promocion_mes?: number | null
           updated_at?: string
         }
         Update: {
+          abierto?: boolean
           activo?: boolean
           area?: string
           campus_id?: string
           capacidad?: number
+          corte_dia?: number | null
+          corte_mes?: number | null
           created_at?: string
+          cupo_visitantes?: number
           edad_max_meses?: number | null
           edad_min_meses?: number | null
           equipo_id?: string
@@ -4879,8 +8136,14 @@ export type Database = {
           grado_max?: number | null
           grado_min?: number | null
           id?: string
+          min_voluntarios?: number
+          ninos_por_voluntario?: number | null
           nombre?: string
+          opcion_merienda?: boolean
+          opcion_panal?: boolean
           orden?: number
+          promocion_dia?: number | null
+          promocion_mes?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -4900,6 +8163,163 @@ export type Database = {
           },
         ]
       }
+      ninos_voluntario_salon: {
+        Row: {
+          salon_id: string
+          servicio_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          salon_id: string
+          servicio_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          salon_id?: string
+          servicio_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_voluntario_salon_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_salones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_servicio_id_fkey"
+            columns: ["servicio_id"]
+            isOneToOne: true
+            referencedRelation: "dream_team_servicios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      ninos_voluntario_salon_dia: {
+        Row: {
+          fecha: string
+          salon_id: string | null
+          servicio_id: string
+          turno_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          fecha: string
+          salon_id?: string | null
+          servicio_id: string
+          turno_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          fecha?: string
+          salon_id?: string | null
+          servicio_id?: string
+          turno_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "ninos_salones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_servicio_id_fkey"
+            columns: ["servicio_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_servicios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_turno_id_fkey"
+            columns: ["turno_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_turnos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "ninos_voluntario_salon_dia_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       ninos_voluntarios_roster_servicios: {
         Row: {
           area_id: string
@@ -4908,6 +8328,7 @@ export type Database = {
           servicio_id: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           area_id: string
           equipo_id: string
@@ -4945,6 +8366,7 @@ export type Database = {
           fecha: string
           turno_id: string
         }
+        ComputedFields: never
         Insert: {
           congelado_at?: string
           fecha: string
@@ -4970,6 +8392,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           nombre: string
@@ -4989,6 +8412,7 @@ export type Database = {
           set_at: string
           set_by_persona_id: string
         }
+        ComputedFields: never
         Insert: {
           capacity_base_snapshot: number
           capacity_operativa: number
@@ -5026,11 +8450,12 @@ export type Database = {
           id: string
           instance_date: string
           lifecycle: Database["public"]["Enums"]["operating_core_instance_lifecycle"]
-          metadata: Json
+          metadata: NonNullable<Json>
           recurrence_rule: Json | null
           start_time: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           capacity_operativa?: number
           created_at?: string
@@ -5041,7 +8466,7 @@ export type Database = {
           id?: string
           instance_date: string
           lifecycle?: Database["public"]["Enums"]["operating_core_instance_lifecycle"]
-          metadata?: Json
+          metadata?: NonNullable<Json>
           recurrence_rule?: Json | null
           start_time: string
           updated_at?: string
@@ -5056,7 +8481,7 @@ export type Database = {
           id?: string
           instance_date?: string
           lifecycle?: Database["public"]["Enums"]["operating_core_instance_lifecycle"]
-          metadata?: Json
+          metadata?: NonNullable<Json>
           recurrence_rule?: Json | null
           start_time?: string
           updated_at?: string
@@ -5077,7 +8502,7 @@ export type Database = {
           estado: Database["public"]["Enums"]["operating_core_event_estado"]
           id: string
           kind: Database["public"]["Enums"]["operating_core_event_kind"]
-          metadata: Json
+          metadata: NonNullable<Json>
           parent_event_id: string | null
           recurrence_rule: Json | null
           responsible_dream_team_servicio_id: string | null
@@ -5087,12 +8512,13 @@ export type Database = {
           updated_at: string
           visibility_scope: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           estado?: Database["public"]["Enums"]["operating_core_event_estado"]
           id?: string
           kind: Database["public"]["Enums"]["operating_core_event_kind"]
-          metadata?: Json
+          metadata?: NonNullable<Json>
           parent_event_id?: string | null
           recurrence_rule?: Json | null
           responsible_dream_team_servicio_id?: string | null
@@ -5107,7 +8533,7 @@ export type Database = {
           estado?: Database["public"]["Enums"]["operating_core_event_estado"]
           id?: string
           kind?: Database["public"]["Enums"]["operating_core_event_kind"]
-          metadata?: Json
+          metadata?: NonNullable<Json>
           parent_event_id?: string | null
           recurrence_rule?: Json | null
           responsible_dream_team_servicio_id?: string | null
@@ -5143,15 +8569,16 @@ export type Database = {
       }
       operating_core_form_submissions: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           form_id: string
           form_version_at_submission: number
           id: string
           submitted_at: string
           submitted_by_persona_id: string
         }
+        ComputedFields: never
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           form_id: string
           form_version_at_submission: number
           id?: string
@@ -5159,7 +8586,7 @@ export type Database = {
           submitted_by_persona_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           form_id?: string
           form_version_at_submission?: number
           id?: string
@@ -5181,7 +8608,7 @@ export type Database = {
           created_at: string
           created_by_persona_id: string
           description: string | null
-          fields: Json
+          fields: NonNullable<Json>
           id: string
           lifecycle: Database["public"]["Enums"]["operating_core_form_lifecycle"]
           owner_experience_id: string
@@ -5189,11 +8616,12 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by_persona_id: string
           description?: string | null
-          fields?: Json
+          fields?: NonNullable<Json>
           id?: string
           lifecycle?: Database["public"]["Enums"]["operating_core_form_lifecycle"]
           owner_experience_id: string
@@ -5205,7 +8633,7 @@ export type Database = {
           created_at?: string
           created_by_persona_id?: string
           description?: string | null
-          fields?: Json
+          fields?: NonNullable<Json>
           id?: string
           lifecycle?: Database["public"]["Enums"]["operating_core_form_lifecycle"]
           owner_experience_id?: string
@@ -5228,7 +8656,7 @@ export type Database = {
           locked_by: string | null
           max_attempts: number
           next_retry_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           sent_at: string | null
           status: Database["public"]["Enums"]["operating_core_notification_outbox_status"]
           subject_id: string | null
@@ -5236,6 +8664,7 @@ export type Database = {
           target_kind: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number
           available_at?: string
@@ -5248,7 +8677,7 @@ export type Database = {
           locked_by?: string | null
           max_attempts?: number
           next_retry_at?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           sent_at?: string | null
           status?: Database["public"]["Enums"]["operating_core_notification_outbox_status"]
           subject_id?: string | null
@@ -5268,7 +8697,7 @@ export type Database = {
           locked_by?: string | null
           max_attempts?: number
           next_retry_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           sent_at?: string | null
           status?: Database["public"]["Enums"]["operating_core_notification_outbox_status"]
           subject_id?: string | null
@@ -5289,13 +8718,14 @@ export type Database = {
           experience: string
           id: string
           kind: Database["public"]["Enums"]["operating_core_participation_kind"]
-          metadata: Json
+          metadata: NonNullable<Json>
           occurred_at: string
           sensitivity: string
           service_id: string | null
           status: Database["public"]["Enums"]["operating_core_participation_status"]
           subject_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_persona_id: string
           capture_source: string
@@ -5306,7 +8736,7 @@ export type Database = {
           experience: string
           id?: string
           kind: Database["public"]["Enums"]["operating_core_participation_kind"]
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           sensitivity?: string
           service_id?: string | null
@@ -5323,7 +8753,7 @@ export type Database = {
           experience?: string
           id?: string
           kind?: Database["public"]["Enums"]["operating_core_participation_kind"]
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           sensitivity?: string
           service_id?: string | null
@@ -5368,19 +8798,20 @@ export type Database = {
           consumed_by_persona_id: string | null
           created_at: string
           expires_at: string
-          metadata: Json
+          metadata: NonNullable<Json>
           persona_id: string | null
           resource_id: string
           resource_type: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           captured_by_persona_id?: string | null
           consumed_at?: string | null
           consumed_by_persona_id?: string | null
           created_at?: string
           expires_at: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           persona_id?: string | null
           resource_id: string
           resource_type: string
@@ -5392,7 +8823,7 @@ export type Database = {
           consumed_by_persona_id?: string | null
           created_at?: string
           expires_at?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           persona_id?: string | null
           resource_id?: string
           resource_type?: string
@@ -5414,6 +8845,7 @@ export type Database = {
           version: number
           waitlist_position: number | null
         }
+        ComputedFields: never
         Insert: {
           captured_by_persona_id?: string | null
           confirmation_mode?: Database["public"]["Enums"]["operating_core_registration_confirmation_mode"]
@@ -5459,11 +8891,12 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["operating_core_event_kind"]
           label: string
-          metadata: Json
+          metadata: NonNullable<Json>
           start_time: string
           updated_at: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           capacity_base?: number
           created_at?: string
@@ -5472,7 +8905,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["operating_core_event_kind"]
           label: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           start_time: string
           updated_at?: string
           weekday: number
@@ -5485,7 +8918,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["operating_core_event_kind"]
           label?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           start_time?: string
           updated_at?: string
           weekday?: number
@@ -5505,6 +8938,7 @@ export type Database = {
           target_url: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -5544,6 +8978,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           nombre: string
@@ -5560,6 +8995,7 @@ export type Database = {
           municipio_id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           municipio_id: string
@@ -5589,21 +9025,22 @@ export type Database = {
       }
       persona_datos_importados: {
         Row: {
-          datos: Json
+          datos: NonNullable<Json>
           fuente: string
           id: string
           importado_at: string
           persona_id: string
         }
+        ComputedFields: never
         Insert: {
-          datos: Json
+          datos: NonNullable<Json>
           fuente: string
           id?: string
           importado_at?: string
           persona_id: string
         }
         Update: {
-          datos?: Json
+          datos?: NonNullable<Json>
           fuente?: string
           id?: string
           importado_at?: string
@@ -5647,6 +9084,43 @@ export type Database = {
           },
         ]
       }
+      personas_fusiones: {
+        Row: {
+          actor_id: string | null
+          campos_completados: string[]
+          conteos: NonNullable<Json>
+          fusionado_en: string
+          id: string
+          queda_id: string
+          referencias_conservadas: NonNullable<Json>
+          se_va_datos: NonNullable<Json>
+          se_va_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          campos_completados?: string[]
+          conteos?: NonNullable<Json>
+          fusionado_en?: string
+          id?: string
+          queda_id: string
+          referencias_conservadas?: NonNullable<Json>
+          se_va_datos: NonNullable<Json>
+          se_va_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          campos_completados?: string[]
+          conteos?: NonNullable<Json>
+          fusionado_en?: string
+          id?: string
+          queda_id?: string
+          referencias_conservadas?: NonNullable<Json>
+          se_va_datos?: NonNullable<Json>
+          se_va_id?: string
+        }
+        Relationships: []
+      }
       personas_proximo_paso: {
         Row: {
           fuente: string
@@ -5655,6 +9129,7 @@ export type Database = {
           nota: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           fuente?: string
           marcado_en?: string
@@ -5678,10 +9153,247 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "personas_proximo_paso_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
             foreignKeyName: "personas_proximo_paso_usuario_id_fkey"
             columns: ["usuario_id"]
             isOneToOne: true
             referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: true
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: true
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: true
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "personas_proximo_paso_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: true
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      planner_pasos: {
+        Row: {
+          accion: string
+          actor: string | null
+          antes: NonNullable<Json>
+          creado_en: string
+          descripcion: string
+          deshace_paso_id: string | null
+          deshecho_por: string | null
+          despues: NonNullable<Json>
+          grupo_ids: string[]
+          id: string
+          numero: number
+          segmento_ids: string[]
+          temporada_id: string
+          usuario_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          actor?: string | null
+          antes?: NonNullable<Json>
+          creado_en?: string
+          descripcion: string
+          deshace_paso_id?: string | null
+          deshecho_por?: string | null
+          despues?: NonNullable<Json>
+          grupo_ids?: string[]
+          id?: string
+          numero?: never
+          segmento_ids?: string[]
+          temporada_id: string
+          usuario_ids?: string[]
+        }
+        Update: {
+          accion?: string
+          actor?: string | null
+          antes?: NonNullable<Json>
+          creado_en?: string
+          descripcion?: string
+          deshace_paso_id?: string | null
+          deshecho_por?: string | null
+          despues?: NonNullable<Json>
+          grupo_ids?: string[]
+          id?: string
+          numero?: never
+          segmento_ids?: string[]
+          temporada_id?: string
+          usuario_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planner_pasos_actor_fkey"
+            columns: ["actor"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_actor_fkey"
+            columns: ["actor"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_actor_fkey"
+            columns: ["actor"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_actor_fkey"
+            columns: ["actor"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_actor_fkey"
+            columns: ["actor"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_deshace_paso_id_fkey"
+            columns: ["deshace_paso_id"]
+            isOneToOne: false
+            referencedRelation: "planner_pasos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_deshecho_por_fkey"
+            columns: ["deshecho_por"]
+            isOneToOne: false
+            referencedRelation: "planner_pasos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planner_pasos_temporada_id_fkey"
+            columns: ["temporada_id"]
+            isOneToOne: false
+            referencedRelation: "temporadas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      planner_segmentos_terminados: {
+        Row: {
+          marcado_en: string
+          marcado_por: string | null
+          segmento_id: string
+          temporada_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          marcado_en?: string
+          marcado_por?: string | null
+          segmento_id: string
+          temporada_id: string
+        }
+        Update: {
+          marcado_en?: string
+          marcado_por?: string | null
+          segmento_id?: string
+          temporada_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planner_segmentos_terminados_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planner_segmentos_terminados_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "planner_segmentos_terminados_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "planner_segmentos_terminados_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "planner_segmentos_terminados_marcado_por_fkey"
+            columns: ["marcado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "planner_segmentos_terminados_segmento_id_fkey"
+            columns: ["segmento_id"]
+            isOneToOne: false
+            referencedRelation: "segmentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planner_segmentos_terminados_temporada_id_fkey"
+            columns: ["temporada_id"]
+            isOneToOne: false
+            referencedRelation: "temporadas"
             referencedColumns: ["id"]
           },
         ]
@@ -5691,6 +9403,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           nombre: string
@@ -5701,6 +9414,106 @@ export type Database = {
         }
         Relationships: []
       }
+      recesos: {
+        Row: {
+          ambito: string
+          campus_id: string | null
+          created_at: string
+          created_by: string | null
+          equipo_id: string | null
+          fecha_fin: string
+          fecha_inicio: string
+          id: string
+          motivo: string
+          segmento_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ambito: string
+          campus_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          equipo_id?: string | null
+          fecha_fin: string
+          fecha_inicio: string
+          id?: string
+          motivo: string
+          segmento_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ambito?: string
+          campus_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          equipo_id?: string | null
+          fecha_fin?: string
+          fecha_inicio?: string
+          id?: string
+          motivo?: string
+          segmento_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recesos_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campus"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recesos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recesos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "recesos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "recesos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "recesos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "recesos_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: false
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recesos_segmento_id_fkey"
+            columns: ["segmento_id"]
+            isOneToOne: false
+            referencedRelation: "segmentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       relaciones_usuarios: {
         Row: {
           es_principal: boolean | null
@@ -5709,6 +9522,7 @@ export type Database = {
           usuario1_id: string
           usuario2_id: string
         }
+        ComputedFields: never
         Insert: {
           es_principal?: boolean | null
           id?: string
@@ -5866,12 +9680,38 @@ export type Database = {
           },
         ]
       }
+      reserva_publica_limites: {
+        Row: {
+          accion: string
+          clave: string | null
+          created_at: string
+          id: string
+          ip_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          clave?: string | null
+          created_at?: string
+          id?: string
+          ip_hash: string
+        }
+        Update: {
+          accion?: string
+          clave?: string | null
+          created_at?: string
+          id?: string
+          ip_hash?: string
+        }
+        Relationships: []
+      }
       roles_sistema: {
         Row: {
           id: string
           nombre_interno: string
           nombre_visible: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           nombre_interno: string
@@ -5891,7 +9731,9 @@ export type Database = {
           segmento_id: string
           tipo_lider: Database["public"]["Enums"]["enum_tipo_lider"]
           usuario_id: string
+          _puede_ver_segmento_lider: boolean | null
         }
+        ComputedFields: "_puede_ver_segmento_lider"
         Insert: {
           campus_id?: string | null
           id?: string
@@ -5964,6 +9806,7 @@ export type Database = {
           nombre: string
           segmento_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           nombre: string
@@ -5987,16 +9830,20 @@ export type Database = {
       segmentos: {
         Row: {
           campus_id: string | null
+          genero: string
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           campus_id?: string | null
+          genero?: string
           id?: string
           nombre: string
         }
         Update: {
           campus_id?: string | null
+          genero?: string
           id?: string
           nombre?: string
         }
@@ -6030,6 +9877,7 @@ export type Database = {
           tipo: string
           usuario_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string
           aprobado_por?: string | null
@@ -6237,6 +10085,7 @@ export type Database = {
           solicitante_id: string
           tipo_relacion: Database["public"]["Enums"]["enum_tipo_relacion"]
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           datos_sin_cuenta?: Json | null
@@ -6268,8 +10117,71 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "solicitudes_relacion_familiar_destino_id_fkey"
+            columns: ["destino_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_destino_id_fkey"
+            columns: ["destino_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_destino_id_fkey"
+            columns: ["destino_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_destino_id_fkey"
+            columns: ["destino_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
             foreignKeyName: "solicitudes_relacion_familiar_resuelto_por_fkey"
             columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_solicitante_id_fkey"
+            columns: ["solicitante_id"]
             isOneToOne: false
             referencedRelation: "usuarios"
             referencedColumns: ["id"]
@@ -6278,8 +10190,29 @@ export type Database = {
             foreignKeyName: "solicitudes_relacion_familiar_solicitante_id_fkey"
             columns: ["solicitante_id"]
             isOneToOne: false
-            referencedRelation: "usuarios"
-            referencedColumns: ["id"]
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_relacion_familiar_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
           },
         ]
       }
@@ -6293,11 +10226,12 @@ export type Database = {
           id: string
           last_error: string | null
           locked_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           status: string
           ticket_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           available_at?: string
@@ -6307,7 +10241,7 @@ export type Database = {
           id?: string
           last_error?: string | null
           locked_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           status?: string
           ticket_id: string
           updated_at?: string
@@ -6321,7 +10255,7 @@ export type Database = {
           id?: string
           last_error?: string | null
           locked_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           status?: string
           ticket_id?: string
           updated_at?: string
@@ -6354,6 +10288,7 @@ export type Database = {
           updated_at: string
           uploaded_by_usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           bucket?: string
           byte_size: number
@@ -6440,18 +10375,19 @@ export type Database = {
           created_at: string
           id: string
           idempotency_key: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           target_id: string | null
           target_type: string
           ticket_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_usuario_id?: string | null
           created_at?: string
           id?: string
           idempotency_key?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           target_id?: string | null
           target_type: string
           ticket_id?: string | null
@@ -6462,7 +10398,7 @@ export type Database = {
           created_at?: string
           id?: string
           idempotency_key?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           target_id?: string | null
           target_type?: string
           ticket_id?: string | null
@@ -6521,6 +10457,7 @@ export type Database = {
           is_internal: boolean
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           author_usuario_id: string
           body: string
@@ -6606,6 +10543,7 @@ export type Database = {
           updated_at: string
           viewport: string | null
         }
+        ComputedFields: never
         Insert: {
           app_build_version?: string | null
           assignee_usuario_id?: string | null
@@ -6620,7 +10558,7 @@ export type Database = {
           id?: string
           os_name?: string | null
           reporter_usuario_id: string
-          search_vector?: unknown
+          search_vector?: never
           sentry_event_id?: string | null
           severity?: string
           status?: string
@@ -6643,7 +10581,7 @@ export type Database = {
           id?: string
           os_name?: string | null
           reporter_usuario_id?: string
-          search_vector?: unknown
+          search_vector?: never
           sentry_event_id?: string | null
           severity?: string
           status?: string
@@ -6741,6 +10679,7 @@ export type Database = {
           revoked_at: string | null
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           capability: string
           granted_at?: string
@@ -6843,6 +10782,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           correccion_de_asistencia_id?: string | null
           created_at?: string
@@ -6926,6 +10866,83 @@ export type Database = {
           },
         ]
       }
+      taller_avisame_lugar: {
+        Row: {
+          created_at: string
+          edicion_id: string
+          email: string
+          id: string
+          ip_hash: string
+          nombre: string
+          notificado_en: string | null
+          usuario_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          edicion_id: string
+          email: string
+          id?: string
+          ip_hash: string
+          nombre: string
+          notificado_en?: string | null
+          usuario_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          edicion_id?: string
+          email?: string
+          id?: string
+          ip_hash?: string
+          nombre?: string
+          notificado_en?: string | null
+          usuario_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taller_avisame_lugar_edicion_id_fkey"
+            columns: ["edicion_id"]
+            isOneToOne: false
+            referencedRelation: "taller_ediciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_avisame_lugar_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_avisame_lugar_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_avisame_lugar_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_avisame_lugar_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_avisame_lugar_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       taller_aviso_textos: {
         Row: {
           asunto: string
@@ -6937,6 +10954,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           asunto: string
           clase_id?: string | null
@@ -6979,6 +10997,142 @@ export type Database = {
             referencedRelation: "usuarios"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "taller_aviso_textos_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_aviso_textos_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_aviso_textos_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_aviso_textos_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
+      taller_avisos_envios: {
+        Row: {
+          asunto: string
+          clave: string
+          created_at: string
+          datos: NonNullable<Json>
+          disponible_en: string
+          edicion_id: string | null
+          email: string | null
+          enviado_en: string | null
+          error: string | null
+          estado: string
+          id: string
+          intentos: number
+          nombre: string | null
+          persona_id: string | null
+          taller_id: string | null
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          asunto: string
+          clave: string
+          created_at?: string
+          datos?: NonNullable<Json>
+          disponible_en?: string
+          edicion_id?: string | null
+          email?: string | null
+          enviado_en?: string | null
+          error?: string | null
+          estado?: string
+          id?: string
+          intentos?: number
+          nombre?: string | null
+          persona_id?: string | null
+          taller_id?: string | null
+          tipo: string
+        }
+        Update: {
+          asunto?: string
+          clave?: string
+          created_at?: string
+          datos?: NonNullable<Json>
+          disponible_en?: string
+          edicion_id?: string | null
+          email?: string | null
+          enviado_en?: string | null
+          error?: string | null
+          estado?: string
+          id?: string
+          intentos?: number
+          nombre?: string | null
+          persona_id?: string | null
+          taller_id?: string | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taller_avisos_envios_edicion_id_fkey"
+            columns: ["edicion_id"]
+            isOneToOne: false
+            referencedRelation: "taller_ediciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_avisos_envios_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_avisos_envios_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_avisos_envios_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_avisos_envios_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_avisos_envios_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "taller_avisos_envios_taller_id_fkey"
+            columns: ["taller_id"]
+            isOneToOne: false
+            referencedRelation: "talleres"
+            referencedColumns: ["id"]
+          },
         ]
       }
       taller_catalogo_etiquetas: {
@@ -6987,6 +11141,7 @@ export type Database = {
           etiqueta: string
           taller_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           etiqueta: string
@@ -7012,7 +11167,7 @@ export type Database = {
           codigo_verificacion: string
           created_at: string
           fecha_completitud: string
-          firmantes_snapshot: Json
+          firmantes_snapshot: NonNullable<Json>
           id: string
           inscripcion_id: string
           motivo_revocacion: string | null
@@ -7025,11 +11180,12 @@ export type Database = {
           taller_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           codigo_verificacion: string
           created_at?: string
           fecha_completitud?: string
-          firmantes_snapshot?: Json
+          firmantes_snapshot?: NonNullable<Json>
           id?: string
           inscripcion_id: string
           motivo_revocacion?: string | null
@@ -7046,7 +11202,7 @@ export type Database = {
           codigo_verificacion?: string
           created_at?: string
           fecha_completitud?: string
-          firmantes_snapshot?: Json
+          firmantes_snapshot?: NonNullable<Json>
           id?: string
           inscripcion_id?: string
           motivo_revocacion?: string | null
@@ -7113,6 +11269,9 @@ export type Database = {
       }
       taller_ediciones: {
         Row: {
+          abierta_igual_en: string | null
+          abierta_igual_motivo: string | null
+          abierta_igual_por: string | null
           cerrada_en: string | null
           cerrada_por: string | null
           cierre_inscripcion: string | null
@@ -7121,9 +11280,11 @@ export type Database = {
           estado: string
           fecha_fin: string | null
           fecha_inicio: string | null
-          firmantes: Json
+          firmantes: NonNullable<Json>
           id: string
+          indicaciones: string | null
           link_type: string | null
+          lugar: string | null
           modalidad_inscripcion: string
           modalidad_inscripcion_snapshot: string
           nombre_snapshot: string
@@ -7134,13 +11295,23 @@ export type Database = {
           reprogramada_en: string | null
           reprogramada_por: string | null
           sesiones_snapshot: number
+          suspendida_en: string | null
+          suspendida_por: string | null
+          suspension_fecha_anterior: string | null
+          suspension_mensaje: string | null
+          suspension_motivo: string | null
           taller_id: string | null
           temporada_id: string | null
           tipo: string
           updated_at: string
           version: number
+          talleres_estado_efectivo: string | null
         }
+        ComputedFields: "talleres_estado_efectivo"
         Insert: {
+          abierta_igual_en?: string | null
+          abierta_igual_motivo?: string | null
+          abierta_igual_por?: string | null
           cerrada_en?: string | null
           cerrada_por?: string | null
           cierre_inscripcion?: string | null
@@ -7149,9 +11320,11 @@ export type Database = {
           estado: string
           fecha_fin?: string | null
           fecha_inicio?: string | null
-          firmantes?: Json
+          firmantes?: NonNullable<Json>
           id?: string
+          indicaciones?: string | null
           link_type?: string | null
+          lugar?: string | null
           modalidad_inscripcion: string
           modalidad_inscripcion_snapshot: string
           nombre_snapshot: string
@@ -7162,6 +11335,11 @@ export type Database = {
           reprogramada_en?: string | null
           reprogramada_por?: string | null
           sesiones_snapshot: number
+          suspendida_en?: string | null
+          suspendida_por?: string | null
+          suspension_fecha_anterior?: string | null
+          suspension_mensaje?: string | null
+          suspension_motivo?: string | null
           taller_id?: string | null
           temporada_id?: string | null
           tipo: string
@@ -7169,6 +11347,9 @@ export type Database = {
           version?: number
         }
         Update: {
+          abierta_igual_en?: string | null
+          abierta_igual_motivo?: string | null
+          abierta_igual_por?: string | null
           cerrada_en?: string | null
           cerrada_por?: string | null
           cierre_inscripcion?: string | null
@@ -7177,9 +11358,11 @@ export type Database = {
           estado?: string
           fecha_fin?: string | null
           fecha_inicio?: string | null
-          firmantes?: Json
+          firmantes?: NonNullable<Json>
           id?: string
+          indicaciones?: string | null
           link_type?: string | null
+          lugar?: string | null
           modalidad_inscripcion?: string
           modalidad_inscripcion_snapshot?: string
           nombre_snapshot?: string
@@ -7190,6 +11373,11 @@ export type Database = {
           reprogramada_en?: string | null
           reprogramada_por?: string | null
           sesiones_snapshot?: number
+          suspendida_en?: string | null
+          suspendida_por?: string | null
+          suspension_fecha_anterior?: string | null
+          suspension_mensaje?: string | null
+          suspension_motivo?: string | null
           taller_id?: string | null
           temporada_id?: string | null
           tipo?: string
@@ -7197,6 +11385,41 @@ export type Database = {
           version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "taller_ediciones_abierta_igual_por_fkey"
+            columns: ["abierta_igual_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_abierta_igual_por_fkey"
+            columns: ["abierta_igual_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_abierta_igual_por_fkey"
+            columns: ["abierta_igual_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_abierta_igual_por_fkey"
+            columns: ["abierta_igual_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_abierta_igual_por_fkey"
+            columns: ["abierta_igual_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
           {
             foreignKeyName: "taller_ediciones_cerrada_por_fkey"
             columns: ["cerrada_por"]
@@ -7282,6 +11505,41 @@ export type Database = {
             referencedColumns: ["miembro_id"]
           },
           {
+            foreignKeyName: "taller_ediciones_suspendida_por_fkey"
+            columns: ["suspendida_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_suspendida_por_fkey"
+            columns: ["suspendida_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_suspendida_por_fkey"
+            columns: ["suspendida_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_suspendida_por_fkey"
+            columns: ["suspendida_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_ediciones_suspendida_por_fkey"
+            columns: ["suspendida_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
             foreignKeyName: "taller_ediciones_taller_id_fkey"
             columns: ["taller_id"]
             isOneToOne: false
@@ -7306,12 +11564,13 @@ export type Database = {
           grupo_id: string | null
           id: string
           occurred_at: string
-          payload: Json
+          payload: NonNullable<Json>
           persona_id: string
           schema_version: string
           taller_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           actor_persona_id: string
           cohorte_id?: string | null
@@ -7320,7 +11579,7 @@ export type Database = {
           grupo_id?: string | null
           id?: string
           occurred_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           persona_id: string
           schema_version: string
           taller_id: string
@@ -7334,7 +11593,7 @@ export type Database = {
           grupo_id?: string | null
           id?: string
           occurred_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           persona_id?: string
           schema_version?: string
           taller_id?: string
@@ -7449,6 +11708,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           approved_by_director_id?: string | null
@@ -7570,6 +11830,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           capacidad: number
           cohorte_id: string
@@ -7608,16 +11869,25 @@ export type Database = {
         Row: {
           cohorte_id: string
           companero_id: string | null
+          confirmacion_canal: string | null
+          confirmacion_estado: string | null
+          confirmacion_limite: string | null
+          confirmacion_motivo: string | null
+          confirmada_en: string | null
+          confirmada_por: string | null
           conyuge_registrado_descartado: boolean
           created_at: string
           estado: string
           grupo_id: string | null
           id: string
           link_type: string | null
+          mensaje_no_aprobado: string | null
           motivo_no_aprobado: string | null
           ocurrencia_objetivo: string | null
+          origen: string
           pareja_origen: string | null
           persona_principal_id: string
+          por_verificar: boolean
           sobre_cupo: boolean
           sobre_cupo_en: string | null
           sobre_cupo_por: string | null
@@ -7627,19 +11897,29 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           cohorte_id: string
           companero_id?: string | null
+          confirmacion_canal?: string | null
+          confirmacion_estado?: string | null
+          confirmacion_limite?: string | null
+          confirmacion_motivo?: string | null
+          confirmada_en?: string | null
+          confirmada_por?: string | null
           conyuge_registrado_descartado?: boolean
           created_at?: string
           estado: string
           grupo_id?: string | null
           id?: string
           link_type?: string | null
+          mensaje_no_aprobado?: string | null
           motivo_no_aprobado?: string | null
           ocurrencia_objetivo?: string | null
+          origen?: string
           pareja_origen?: string | null
           persona_principal_id: string
+          por_verificar?: boolean
           sobre_cupo?: boolean
           sobre_cupo_en?: string | null
           sobre_cupo_por?: string | null
@@ -7652,16 +11932,25 @@ export type Database = {
         Update: {
           cohorte_id?: string
           companero_id?: string | null
+          confirmacion_canal?: string | null
+          confirmacion_estado?: string | null
+          confirmacion_limite?: string | null
+          confirmacion_motivo?: string | null
+          confirmada_en?: string | null
+          confirmada_por?: string | null
           conyuge_registrado_descartado?: boolean
           created_at?: string
           estado?: string
           grupo_id?: string | null
           id?: string
           link_type?: string | null
+          mensaje_no_aprobado?: string | null
           motivo_no_aprobado?: string | null
           ocurrencia_objetivo?: string | null
+          origen?: string
           pareja_origen?: string | null
           persona_principal_id?: string
+          por_verificar?: boolean
           sobre_cupo?: boolean
           sobre_cupo_en?: string | null
           sobre_cupo_por?: string | null
@@ -7710,6 +11999,41 @@ export type Database = {
           {
             foreignKeyName: "taller_inscripciones_companero_id_fkey"
             columns: ["companero_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "taller_inscripciones_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_inscripciones_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_inscripciones_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_inscripciones_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_inscripciones_confirmada_por_fkey"
+            columns: ["confirmada_por"]
             isOneToOne: false
             referencedRelation: "v_solicitudes_pendientes"
             referencedColumns: ["miembro_id"]
@@ -7814,6 +12138,7 @@ export type Database = {
           taller_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           edicion_label: string
@@ -7860,6 +12185,7 @@ export type Database = {
           tema: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           created_at?: string
@@ -7896,6 +12222,7 @@ export type Database = {
           plantilla_grupo_id: string
           rol: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -7966,6 +12293,7 @@ export type Database = {
           taller_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           capacidad?: number
@@ -7996,20 +12324,168 @@ export type Database = {
           },
         ]
       }
+      taller_recuperaciones: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dada_por: string
+          fecha: string
+          id: string
+          nota: string | null
+          persona_id: string
+          sesion_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dada_por: string
+          fecha: string
+          id?: string
+          nota?: string | null
+          persona_id: string
+          sesion_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dada_por?: string
+          fecha?: string
+          id?: string
+          nota?: string | null
+          persona_id?: string
+          sesion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taller_recuperaciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_dada_por_fkey"
+            columns: ["dada_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_dada_por_fkey"
+            columns: ["dada_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_dada_por_fkey"
+            columns: ["dada_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_dada_por_fkey"
+            columns: ["dada_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_dada_por_fkey"
+            columns: ["dada_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "taller_recuperaciones_sesion_id_fkey"
+            columns: ["sesion_id"]
+            isOneToOne: false
+            referencedRelation: "taller_sesiones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       taller_reporte_correcciones: {
         Row: {
           autor_persona_id: string
-          contenido_anterior: Json
-          contenido_nuevo: Json
+          contenido_anterior: NonNullable<Json>
+          contenido_nuevo: NonNullable<Json>
           created_at: string
           id: string
           motivo: string
           reporte_id: string
         }
+        ComputedFields: never
         Insert: {
           autor_persona_id: string
-          contenido_anterior: Json
-          contenido_nuevo: Json
+          contenido_anterior: NonNullable<Json>
+          contenido_nuevo: NonNullable<Json>
           created_at?: string
           id?: string
           motivo: string
@@ -8017,8 +12493,8 @@ export type Database = {
         }
         Update: {
           autor_persona_id?: string
-          contenido_anterior?: Json
-          contenido_nuevo?: Json
+          contenido_anterior?: NonNullable<Json>
+          contenido_nuevo?: NonNullable<Json>
           created_at?: string
           id?: string
           motivo?: string
@@ -8083,6 +12559,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           estado: string
@@ -8189,6 +12666,104 @@ export type Database = {
           },
         ]
       }
+      taller_reserva_codigos: {
+        Row: {
+          bloqueado: boolean
+          codigo_hash: string
+          created_at: string
+          edicion_id: string
+          expira_en: string
+          id: string
+          intentos: number
+          ip_hash: string
+          reenvios: number
+          token_expira_en: string | null
+          token_hash: string | null
+          token_usado_en: string | null
+          ultimo_envio_en: string
+          usado_en: string | null
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bloqueado?: boolean
+          codigo_hash: string
+          created_at?: string
+          edicion_id: string
+          expira_en?: string
+          id?: string
+          intentos?: number
+          ip_hash: string
+          reenvios?: number
+          token_expira_en?: string | null
+          token_hash?: string | null
+          token_usado_en?: string | null
+          ultimo_envio_en?: string
+          usado_en?: string | null
+          usuario_id: string
+        }
+        Update: {
+          bloqueado?: boolean
+          codigo_hash?: string
+          created_at?: string
+          edicion_id?: string
+          expira_en?: string
+          id?: string
+          intentos?: number
+          ip_hash?: string
+          reenvios?: number
+          token_expira_en?: string | null
+          token_hash?: string | null
+          token_usado_en?: string | null
+          ultimo_envio_en?: string
+          usado_en?: string | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taller_reserva_codigos_edicion_id_fkey"
+            columns: ["edicion_id"]
+            isOneToOne: false
+            referencedRelation: "taller_ediciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_reserva_codigos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taller_reserva_codigos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_reserva_codigos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "taller_reserva_codigos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "taller_reserva_codigos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       taller_sesiones: {
         Row: {
           created_at: string
@@ -8205,6 +12780,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           estado?: string
@@ -8265,6 +12841,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           estado: string
@@ -8344,6 +12921,7 @@ export type Database = {
       talleres: {
         Row: {
           ancla_ediciones: string | null
+          avisos_config: NonNullable<Json>
           cadencia_dias: number
           cierre_inscripcion_offset_dias: number
           clases_minimas_para_completar: number | null
@@ -8353,12 +12931,16 @@ export type Database = {
           dream_team_equipo_id: string | null
           duracion_minutos: number | null
           estado: string
+          genero_requerido: Database["public"]["Enums"]["enum_genero"] | null
           id: string
           inscripcion_automatica: boolean
           intervalo_ediciones_dias: number | null
+          minimo_inscritos: number | null
           modalidad_default: string
           momento_envio_acceso: string
           nombre: string
+          permite_recuperar_clases: boolean
+          publico: boolean
           regimen: string
           slug: string
           tipo: string
@@ -8366,8 +12948,10 @@ export type Database = {
           version: number
           vinculo: string | null
         }
+        ComputedFields: never
         Insert: {
           ancla_ediciones?: string | null
+          avisos_config?: NonNullable<Json>
           cadencia_dias?: number
           cierre_inscripcion_offset_dias?: number
           clases_minimas_para_completar?: number | null
@@ -8377,12 +12961,16 @@ export type Database = {
           dream_team_equipo_id?: string | null
           duracion_minutos?: number | null
           estado?: string
+          genero_requerido?: Database["public"]["Enums"]["enum_genero"] | null
           id?: string
           inscripcion_automatica?: boolean
           intervalo_ediciones_dias?: number | null
+          minimo_inscritos?: number | null
           modalidad_default?: string
           momento_envio_acceso?: string
           nombre: string
+          permite_recuperar_clases?: boolean
+          publico?: boolean
           regimen?: string
           slug: string
           tipo?: string
@@ -8392,6 +12980,7 @@ export type Database = {
         }
         Update: {
           ancla_ediciones?: string | null
+          avisos_config?: NonNullable<Json>
           cadencia_dias?: number
           cierre_inscripcion_offset_dias?: number
           clases_minimas_para_completar?: number | null
@@ -8401,12 +12990,16 @@ export type Database = {
           dream_team_equipo_id?: string | null
           duracion_minutos?: number | null
           estado?: string
+          genero_requerido?: Database["public"]["Enums"]["enum_genero"] | null
           id?: string
           inscripcion_automatica?: boolean
           intervalo_ediciones_dias?: number | null
+          minimo_inscritos?: number | null
           modalidad_default?: string
           momento_envio_acceso?: string
           nombre?: string
+          permite_recuperar_clases?: boolean
+          publico?: boolean
           regimen?: string
           slug?: string
           tipo?: string
@@ -8471,6 +13064,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dream_team_equipo_id: string
@@ -8516,6 +13110,7 @@ export type Database = {
           rol: string
           scope_type: string
         }
+        ComputedFields: never
         Insert: {
           capability_key: string
           rol: string
@@ -8535,6 +13130,7 @@ export type Database = {
           taller_id: string
           temporada_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -8579,6 +13175,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by_persona_id?: string | null
@@ -8626,6 +13223,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           activa?: boolean
           estado?: string
@@ -8663,6 +13261,7 @@ export type Database = {
           usa_grupos_matrimonio: boolean
           usa_temporadas: boolean
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           actualizado_en?: string
@@ -8722,10 +13321,12 @@ export type Database = {
           lugar: string | null
           motivo_cancelacion: string | null
           nota_privada: string | null
+          por_linea_pastor: boolean
           realizado_en: string | null
           recordatorio_enviado_en: string | null
           resumen: string | null
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string
           cancelado_en?: string | null
@@ -8738,6 +13339,7 @@ export type Database = {
           lugar?: string | null
           motivo_cancelacion?: string | null
           nota_privada?: string | null
+          por_linea_pastor?: boolean
           realizado_en?: string | null
           recordatorio_enviado_en?: string | null
           resumen?: string | null
@@ -8754,6 +13356,7 @@ export type Database = {
           lugar?: string | null
           motivo_cancelacion?: string | null
           nota_privada?: string | null
+          por_linea_pastor?: boolean
           realizado_en?: string | null
           recordatorio_enviado_en?: string | null
           resumen?: string | null
@@ -8796,12 +13399,390 @@ export type Database = {
           },
         ]
       }
+      uno_a_uno_acuerdos: {
+        Row: {
+          creado_en: string
+          creado_por: string | null
+          cumplido_en: string | null
+          cumplido_por: string | null
+          descartado_en: string | null
+          descartado_por: string | null
+          editado_en: string | null
+          editado_por: string | null
+          estado: string
+          fecha_limite: string | null
+          id: string
+          motivo_descarte: string | null
+          orden: number
+          reabierto_en: string | null
+          reabierto_por: string | null
+          responsables: string[]
+          texto: string
+          uno_a_uno_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          creado_en?: string
+          creado_por?: string | null
+          cumplido_en?: string | null
+          cumplido_por?: string | null
+          descartado_en?: string | null
+          descartado_por?: string | null
+          editado_en?: string | null
+          editado_por?: string | null
+          estado?: string
+          fecha_limite?: string | null
+          id?: string
+          motivo_descarte?: string | null
+          orden: number
+          reabierto_en?: string | null
+          reabierto_por?: string | null
+          responsables?: string[]
+          texto: string
+          uno_a_uno_id: string
+        }
+        Update: {
+          creado_en?: string
+          creado_por?: string | null
+          cumplido_en?: string | null
+          cumplido_por?: string | null
+          descartado_en?: string | null
+          descartado_por?: string | null
+          editado_en?: string | null
+          editado_por?: string | null
+          estado?: string
+          fecha_limite?: string | null
+          id?: string
+          motivo_descarte?: string | null
+          orden?: number
+          reabierto_en?: string | null
+          reabierto_por?: string | null
+          responsables?: string[]
+          texto?: string
+          uno_a_uno_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_cumplido_por_fkey"
+            columns: ["cumplido_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_cumplido_por_fkey"
+            columns: ["cumplido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_cumplido_por_fkey"
+            columns: ["cumplido_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_cumplido_por_fkey"
+            columns: ["cumplido_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_cumplido_por_fkey"
+            columns: ["cumplido_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_descartado_por_fkey"
+            columns: ["descartado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_descartado_por_fkey"
+            columns: ["descartado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_descartado_por_fkey"
+            columns: ["descartado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_descartado_por_fkey"
+            columns: ["descartado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_descartado_por_fkey"
+            columns: ["descartado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_editado_por_fkey"
+            columns: ["editado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_editado_por_fkey"
+            columns: ["editado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_editado_por_fkey"
+            columns: ["editado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_editado_por_fkey"
+            columns: ["editado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_editado_por_fkey"
+            columns: ["editado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_reabierto_por_fkey"
+            columns: ["reabierto_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_reabierto_por_fkey"
+            columns: ["reabierto_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_reabierto_por_fkey"
+            columns: ["reabierto_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_reabierto_por_fkey"
+            columns: ["reabierto_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_reabierto_por_fkey"
+            columns: ["reabierto_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_acuerdos_uno_a_uno_id_fkey"
+            columns: ["uno_a_uno_id"]
+            isOneToOne: false
+            referencedRelation: "uno_a_uno"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      uno_a_uno_config: {
+        Row: {
+          dias_esperados: number
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          dias_esperados?: number
+          id?: boolean
+        }
+        Update: {
+          dias_esperados?: number
+          id?: boolean
+        }
+        Relationships: []
+      }
+      uno_a_uno_config_direccion: {
+        Row: {
+          dias_esperados: number
+          direccion_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          dias_esperados: number
+          direccion_id: string
+        }
+        Update: {
+          dias_esperados?: number
+          direccion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "uno_a_uno_config_direccion_direccion_id_fkey"
+            columns: ["direccion_id"]
+            isOneToOne: true
+            referencedRelation: "dream_team_equipos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      uno_a_uno_linea_pastor: {
+        Row: {
+          incluido: boolean
+          pastor_id: string
+          persona_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          incluido: boolean
+          pastor_id: string
+          persona_id: string
+        }
+        Update: {
+          incluido?: boolean
+          pastor_id?: string
+          persona_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_pastor_id_fkey"
+            columns: ["pastor_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_pastor_id_fkey"
+            columns: ["pastor_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_pastor_id_fkey"
+            columns: ["pastor_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_pastor_id_fkey"
+            columns: ["pastor_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_pastor_id_fkey"
+            columns: ["pastor_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "uno_a_uno_linea_pastor_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+        ]
+      }
       uno_a_uno_personas: {
         Row: {
           lado: string
           uno_a_uno_id: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           lado: string
           uno_a_uno_id: string
@@ -8871,6 +13852,7 @@ export type Database = {
           uno_a_uno_id: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           disponible_en?: string
@@ -8950,6 +13932,7 @@ export type Database = {
           id: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           campus_id: string
           created_at?: string
@@ -9015,6 +13998,7 @@ export type Database = {
           rol_id: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           rol_id: string
@@ -9112,6 +14096,37 @@ export type Database = {
           },
         ]
       }
+      usuario_roles_respaldo_20261208: {
+        Row: {
+          accion: string
+          motivo: string
+          registrado_en: string
+          rol: string
+          rol_id: string
+          usuario_id: string
+          usuario_rol_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          motivo: string
+          registrado_en?: string
+          rol: string
+          rol_id: string
+          usuario_id: string
+          usuario_rol_id: string
+        }
+        Update: {
+          accion?: string
+          motivo?: string
+          registrado_en?: string
+          rol?: string
+          rol_id?: string
+          usuario_id?: string
+          usuario_rol_id?: string
+        }
+        Relationships: []
+      }
       usuarios: {
         Row: {
           apellido: string
@@ -9138,6 +14153,7 @@ export type Database = {
           talla_franela: string | null
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           apellido: string
           auth_id?: string | null
@@ -9218,6 +14234,41 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "usuarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["anfitrion_id"]
+          },
+          {
+            foreignKeyName: "usuarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_casas_anfitrionas_disponibles"
+            referencedColumns: ["co_anfitrion_id"]
+          },
+          {
+            foreignKeyName: "usuarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_lideres_con_pareja"
+            referencedColumns: ["pareja_id"]
+          },
+          {
+            foreignKeyName: "usuarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "v_solicitudes_pendientes"
+            referencedColumns: ["miembro_id"]
+          },
+          {
             foreignKeyName: "usuarios_direccion_id_fkey"
             columns: ["direccion_id"]
             isOneToOne: false
@@ -9255,6 +14306,7 @@ export type Database = {
           normalizado_en: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           antes?: string | null
           despues: string
@@ -9315,6 +14367,7 @@ export type Database = {
           normalizado_en: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           antes?: string | null
           despues: string
@@ -9377,6 +14430,7 @@ export type Database = {
           resuelto_en: string | null
           resuelto_por: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_user_id: string
           creado_en?: string
@@ -9489,6 +14543,7 @@ export type Database = {
           longitud: number | null
           nombre_lugar: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_directores_etapa_segmento: {
@@ -9500,6 +14555,7 @@ export type Database = {
           segmento_id: string | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "segmento_lideres_segmento_id_fkey"
@@ -9557,6 +14613,7 @@ export type Database = {
           temporada_id: string | null
           total_miembros: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "director_etapa_grupos_director_etapa_id_fkey"
@@ -9638,6 +14695,7 @@ export type Database = {
           tipo_movimiento: string | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "historial_movimientos_grupo_usuario_id_fkey"
@@ -9691,6 +14749,7 @@ export type Database = {
           rol: Database["public"]["Enums"]["enum_rol_grupo"] | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "grupo_miembros_grupo_id_fkey"
@@ -9769,6 +14828,7 @@ export type Database = {
           temporada: string | null
           total_miembros: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_salud_miembros_grupo: {
@@ -9785,6 +14845,7 @@ export type Database = {
           ultima_vez_presente: string | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "grupo_miembros_grupo_id_fkey"
@@ -9868,6 +14929,7 @@ export type Database = {
           temporada_nombre: string | null
           tipo: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "solicitudes_grupo_grupo_id_fkey"
@@ -9924,7 +14986,10 @@ export type Database = {
     Functions: {
       _puede_ver_segmento_lider: {
         Args: {
-          sl_row: Database["public"]["Tables"]["segmento_lideres"]["Row"]
+          sl_row: Omit<
+            Database["public"]["Tables"]["segmento_lideres"]["Row"],
+            Database["public"]["Tables"]["segmento_lideres"]["ComputedFields"]
+          >
         }
         Returns: boolean
       }
@@ -10013,6 +15078,14 @@ export type Database = {
         Args: { p_persona_id: string; p_rol: string; p_taller_id: string }
         Returns: number
       }
+      auth_dream_team_alcance_equipos: {
+        Args: { p_keys: string[] }
+        Returns: string[]
+      }
+      auth_dream_team_alcance_global: {
+        Args: { p_keys: string[] }
+        Returns: boolean
+      }
       auth_has_dream_team_capability: {
         Args: { p_capability_key: string }
         Returns: boolean
@@ -10033,6 +15106,7 @@ export type Database = {
         Args: { p_capability_key: string; p_equipo_id: string }
         Returns: boolean
       }
+      aviso_marcar_leido: { Args: { p_aviso_id: string }; Returns: boolean }
       buscar_usuarios_para_grupo: {
         Args: {
           p_auth_id: string
@@ -10115,7 +15189,7 @@ export type Database = {
           locked_by: string | null
           max_attempts: number
           next_retry_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           sent_at: string | null
           status: Database["public"]["Enums"]["operating_core_notification_outbox_status"]
           subject_id: string | null
@@ -10141,7 +15215,7 @@ export type Database = {
           id: string
           last_error: string | null
           locked_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           status: string
           ticket_id: string
           updated_at: string
@@ -10173,6 +15247,18 @@ export type Database = {
       conyuge_director_etapa_id: {
         Args: { p_segmento_lider_id: string }
         Returns: string
+      }
+      copiloto_equipos_dirigidos: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      copiloto_equipos_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      copiloto_es_direccion_gdv: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       crear_grupo: {
         Args: {
@@ -10244,9 +15330,475 @@ export type Database = {
         }
         Returns: Json
       }
+      dps_asistencia_escribir: {
+        Args: {
+          p_actor: string
+          p_convocados: boolean[]
+          p_estado: string
+          p_personas: string[]
+          p_plan_id: string
+          p_solo_sin_marcar: boolean
+        }
+        Returns: number
+      }
+      dps_asistencia_habilitada: {
+        Args: { p_equipo_id: string }
+        Returns: boolean
+      }
+      dps_asistencia_marcar: {
+        Args: {
+          p_estado: string
+          p_persona_ids: string[]
+          p_plan_id: string
+          p_solo_sin_marcar?: boolean
+        }
+        Returns: Json
+      }
+      dps_asistencia_marcar_equipo: {
+        Args: { p_equipo_id: string; p_estado: string; p_plan_id: string }
+        Returns: number
+      }
+      dps_asistencia_planilla: {
+        Args: { p_equipo_id?: string; p_plan_id: string }
+        Returns: Json
+      }
+      dps_asistencia_resincronizar: {
+        Args: { p_personas: string[]; p_plan_id: string }
+        Returns: undefined
+      }
+      dps_aviso_json: { Args: { p_aviso_id: string }; Returns: Json }
+      dps_aviso_token_confirmar: { Args: { p_token: string }; Returns: Json }
+      dps_aviso_token_leer: { Args: { p_token: string }; Returns: Json }
+      dps_aviso_token_vista: {
+        Args: { p_aviso_id: string; p_estado: string }
+        Returns: Json
+      }
+      dps_aviso_visto: { Args: { p_plan_id: string }; Returns: boolean }
+      dps_avisos_asignaciones: {
+        Args: { p_plan_ids: string[] }
+        Returns: {
+          clave: string
+          persona_id: string
+          plan_id: string
+          rol: Json
+        }[]
+      }
+      dps_avisos_correos_encolar: {
+        Args: { p_actor: string; p_tocados: Json }
+        Returns: Json
+      }
+      dps_avisos_correos_reclamar: {
+        Args: { p_limite?: number; p_tope_diario?: number }
+        Returns: {
+          datos: Json
+          email: string
+          id: string
+          intentos: number
+          nombre: string
+          responder_email: string
+          responder_nombre: string
+          tipo: string
+        }[]
+      }
+      dps_avisos_correos_resultado: {
+        Args: { p_error?: string; p_id: string; p_ok: boolean }
+        Returns: boolean
+      }
+      dps_avisos_correos_soltar: { Args: { p_ids: string[] }; Returns: number }
+      dps_avisos_diff: {
+        Args: { p_plan_ids: string[] }
+        Returns: {
+          aviso_id: string
+          claves: string[]
+          estado: string
+          persona_id: string
+          plan_id: string
+          reinicia: boolean
+          roles: Json
+          tipo: string
+        }[]
+      }
+      dps_avisos_enviar: { Args: { p_plan_ids: string[] }; Returns: Json }
+      dps_avisos_estado: { Args: { p_plan_ids: string[] }; Returns: Json }
+      dps_avisos_no_puede_encolar: {
+        Args: { p_aviso_id: string }
+        Returns: boolean
+      }
+      dps_avisos_pendientes: { Args: { p_plan_ids: string[] }; Returns: Json }
+      dps_avisos_preparar: { Args: { p_plan_ids: string[] }; Returns: string[] }
+      dps_avisos_tokens_registrar: { Args: { p_tokens: Json }; Returns: number }
+      dps_buscar_personas: {
+        Args: { p_limite?: number; p_texto: string }
+        Returns: {
+          apellido: string
+          id: string
+          iniciales: string
+          nombre: string
+        }[]
+      }
+      dps_candidatos_puesto: {
+        Args: { p_busqueda?: string; p_plan_id: string; p_puesto_id: string }
+        Returns: {
+          apellido: string
+          en_este_puesto: boolean
+          equipo: string
+          equipo_id: string
+          iniciales: string
+          nombre: string
+          persona_id: string
+          puestos_del_dia: Json
+          rol: string
+          servicio_id: string
+          ya_convocado_en_plan: boolean
+        }[]
+      }
+      dps_config_guardar: {
+        Args: { p_horarios: Json; p_llegada: string }
+        Returns: Json
+      }
+      dps_config_leer: { Args: Record<PropertyKey, never>; Returns: Json }
+      dps_convocar: {
+        Args: { p_plan_id: string; p_puesto_id: string; p_servicio_id: string }
+        Returns: string
+      }
+      dps_copiar_plan: {
+        Args: {
+          p_destino_id: string
+          p_origen_id: string
+          p_reemplazar?: boolean
+        }
+        Returns: Json
+      }
+      dps_correo_valido: { Args: { p_email: string }; Returns: string }
+      dps_desconvocar: {
+        Args: { p_persona_id: string; p_plan_id: string; p_puesto_id: string }
+        Returns: boolean
+      }
+      dps_directores_deseados: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          persona_id: string
+          puesto_id: string
+          servicio_id: string
+        }[]
+      }
+      dps_directores_direcciones: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          direccion_equipo_id: string
+          nombre: string
+          orden: number
+        }[]
+      }
+      dps_directores_puestos_sincronizar: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      dps_directores_retirar_sembrados: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      dps_directores_sincronizar: {
+        Args: { p_plan_id: string }
+        Returns: undefined
+      }
+      dps_en_subarbol: {
+        Args: { p_ancestro: string; p_equipo_id: string }
+        Returns: boolean
+      }
+      dps_equipo_cantantes: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      dps_equipo_produccion_creativa: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      dps_equipo_productores: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      dps_equipo_valido: { Args: { p_equipo_id: string }; Returns: boolean }
+      dps_equipos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          equipo_id: string
+          label: string
+          parent_equipo_id: string
+          profundidad: number
+          ruta: string
+        }[]
+      }
+      dps_equipos_asistibles: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      dps_equipos_para_puesto: {
+        Args: { p_equipo_id: string }
+        Returns: string[]
+      }
+      dps_es_configurador: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      dps_evento_crear: {
+        Args: {
+          p_desde: string
+          p_hasta?: string
+          p_tipo: string
+          p_titulo: string
+        }
+        Returns: Json
+      }
+      dps_exigir_configurador: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      dps_exigir_planificador: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      dps_fecha_bloqueada_agregar: {
+        Args: { p_desde: string; p_hasta: string; p_nota?: string }
+        Returns: Json
+      }
+      dps_fecha_bloqueada_json: { Args: { p_id: string }; Returns: Json }
+      dps_fecha_bloqueada_quitar: { Args: { p_id: string }; Returns: boolean }
+      dps_historial_persona: {
+        Args: { p_desde: string; p_hasta: string; p_persona_id: string }
+        Returns: Json
+      }
+      dps_horarios_normalizar: { Args: { p_horarios: Json }; Returns: Json }
+      dps_iniciales: {
+        Args: { p_apellido: string; p_nombre: string }
+        Returns: string
+      }
+      dps_lista_agregar: {
+        Args: { p_lista: string; p_persona_id: string }
+        Returns: Json
+      }
+      dps_lista_equipo: { Args: { p_lista: string }; Returns: string }
+      dps_lista_leer: { Args: { p_lista: string }; Returns: Json }
+      dps_lista_puede_editar: { Args: { p_lista: string }; Returns: boolean }
+      dps_lista_quitar: {
+        Args: { p_lista: string; p_persona_id: string }
+        Returns: Json
+      }
+      dps_lista_tiene: {
+        Args: { p_lista: string; p_persona_id: string }
+        Returns: boolean
+      }
+      dps_mi_servicio: { Args: { p_plan_id: string }; Returns: Json }
+      dps_mis_fechas_bloqueadas: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dps_mis_servicios: { Args: Record<PropertyKey, never>; Returns: Json }
+      dps_orden_agregar: {
+        Args: {
+          p_duracion_seg: number
+          p_fase?: string
+          p_plan_id: string
+          p_posicion?: number
+          p_tipo: string
+          p_titulo: string
+        }
+        Returns: Json
+      }
+      dps_orden_copiar: {
+        Args: {
+          p_destino_id: string
+          p_origen_id: string
+          p_reemplazar?: boolean
+        }
+        Returns: number
+      }
+      dps_orden_eliminar: { Args: { p_item_id: string }; Returns: boolean }
+      dps_orden_item_guardar: {
+        Args: {
+          p_duracion_seg: number
+          p_fase: string
+          p_item_id: string
+          p_notas: string
+          p_responsable: string
+          p_titulo: string
+        }
+        Returns: Json
+      }
+      dps_orden_item_json: { Args: { p_item_id: string }; Returns: Json }
+      dps_orden_leer: { Args: { p_plan_id: string }; Returns: Json }
+      dps_orden_mover: {
+        Args: { p_item_id: string; p_posicion: number }
+        Returns: number
+      }
+      dps_orden_plantilla: { Args: { p_plan_id: string }; Returns: Json }
+      dps_pasan_asistencia_guardar: {
+        Args: { p_equipo_id: string; p_habilitado: boolean }
+        Returns: undefined
+      }
+      dps_persona_json: {
+        Args: { p_persona_id: string; p_texto: string }
+        Returns: Json
+      }
+      dps_personas_bloqueadas: {
+        Args: { p_plan_id: string }
+        Returns: {
+          nota: string
+          persona_id: string
+        }[]
+      }
+      dps_plan_anterior: { Args: { p_plan_id: string }; Returns: string }
+      dps_plan_campo: {
+        Args: { p_campo: string; p_plan_id: string; p_valor: Json }
+        Returns: Json
+      }
+      dps_plan_crear: {
+        Args: { p_fecha: string; p_tipo: string; p_titulo?: string }
+        Returns: string
+      }
+      dps_plan_eliminar: {
+        Args: { p_plan_id: string; p_todo_el_evento?: boolean }
+        Returns: number
+      }
+      dps_plan_equipos: { Args: { p_plan_id: string }; Returns: Json }
+      dps_plan_horarios_guardar: {
+        Args: { p_horarios: Json; p_llegada: string; p_plan_id: string }
+        Returns: Json
+      }
+      dps_plan_json: { Args: { p_plan_id: string }; Returns: Json }
+      dps_plan_leer: { Args: { p_plan_id: string }; Returns: Json }
+      dps_plan_mover: {
+        Args: { p_fecha: string; p_plan_id: string }
+        Returns: Json
+      }
+      dps_planes_rango: {
+        Args: { p_desde: string; p_hasta: string }
+        Returns: Json
+      }
+      dps_planificador_agregar: {
+        Args: { p_persona_id: string }
+        Returns: undefined
+      }
+      dps_planificador_quitar: {
+        Args: { p_persona_id: string }
+        Returns: undefined
+      }
+      dps_puede_pasar_asistencia: {
+        Args: { p_equipo_id: string }
+        Returns: boolean
+      }
+      dps_puede_planificar: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      dps_puede_ver: { Args: Record<PropertyKey, never>; Returns: boolean }
+      dps_puesto_desactivar: { Args: { p_id: string }; Returns: undefined }
+      dps_puesto_guardar: {
+        Args: {
+          p_cantidad?: number
+          p_equipo_id: string
+          p_id: string
+          p_nombre: string
+          p_orden?: number
+        }
+        Returns: string
+      }
+      dps_puestos_listar: {
+        Args: { p_equipo_id?: string }
+        Returns: {
+          cantidad: number
+          equipo: string
+          equipo_id: string
+          id: string
+          nombre: string
+          orden: number
+          ruta: string
+        }[]
+      }
+      dps_raiz: { Args: Record<PropertyKey, never>; Returns: string }
+      dps_raiz_musica: { Args: Record<PropertyKey, never>; Returns: string }
+      dps_recordatorio_destinatarios: {
+        Args: { p_fecha: string }
+        Returns: {
+          aviso_id: string
+          email: string
+          estado: string
+          persona_id: string
+          plan_id: string
+        }[]
+      }
+      dps_recordatorio_equipo: { Args: { p_plan_id: string }; Returns: Json }
+      dps_recordatorio_guardar: {
+        Args: { p_activo: boolean; p_dias: number }
+        Returns: Json
+      }
+      dps_recordatorio_json: { Args: Record<PropertyKey, never>; Returns: Json }
+      dps_recordatorio_resumen: { Args: { p_fecha: string }; Returns: Json }
+      dps_recordatorios_encolar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dps_recordatorios_encolar_fecha: {
+        Args: { p_dias: number; p_fecha: string }
+        Returns: Json
+      }
+      dps_responder: {
+        Args: { p_motivo?: string; p_plan_id: string; p_respuesta: string }
+        Returns: Json
+      }
+      dps_serie_actualizar: {
+        Args: {
+          p_color: string
+          p_enlace?: string
+          p_nombre: string
+          p_semanas: number
+          p_serie_id: string
+          p_sinopsis?: string
+        }
+        Returns: Json
+      }
+      dps_serie_crear: {
+        Args: {
+          p_color: string
+          p_enlace?: string
+          p_nombre: string
+          p_primer_domingo: string
+          p_semanas: number
+          p_sinopsis?: string
+        }
+        Returns: Json
+      }
+      dps_serie_imagen: {
+        Args: { p_path: string; p_serie_id: string }
+        Returns: undefined
+      }
+      dps_serie_semanas: {
+        Args: {
+          p_actor: string
+          p_desde: number
+          p_hasta: number
+          p_serie_id: string
+        }
+        Returns: Json
+      }
+      dps_serie_validar: {
+        Args: {
+          p_color: string
+          p_enlace: string
+          p_nombre: string
+          p_semanas: number
+          p_sinopsis: string
+        }
+        Returns: undefined
+      }
+      dps_subarbol: { Args: { p_equipo_id: string }; Returns: string[] }
       dream_team_apply_servicio_grants: {
         Args: { p_accion: string; p_grants: Json; p_persona_id: string }
         Returns: number
+      }
+      dream_team_areas_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       dream_team_asistencia_candidatos: {
         Args: { p_equipo: string }
@@ -10273,8 +15825,20 @@ export type Database = {
         Args: { p_equipo: string; p_usuario: string }
         Returns: boolean
       }
+      dream_team_asistencia_equipos: {
+        Args: { p_equipo: string }
+        Returns: {
+          equipo_id: string
+        }[]
+      }
+      dream_team_asistencia_esperados: {
+        Args: { p_equipo: string; p_fecha: string; p_turno: string }
+        Returns: {
+          servicio_id: string
+        }[]
+      }
       dream_team_asistencia_marcables: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           campus: string
           campus_id: string
@@ -10300,10 +15864,71 @@ export type Database = {
         Args: { p_equipo: string; p_fecha: string; p_turno: string }
         Returns: Json
       }
-      dream_team_asistencia_puede_pasar_alguna: { Args: never; Returns: boolean }
+      dream_team_asistencia_propias: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          equipo_id: string
+        }[]
+      }
+      dream_team_asistencia_puede_designar: {
+        Args: { p_equipo: string }
+        Returns: boolean
+      }
+      dream_team_asistencia_puede_pasar_alguna: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       dream_team_asistencia_quitar_designado: {
         Args: { p_equipo: string; p_usuario: string }
         Returns: boolean
+      }
+      dream_team_asistencia_validar: {
+        Args: { p_equipo: string; p_fecha: string; p_turno: string }
+        Returns: string
+      }
+      dream_team_autoridad_director: {
+        Args: { p_equipo_id: string }
+        Returns: boolean
+      }
+      dream_team_cambiar_area: {
+        Args: {
+          p_equipo_destino: string
+          p_motivo: string
+          p_nota: string
+          p_rol_destino: string
+          p_servicio: string
+        }
+        Returns: string
+      }
+      dream_team_cambiar_area_destinos: {
+        Args: { p_servicio: string }
+        Returns: {
+          dirige: boolean
+          equipo_id: string
+          experiencia: string
+          roles: Json
+          ruta: string
+        }[]
+      }
+      dream_team_cambiar_area_mover: {
+        Args: {
+          p_actor_id: string
+          p_equipo_destino_id: string
+          p_motivo: string
+          p_nota: string
+          p_rol_destino_id: string
+          p_servicio_id: string
+        }
+        Returns: string
+      }
+      dream_team_cambiar_area_validar: {
+        Args: {
+          p_equipo_destino_id: string
+          p_motivo: string
+          p_rol_destino_id: string
+          p_servicio_id: string
+        }
+        Returns: undefined
       }
       dream_team_cargar_voluntarios: {
         Args: {
@@ -10327,8 +15952,36 @@ export type Database = {
         Args: { p_apellido: string; p_nombre: string }
         Returns: string
       }
-      dream_team_cobertura_resumen: { Args: never; Returns: Json }
-      dream_team_cobertura_urgentes: { Args: never; Returns: number }
+      dream_team_cobertura_equipos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          area: string
+          area_id: string
+          equipo: string
+          equipo_id: string
+        }[]
+      }
+      dream_team_cobertura_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dream_team_cobertura_sin_cubrir: {
+        Args: { p_equipos: string[] }
+        Returns: {
+          equipo_id: string
+          esperados: number
+          faltan: number
+          fecha: string
+          hora: string
+          minimo: number
+          turno: string
+          turno_id: string
+        }[]
+      }
+      dream_team_cobertura_urgentes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       dream_team_contactos_personas: {
         Args: { p_persona_ids: string[] }
         Returns: {
@@ -10337,18 +15990,58 @@ export type Database = {
           tiene_cuenta: boolean
         }[]
       }
+      dream_team_director_alcanza_persona: {
+        Args: { p_persona_id: string }
+        Returns: boolean
+      }
       dream_team_editar_ficha: {
         Args: { p_datos: Json; p_persona_id: string }
         Returns: Json
       }
-      dream_team_equipos_registrables: {
-        Args: never
+      dream_team_equipo_cambiar_activo: {
+        Args: { p_activo: boolean; p_equipo: string }
+        Returns: Json
+      }
+      dream_team_equipo_crear: {
+        Args: { p_label: string; p_padre: string }
+        Returns: Json
+      }
+      dream_team_equipo_es_ancla_dps: {
+        Args: { p_equipo_id: string }
+        Returns: boolean
+      }
+      dream_team_equipo_json: { Args: { p_equipo_id: string }; Returns: Json }
+      dream_team_equipo_mover: {
+        Args: { p_equipo: string; p_nuevo_padre: string }
+        Returns: Json
+      }
+      dream_team_equipo_renombrar: {
+        Args: { p_equipo: string; p_label: string }
+        Returns: Json
+      }
+      dream_team_equipo_ruta: { Args: { p_equipo_id: string }; Returns: string }
+      dream_team_equipos_anclas_dps: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      dream_team_equipos_director: {
+        Args: Record<PropertyKey, never>
         Returns: {
           equipo_id: string
         }[]
       }
+      dream_team_equipos_registrables: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          equipo_id: string
+        }[]
+      }
+      dream_team_equipos_registro: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       dream_team_estructura_gdv: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           label: string
           nodo_id: string
@@ -10357,16 +16050,28 @@ export type Database = {
           tipo: string
         }[]
       }
+      dream_team_ficha_actor_es_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       dream_team_ficha_persona: {
         Args: { p_persona_id: string }
         Returns: Json
       }
+      dream_team_fichas_editables: {
+        Args: { p_ids: string[] }
+        Returns: string[]
+      }
       dream_team_gdv_visibilidad: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           tipo: string
         }[]
+      }
+      dream_team_gestiona_equipo: {
+        Args: { p_equipo_id: string }
+        Returns: boolean
       }
       dream_team_grants_de_servicio: {
         Args: {
@@ -10382,8 +16087,12 @@ export type Database = {
           scope_type: string
         }[]
       }
+      dream_team_iglesia_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       dream_team_lideres_gdv: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           desde: string
           equipo_id: string
@@ -10391,13 +16100,77 @@ export type Database = {
           rol: string
         }[]
       }
-      dream_team_mi_servicio: { Args: never; Returns: Json }
+      dream_team_mi_servicio: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       dream_team_nivel_desde_label: {
         Args: { p_label: string }
         Returns: string
       }
       dream_team_normalizar_etiqueta: { Args: { p: string }; Returns: string }
-      dream_team_opciones_registro: { Args: never; Returns: Json }
+      dream_team_opciones_registro: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dream_team_pendientes: {
+        Args: { p_tipo?: string }
+        Returns: {
+          desde: string
+          detalle: Json
+          equipo_id: string
+          equipo_ruta: string
+          ficha_editable: boolean
+          invitable: boolean
+          persona_id: string
+          persona_nombre: string
+          servicio_estado: string
+          servicio_id: string
+          servicio_version: number
+          tiene_correo: boolean
+          tiene_cuenta: boolean
+          tipo: string
+        }[]
+      }
+      dream_team_pendientes_filas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          desde: string
+          detalle: Json
+          equipo_id: string
+          equipo_ruta: string
+          invitable: boolean
+          persona_id: string
+          persona_nombre: string
+          servicio_estado: string
+          servicio_id: string
+          servicio_version: number
+          tiene_correo: boolean
+          tiene_cuenta: boolean
+          tipo: string
+        }[]
+      }
+      dream_team_pendientes_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          areas_sin_servidores: number
+          areas_total: number
+          fecha_nacimiento: number
+          fichas_incompletas: number
+          genero_estado_civil: number
+          invitaciones_vencidas: number
+          personas_en_orden: number
+          personas_total: number
+          por_activar: number
+          porcentaje: number
+          sin_cedula: number
+          sin_cuenta: number
+          sin_telefono: number
+          sin_turno: number
+          solicitudes: number
+          urgentes: number
+        }[]
+      }
       dream_team_persona_por_cedula: {
         Args: { p_cedula: string }
         Returns: {
@@ -10414,7 +16187,19 @@ export type Database = {
         Args: { p_turno_id: string }
         Returns: boolean
       }
+      dream_team_puede_pasar_asistencia: {
+        Args: { p_equipo: string; p_usuario?: string }
+        Returns: boolean
+      }
       dream_team_puede_registrar_persona: {
+        Args: { p_equipo_id: string }
+        Returns: boolean
+      }
+      dream_team_puede_resolver_cambio_area: {
+        Args: { p_destino: string; p_origen: string }
+        Returns: boolean
+      }
+      dream_team_puede_solicitar_cambio_area: {
         Args: { p_equipo_id: string }
         Returns: boolean
       }
@@ -10454,7 +16239,78 @@ export type Database = {
           nombre: string
         }[]
       }
-      dream_team_tiene_servicio: { Args: never; Returns: boolean }
+      dream_team_resolver_solicitud_cambio_area: {
+        Args: { p_aprobar: boolean; p_respuesta: string; p_solicitud: string }
+        Returns: string
+      }
+      dream_team_servicio_borrar_si_sin_historial: {
+        Args: { p_servicio: string }
+        Returns: boolean
+      }
+      dream_team_servicio_borrar_si_sin_historial_en: {
+        Args: { p_ahora: string; p_servicio: string }
+        Returns: boolean
+      }
+      dream_team_servicio_cambiar_rol: {
+        Args: { p_nota?: string; p_rol: string; p_servicio: string }
+        Returns: Json
+      }
+      dream_team_servicio_cambiar_rol_validar: {
+        Args: { p_rol: string; p_servicio: string }
+        Returns: undefined
+      }
+      dream_team_servicio_roles_cambiables: {
+        Args: { p_servicio: string }
+        Returns: {
+          actual: boolean
+          asignable: boolean
+          id: string
+          label: string
+          nivel: string
+        }[]
+      }
+      dream_team_solicitar_cambio_area: {
+        Args: {
+          p_equipo_destino: string
+          p_motivo: string
+          p_nota: string
+          p_rol_destino: string
+          p_servicio: string
+        }
+        Returns: string
+      }
+      dream_team_solicitudes_cambio_area: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          destino_ruta: string
+          equipo_destino_id: string
+          equipo_origen_id: string
+          es_mia: boolean
+          estado: string
+          id: string
+          motivo: string
+          nota: string
+          origen_ruta: string
+          persona_id: string
+          persona_nombre: string
+          puede_resolver: boolean
+          respuesta: string
+          resuelto_at: string
+          resuelto_por_nombre: string
+          rol_destino: string
+          rol_destino_id: string
+          rol_origen: string
+          servicio_destino_id: string
+          servicio_id: string
+          solicitante_id: string
+          solicitante_nombre: string
+        }[]
+      }
+      dream_team_tiene_servicio: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       dream_team_turno_activo_en: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: boolean
@@ -10520,7 +16376,7 @@ export type Database = {
       }
       es_lider_usuario: { Args: { target_user_id: string }; Returns: boolean }
       es_superadmin: { Args: { p_auth_uid: string }; Returns: boolean }
-      estudiantes_acceso: { Args: never; Returns: Json }
+      estudiantes_acceso: { Args: Record<PropertyKey, never>; Returns: Json }
       estudiantes_buscar_personas: {
         Args: {
           p_apellido?: string
@@ -10626,6 +16482,7 @@ export type Database = {
         Args: { p_grupo_id: string; p_reuniones?: number }
         Returns: Json
       }
+      estudiantes_grupo_horario: { Args: { p_grupo_id: string }; Returns: Json }
       estudiantes_grupo_integrantes: {
         Args: { p_grupo_id: string }
         Returns: Json
@@ -10678,6 +16535,7 @@ export type Database = {
           visitantes: number
         }[]
       }
+      estudiantes_iglesia_serie: { Args: { p_semanas?: number }; Returns: Json }
       estudiantes_incorporar: {
         Args: {
           p_actor: string
@@ -10688,7 +16546,10 @@ export type Database = {
         }
         Returns: string
       }
-      estudiantes_inicio_resumen: { Args: never; Returns: Json }
+      estudiantes_inicio_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       estudiantes_lideres_disponibles: {
         Args: { p_campus_id: string; p_subarea_id: string }
         Returns: {
@@ -10719,7 +16580,7 @@ export type Database = {
         }
         Returns: Json
       }
-      estudiantes_mi_grupo: { Args: never; Returns: Json }
+      estudiantes_mi_grupo: { Args: Record<PropertyKey, never>; Returns: Json }
       estudiantes_mis_grupos: {
         Args: { p_incluir_inactivos?: boolean }
         Returns: {
@@ -10762,11 +16623,94 @@ export type Database = {
         Args: { p_campus_id: string; p_decisiones: Json }
         Returns: Json
       }
+      estudiantes_promocion_autoridad: {
+        Args: { p_campus_id: string }
+        Returns: boolean
+      }
+      estudiantes_promocion_destino: {
+        Args: {
+          p_anio: number
+          p_campus_id: string
+          p_nombre: string
+          p_nombre_actual: string
+          p_nombre_base: string
+          p_subarea_id: string
+        }
+        Returns: Json
+      }
+      estudiantes_promocion_egresan: {
+        Args: { p_campus_id: string }
+        Returns: {
+          grupo_id: string
+          persona_id: string
+        }[]
+      }
+      estudiantes_promocion_escala: {
+        Args: { p_campus_id: string }
+        Returns: {
+          inside_out_id: string
+          io_primero: number
+          io_ultimo: number
+          t_primero: number
+          t_ultimo: number
+          transit_id: string
+        }[]
+      }
+      estudiantes_promocion_nombre_libre: {
+        Args: { p_base: string; p_subarea_id: string; p_usados: string[] }
+        Returns: string
+      }
+      estudiantes_promocion_plan: {
+        Args: { p_campus_id: string; p_decisiones: Json }
+        Returns: {
+          anio: number
+          grupo_id: string
+          nombre: string
+          nombre_actual: string
+          nombre_base: string
+          orden: number
+          origen_id: string
+          subarea_id: string
+          tipo: string
+        }[]
+      }
+      estudiantes_promocion_reasignar: {
+        Args: {
+          p_actor: string
+          p_detalle: string
+          p_equipo_id: string
+          p_servicio_id: string
+        }
+        Returns: string
+      }
+      estudiantes_promocion_renombrar: {
+        Args: { p_a: string; p_de: string; p_nombre: string }
+        Returns: string
+      }
+      estudiantes_promocion_retirar: {
+        Args: { p_actor: string; p_detalle: string; p_servicio_id: string }
+        Returns: boolean
+      }
+      estudiantes_promocion_rol_destino: {
+        Args: { p_equipo_id: string; p_rol_id: string }
+        Returns: string
+      }
+      estudiantes_promocion_turnos_destino: {
+        Args: { p_equipo_id: string; p_servicio_id: string }
+        Returns: {
+          fecha_ancla: string
+          frecuencia: string
+          turno_id: string
+        }[]
+      }
       estudiantes_promocion_vista: {
         Args: { p_campus_id: string }
         Returns: Json
       }
-      estudiantes_puede_marcar_voluntarios: { Args: never; Returns: boolean }
+      estudiantes_puede_marcar_voluntarios: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       estudiantes_registro_padre_autoridad: {
         Args: { p_ambito_id: string; p_campus_id: string }
         Returns: boolean
@@ -10831,6 +16775,41 @@ export type Database = {
           p_subarea_id?: string
         }
         Returns: Json
+      }
+      estudiantes_reporte_fechas: {
+        Args: { p_desde: string; p_grupo_id: string; p_hasta: string }
+        Returns: string[]
+      }
+      estudiantes_reporte_grupo: {
+        Args: { p_desde: string; p_grupo_id: string; p_hasta: string }
+        Returns: Json
+      }
+      estudiantes_reporte_personas: {
+        Args: {
+          p_desde: string
+          p_grupos: string[]
+          p_hasta: string
+          p_personas: string[]
+        }
+        Returns: {
+          ausencias_seguidas: number
+          ausentes: number
+          grupos_en_rango: Json
+          persona_id: string
+          porcentaje: number
+          presentes: number
+          reuniones: number
+          sin_marcar: number
+          ultima_presente: string
+        }[]
+      }
+      estudiantes_reporte_subareas: {
+        Args: { p_ambito_id: string; p_campus_id: string; p_subarea_id: string }
+        Returns: {
+          en_filtro: boolean
+          label: string
+          subarea_id: string
+        }[]
       }
       estudiantes_reporte_voluntarios: {
         Args: {
@@ -10897,7 +16876,7 @@ export type Database = {
         }[]
       }
       estudiantes_subareas_gestionables: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           ambito: string
           ambito_id: string
@@ -10912,19 +16891,6 @@ export type Database = {
       estudiantes_tiene_rol_sistema: {
         Args: { p_rol: string }
         Returns: boolean
-      }
-      estudiantes_vivo_opciones: {
-        Args: { p_dias?: number }
-        Returns: {
-          ambito: string
-          ambito_id: string
-          campus: string
-          campus_id: string
-          fecha: string
-          hora: string
-          turno: string
-          turno_id: string
-        }[]
       }
       estudiantes_visitante_agregar: {
         Args: {
@@ -10948,13 +16914,29 @@ export type Database = {
         Args: { p_grupo_id: string; p_hasta: string; p_persona_id: string }
         Returns: number
       }
-      estudiantes_voluntarios_congelado_desde: { Args: never; Returns: string }
+      estudiantes_vivo_opciones: {
+        Args: { p_dias?: number }
+        Returns: {
+          ambito: string
+          ambito_id: string
+          campus: string
+          campus_id: string
+          fecha: string
+          hora: string
+          turno: string
+          turno_id: string
+        }[]
+      }
+      estudiantes_voluntarios_congelado_desde: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       estudiantes_voluntarios_congelar: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: boolean
       }
       estudiantes_voluntarios_congelar_pendientes: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: number
       }
       estudiantes_voluntarios_del_turno: {
@@ -10978,7 +16960,7 @@ export type Database = {
         }[]
       }
       estudiantes_voluntarios_equipos: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           ambito_id: string
           equipo_id: string
@@ -11003,7 +16985,7 @@ export type Database = {
         Returns: Json
       }
       estudiantes_voluntarios_participa: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           ambito_id: string
           turno_id: string
@@ -11014,7 +16996,7 @@ export type Database = {
         Returns: Json
       }
       estudiantes_voluntarios_turnos: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           campus: string
           campus_id: string
@@ -11027,11 +17009,36 @@ export type Database = {
           tipo: string
         }[]
       }
-      expirar_solicitudes_vencidas: { Args: never; Returns: number }
+      expirar_solicitudes_vencidas: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       familia_buscar: { Args: { p_q: string }; Returns: Json }
       familia_cancelar: { Args: { p_id: string }; Returns: Json }
-      familia_mis_solicitudes: { Args: never; Returns: Json }
-      familia_pendientes_listar: { Args: never; Returns: Json }
+      familia_crear_relacion: {
+        Args: {
+          p_destino: string
+          p_solicitante: string
+          p_tipo: Database["public"]["Enums"]["enum_tipo_relacion"]
+        }
+        Returns: Json
+      }
+      familia_etiqueta: {
+        Args: { p_apellido: string; p_nombre: string }
+        Returns: string
+      }
+      familia_mis_solicitudes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      familia_pendientes_listar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      familia_puede_resolver: {
+        Args: { p_solicitud: string }
+        Returns: boolean
+      }
       familia_quitar: { Args: { p_relacion_id: string }; Returns: Json }
       familia_resolver: {
         Args: { p_aprobar: boolean; p_id: string }
@@ -11054,6 +17061,10 @@ export type Database = {
           p_tipo: Database["public"]["Enums"]["enum_tipo_relacion"]
         }
         Returns: Json
+      }
+      familia_tipo_inverso: {
+        Args: { p_tipo: Database["public"]["Enums"]["enum_tipo_relacion"] }
+        Returns: Database["public"]["Enums"]["enum_tipo_relacion"]
       }
       familia_verificar: {
         Args: {
@@ -11080,9 +17091,22 @@ export type Database = {
         Args: { p_grupo_id: string; p_usuario_id: string }
         Returns: boolean
       }
+      gdv_dirige_grupos_vida: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       gdv_etapa_salud: { Args: { p_semanas?: number }; Returns: Json }
+      gdv_genero_no_coincide: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      gdv_grupos_sin_reporte: { Args: { p_semanas?: number }; Returns: Json }
+      gdv_iglesia_salud: {
+        Args: { p_segmento?: string; p_semanas?: number }
+        Returns: Json
+      }
       gdv_mi_proxima_reunion: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           barrio: string
           calle: string
@@ -11097,7 +17121,7 @@ export type Database = {
         }[]
       }
       gdv_mis_grupos_anteriores: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           eliminado: boolean
           grupo_id: string
@@ -11107,13 +17131,29 @@ export type Database = {
           temporada: string
         }[]
       }
+      gdv_receso_semana: {
+        Args: { p_fecha: string; p_grupo: string }
+        Returns: Json
+      }
+      gdv_segmentos_resumen: { Args: { p_semanas?: number }; Returns: Json }
+      gdv_semana_en_receso: {
+        Args: { p_desde: string; p_grupo: string }
+        Returns: boolean
+      }
       generate_taller_sesiones: { Args: { p_grupo_id: string }; Returns: Json }
-      get_my_internal_id: { Args: never; Returns: string }
+      get_my_internal_id: { Args: Record<PropertyKey, never>; Returns: string }
       grant_support_capability: {
         Args: { p_capability: string; p_target_usuario_id: string }
         Returns: undefined
       }
       hizo_proximo_paso: { Args: { p_usuario_id: string }; Returns: boolean }
+      interes_grupo_vida_embudo: {
+        Args: { p_desde: string; p_usuario: string }
+        Returns: {
+          corto_plazo: boolean
+          grupo_vida: boolean
+        }[]
+      }
       interes_grupo_vida_listado: {
         Args: { p_campus?: string }
         Returns: {
@@ -11136,17 +17176,26 @@ export type Database = {
         Args: { p_estado: string; p_id: string }
         Returns: undefined
       }
-      interes_grupo_vida_metrica: {
-        Args: { p_campus?: string }
+      interes_grupo_vida_metrica: { Args: { p_campus?: string }; Returns: Json }
+      interes_grupo_vida_mio: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
-      interes_grupo_vida_mio: { Args: never; Returns: Json }
       interes_grupo_vida_registrar: {
         Args: { p_dia?: string; p_zona?: string }
         Returns: string
       }
+      interes_servir_anclas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          destino: string
+          equipo_id: string
+          nombre: string
+          orden: number
+        }[]
+      }
       interes_servir_areas: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           destino: string
           destino_nombre: string
@@ -11154,14 +17203,33 @@ export type Database = {
           nombre: string
         }[]
       }
-      interes_servir_bandeja: { Args: never; Returns: Json }
+      interes_servir_bandeja: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       interes_servir_cerrar: { Args: { p_id: string }; Returns: Json }
       interes_servir_contactado: { Args: { p_id: string }; Returns: Json }
+      interes_servir_destinos: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       interes_servir_enviar: {
         Args: { p_destino: string; p_id: string }
         Returns: Json
       }
-      interes_servir_mio: { Args: never; Returns: Json }
+      interes_servir_es_director: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      interes_servir_marcar: {
+        Args: { p_estado: string; p_id: string }
+        Returns: Json
+      }
+      interes_servir_mio: { Args: Record<PropertyKey, never>; Returns: Json }
+      interes_servir_nodo_dream_team: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       interes_servir_registrar: {
         Args: { p_areas: string[]; p_comentario?: string }
         Returns: Json
@@ -11171,7 +17239,7 @@ export type Database = {
         Returns: Json
       }
       invitacion_acceso_pendientes_de_envio: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           edicion_id: string
           inscripcion_id: string
@@ -11202,6 +17270,10 @@ export type Database = {
         }
         Returns: Json
       }
+      invitacion_cuenta_cancelar: {
+        Args: { p_usuario_id: string }
+        Returns: Json
+      }
       invitacion_cuenta_crear: {
         Args: {
           p_email: string
@@ -11213,6 +17285,18 @@ export type Database = {
       invitacion_cuenta_estado: {
         Args: { p_usuario_id: string }
         Returns: Json
+      }
+      invitacion_cuenta_estados: {
+        Args: { p_usuario_ids: string[] }
+        Returns: {
+          aceptada_at: string
+          created_at: string
+          email: string
+          estado: string
+          id: string
+          invitado_por_nombre: string
+          usuario_id: string
+        }[]
       }
       invitacion_cuenta_puede_invitar: {
         Args: { p_usuario_id: string }
@@ -11230,7 +17314,7 @@ export type Database = {
         Args: { p_auth_user_id: string; p_email: string }
         Returns: string
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       listar_eventos_grupo: {
         Args: {
           p_auth_id: string
@@ -11326,9 +17410,8 @@ export type Database = {
         Returns: undefined
       }
       mi_campus_principal: { Args: { p_auth_uid: string }; Returns: string }
-      mis_campus_ids: { Args: { p_auth_uid: string }; Returns: string[] }
       mis_acuerdos: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           cumplido_en: string
           descartado_en: string
@@ -11351,9 +17434,32 @@ export type Database = {
           vencido: boolean
         }[]
       }
-      mis_dias_esperados: { Args: never; Returns: number }
+      mis_avisos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          clave: string | null
+          created_at: string
+          cuerpo: string | null
+          datos: NonNullable<Json>
+          expira_at: string | null
+          id: string
+          leido_at: string | null
+          persona_id: string
+          tipo: string
+          titulo: string
+          url: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "avisos_persona"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      mis_campus_ids: { Args: { p_auth_uid: string }; Returns: string[] }
+      mis_dias_esperados: { Args: Record<PropertyKey, never>; Returns: number }
       mis_dirigidos: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           apellido: string
           contextos: string[]
@@ -11363,11 +17469,12 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      mis_hijos_de: { Args: { p_persona: string }; Returns: string[] }
       mis_hijos_estudiante: { Args: { p_hijo: string }; Returns: Json }
       mis_hijos_responder: { Args: { p_respuesta: string }; Returns: string }
-      mis_hijos_resumen: { Args: never; Returns: Json }
+      mis_hijos_resumen: { Args: Record<PropertyKey, never>; Returns: Json }
       mis_hijos_visita_activa: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           codigo: string
           entrada_at: string
@@ -11378,7 +17485,7 @@ export type Database = {
         }[]
       }
       mis_lideres: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           apellido: string
           contextos: string[]
@@ -11388,7 +17495,7 @@ export type Database = {
         }[]
       }
       mis_llamados: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           atendido_at: string
           created_at: string
@@ -11461,10 +17568,23 @@ export type Database = {
         Args: { p_cedula: string; p_telefono: string }
         Returns: Json
       }
-      ninos_campus_operables: { Args: never; Returns: string[] }
+      ninos_campus_operables: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      ninos_carpeta_guardar: {
+        Args: {
+          p_area: string
+          p_campus_id: string
+          p_distribucion: string
+          p_mantener_regulares: boolean
+        }
+        Returns: string
+      }
       ninos_checkin: {
         Args: {
           p_fecha: string
+          p_forzados?: string[]
           p_nino_ids: string[]
           p_salon_ids: string[]
           p_turno_id: string
@@ -11478,11 +17598,21 @@ export type Database = {
           sobre_capacidad: boolean
         }[]
       }
+      ninos_checkin_desde_salon: {
+        Args: {
+          p_fecha: string
+          p_nino_id: string
+          p_salon_id: string
+          p_turno_id: string
+        }
+        Returns: Json
+      }
       ninos_checkout: {
         Args: {
           p_codigo: string
           p_fecha: string
           p_motivo_otra?: string
+          p_nino_ids?: string[]
           p_retirado_por: string
           p_turno_id: string
         }
@@ -11493,6 +17623,29 @@ export type Database = {
         }[]
       }
       ninos_clave_persona: { Args: { p_nombre: string }; Returns: string }
+      ninos_cobertura_area_turnos: {
+        Args: { p_areas: string[] }
+        Returns: {
+          area_id: string
+          campus_id: string
+          minimo_efectivo: number
+          minimo_guardado: number
+          suma_salones: number
+          turno_id: string
+        }[]
+      }
+      ninos_cobertura_minimo_fijar: {
+        Args: { p_equipo: string; p_minimo: number; p_turno: string }
+        Returns: number
+      }
+      ninos_cobertura_minimos_leer: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      ninos_cobertura_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       ninos_conyuge_de: { Args: { p_usuario_id: string }; Returns: Json }
       ninos_correos_visita: {
         Args: {
@@ -11519,7 +17672,71 @@ export type Database = {
         Args: { p_autorizados: Json; p_ficha: Json; p_nino_id: string }
         Returns: undefined
       }
-      ninos_edad_maxima_anos: { Args: never; Returns: number }
+      ninos_custodia_clave: { Args: { p_nombre: string }; Returns: string }
+      ninos_custodia_de: {
+        Args: { p_nino_ids: string[] }
+        Returns: {
+          nino_id: string
+          notas: string
+          persona_nombre: string
+          relacion: string
+          respaldo: string
+        }[]
+      }
+      ninos_custodia_guardar: {
+        Args: {
+          p_activa?: boolean
+          p_id: string
+          p_nino_id: string
+          p_notas: string
+          p_persona_nombre: string
+          p_relacion: string
+          p_respaldo: string
+        }
+        Returns: string
+      }
+      ninos_custodia_lista: {
+        Args: { p_nino_id: string }
+        Returns: {
+          activa: boolean
+          created_by: string
+          id: string
+          notas: string
+          persona_nombre: string
+          relacion: string
+          respaldo: string
+          updated_at: string
+          updated_by: string
+        }[]
+      }
+      ninos_custodia_me_restringe: {
+        Args: { p_nino_id: string }
+        Returns: boolean
+      }
+      ninos_custodia_puede: { Args: { p_nino_id: string }; Returns: boolean }
+      ninos_custodia_restringe: {
+        Args: { p_nino_id: string; p_persona_id: string }
+        Returns: boolean
+      }
+      ninos_edad_maxima_anos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      ninos_edad_meses: {
+        Args: { p_fecha: string; p_nacimiento: string }
+        Returns: number
+      }
+      ninos_edad_para_salon: {
+        Args: {
+          p_corte_dia: number
+          p_corte_mes: number
+          p_fecha: string
+          p_nacimiento: string
+          p_promocion_dia: number
+          p_promocion_mes: number
+        }
+        Returns: number
+      }
       ninos_en_alcance: {
         Args: { p_campus: string[]; p_persona_id: string }
         Returns: boolean
@@ -11528,6 +17745,10 @@ export type Database = {
       ninos_en_rango_edad: {
         Args: { p_fecha_nacimiento: string }
         Returns: boolean
+      }
+      ninos_en_vivo: {
+        Args: { p_campus_id: string; p_fecha: string; p_turno_id: string }
+        Returns: Json
       }
       ninos_enmascarar: {
         Args: { p_valor: string; p_visibles: number }
@@ -11539,18 +17760,239 @@ export type Database = {
         Returns: boolean
       }
       ninos_es_mi_hijo: { Args: { p_nino_id: string }; Returns: boolean }
+      ninos_es_visitante: {
+        Args: { p_fecha: string; p_nino_id: string }
+        Returns: boolean
+      }
+      ninos_es_visitante_lote: {
+        Args: { p_fecha: string; p_nino_ids: string[] }
+        Returns: {
+          nino_id: string
+          visitante: boolean
+          visitas_previas: number
+        }[]
+      }
+      ninos_evento_archivar: {
+        Args: { p_activo?: boolean; p_evento_id: string }
+        Returns: boolean
+      }
+      ninos_evento_guardar: {
+        Args: {
+          p_anuncio_mesa?: string
+          p_avisos_push?: boolean
+          p_campus_id: string
+          p_dia_semana?: number
+          p_evento_id: string
+          p_fecha_fin?: string
+          p_fecha_inicio?: string
+          p_integracion_dream_team?: boolean
+          p_nombre: string
+          p_orden?: number
+          p_precheck_app?: boolean
+          p_tipo: string
+          p_visitante_una_vez?: boolean
+        }
+        Returns: string
+      }
+      ninos_evento_sync_fechas: {
+        Args: { p_evento_id: string }
+        Returns: undefined
+      }
+      ninos_eventos_admin: { Args: { p_campus_id: string }; Returns: Json }
+      ninos_eventos_sembrar: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      ninos_familia_cuenta: { Args: { p_padre_id: string }; Returns: Json }
+      ninos_familia_cuenta_invitar: {
+        Args: { p_email: string; p_padre_id: string }
+        Returns: Json
+      }
       ninos_familia_hijos: { Args: { p_padre_id: string }; Returns: Json }
       ninos_familia_invitar: {
         Args: { p_email: string; p_padre_id: string }
         Returns: Json
       }
       ninos_familia_padres: { Args: { p_padre_id: string }; Returns: Json }
+      ninos_familia_puede_invitar: {
+        Args: { p_padre_id: string }
+        Returns: boolean
+      }
       ninos_ficha_estado: { Args: { p_nino_id: string }; Returns: Json }
+      ninos_guardar_email_padre: {
+        Args: { p_email: string; p_padre_id: string }
+        Returns: boolean
+      }
       ninos_hijos_coincidencias: {
         Args: { p_hijos: Json; p_padre_id: string }
         Returns: Json
       }
-      ninos_hoy: { Args: never; Returns: string }
+      ninos_horario_agregar: {
+        Args: {
+          p_abre_min_antes?: number
+          p_cierra_min_despues?: number
+          p_evento_id: string
+          p_hora?: string
+          p_nombre?: string
+          p_turno_id?: string
+        }
+        Returns: string
+      }
+      ninos_horario_de_turno: {
+        Args: { p_turno_id: string }
+        Returns: {
+          abre_min_antes: number
+          cierra_min_despues: number
+        }[]
+      }
+      ninos_horario_quitar: { Args: { p_horario_id: string }; Returns: Json }
+      ninos_horario_ventana_guardar: {
+        Args: {
+          p_abre_min_antes: number
+          p_cierra_min_despues: number
+          p_horario_id: string
+        }
+        Returns: string
+      }
+      ninos_hoy: { Args: Record<PropertyKey, never>; Returns: string }
+      ninos_iglesia_serie: { Args: { p_semanas?: number }; Returns: Json }
+      ninos_impresion_agente_estacion: {
+        Args: { p_token_hash: string }
+        Returns: Json
+      }
+      ninos_impresion_agente_reclamar: {
+        Args: { p_estacion_id: string; p_max?: number }
+        Returns: Json
+      }
+      ninos_impresion_agente_reportar: {
+        Args: {
+          p_error?: string
+          p_estacion_id: string
+          p_estado: string
+          p_impresion_id: string
+        }
+        Returns: Json
+      }
+      ninos_impresion_encolar: {
+        Args: {
+          p_estacion_id: string
+          p_fecha: string
+          p_nino_ids: string[]
+          p_turno_id: string
+        }
+        Returns: Json
+      }
+      ninos_impresion_estacion_actualizar: {
+        Args: {
+          p_activa: boolean
+          p_alto_mm: number
+          p_ancho_mm: number
+          p_dpi: number
+          p_estacion_id: string
+          p_nombre: string
+        }
+        Returns: Json
+      }
+      ninos_impresion_estacion_crear: {
+        Args: {
+          p_alto_mm: number
+          p_ancho_mm: number
+          p_campus_id: string
+          p_dpi: number
+          p_nombre: string
+        }
+        Returns: Json
+      }
+      ninos_impresion_estacion_fila: {
+        Args: {
+          e: Omit<
+            Database["public"]["Tables"]["ninos_estaciones_impresion"]["Row"],
+            Database["public"]["Tables"]["ninos_estaciones_impresion"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      ninos_impresion_estacion_operable: {
+        Args: { p_estacion_id: string }
+        Returns: string
+      }
+      ninos_impresion_estacion_rotar_token: {
+        Args: { p_estacion_id: string }
+        Returns: Json
+      }
+      ninos_impresion_estaciones: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          activa: boolean
+          alto_mm: number
+          ancho_mm: number
+          campus_id: string
+          dpi: number
+          id: string
+          nombre: string
+          pendientes: number
+          puede_administrar: boolean
+          ultima_conexion: string
+        }[]
+      }
+      ninos_impresion_insertar: {
+        Args: {
+          p_checkin_ids: string[]
+          p_estacion_id: string
+          p_motivo?: string
+          p_ninos: boolean
+          p_nota?: string
+          p_representantes: boolean
+        }
+        Returns: Json
+      }
+      ninos_impresion_medidas_validas: {
+        Args: { p_alto_mm: number; p_ancho_mm: number; p_dpi: number }
+        Returns: boolean
+      }
+      ninos_impresion_nuevo_token: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      ninos_impresion_puede_administrar: {
+        Args: { p_campus_id: string }
+        Returns: boolean
+      }
+      ninos_impresion_puede_operar: {
+        Args: { p_campus_id: string }
+        Returns: boolean
+      }
+      ninos_impresion_reimpresiones: {
+        Args: { p_campus_id: string; p_desde?: string; p_hasta?: string }
+        Returns: {
+          codigo: string
+          created_at: string
+          error: string
+          estacion: string
+          estacion_id: string
+          estado: string
+          id: string
+          motivo: string
+          nino: string
+          ninos: Json
+          nota: string
+          quien: string
+          tipo: string
+        }[]
+      }
+      ninos_impresion_reimprimir: {
+        Args: {
+          p_codigo: string
+          p_estacion_id: string
+          p_fecha: string
+          p_motivo: string
+          p_nino_id: string
+          p_nota?: string
+          p_tipo: string
+          p_turno_id: string
+        }
+        Returns: Json
+      }
       ninos_inicio_resumen: {
         Args: { p_campus?: string; p_turno?: string }
         Returns: Json
@@ -11573,7 +18015,10 @@ export type Database = {
           puede_comer: boolean
         }[]
       }
-      ninos_llamado_cancelar: { Args: { p_llamado: string }; Returns: undefined }
+      ninos_llamado_cancelar: {
+        Args: { p_llamado: string }
+        Returns: undefined
+      }
       ninos_llamados_salon: {
         Args: { p_salon: string }
         Returns: {
@@ -11591,7 +18036,7 @@ export type Database = {
         Returns: string
       }
       ninos_mi_servicio_hoy: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           hora: string
           rol: string
@@ -11601,8 +18046,11 @@ export type Database = {
           turno_id: string
         }[]
       }
-      ninos_mis_hijos: { Args: never; Returns: Json }
-      ninos_mis_hijos_campus: { Args: never; Returns: Json }
+      ninos_mis_hijos: { Args: Record<PropertyKey, never>; Returns: Json }
+      ninos_mis_hijos_campus: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       ninos_mis_hijos_en_salon: {
         Args: { p_fecha?: string; p_salon: string }
         Returns: {
@@ -11613,9 +18061,22 @@ export type Database = {
         Args: { p: Json; p_nino_id: string }
         Returns: Json
       }
-      ninos_mis_hijos_pendientes: { Args: never; Returns: Json }
+      ninos_mis_hijos_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       ninos_mis_hijos_registrar: { Args: { p: Json }; Returns: Json }
-      ninos_mis_prechecks: { Args: never; Returns: Json }
+      ninos_mis_prechecks: { Args: Record<PropertyKey, never>; Returns: Json }
+      ninos_mover_salon: {
+        Args: {
+          p_fecha: string
+          p_motivo?: string
+          p_nino_id: string
+          p_salon_destino_id: string
+          p_turno_id: string
+        }
+        Returns: Json
+      }
       ninos_ocupacion: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: {
@@ -11663,7 +18124,7 @@ export type Database = {
         Returns: string
       }
       ninos_preregistro_campus: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           nombre: string
@@ -11699,9 +18160,12 @@ export type Database = {
         Args: { p_campus_id: string }
         Returns: Json
       }
-      ninos_preregistros_cuentas: { Args: never; Returns: Json }
+      ninos_preregistros_cuentas: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       ninos_preregistros_pendientes: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           campus_id: string
           created_at: string
@@ -11709,22 +18173,44 @@ export type Database = {
           payload: Json
         }[]
       }
+      ninos_programas_serie: { Args: { p_semanas?: number }; Returns: Json }
       ninos_puede_configurar: {
         Args: { p_equipo_id: string }
         Returns: boolean
       }
-      ninos_puede_configurar_algun_area: { Args: never; Returns: boolean }
+      ninos_puede_configurar_algun_area: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ninos_puede_configurar_algun_area_campus: {
+        Args: { p_campus_id: string }
+        Returns: boolean
+      }
+      ninos_puede_configurar_campus: {
+        Args: { p_campus_id: string }
+        Returns: boolean
+      }
       ninos_puede_marcar_voluntarios: {
         Args: { p_equipo_id: string }
         Returns: boolean
       }
       ninos_puede_marcar_voluntarios_algun_area: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       ninos_puede_operar: { Args: { p_equipo_id: string }; Returns: boolean }
-      ninos_puede_operar_algun_area: { Args: never; Returns: boolean }
-      ninos_puede_ver_algun_salon: { Args: never; Returns: boolean }
+      ninos_puede_operar_algun_area: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      ninos_puede_operar_campus: {
+        Args: { p_campus_id: string }
+        Returns: boolean
+      }
+      ninos_puede_ver_algun_salon: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ninos_puede_ver_salon: { Args: { p_equipo_id: string }; Returns: boolean }
       ninos_rango_busqueda: {
         Args: { p_apellido: string; p_nombre: string; p_word: string }
@@ -11751,7 +18237,12 @@ export type Database = {
         Returns: Json
       }
       ninos_retiro_opciones: {
-        Args: { p_codigo: string; p_fecha: string; p_turno_id: string }
+        Args: {
+          p_codigo: string
+          p_fecha: string
+          p_nino_ids?: string[]
+          p_turno_id: string
+        }
         Returns: {
           nombre: string
           relacion: string
@@ -11759,16 +18250,74 @@ export type Database = {
           tipo: string
         }[]
       }
+      ninos_retiros_recientes: {
+        Args: { p_fecha: string; p_limite?: number; p_turno_id: string }
+        Returns: Json
+      }
       ninos_revisar_edad_candidato: {
         Args: { p_usuario_id: string }
         Returns: boolean
+      }
+      ninos_salon_corresponde: {
+        Args: { p_fecha: string; p_nino_id: string; p_salon_id: string }
+        Returns: boolean
+      }
+      ninos_salon_esperado: {
+        Args: { p_campus_id: string; p_fecha: string; p_nino_id: string }
+        Returns: string
+      }
+      ninos_salon_estado: {
+        Args: { p_fecha: string; p_salon_id: string; p_turno_id: string }
+        Returns: Json
+      }
+      ninos_salon_fecha_referencia: {
+        Args: {
+          p_corte_dia: number
+          p_corte_mes: number
+          p_fecha: string
+          p_promocion_dia: number
+          p_promocion_mes: number
+        }
+        Returns: string
+      }
+      ninos_salon_reglas_guardar: {
+        Args: {
+          p_abierto: boolean
+          p_corte_dia?: number
+          p_corte_mes?: number
+          p_cupo_visitantes: number
+          p_min_voluntarios: number
+          p_ninos_por_voluntario: number
+          p_opcion_merienda: boolean
+          p_opcion_panal: boolean
+          p_promocion_dia?: number
+          p_promocion_mes?: number
+          p_salon_id: string
+        }
+        Returns: string
+      }
+      ninos_salon_voluntarios: {
+        Args: { p_fecha: string; p_salon_id: string; p_turno_id: string }
+        Returns: Json
       }
       ninos_sirve_en_subarea: {
         Args: { p_equipo_id: string; p_labels: string[] }
         Returns: boolean
       }
       ninos_texto: { Args: { p: Json; p_key: string }; Returns: string }
-      ninos_usuario_actual: { Args: never; Returns: string }
+      ninos_turno_en_uso: { Args: { p_turno_id: string }; Returns: boolean }
+      ninos_turno_hora_en: {
+        Args: { p_fecha: string; p_turno_id: string }
+        Returns: string
+      }
+      ninos_turno_ocurre_en: {
+        Args: { p_fecha: string; p_turno_id: string }
+        Returns: boolean
+      }
+      ninos_usuario_actual: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       ninos_vincular_padre: {
         Args: { p_nino_ids: string[]; p_padre_id: string; p_padre_nuevo: Json }
         Returns: Json
@@ -11782,12 +18331,27 @@ export type Database = {
         }
         Returns: Json
       }
-      ninos_voluntarios_congelado_desde: { Args: never; Returns: string }
+      ninos_voluntario_salon_asignar: {
+        Args: {
+          p_fecha?: string
+          p_salon_id: string
+          p_servicio_id: string
+          p_turno_id?: string
+        }
+        Returns: Json
+      }
+      ninos_voluntarios_congelado_desde: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       ninos_voluntarios_congelar: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: boolean
       }
-      ninos_voluntarios_congelar_pendientes: { Args: never; Returns: number }
+      ninos_voluntarios_congelar_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       ninos_voluntarios_del_turno: {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: {
@@ -11838,16 +18402,22 @@ export type Database = {
         Args: { p_fecha: string; p_turno_id: string }
         Returns: Json
       }
+      ninos_voluntarios_salones: {
+        Args: { p_fecha: string; p_turno_id: string }
+        Returns: Json
+      }
       ninos_voluntarios_turnos: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           campus: string
           campus_id: string
           dia_semana: number
+          fechas: string[]
           hora: string
           id: string
           nombre: string
           orden: number
+          tipo: string
         }[]
       }
       normalizar_cedula_ve: { Args: { p: string }; Returns: string }
@@ -12190,7 +18760,7 @@ export type Database = {
           consumed_by_persona_id: string | null
           created_at: string
           expires_at: string
-          metadata: Json
+          metadata: NonNullable<Json>
           persona_id: string | null
           resource_id: string
           resource_type: string
@@ -12219,7 +18789,7 @@ export type Database = {
           id: string
           instance_date: string
           lifecycle: Database["public"]["Enums"]["operating_core_instance_lifecycle"]
-          metadata: Json
+          metadata: NonNullable<Json>
           recurrence_rule: Json | null
           start_time: string
           updated_at: string
@@ -12253,18 +18823,151 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      personas_buscar: {
+        Args: { p_limit?: number; p_q: string }
+        Returns: {
+          apellido: string
+          email: string
+          id: string
+          nombre: string
+        }[]
+      }
+      personas_buscar_coincidencias: {
+        Args: { p_limite?: number; p_q: string }
+        Returns: {
+          id: string
+        }[]
+      }
       personas_con_proximo_paso: {
         Args: { p_ids: string[] }
         Returns: string[]
       }
+      personas_fusion_buscar: {
+        Args: { p_q: string }
+        Returns: {
+          apellido: string
+          email: string
+          id: string
+          nombre: string
+          tiene_cuenta: boolean
+        }[]
+      }
+      personas_fusion_resumen: { Args: { p_ids: string[] }; Returns: Json }
+      personas_fusion_solo_reasigna: {
+        Args: { p_new: Json; p_old: Json }
+        Returns: boolean
+      }
+      personas_fusionar: {
+        Args: { p_queda: string; p_se_va: string; p_simular?: boolean }
+        Returns: Json
+      }
+      personas_posibles_duplicados: {
+        Args: {
+          p_apellido: string
+          p_cedula?: string
+          p_nombre: string
+          p_telefono?: string
+        }
+        Returns: {
+          apellido: string
+          campus: string
+          coincide: string[]
+          id: string
+          nombre: string
+          servicios: number
+          tiene_cuenta: boolean
+        }[]
+      }
+      planner_alcance_actor: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          roles: string[]
+          segmentos: string[]
+          usuario_id: string
+          ve_todo: boolean
+        }[]
+      }
+      planner_banco: {
+        Args: { p_temporada_id: string }
+        Returns: {
+          apellido: string
+          conyuge_id: string
+          edad: number
+          estado_civil: string
+          fecha_registro: string
+          genero: string
+          grupo_actual_id: string
+          grupo_actual_nombre: string
+          grupo_actual_rol: string
+          grupo_actual_segmento_id: string
+          grupos_en_temporada: number
+          municipio_id: string
+          municipio_nombre: string
+          nombre: string
+          origen_grupo_id: string
+          origen_grupo_nombre: string
+          origen_lideres: Json
+          origen_rol: string
+          otras_temporadas: Json
+          segmento_sugerido_id: string
+          segmento_sugerido_nombre: string
+          tiene_direccion: boolean
+          usuario_id: string
+        }[]
+      }
+      planner_bloqueos: {
+        Args: { p_temporada_id: string }
+        Returns: {
+          detalle: string
+          grupo_id: string
+          grupo_nombre: string
+          segmento_id: string
+          tipo: string
+          usuario_id: string
+        }[]
+      }
+      planner_bloqueos_temporada: {
+        Args: { p_temporada_id: string }
+        Returns: {
+          detalle: string
+          grupo_id: string
+          grupo_nombre: string
+          segmento_id: string
+          tipo: string
+          usuario_id: string
+        }[]
+      }
+      planner_cohorte: { Args: { p_nombre: string }; Returns: string }
+      planner_crear_grupo: {
+        Args: { p_datos: Json; p_temporada_id: string }
+        Returns: Json
+      }
+      planner_crear_temporada: {
+        Args: { p_fecha_fin: string; p_fecha_inicio: string; p_nombre: string }
+        Returns: Json
+      }
+      planner_deshacer_paso: { Args: { p_paso_id: string }; Returns: Json }
       planner_directores_etapa_elegibles: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           apellido: string
           id: string
           nombre: string
           segmento_id: string
         }[]
+      }
+      planner_editar_grupo: {
+        Args: { p_cambios: Json; p_grupo_id: string }
+        Returns: Json
+      }
+      planner_eliminar_grupo: { Args: { p_grupo_id: string }; Returns: Json }
+      planner_estado_publicacion: {
+        Args: { p_temporada_id: string }
+        Returns: Json
+      }
+      planner_guardar_cambios: {
+        Args: { p_cambios: Json; p_temporada_id: string }
+        Returns: Json
       }
       planner_guardar_planificacion: {
         Args: {
@@ -12275,6 +18978,79 @@ export type Database = {
         }
         Returns: Json
       }
+      planner_historial: {
+        Args: { p_antes?: string; p_limite?: number; p_temporada_id: string }
+        Returns: {
+          accion: string
+          actor_id: string
+          actor_nombre: string
+          creado_en: string
+          descripcion: string
+          deshace_paso_id: string
+          deshecho_por: string
+          deshecho_por_nombre: string
+          grupo_ids: string[]
+          motivo_no_deshacer: string
+          numero: number
+          paso_id: string
+          puede_deshacer: boolean
+          segmentos: Json
+          usuario_ids: string[]
+        }[]
+      }
+      planner_lideres_origen: {
+        Args: { p_temporada_origen_id: string }
+        Returns: {
+          lider_id: string
+          usuario_id: string
+        }[]
+      }
+      planner_marcar_segmento: {
+        Args: {
+          p_segmento_id: string
+          p_temporada_id: string
+          p_terminado: boolean
+        }
+        Returns: Json
+      }
+      planner_mover_personas: {
+        Args: {
+          p_grupo_destino: string
+          p_rol: string
+          p_temporada_id: string
+          p_usuarios: string[]
+        }
+        Returns: Json
+      }
+      planner_paso_aplicar: { Args: { p_foto: Json }; Returns: undefined }
+      planner_paso_foto: {
+        Args: { p_grupos: string[]; p_miembros: Json }
+        Returns: Json
+      }
+      planner_paso_lista: { Args: { p_textos: string[] }; Returns: string }
+      planner_paso_motivo_no_deshacer: {
+        Args: { p_dirige: boolean; p_paso_id: string; p_usuario_id: string }
+        Returns: Record<string, unknown>
+      }
+      planner_paso_registrar: {
+        Args: {
+          p_accion: string
+          p_actor: string
+          p_antes: Json
+          p_descripcion: string
+          p_deshace_paso_id?: string
+          p_despues: Json
+          p_grupo_ids: string[]
+          p_temporada_id: string
+          p_usuario_ids: string[]
+        }
+        Returns: Json
+      }
+      planner_paso_validar_grupo: {
+        Args: { p_datos: Json; p_grupo_id: string; p_temporada_id: string }
+        Returns: Json
+      }
+      planner_publicar: { Args: { p_temporada_id: string }; Returns: Json }
       planner_publicar_temporada: {
         Args: {
           p_activar?: boolean
@@ -12283,6 +19059,34 @@ export type Database = {
         }
         Returns: Json
       }
+      planner_tablero: {
+        Args: { p_temporada_id: string }
+        Returns: {
+          activo: boolean
+          aprendices: Json
+          capacidad_maxima: number
+          dia_reunion: string
+          directores: Json
+          estado_aprobacion: string
+          estado_ciclo: string
+          grupo_id: string
+          hora_reunion: string
+          lideres: Json
+          localidad_id: string
+          localidad_municipio_id: string
+          localidad_municipio_nombre: string
+          localidad_nombre: string
+          miembros: Json
+          nombre: string
+          segmento_id: string
+          segmento_nombre: string
+        }[]
+      }
+      planner_temporada_origen: {
+        Args: { p_temporada_id: string }
+        Returns: string
+      }
+      planner_temporadas: { Args: Record<PropertyKey, never>; Returns: Json }
       procesar_aprobacion_casa_anfitriona: {
         Args: {
           p_accion: string
@@ -12311,19 +19115,21 @@ export type Database = {
         Returns: Json
       }
       proximo_paso_ediciones_abiertas: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           clases: Json
-          cupo_restante: number | null
+          cupo_restante: number
           edicion_id: string
-          fecha_fin: string | null
-          fecha_inicio: string | null
-          hora: string | null
-          indicaciones: string | null
-          lugar: string | null
+          fecha_fin: string
+          fecha_inicio: string
+          hora: string
+          indicaciones: string
+          lugar: string
           nombre: string
         }[]
       }
+      proximo_paso_hecho: { Args: { p_usuario_id: string }; Returns: boolean }
+      proximo_paso_nodo: { Args: Record<PropertyKey, never>; Returns: string }
       proximo_paso_puede_marcar: {
         Args: { p_usuario_id: string }
         Returns: boolean
@@ -12332,6 +19138,7 @@ export type Database = {
         Args: { p_usuario_id: string }
         Returns: boolean
       }
+      proximo_paso_resumen: { Args: Record<PropertyKey, never>; Returns: Json }
       proximos_cumpleanos_mis_grupos: {
         Args: { p_dias?: number }
         Returns: {
@@ -12407,6 +19214,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      puede_ver_asistencia_persona: {
+        Args: { p_auth_id: string; p_usuario_id: string }
+        Returns: boolean
+      }
       puede_ver_casa_anfitriona: {
         Args: { p_auth_id: string; p_casa_id: string }
         Returns: boolean
@@ -12416,7 +19227,10 @@ export type Database = {
         Args: { p_direccion_id: string }
         Returns: boolean
       }
-      puede_ver_direccion_casa: { Args: { p_casa_id: string }; Returns: boolean }
+      puede_ver_direccion_casa: {
+        Args: { p_casa_id: string }
+        Returns: boolean
+      }
       puede_ver_grupo: {
         Args: { p_grupo_id: string; p_user_id: string }
         Returns: boolean
@@ -12441,6 +19255,35 @@ export type Database = {
         Args: { p_auth_id: string; p_target_user_id: string }
         Returns: boolean
       }
+      receso_cubre: {
+        Args: {
+          p_ambito: string
+          p_campus: string
+          p_equipo: string
+          p_fecha: string
+        }
+        Returns: boolean
+      }
+      recesos_eliminar: { Args: { p_id: string }; Returns: string }
+      recesos_equipos_ambito: { Args: { p_ambito: string }; Returns: string[] }
+      recesos_equipos_dirigidos: {
+        Args: { p_ambito: string }
+        Returns: string[]
+      }
+      recesos_guardar: {
+        Args: {
+          p_ambito: string
+          p_campus?: string
+          p_equipo?: string
+          p_fecha_fin: string
+          p_fecha_inicio: string
+          p_id?: string
+          p_motivo: string
+          p_segmento?: string
+        }
+        Returns: string
+      }
+      recesos_listar: { Args: { p_ambito: string }; Returns: Json }
       record_support_external_inbound_update: {
         Args: {
           p_author_usuario_id: string
@@ -12474,13 +19317,32 @@ export type Database = {
         }
         Returns: Json
       }
+      reserva_publica_consumir: {
+        Args: {
+          p_accion: string
+          p_clave: string
+          p_ip_hash: string
+          p_max_clave: number
+          p_max_global: number
+          p_max_ip: number
+          p_ventana_clave: string
+          p_ventana_global: string
+          p_ventana_ip: string
+        }
+        Returns: boolean
+      }
       resumen_dashboard_admin: { Args: { p_campus_id?: string }; Returns: Json }
       revoke_support_capability: {
         Args: { p_capability: string; p_target_usuario_id: string }
         Returns: undefined
       }
-      show_limit: { Args: never; Returns: number }
+      roles_derivados_reparar: {
+        Args: { p_quitar_lider: string[] }
+        Returns: undefined
+      }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      soporte_resumen: { Args: Record<PropertyKey, never>; Returns: Json }
       sugerir_nombre_grupo: {
         Args: {
           p_segmento_id: string
@@ -12494,12 +19356,26 @@ export type Database = {
         Returns: number
       }
       taller_es_corto_plazo: { Args: { p_taller: string }; Returns: boolean }
+      talleres_abrir_igual: {
+        Args: { p_edicion_id: string; p_motivo?: string }
+        Returns: Json
+      }
       talleres_agregar_taller_a_temporada: {
         Args: { p_taller_id: string; p_temporada_id: string }
         Returns: Json
       }
+      talleres_anular_recuperacion: { Args: { p_id: string }; Returns: Json }
       talleres_asignar_inscripciones_a_grupo: {
         Args: { p_grupo_id: string; p_inscripcion_ids: string[] }
+        Returns: Json
+      }
+      talleres_avisame_lugar_agregar: {
+        Args: {
+          p_edicion_id: string
+          p_email: string
+          p_ip_hash: string
+          p_nombre: string
+        }
         Returns: Json
       }
       talleres_avisame_lugar_contar: {
@@ -12509,10 +19385,48 @@ export type Database = {
           pendientes: number
         }[]
       }
+      talleres_avisame_notificar: {
+        Args: { p_edicion_id: string }
+        Returns: number
+      }
+      talleres_aviso_activo: {
+        Args: { p_taller_id: string; p_tipo: string }
+        Returns: boolean
+      }
+      talleres_aviso_detalles: { Args: { p_edicion_id: string }; Returns: Json }
+      talleres_aviso_detalles_texto: {
+        Args: { p_detalles: Json }
+        Returns: string
+      }
+      talleres_aviso_emitir: {
+        Args: {
+          p_asunto: string
+          p_clave: string
+          p_cta?: string
+          p_cuerpo: string
+          p_datos: Json
+          p_edicion_id: string
+          p_email?: string
+          p_nombre?: string
+          p_persona_id: string
+          p_taller_id: string
+          p_tipo: string
+          p_titulo: string
+          p_url: string
+        }
+        Returns: boolean
+      }
+      talleres_aviso_fecha: { Args: { p_dia: string }; Returns: string }
+      talleres_aviso_grupo_info: { Args: { p_grupo_id: string }; Returns: Json }
+      talleres_aviso_hora: { Args: { p_hora: string }; Returns: string }
+      talleres_aviso_inscripcion: {
+        Args: { p_evento: string; p_inscripcion_id: string; p_motivo?: string }
+        Returns: number
+      }
       talleres_aviso_texto_guardar: {
         Args: {
           p_asunto: string
-          p_clase_id: string | null
+          p_clase_id: string
           p_mensaje: string
           p_taller_id: string
           p_tipo: string
@@ -12524,14 +19438,47 @@ export type Database = {
         Returns: string
       }
       talleres_aviso_texto_restaurar: {
-        Args: { p_clase_id?: string | null; p_taller_id: string; p_tipo: string }
+        Args: { p_clase_id?: string; p_taller_id: string; p_tipo: string }
         Returns: boolean
       }
       talleres_aviso_textos_puede: {
         Args: { p_escribir: boolean; p_taller_id: string }
         Returns: boolean
       }
-      talleres_aviso_variables: { Args: never; Returns: Json }
+      talleres_aviso_variables: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      talleres_avisos_config_guardar: {
+        Args: { p_activo: boolean; p_taller_id: string; p_tipo: string }
+        Returns: Json
+      }
+      talleres_avisos_envios_reclamar: {
+        Args: { p_limite?: number; p_tope_diario?: number }
+        Returns: {
+          asunto: string
+          clave: string
+          datos: Json
+          email: string
+          id: string
+          intentos: number
+          nombre: string
+          tipo: string
+        }[]
+      }
+      talleres_avisos_envios_resultado: {
+        Args: { p_error?: string; p_id: string; p_ok: boolean }
+        Returns: undefined
+      }
+      talleres_avisos_limpiar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      talleres_avisos_panel: { Args: { p_taller_id: string }; Returns: Json }
+      talleres_avisos_recordatorios_encolar: {
+        Args: { p_ahora?: string }
+        Returns: number
+      }
       talleres_buscar_pareja_por_cedula: {
         Args: { p_cedula: string; p_edicion_id: string }
         Returns: Json
@@ -12550,6 +19497,10 @@ export type Database = {
         Returns: string
       }
       talleres_cerrar_clase: { Args: { p_sesion_id: string }; Returns: Json }
+      talleres_cerrar_confirmaciones_vencidas: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       talleres_cerrar_edicion: { Args: { p_edicion_id: string }; Returns: Json }
       talleres_certificado_firmantes: {
         Args: { p_firmantes: Json }
@@ -12570,7 +19521,10 @@ export type Database = {
           resultado: string
         }[]
       }
-      talleres_codigo_certificado: { Args: never; Returns: string }
+      talleres_codigo_certificado: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       talleres_cohorte_equipo_personas: {
         Args: { p_cohorte_id: string }
         Returns: {
@@ -12581,6 +19535,18 @@ export type Database = {
           persona_id: string
           rol: string
         }[]
+      }
+      talleres_confirmar_cambio_fecha: {
+        Args: {
+          p_inscripcion_id: string
+          p_motivo?: string
+          p_respuesta: string
+        }
+        Returns: Json
+      }
+      talleres_confirmar_por_telefono: {
+        Args: { p_inscripcion_id: string }
+        Returns: Json
       }
       talleres_conyuge_unico: {
         Args: { p_persona_id: string }
@@ -12636,6 +19602,10 @@ export type Database = {
           ocupados: number
           sobre_cupo: number
         }[]
+      }
+      talleres_edicion_bajo_minimo: {
+        Args: { p_edicion_id: string }
+        Returns: boolean
       }
       talleres_editar_clase: {
         Args: {
@@ -12709,11 +19679,15 @@ export type Database = {
       talleres_estado_efectivo:
         | {
             Args: {
-              p_edicion: Database["public"]["Tables"]["taller_ediciones"]["Row"]
+              p_edicion: Omit<
+                Database["public"]["Tables"]["taller_ediciones"]["Row"],
+                Database["public"]["Tables"]["taller_ediciones"]["ComputedFields"]
+              >
             }
             Returns: string
           }
         | { Args: { p_edicion_id: string }; Returns: string }
+      talleres_fin_del_dia: { Args: { p_dia: string }; Returns: string }
       talleres_grupo_equipo_personas: {
         Args: { p_grupo_id: string }
         Returns: {
@@ -12725,7 +19699,11 @@ export type Database = {
           rol: string
         }[]
       }
-      talleres_hoy: { Args: never; Returns: string }
+      talleres_hoy: { Args: Record<PropertyKey, never>; Returns: string }
+      talleres_iglesia_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       talleres_inscribir_sobre_cupo: {
         Args: {
           p_companero_id?: string
@@ -12736,6 +19714,19 @@ export type Database = {
       }
       talleres_inscribirme: {
         Args: { p_edicion_id: string; p_pareja?: Json }
+        Returns: Json
+      }
+      talleres_inscripcion_crear_core: {
+        Args: {
+          p_companero_id: string
+          p_conyuge_descartado: boolean
+          p_edicion_id: string
+          p_origen: string
+          p_pareja_origen: string
+          p_por_verificar: boolean
+          p_principal_id: string
+          p_vinculo: string
+        }
         Returns: Json
       }
       talleres_inscripciones_sobre_cupo_personas: {
@@ -12758,16 +19749,31 @@ export type Database = {
         Returns: Json
       }
       talleres_mi_conyuge_registrado: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           apellido: string
           foto_perfil_url: string
           nombre: string
         }[]
       }
-      talleres_mi_liderazgo_resumen: { Args: never; Returns: Json }
+      talleres_mi_liderazgo_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      talleres_minimo_aprobados: {
+        Args: { p_edicion_id: string }
+        Returns: number
+      }
+      talleres_minimo_panel: { Args: { p_edicion_id: string }; Returns: Json }
+      talleres_mis_cambios_de_fecha: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       talleres_mis_permisos: { Args: { p_equipo_id: string }; Returns: Json }
-      talleres_mis_talleres_inicio: { Args: never; Returns: Json }
+      talleres_mis_talleres_inicio: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       talleres_mover_plantilla_clase: {
         Args: { p_clase_id: string; p_direccion: string }
         Returns: Json
@@ -12784,7 +19790,10 @@ export type Database = {
         }
         Returns: string
       }
-      talleres_pendientes_resumen: { Args: never; Returns: Json }
+      talleres_pendientes_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       talleres_persona_activa_en_edicion: {
         Args: { p_edicion_id: string; p_persona_id: string }
         Returns: boolean
@@ -12799,8 +19808,28 @@ export type Database = {
           rol: string
         }[]
       }
+      talleres_por_taller_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       talleres_previsualizar_cierre: {
         Args: { p_edicion_id: string }
+        Returns: Json
+      }
+      talleres_primeras_clases: {
+        Args: { p_edicion_ids: string[] }
+        Returns: {
+          edicion_id: string
+          fecha: string
+        }[]
+      }
+      talleres_publico_catalogo: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      talleres_publico_taller: { Args: { p_slug: string }; Returns: Json }
+      talleres_publico_taller_json: {
+        Args: { p_taller_id: string }
         Returns: Json
       }
       talleres_quitar_taller_de_temporada: {
@@ -12813,6 +19842,16 @@ export type Database = {
       }
       talleres_registrar_asistencia: {
         Args: { p_marcas: Json; p_sesion_id: string }
+        Returns: Json
+      }
+      talleres_registrar_recuperacion: {
+        Args: {
+          p_dada_por?: string
+          p_fecha: string
+          p_nota?: string
+          p_persona_id: string
+          p_sesion_id: string
+        }
         Returns: Json
       }
       talleres_reprogramacion_persona: {
@@ -12833,6 +19872,78 @@ export type Database = {
         }
         Returns: Json
       }
+      talleres_reprogramar_edicion_mover: {
+        Args: {
+          p_cierre_inscripcion: string
+          p_edicion: Omit<
+            Database["public"]["Tables"]["taller_ediciones"]["Row"],
+            Database["public"]["Tables"]["taller_ediciones"]["ComputedFields"]
+          >
+          p_fecha_inicio: string
+          p_motivo: string
+        }
+        Returns: Json
+      }
+      talleres_reserva_avisos_retirar: {
+        Args: { p_edicion_id: string; p_persona_id: string }
+        Returns: undefined
+      }
+      talleres_reserva_codigo_envio: {
+        Args: { p_aviso_texto: string; p_codigo_id: string }
+        Returns: Json
+      }
+      talleres_reserva_codigo_reenviar: {
+        Args: {
+          p_aviso_texto?: string
+          p_codigo_hash_nuevo: string
+          p_codigo_id: string
+          p_ip_hash: string
+        }
+        Returns: Json
+      }
+      talleres_reserva_codigo_verificar: {
+        Args: {
+          p_codigo_hash: string
+          p_codigo_id: string
+          p_ip_hash: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      talleres_reserva_crear: {
+        Args: { p_datos: Json; p_edicion_id: string; p_ip_hash: string }
+        Returns: Json
+      }
+      talleres_reserva_edicion_publica: {
+        Args: { p_edicion_id: string }
+        Returns: boolean
+      }
+      talleres_reserva_email_mascara: {
+        Args: { p_email: string }
+        Returns: string
+      }
+      talleres_reserva_es_menor: {
+        Args: { p_persona_id: string }
+        Returns: boolean
+      }
+      talleres_reserva_ficha: {
+        Args: { p_contacto_requerido: boolean; p_ficha: Json }
+        Returns: Json
+      }
+      talleres_reserva_ficha_crear: {
+        Args: { p_estado_civil: string; p_ficha: Json }
+        Returns: string
+      }
+      talleres_reserva_identificar: {
+        Args: {
+          p_aviso_texto?: string
+          p_cedula: string
+          p_codigo_hash: string
+          p_edicion_id: string
+          p_ip_hash: string
+        }
+        Returns: Json
+      }
       talleres_resolver_solicitud_retiro: {
         Args: { p_accion: string; p_motivo?: string; p_solicitud_id: string }
         Returns: Json
@@ -12848,11 +19959,21 @@ export type Database = {
           rol_servicio: string
         }[]
       }
+      talleres_suspender_edicion: {
+        Args: {
+          p_edicion_id: string
+          p_mensaje?: string
+          p_motivo?: string
+          p_nueva_fecha_inicio: string
+          p_nuevo_cierre?: string
+        }
+        Returns: Json
+      }
       tiene_rol_de_liderazgo: { Args: { p_auth_id: string }; Returns: boolean }
-      uno_a_uno_acceso: { Args: never; Returns: Json }
+      uno_a_uno_acceso: { Args: Record<PropertyKey, never>; Returns: Json }
       uno_a_uno_acuerdo_editar: {
         Args: {
-          p_fecha_limite: string | null
+          p_fecha_limite: string
           p_id: string
           p_responsables: string[]
           p_texto: string
@@ -12861,6 +19982,10 @@ export type Database = {
       }
       uno_a_uno_acuerdo_estado: {
         Args: { p_estado: string; p_id: string; p_motivo?: string }
+        Returns: undefined
+      }
+      uno_a_uno_acuerdos_crear: {
+        Args: { p_acuerdos: Json; p_autor: string; p_uno_a_uno_id: string }
         Returns: undefined
       }
       uno_a_uno_agendar: {
@@ -12881,10 +20006,12 @@ export type Database = {
         Args: { p_dias: number; p_direcciones?: Json }
         Returns: undefined
       }
-      uno_a_uno_config_leer: { Args: never; Returns: Json }
+      uno_a_uno_config_leer: { Args: Record<PropertyKey, never>; Returns: Json }
       uno_a_uno_crear: {
         Args: {
           p_celebracion?: string
+          p_con_conyuge_dirigido?: boolean
+          p_con_conyuge_lider?: boolean
           p_dirigido: string
           p_estado: string
           p_fecha_hora: string
@@ -12895,6 +20022,14 @@ export type Database = {
         }
         Returns: string
       }
+      uno_a_uno_dias_esperados_de: {
+        Args: { p_usuario: string }
+        Returns: number
+      }
+      uno_a_uno_dias_esperados_en: {
+        Args: { p_direcciones: string[] }
+        Returns: number
+      }
       uno_a_uno_dirigidos_de: {
         Args: { p_usuario: string }
         Returns: {
@@ -12902,8 +20037,12 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      uno_a_uno_iglesia_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       uno_a_uno_linea_pastor_ajustar: {
-        Args: { p_incluido: boolean | null; p_pastor: string; p_persona: string }
+        Args: { p_incluido: boolean; p_pastor: string; p_persona: string }
         Returns: undefined
       }
       uno_a_uno_linea_pastor_leer: {
@@ -12917,8 +20056,18 @@ export type Database = {
           persona_id: string
         }[]
       }
+      uno_a_uno_lineas_pastor: {
+        Args: { p_pastor?: string }
+        Returns: {
+          contexto: string
+          incluido: boolean
+          origen: string
+          pastor_id: string
+          persona_id: string
+        }[]
+      }
       uno_a_uno_pastores: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           apellido: string
           nombre: string
@@ -12974,7 +20123,7 @@ export type Database = {
         Returns: string
       }
       uno_a_uno_relaciones: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           contexto: string
           dirigido_id: string
@@ -12984,6 +20133,10 @@ export type Database = {
       uno_a_uno_reprogramar: {
         Args: { p_fecha_hora: string; p_id: string; p_lugar?: string }
         Returns: undefined
+      }
+      uno_a_uno_segmentos_resumen: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       uno_a_uno_supervisados_de: {
         Args: { p_usuario: string }
@@ -13035,6 +20188,7 @@ export type Database = {
         Returns: {
           acuerdos_pendientes: number
           acuerdos_vencidos: number
+          acuerdos_vencidos_ids: string[]
           agendados: number
           apellido: string
           atrasado: boolean
@@ -13053,7 +20207,7 @@ export type Database = {
         }[]
       }
       uno_a_uno_ubicaciones: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           area: string
           area_id: string
@@ -13071,6 +20225,33 @@ export type Database = {
       update_support_ticket_status_with_outbox: {
         Args: { p_status: string; p_ticket_id: string }
         Returns: Json
+      }
+      usuarios_lista_filtrada: {
+        Args: {
+          p_auth_id: string
+          p_busqueda: string
+          p_campus_id: string
+          p_con_cuenta: boolean
+          p_con_email: boolean
+          p_con_telefono: boolean
+          p_contexto_relacion: boolean
+          p_en_grupo: boolean
+          p_nuevos_dias: number
+          p_roles_filtro: string[]
+        }
+        Returns: {
+          apellido: string
+          auth_id: string
+          cedula: string
+          email: string
+          fecha_registro: string
+          foto_perfil_url: string
+          id: string
+          nombre: string
+          rol_nombre_interno: string
+          rol_nombre_visible: string
+          telefono: string
+        }[]
       }
       verificar_certificado_publico: {
         Args: { p_codigo: string }
@@ -13095,7 +20276,7 @@ export type Database = {
         Returns: Json
       }
       vinculos_pendientes_listar: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           cedula_enmascarada: string
           correo_solicitante: string
