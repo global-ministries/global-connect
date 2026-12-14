@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 import { SidebarModerna } from '@/components/ui/sidebar-moderna'
 import { GruposVidaAccesoProvider } from '@/hooks/useGruposVidaAcceso'
@@ -140,7 +140,10 @@ describe('«Talleres» in the sidebar without platform navigation', () => {
     talleresEncendido()
     process.env.NEXT_PUBLIC_PLATFORM_NAVIGATION_ENABLED = 'true'
 
-    render(<SidebarModerna />)
+    // The platform items load in an effect that sets state; let it settle inside act.
+    await act(async () => {
+      render(<SidebarModerna />)
+    })
 
     // The platform items have resolved once its scoped Grupos de Vida link shows.
     expect(await screen.findByRole('link', { name: 'Grupos de Vida — Adultos' })).toBeInTheDocument()

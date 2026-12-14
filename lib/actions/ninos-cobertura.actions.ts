@@ -4,7 +4,8 @@
  * Niños — the volunteer minimum per área and turno (odd/tasks/copiloto.md,
  * T5, S4, S6; L16), set by the Niños director at /ninos/salones through
  * ninos_cobertura_minimo_fijar (supabase/migrations/20261208440000_ninos_cobertura.sql;
- * 0..100, 0 = no minimum). It feeds the Niños coverage of the copilot, so on
+ * 0..100, 0 = no minimum; null removes the saved minimum, so the sum of the
+ * área's salones counts again: odd/tasks/pendientes-tecnicos.md T3, S4). It feeds the Niños coverage of the copilot, so on
  * success /ninos/salones and /dashboard are revalidated.
  *
  * Gate: an authenticated session only; who may write (ninos_puede_configurar
@@ -34,28 +35,29 @@ const MENSAJES: Record<string, string> = {
 
 const esUuid = (valor: unknown): valor is string => typeof valor === 'string' && UUID_RE.test(valor)
 
-/** Saves the minimum of a Niños área on one of its turnos; returns the stored value. */
+/** Saves the minimum of a Niños área on one of its turnos (null removes it); returns the stored value. */
 export async function fijarMinimoCobertura(input: {
   areaId: string
   turnoId: string
-  minimo: number
-}): Promise<Resultado<{ minimo: number }>> {
+  minimo: number | null
+}): Promise<Resultado<{ minimo: number | null }>> {
   const cliente = await createSupabaseServerClient()
   const {
     data: { user },
   } = await cliente.auth.getUser()
   if (!user) return { ok: false, message: SIN_SESION }
   if (!esUuid(input?.areaId) || !esUuid(input.turnoId)) return { ok: false, message: DATOS_INVALIDOS }
-  if (!Number.isInteger(input.minimo) || input.minimo < 0 || input.minimo > 100) return { ok: false, message: MINIMO_INVALIDO }
+  const minimo = input.minimo
+  if (minimo !== null && (!Number.isInteger(minimo) || minimo < 0 || minimo > 100)) return { ok: false, message: MINIMO_INVALIDO }
 
   const { data, error } = await (cliente as unknown as SupabaseClient).rpc('ninos_cobertura_minimo_fijar', {
     p_equipo: input.areaId,
     p_turno: input.turnoId,
-    p_minimo: input.minimo,
+    p_minimo: minimo,
   })
   if (error) return { ok: false, message: MENSAJES[error.message] ?? ERROR_GENERICO }
 
   revalidatePath('/ninos/salones')
   revalidatePath('/dashboard')
-  return { ok: true, data: { minimo: typeof data === 'number' ? data : input.minimo } }
+  return { ok: true, data: { minimo: minimo === null ? null : typeof data === 'number' ? data : minimo } }
 }

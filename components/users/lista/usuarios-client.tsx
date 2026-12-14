@@ -179,7 +179,7 @@ export function UsuariosClient({ filtrosIniciales }: { readonly filtrosIniciales
     await cambiarRolUsuarios([...seleccion], rol)
     const n = seleccion.size
     setSeleccion(null)
-    setAviso(`Rol actualizado para ${n.toLocaleString('es-VE')} ${n === 1 ? 'persona' : 'personas'}`)
+    setAviso(`Rol actualizado para ${n.toLocaleString('es-VE')} ${n === 1 ? 'persona' : 'personas'}. Se conservan Miembro y los roles que vienen de Grupos de Vida (Líder, Director de etapa).`)
     lista.recargar()
   }
 
