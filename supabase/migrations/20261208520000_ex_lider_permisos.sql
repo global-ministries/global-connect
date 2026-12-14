@@ -37,13 +37,20 @@
 --     search_path 'public', identity guards and grants: unchanged; grants
 --     restated at the end.
 --   * obtener_detalle_grupo (20261208170000_gdv_ex_miembro_resumen.sql) also
---     handed the manual address to a Líder row, current or past (its L3).
---     Now 'direccion' is null unless the caller is admin, pastor or director
---     general (is_superior), the director de etapa assigned to the group, or
---     has a current link (any rol) in a group that is not over (the rule
---     above; v_grupo_pasado is that same rule). Every other key, the summary
---     for former members, the visibility check, signature, STABLE, the
---     definer flag, search_path '' and grants: the previous text; grants
+--     handed the full answer (manual address, private notes, meeting day and
+--     hour, members with email and phone) to a Líder row, current or past
+--     (its L3). Now the Líder exception to the summary needs a current link
+--     in a group that is not over, so a former Líder, an inactive Líder or
+--     the Líder of a group that is over gets only the summary, like any
+--     former member (decision: «Sí, que vea solo el resumen»). The summary
+--     already applies only without such a link, so the Líder exception is
+--     dropped: with a current link in a group that is not over nobody gets
+--     the summary. And 'direccion' is null unless the caller is admin,
+--     pastor or director general (is_superior), the director de etapa
+--     assigned to the group, or has a current link (any rol) in a group that
+--     is not over (the rule above; v_grupo_pasado is that same rule). Every
+--     other key, the summary shape, the visibility check, signature, STABLE,
+--     the definer flag, search_path '' and grants: the previous text; grants
 --     restated. puede_gestionar_miembros in its payload is the function
 --     fixed here.
 --
@@ -256,18 +263,13 @@ BEGIN
   JOIN public.temporadas t ON t.id = g.temporada_id
   WHERE g.id = p_grupo_id;
 
-  -- A member who is not a Líder of the group gets only the summary when the
+  -- A member of any rol, Líder included, gets only the summary when the
   -- membership is over or the group is over; the group's director de etapa
   -- keeps the full answer.
   v_solo_resumen := NOT is_superior
     AND EXISTS (
       SELECT 1 FROM public.grupo_miembros gm
       WHERE gm.grupo_id = p_grupo_id AND gm.usuario_id = internal_user_id
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM public.grupo_miembros gm
-      WHERE gm.grupo_id = p_grupo_id AND gm.usuario_id = internal_user_id
-        AND gm.rol = 'Líder'
     )
     AND (
       COALESCE(v_grupo_pasado, false)
