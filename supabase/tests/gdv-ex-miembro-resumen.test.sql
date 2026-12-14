@@ -398,10 +398,10 @@ SELECT pg_temp.resumen('b-INA', '9');
 
 -- ── c. everybody else: exactly the previous answer ───────────────────
 
-SELECT pg_temp.assert_eq('c1: admin, pastor, director de etapa, Líder, Colíder, Miembro and former Líder get the previous answer',
+SELECT pg_temp.assert_eq('c1: admin, pastor, director de etapa, Líder, Colíder and Miembro get the previous answer; the former Líder gets the summary (ex-lider-permisos)',
   $q$SELECT string_agg(t.tag || '=' || (pg_temp.ctx('nuevo:' || t.n) = pg_temp.ctx('viejo:' || t.n)), ',' ORDER BY t.n)
        FROM (VALUES (1, 'ADM'), (2, 'PA'), (3, 'DE'), (4, 'LID'), (5, 'COL'), (6, 'MIE'), (8, 'EXL')) AS t(n, tag)$q$,
-  'ADM=true,PA=true,DE=true,LID=true,COL=true,MIE=true,EXL=true');
+  'ADM=true,PA=true,DE=true,LID=true,COL=true,MIE=true,EXL=false');
 SELECT pg_temp.assert_eq('c2: that answer has the address, the notes and every current member with email and phone',
   $q$SELECT string_agg(t.tag || '=' || concat_ws(':', pg_temp.ctx('nuevo:' || t.n) -> 'direccion' ->> 'calle',
                                                 pg_temp.ctx('nuevo:' || t.n) ->> 'notas_privadas',
@@ -421,11 +421,11 @@ SELECT pg_temp.resumen('f-ended-MIE', 'G2:6');
 SELECT pg_temp.resumen('f-ended-COL', 'G2:5');
 SELECT pg_temp.resumen('f-inactive-MIE', 'G3:6');
 SELECT pg_temp.resumen('f-eliminado-MIE', 'G4:6');
-SELECT pg_temp.assert_eq('f5: the Líder of each group that is over and the admin get the previous answer, with the address',
+SELECT pg_temp.assert_eq('f5: the admin keeps the previous answer with the address; the Líder of a group that is over gets the summary (ex-lider-permisos)',
   $q$SELECT string_agg(t.k || '=' || (pg_temp.ctx('nuevo:' || t.k) = pg_temp.ctx('viejo:' || t.k))
                        || ':' || coalesce(pg_temp.ctx('nuevo:' || t.k) -> 'direccion' ->> 'calle', '-'), ',' ORDER BY t.k)
        FROM (VALUES ('G2:1'), ('G2:4'), ('G3:4'), ('G4:4')) AS t(k)$q$,
-  'G2:1=true:ZZ Ex Calle 1,G2:4=true:ZZ Ex Calle 1,G3:4=true:ZZ Ex Calle 1,G4:4=true:ZZ Ex Calle 1');
+  'G2:1=true:ZZ Ex Calle 1,G2:4=false:-,G3:4=false:-,G4:4=false:-');
 
 -- ── d. no link; somebody else's identity ─────────────────────────────
 
