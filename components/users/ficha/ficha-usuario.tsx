@@ -136,7 +136,7 @@ export function FichaUsuario(props: FichaUsuarioProps): ReactElement {
       notificar.error(e instanceof Error ? e.message : 'No se pudo cambiar el rol.')
       return
     }
-    notificar.success('Rol actualizado.')
+    notificar.success('Rol actualizado. Se conservan Miembro y los roles que vienen de Grupos de Vida (Líder, Director de etapa).')
     router.refresh()
   }
 

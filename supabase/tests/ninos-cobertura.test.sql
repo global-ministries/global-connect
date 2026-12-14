@@ -25,8 +25,7 @@
 --      director and the admin set área minimums (returned value, upsert, 0
 --      kept), read back as the owner; sin_autoridad for a sub-área
 --      coordinator on the área, another área's coordinator, the DPS director,
---      a member, no session and a NULL equipo; minimo_invalido (-1, 101,
---      NULL); turno_invalido (unknown, inactive, not served by the área);
+--      a member, no session and a NULL equipo; minimo_invalido (-1, 101); turno_invalido (unknown, inactive, not served by the área);
 --      equipo_invalido (DPS, the Dirección de Niños); equipo_no_es_area (a
 --      sub-área, also by its own coordinator); rejected writes leave the
 --      table unchanged; authenticated cannot read or write the table.
@@ -358,12 +357,11 @@ SELECT pg_temp.assert_eq('c2: sin_autoridad: sub-área coordinator on the área,
        pg_temp.fijar(4, NULL, pg_temp.id('tu', 1), 9),
        pg_temp.fijar(5, pg_temp.id('eq', 6), pg_temp.id('tu', 1), 9))$q$,
   (SELECT string_agg('42501 sin_autoridad', ',') FROM generate_series(1, 6)));
-SELECT pg_temp.assert_eq('c3: minimo_invalido: -1, 101, NULL',
+SELECT pg_temp.assert_eq('c3: minimo_invalido: -1, 101 (NULL removes, see ninos-quitar-minimo)',
   $q$SELECT concat_ws(',',
        pg_temp.fijar(4, pg_temp.id('eq', 3), pg_temp.id('tu', 1), -1),
-       pg_temp.fijar(4, pg_temp.id('eq', 3), pg_temp.id('tu', 1), 101),
-       pg_temp.fijar(4, pg_temp.id('eq', 3), pg_temp.id('tu', 1), NULL))$q$,
-  '22023 minimo_invalido,22023 minimo_invalido,22023 minimo_invalido');
+       pg_temp.fijar(4, pg_temp.id('eq', 3), pg_temp.id('tu', 1), 101))$q$,
+  '22023 minimo_invalido,22023 minimo_invalido');
 SELECT pg_temp.assert_eq('c4: turno_invalido: unknown, inactive, not served by Waumba',
   $q$SELECT concat_ws(',',
        pg_temp.fijar(4, pg_temp.id('eq', 3), pg_temp.id('xx', 1), 9),

@@ -46,6 +46,15 @@ describe('fijarMinimoCobertura', () => {
     expect(rpc.mock.calls.map((c) => c[1].p_minimo)).toEqual([0, 100])
   })
 
+  // odd/tasks/pendientes-tecnicos.md T3, S4: «Quitar mínimo», p_minimo NULL borra el guardado (vuelve la suma de salones).
+  it('null quita el mínimo guardado: llama al RPC con p_minimo null, devuelve null y revalida', async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+    await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: null })).resolves.toEqual({ ok: true, data: { minimo: null } })
+    expect(rpc).toHaveBeenCalledWith('ninos_cobertura_minimo_fijar', { p_equipo: AREA, p_turno: TURNO, p_minimo: null })
+    expect(revalidatePath).toHaveBeenCalledWith('/ninos/salones')
+    expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
+  })
+
   it('rechaza sin llamar a la base ni revalidar: sin sesión, ids mal formados o mínimo fuera de 0..100 o no entero', async () => {
     getUser.mockResolvedValueOnce({ data: { user: null } })
     await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: 3 })).resolves.toEqual(SIN_SESION)
@@ -54,7 +63,7 @@ describe('fijarMinimoCobertura', () => {
     await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: -1 })).resolves.toEqual(MINIMO_INVALIDO)
     await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: 101 })).resolves.toEqual(MINIMO_INVALIDO)
     await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: 2.5 })).resolves.toEqual(MINIMO_INVALIDO)
-    await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: null as unknown as number })).resolves.toEqual(MINIMO_INVALIDO)
+    await expect(fijarMinimoCobertura({ areaId: AREA, turnoId: TURNO, minimo: undefined as unknown as number })).resolves.toEqual(MINIMO_INVALIDO)
     expect(rpc).not.toHaveBeenCalled()
     expect(revalidatePath).not.toHaveBeenCalled()
   })

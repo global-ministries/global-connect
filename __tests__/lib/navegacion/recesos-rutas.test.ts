@@ -87,6 +87,12 @@ describe('/configuracion/recesos', () => {
     expect(visibles({ ...sinHechos, roles: ['director-etapa'] })).not.toContain('recesos')
   })
 
+  // odd/tasks/pendientes-tecnicos.md T3, S4: like every other dreamTeam.* key, only with Dream Team on.
+  it('a director does not see it while Dream Team is off', () => {
+    const director = conCapacidad('dream_team.direct', 'eq-1')
+    expect(visibles({ ...director, dreamTeam: { ...director.dreamTeam, habilitado: false } })).not.toContain('recesos')
+  })
+
   it('is named as its page', () => {
     expect(ENTRADAS_NAVEGACION.find((e) => e.id === 'recesos')).toMatchObject({ label: 'Domingos sin servicio', href: NEUTRA, seccion: 'administracion' })
   })
