@@ -12,7 +12,7 @@
  * jsdom has no matchMedia, so `DetalleResponsivo` renders the side panel.
  */
 import React from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { MiEquipoClient, type MiEquipoClientProps } from '@/components/dream-team/mi-equipo/mi-equipo-client'
@@ -189,7 +189,16 @@ describe('MiEquipoClient — Agregar persona (S11 decision 10)', () => {
       if (String(url).startsWith('/api/dream-team/usuarios/registrables')) return { ok: true, json: async () => ({ equipos: [] }) }
       return { ok: true, status: 201, json: async () => ({ servicio: { id: 'srv-1' } }) }
     }) as unknown as typeof fetch
-    await user.type(screen.getByLabelText('Buscar persona', { selector: 'input[placeholder*="email"]' }), 'nueva')
+    // The search waits a 300 ms debounce, then fetches: run that timer and its fetch inside act.
+    jest.useFakeTimers()
+    try {
+      await user.type(screen.getByLabelText('Buscar persona', { selector: 'input[placeholder*="email"]' }), 'nueva')
+      await act(async () => {
+        await jest.runOnlyPendingTimersAsync()
+      })
+    } finally {
+      jest.useRealTimers()
+    }
     await user.click(await screen.findByRole('button', { name: /Nueva Persona/ }))
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
   }
