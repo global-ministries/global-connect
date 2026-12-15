@@ -96,6 +96,12 @@ describe('DashboardRiesgoClient', () => {
     expect(screen.getAllByText('Sin asistencia registrada')).toHaveLength(2)
   })
 
+  it('keeps the no-attendance text on one line in the table (a wrap doubled the row height)', () => {
+    dibujar()
+    const enTabla = screen.getAllByText('Sin asistencia registrada').find((el) => el.closest('td'))
+    expect(enTabla).toHaveClass('whitespace-nowrap')
+  })
+
   it('keeps the risk table rows dense (py-2)', () => {
     const { container } = dibujar()
     const celdas = Array.from(container.querySelectorAll('tbody td'))

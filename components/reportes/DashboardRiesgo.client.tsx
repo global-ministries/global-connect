@@ -127,7 +127,8 @@ export default function DashboardRiesgoClient({ data: d }: Props) {
                                             <td className="px-4 py-2 text-sm font-medium text-foreground">{m.nombre}</td>
                                             <td className="px-4 py-2 text-sm text-muted-foreground">{m.grupo_nombre}</td>
                                             <td className="px-4 py-2 text-center">
-                                                <span className={cn('text-sm font-semibold text-danger-text', ausente.cifra && 'font-mono tabular-nums')}>
+                                                {/* One line: a wrapped text doubles the row height (dense rows, S14). */}
+                                                <span className={cn('whitespace-nowrap text-sm font-semibold text-danger-text', ausente.cifra && 'font-mono tabular-nums')}>
                                                     {ausente.texto}
                                                 </span>
                                             </td>
