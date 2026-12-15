@@ -1,9 +1,10 @@
 /**
  * The Grupos list opens its filters in the system side panel
- * (PanelLateralSistema, docs/design-system.md) and names the filter button
- * even on phones, where its text is hidden.
+ * (PanelLateralSistema, docs/design-system.md) from the toolbar's Filtros
+ * button (BarraHerramientas, S17 of odd/tasks/legacy-screens-anti-ai.md), named
+ * with its active count; phones use BotonFiltrosMovil with the same name.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 let params = new URLSearchParams()
 jest.mock('next/navigation', () => ({
@@ -32,8 +33,7 @@ describe('GruposListClient — filters panel', () => {
 
   it('opens the filters in the side panel', async () => {
     montar()
-    const boton = screen.getByRole('button', { name: 'Filtros' })
-    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    const boton = within(screen.getByRole('region', { name: 'Buscar y filtrar' })).getByRole('button', { name: 'Filtros' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     fireEvent.click(boton)
@@ -46,6 +46,7 @@ describe('GruposListClient — filters panel', () => {
   it('counts the active filters in the button name', () => {
     params = new URLSearchParams('segmentoId=s1&temporadaId=t1')
     montar()
-    expect(screen.getByRole('button', { name: /^Filtros \(\d+ activos\)$/ })).toBeInTheDocument()
+    // The toolbar button (desktop) and the phone one carry the same name.
+    expect(screen.getAllByRole('button', { name: 'Filtros, 2 activos' })).toHaveLength(2)
   })
 })
