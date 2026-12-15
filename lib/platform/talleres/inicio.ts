@@ -12,7 +12,7 @@
  */
 import { cache } from 'react'
 
-import { intentar } from '@/lib/inicio/cargar-grupos-miembro'
+import { intentar } from '@/lib/inicio/intentar'
 import { loadMisGruposCount } from '@/lib/platform/talleres/catalogo'
 import type { OperacionalContext } from '@/lib/platform/talleres/operacional'
 import { createSupabaseServerClientOrNull } from '@/lib/supabase/server'

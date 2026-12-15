@@ -142,6 +142,35 @@ describe('BotonFiltrosMovil', () => {
   })
 })
 
+describe('filtrosAbiertos (S19 a)', () => {
+  it('without the prop neither Filtros button renders aria-expanded', () => {
+    render(
+      <>
+        <Barra />
+        <BotonFiltrosMovil filtrosActivos={0} onClick={() => {}} />
+      </>
+    )
+    for (const boton of screen.getAllByRole('button', { name: 'Filtros' })) expect(boton).not.toHaveAttribute('aria-expanded')
+  })
+
+  it('with the prop both Filtros buttons expose the panel state', () => {
+    const { rerender } = render(
+      <>
+        <Barra filtrosAbiertos={false} />
+        <BotonFiltrosMovil filtrosActivos={0} onClick={() => {}} filtrosAbiertos={false} />
+      </>
+    )
+    for (const boton of screen.getAllByRole('button', { name: 'Filtros' })) expect(boton).toHaveAttribute('aria-expanded', 'false')
+    rerender(
+      <>
+        <Barra filtrosAbiertos />
+        <BotonFiltrosMovil filtrosActivos={0} onClick={() => {}} filtrosAbiertos />
+      </>
+    )
+    for (const boton of screen.getAllByRole('button', { name: 'Filtros' })) expect(boton).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
 describe('ChipsFiltrosActivos', () => {
   const CHIPS = [
     { id: 'etapa', etiqueta: 'Activo' },

@@ -3,6 +3,7 @@
  * (PanelLateralSistema, docs/design-system.md) from the toolbar's Filtros
  * button (BarraHerramientas, S17 of odd/tasks/legacy-screens-anti-ai.md), named
  * with its active count; phones use BotonFiltrosMovil with the same name.
+ * Both buttons expose whether the panel is open (aria-expanded, S19 a).
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
@@ -34,11 +35,15 @@ describe('GruposListClient — filters panel', () => {
   it('opens the filters in the side panel', async () => {
     montar()
     const boton = within(screen.getByRole('region', { name: 'Buscar y filtrar' })).getByRole('button', { name: 'Filtros' })
+    const botones = screen.getAllByRole('button', { name: 'Filtros' })
+    expect(botones).toHaveLength(2)
+    for (const b of botones) expect(b).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     fireEvent.click(boton)
 
     const panel = await screen.findByRole('dialog', { name: 'Filtros de grupos' })
+    for (const b of botones) expect(b).toHaveAttribute('aria-expanded', 'true')
     expect(panel).toContainElement(screen.getByRole('form', { name: 'Filtros de búsqueda' }))
     expect(panel.className).toContain('sm:max-w-[max(640px,50vw)]')
   })

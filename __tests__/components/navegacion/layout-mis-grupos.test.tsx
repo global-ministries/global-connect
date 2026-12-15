@@ -113,7 +113,7 @@ it('si el conteo real nunca responde el layout se pinta al cumplirse el tiempo m
     resolverCredenciales.mockResolvedValue(credenciales({ id: 'u-1' }))
 
     const layout = LayoutTablero({ children: <p>contenido</p> })
-    await jest.advanceTimersByTimeAsync(3000)
+    await jest.advanceTimersByTimeAsync(5000)
     render((await layout) as ReactElement)
 
     expect(loadMisGruposCount).toHaveBeenCalledWith(expect.objectContaining({ personaId: 'u-1' }))

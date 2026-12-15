@@ -192,7 +192,7 @@ describe('contarMisGruposTalleres (S4)', () => {
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('grupos de talleres'), 'caída')
   })
 
-  it('un conteo que nunca responde queda en 0 al cumplirse el tiempo máximo del inicio (3000 ms)', async () => {
+  it('un conteo que nunca responde queda en 0 al cumplirse el tiempo máximo del inicio (5000 ms)', async () => {
     jest.useFakeTimers()
     createSupabaseServerClientOrNull.mockResolvedValue({ from: jest.fn() })
     loadMisGruposCount.mockReturnValue(new Promise(() => undefined))
@@ -201,10 +201,10 @@ describe('contarMisGruposTalleres (S4)', () => {
     void contarMisGruposTalleres('u-4').then((n) => {
       resultado = n
     })
-    await jest.advanceTimersByTimeAsync(2999)
+    await jest.advanceTimersByTimeAsync(4999)
     expect(resultado).toBeUndefined()
     await jest.advanceTimersByTimeAsync(1)
     expect(resultado).toBe(0)
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('grupos de talleres'), 'más de 3000 ms')
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('grupos de talleres'), 'más de 5000 ms')
   })
 })

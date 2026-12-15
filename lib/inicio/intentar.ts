@@ -2,7 +2,9 @@
  * How every source of the home degrades (odd/tasks/home-por-rol.md T2): one
  * read that fails, throws or takes longer than TIEMPO_MAXIMO_MS returns its
  * empty value and is logged; the others are kept. Shared by
- * cargarHechosInicio and the copiloto's blocks (lib/copiloto/cargar.ts).
+ * cargarHechosInicio, the copiloto's blocks (lib/copiloto/cargar.ts) and,
+ * through lib/inicio/cargar-grupos-miembro.ts, the group cards, the group
+ * birthdays and the talleres count (S19 b: one cap for the whole home).
  * sinRomper is the same degradation for a whole loader the page awaits
  * (odd/tasks/copiloto.md T4): no time-out of its own, its sources have theirs.
  *

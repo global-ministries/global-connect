@@ -111,6 +111,10 @@ describe('DashboardRiesgoClient', () => {
     expect(celdas.length).toBeGreaterThan(0)
     for (const celda of celdas) expect(celda.className).not.toMatch(/\bpy-3\b/)
     expect(screen.getByRole('cell', { name: 'Persona Uno' }).className).toMatch(/\bpy-2\b/)
+    // Production names and group names wrapped to two lines (rows of 57px).
+    expect(screen.getByRole('cell', { name: 'Persona Uno' })).toHaveClass('whitespace-nowrap')
+    const grupo = screen.getByRole('cell', { name: 'Persona Uno' }).nextElementSibling
+    expect(grupo).toHaveClass('whitespace-nowrap')
   })
 
   it('puts the people to contact before the distribution and the trend', () => {

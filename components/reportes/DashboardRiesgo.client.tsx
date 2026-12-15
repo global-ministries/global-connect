@@ -124,8 +124,8 @@ export default function DashboardRiesgoClient({ data: d }: Props) {
                                     const ausente = semanasAusente(m.semanas_ausente)
                                     return (
                                         <tr key={m.usuario_id + m.grupo_id} className="hover:bg-muted/30 transition-colors duration-200">
-                                            <td className="px-4 py-2 text-sm font-medium text-foreground">{m.nombre}</td>
-                                            <td className="px-4 py-2 text-sm text-muted-foreground">{m.grupo_nombre}</td>
+                                            <td className="whitespace-nowrap px-4 py-2 text-sm font-medium text-foreground">{m.nombre}</td>
+                                            <td className="whitespace-nowrap px-4 py-2 text-sm text-muted-foreground">{m.grupo_nombre}</td>
                                             <td className="px-4 py-2 text-center">
                                                 {/* One line: a wrapped text doubles the row height (dense rows, S14). */}
                                                 <span className={cn('whitespace-nowrap text-sm font-semibold text-danger-text', ausente.cifra && 'font-mono tabular-nums')}>
