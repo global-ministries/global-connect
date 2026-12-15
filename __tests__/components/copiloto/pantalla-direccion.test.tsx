@@ -397,6 +397,14 @@ describe('PantallaDireccion · Grupos de Vida (09)', () => {
     expect(metricas.getByText('Asistencia de grupos activos').closest('[data-metrica]')).toHaveTextContent('76%')
   })
 
+  // S7 (odd/tasks/legacy-screens-anti-ai.md): the metrics sit in the 8/12 blocks column, 2 × 2 from lg.
+  it('«Resumen de tu dirección» queda en 2 columnas desde lg', () => {
+    pintar(GDV)
+    const grupo = screen.getByRole('group', { name: 'Resumen de tu dirección' })
+    expect(grupo).toHaveClass('grid-cols-2', 'lg:grid-cols-2')
+    expect(grupo).not.toHaveClass('lg:grid-cols-4')
+  })
+
   it('segmentos: falla o está vacío por su cuenta', () => {
     const { unmount } = pintar({ ...GDV, segmentos: ERROR, unoAUnoSegmentos: ERROR })
     expect(within(region('Asistencia por segmento')).getByText('No pudimos leer los segmentos')).toBeInTheDocument()

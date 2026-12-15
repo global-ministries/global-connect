@@ -327,6 +327,28 @@ describe('PantallaCopiloto · Grupos de Vida: semanas de receso (recesos T4, S1)
   })
 })
 
+// S7 (odd/tasks/legacy-screens-anti-ai.md): the blocks' column is 8/12 from lg, too narrow for four metric cards
+// («Asistencia d…» at 1280), so its metrics stay 2 × 2 there.
+describe('PantallaCopiloto · métricas en la columna de bloques (S7)', () => {
+  const dosColumnas = (nombre: string) => {
+    const grupo = screen.getByRole('group', { name: nombre })
+    expect(grupo).toHaveClass('grid-cols-2', 'lg:grid-cols-2')
+    expect(grupo).not.toHaveClass('lg:grid-cols-4')
+    expect(grupo).not.toHaveClass('lg:grid-cols-5')
+  }
+
+  it('«Resumen de la iglesia» y «En vivo» quedan en 2 columnas desde lg', () => {
+    pintar({ enVivo: { hora: '11:00', ninosAdentro: 121, llegando: 14, voluntariosFaltantes: 2, estudiantesPresentes: 61 } })
+    dosColumnas('Resumen de la iglesia')
+    dosColumnas('En vivo')
+  })
+
+  it('«Resumen de tu alcance» del director general también', () => {
+    pintar({ datos: { ...IGLESIA, alcance: 'director-general', dreamTeam: null, ninos: null, estudiantes: null, talleres: null, soporte: null } })
+    dosColumnas('Resumen de tu alcance')
+  })
+})
+
 describe('PantallaCopiloto · director general (S2, artboard 04)', () => {
   const DG: DatosCopiloto = { ...IGLESIA, alcance: 'director-general', dreamTeam: null, ninos: null, estudiantes: null, talleres: null, soporte: null }
 

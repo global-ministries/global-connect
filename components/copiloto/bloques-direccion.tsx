@@ -37,7 +37,7 @@ import { rutaPendientes, rutaTaller } from '@/lib/platform/talleres/rutas'
 
 import { ContenidoDreamTeam, hace4 } from './bloques-copiloto'
 import { GraficoProgramas } from './graficos-copiloto'
-import { BarraProporcion, ErrorBloque, ListaValores, NumeroGrande, TarjetaBloque, VacioBloque, miles } from './partes-copiloto'
+import { BarraProporcion, ErrorBloque, ListaValores, METRICAS_EN_COLUMNA, NumeroGrande, TarjetaBloque, VacioBloque, miles } from './partes-copiloto'
 import { metricasGruposVida } from './resumen-copiloto'
 
 export const NOMBRE_DIRECCION: Readonly<Record<Direccion, string>> = {
@@ -146,7 +146,7 @@ export function MetricasDireccion({ datos }: { readonly datos: DatosDireccion })
     const pp = ok(datos.proximoPaso)
     metricas = [servidores, coberturaMetrica, postulados, { id: 'sin-marca', etiqueta: 'Sin la marca de Próximo Paso', valor: pp?.voluntariosSinMarca ?? null, tono: 'warning' }]
   }
-  return <MetricasInicio etiqueta="Resumen de tu dirección" metricas={metricas} />
+  return <MetricasInicio etiqueta="Resumen de tu dirección" className={METRICAS_EN_COLUMNA} metricas={metricas} />
 }
 
 /** «—» for a figure that does not apply, with what it means for screen readers. */

@@ -49,7 +49,21 @@ describe('MetricasAtencion', () => {
     renderMetricas()
     const cero = within(screen.getByRole('button', { name: /^Sin cuenta/ })).getByText('0')
     expect(cero).toHaveClass('font-mono', 'tabular-nums')
-    expect(within(screen.getByRole('button', { name: /^Sin turno/ })).getByText('1234')).toHaveClass('font-mono')
+    expect(within(screen.getByRole('button', { name: /^Sin turno/ })).getByText('1.234')).toHaveClass('font-mono')
+  })
+
+  // S9 (odd/tasks/legacy-screens-anti-ai.md): numbers read like the home's metrics, es-VE thousands.
+  it('formats a number with es-VE thousands separators', () => {
+    render(
+      <MetricasAtencion
+        etiqueta="Métricas"
+        onAlternar={() => {}}
+        metricas={[{ id: 'a', etiqueta: 'Miembros', valor: 1181, total: 1462, tono: 'info', activa: false }]}
+      />,
+    )
+    const boton = screen.getByRole('button', { name: 'Miembros 1.181' })
+    expect(within(boton).getByText('1.181')).toHaveClass('font-mono', 'tabular-nums')
+    expect(within(boton).queryByText('1181')).toBeNull()
   })
 
   it('draws the proportion bar from valor / total, hidden below md', () => {
