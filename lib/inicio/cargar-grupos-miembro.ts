@@ -7,12 +7,14 @@
  * S3), read once for every group: it answers only for groups where the person
  * is a current member of a running group, so any other group, or a failed
  * read, has no place and no map. Every field degrades on its own: a
- * source that fails, throws or takes longer than TIEMPO_MAXIMO_MS leaves its
- * fields empty and is logged; the card still shows what is known.
+ * source that fails, throws or takes longer than the home's time limit
+ * (intentar, lib/inicio/intentar.ts) leaves its fields empty and is logged;
+ * the card still shows what is known.
  */
 import { enlaceWhatsapp } from '@/lib/utils/telefono'
 
 import type { ClienteInicio } from './cargar-hechos'
+import { intentar } from './intentar'
 
 export type ReunionGrupo = { fecha: string; hora: string | null }
 
@@ -44,27 +46,10 @@ export type PedidoGruposMiembro = {
   grupos: { grupoId: string; nombre: string | null }[]
 }
 
-const TIEMPO_MAXIMO_MS = 3000
 const ULTIMAS_REUNIONES = 8
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 
 type Respuesta = { data: unknown; error: { message?: string } | null }
-
-/** Runs `leer` with the time limit; a failure is logged and gives `vacio`. Also used by the group birthdays. */
-export async function intentar<T>(fuente: string, leer: () => PromiseLike<T>, vacio: T): Promise<T> {
-  let reloj: ReturnType<typeof setTimeout> | undefined
-  const limite = new Promise<never>((_, rechazar) => {
-    reloj = setTimeout(() => rechazar(new Error(`más de ${TIEMPO_MAXIMO_MS} ms`)), TIEMPO_MAXIMO_MS)
-  })
-  try {
-    return await Promise.race([leer(), limite])
-  } catch (error) {
-    console.error(`Inicio: no se pudo leer ${fuente}:`, error instanceof Error ? error.message : error)
-    return vacio
-  } finally {
-    clearTimeout(reloj)
-  }
-}
 
 export async function datos(consulta: PromiseLike<Respuesta>): Promise<unknown> {
   const { data, error } = await consulta

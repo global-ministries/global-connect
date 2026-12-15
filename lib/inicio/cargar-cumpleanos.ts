@@ -18,7 +18,8 @@
  *   equipos (or of the area they direct or coordinate), each by tipo
  *   (odd/tasks/ninos-estudiantes-rol.md T3, S6).
  */
-import { datos, intentar, type PedidoGruposMiembro } from './cargar-grupos-miembro'
+import { datos, type PedidoGruposMiembro } from './cargar-grupos-miembro'
+import { intentar } from './intentar'
 import type { ClienteInicio } from './cargar-hechos'
 
 /** Where the person comes from. */
