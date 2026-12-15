@@ -5,8 +5,13 @@
  * cargarHechosInicio and the copiloto's blocks (lib/copiloto/cargar.ts).
  * sinRomper is the same degradation for a whole loader the page awaits
  * (odd/tasks/copiloto.md T4): no time-out of its own, its sources have theirs.
+ *
+ * 5000 ms, not 3000 (odd/tasks/legacy-screens-anti-ai.md S8, L12): production
+ * edge logs showed rpc/gdv_iglesia_salud reaching 3004 ms on a cold call, so
+ * the 3 s cap cut it and the home said «No pudimos leer: Grupos de Vida». A
+ * cold call still fits; a broken source still degrades.
  */
-const TIEMPO_MAXIMO_MS = 3000
+const TIEMPO_MAXIMO_MS = 5000
 
 /** A `.catch` that logs the failed read and returns `vacio`. */
 export function sinRomper<T>(fuente: string, vacio: T): (error: unknown) => T {
