@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { TarjetaSistema, TituloSistema, TextoSistema, BotonSistema, BadgeSistema } from '@/components/ui/sistema-diseno'
-import { TrendingUp, TrendingDown, Calendar, Users, CheckCircle2, AlertTriangle, ChevronLeft, ChevronRight, Target, Sparkles } from 'lucide-react'
+import { EstadoVacioSistema } from '@/components/ui/estado-vacio-sistema'
+import { MetricasInicio, type MetricaInicio } from '@/components/inicio/metricas-inicio'
+import { hoyEnCaracas } from '@/lib/platform/ninos/fecha'
+import { Calendar, CheckCircle2, AlertTriangle, ChevronLeft, ChevronRight, Target } from 'lucide-react'
 
 type Semana = {
   inicio: string
@@ -63,6 +66,59 @@ interface ReporteSemanalProps {
   incluirTodosInicial?: boolean
 }
 
+// The trend always spans the selected week and the 7 before it (the RPC's generate_series(0, 7)).
+const SEMANAS_TENDENCIA = 8
+const formatoNumero = new Intl.NumberFormat('es-VE')
+const formatoVariacion = new Intl.NumberFormat('es-VE', { signDisplay: 'exceptZero' })
+
+/**
+ * The week's KPIs (S2, S11). Without active groups nothing is comparable: every figure is «—» with a neutral hint.
+ * The variation is in percentage points, and only for a closed week: the week that contains today (Caracas) is in
+ * progress and is not compared with a complete one. No figure is a status, so every tone is muted.
+ */
+function metricasSemana(kpis: KPIsGlobales, enCurso: boolean): MetricaInicio[] {
+  const sinGrupos = kpis.total_grupos_activos === 0
+  const pistaSinGrupos = 'Sin grupos activos'
+  return [
+    {
+      id: 'asistencia',
+      etiqueta: 'Asistencia global',
+      valor: sinGrupos ? null : kpis.porcentaje_asistencia_global,
+      sufijo: '%',
+      total: 100,
+      pista: sinGrupos ? pistaSinGrupos : undefined,
+      tono: 'muted',
+    },
+    {
+      id: 'variacion',
+      etiqueta: enCurso ? 'Semana en curso' : 'Variación (pts)',
+      valor: sinGrupos || enCurso ? null : kpis.variacion_semana_anterior,
+      pista: sinGrupos
+        ? pistaSinGrupos
+        : enCurso
+          ? 'Se compara al cerrar la semana'
+          : `${formatoVariacion.format(kpis.variacion_semana_anterior)} pts vs. semana anterior`,
+      tono: 'muted',
+    },
+    {
+      id: 'miembros',
+      etiqueta: 'Miembros asistentes',
+      valor: sinGrupos ? null : kpis.total_miembros_asistentes,
+      total: kpis.total_miembros_en_grupos,
+      pista: sinGrupos ? pistaSinGrupos : `de ${formatoNumero.format(kpis.total_miembros_en_grupos)} miembros`,
+      tono: 'muted',
+    },
+    {
+      id: 'grupos',
+      etiqueta: 'Grupos con reunión',
+      valor: sinGrupos ? null : kpis.total_grupos_con_reunion,
+      total: kpis.total_grupos_activos,
+      pista: sinGrupos ? pistaSinGrupos : `de ${formatoNumero.format(kpis.total_grupos_activos)} grupos activos`,
+      tono: 'muted',
+    },
+  ]
+}
+
 export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: ReporteSemanalProps) {
   const router = useRouter()
   const [incluirTodos, setIncluirTodos] = useState<boolean>(!!incluirTodosInicial)
@@ -99,11 +155,6 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
     return monday
   }
   const formatearFechaDesdeDateUTC = (d: Date) => `${d.getUTCDate()} ${mesesCortos[d.getUTCMonth()]}`
-  const rangoSemanaDesdeMonday = (monday: Date) => {
-    const fin = new Date(monday)
-    fin.setUTCDate(monday.getUTCDate() + 6)
-    return `${formatearFechaDesdeDateUTC(monday)} - ${formatearFechaDesdeDateUTC(fin)}`
-  }
 
   const construirUrl = (fecha?: string) => {
     const params = new URLSearchParams()
@@ -144,17 +195,27 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
     })
   }
 
-  // Preparar datos para el gráfico de tendencia
-  const datosTendencia = reporte.tendencia_asistencia_global.map(item => {
-    const base = parsearFechaUTC(item.semana_inicio)
-    const monday = inicioSemanaLunesUTC(base)
+  const hoy = hoyEnCaracas()
+  const semanaEnCurso = reporte.semana.inicio.slice(0, 10) <= hoy && hoy <= reporte.semana.fin.slice(0, 10)
+
+  // Trend (S4): the 8 Mondays up to the selected week, keyed by ISO Monday. The RPC leaves out a week where every
+  // visible group is in receso; it stays on the axis as an empty point, so the chart keeps the 8 weeks of its title.
+  const porcentajePorLunes = new Map(
+    reporte.tendencia_asistencia_global.map((item) => [
+      inicioSemanaLunesUTC(parsearFechaUTC(item.semana_inicio)).toISOString().slice(0, 10),
+      item.porcentaje,
+    ]),
+  )
+  const lunesSeleccionado = inicioSemanaLunesUTC(parsearFechaUTC(reporte.semana.inicio))
+  const datosTendencia = Array.from({ length: SEMANAS_TENDENCIA }, (_, i) => {
+    const monday = new Date(lunesSeleccionado)
+    monday.setUTCDate(monday.getUTCDate() - 7 * (SEMANAS_TENDENCIA - 1 - i))
     const isoMonday = monday.toISOString().slice(0, 10)
-    return {
-      semana_inicio: isoMonday,
-      semana_label: formatearFechaDesdeDateUTC(monday),
-      porcentaje: item.porcentaje,
-    }
+    return { semana_inicio: isoMonday, porcentaje: porcentajePorLunes.get(isoMonday) ?? null }
   })
+
+  const sinAsistenciaRegistrada =
+    reporte.kpis_globales.total_grupos_activos === 0 || reporte.kpis_globales.total_grupos_con_reunion === 0
 
   // Preparar datos para el gráfico de segmentos
   const datosSegmentos = reporte.asistencia_por_segmento.map(item => ({
@@ -219,87 +280,7 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
         </div>
       </TarjetaSistema>
 
-      {/* KPIs Globales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Porcentaje Global */}
-        <TarjetaSistema className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-info/10 rounded-xl flex-shrink-0">
-              <Users className="w-6 h-6 text-info" aria-hidden="true" />
-            </div>
-            <div className="flex-1">
-              <TextoSistema variante="sutil" tamaño="sm">
-                Asistencia Global
-              </TextoSistema>
-              <div className="text-3xl font-bold text-foreground">
-                {reporte.kpis_globales.porcentaje_asistencia_global}%
-              </div>
-            </div>
-          </div>
-        </TarjetaSistema>
-
-        {/* Variación vs Semana Anterior */}
-        <TarjetaSistema className="p-6">
-          <div className="flex items-center gap-4">
-            <div className={`p-3 rounded-xl flex-shrink-0 ${reporte.kpis_globales.variacion_semana_anterior >= 0
-              ? 'bg-success/10 text-success'
-              : 'bg-danger/10 text-danger'
-              }`}>
-              {reporte.kpis_globales.variacion_semana_anterior >= 0 ? (
-                <TrendingUp className="w-6 h-6" aria-hidden="true" />
-              ) : (
-                <TrendingDown className="w-6 h-6" aria-hidden="true" />
-              )}
-            </div>
-            <div className="flex-1">
-              <TextoSistema variante="sutil" tamaño="sm">
-                vs. Semana Anterior
-              </TextoSistema>
-              <div className={`text-3xl font-bold ${reporte.kpis_globales.variacion_semana_anterior >= 0
-                ? 'text-success-text'
-                : 'text-danger-text'
-                }`}>
-                {reporte.kpis_globales.variacion_semana_anterior > 0 ? '+' : ''}
-                {reporte.kpis_globales.variacion_semana_anterior}%
-              </div>
-            </div>
-          </div>
-        </TarjetaSistema>
-
-        {/* Miembros Asistentes */}
-        <TarjetaSistema className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-success/10 rounded-xl flex-shrink-0">
-              <CheckCircle2 className="w-6 h-6 text-success" aria-hidden="true" />
-            </div>
-            <div className="flex-1">
-              <TextoSistema variante="sutil" tamaño="sm">
-                Miembros Asistentes
-              </TextoSistema>
-              <div className="text-3xl font-bold text-foreground">
-                {reporte.kpis_globales.total_miembros_asistentes} / {reporte.kpis_globales.total_miembros_en_grupos}
-              </div>
-            </div>
-          </div>
-        </TarjetaSistema>
-
-        {/* Grupos con Reunión / Activos */}
-        <TarjetaSistema className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-brand-tint rounded-xl flex-shrink-0">
-              <Users className="w-6 h-6 text-brand" aria-hidden="true" />
-            </div>
-            <div className="flex-1">
-              <TextoSistema variante="sutil" tamaño="sm">
-                Grupos con Reunión
-              </TextoSistema>
-              <div className="text-3xl font-bold text-foreground">
-                {reporte.kpis_globales.total_grupos_con_reunion} / {reporte.kpis_globales.total_grupos_activos}
-              </div>
-            </div>
-          </div>
-        </TarjetaSistema>
-      </div>
+      <MetricasInicio etiqueta="Indicadores de la semana" metricas={metricasSemana(reporte.kpis_globales, semanaEnCurso)} />
 
       {/* Gráficos */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -309,18 +290,20 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
             Tendencia de Asistencia (8 semanas)
           </TituloSistema>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={datosTendencia}>
+            {/* Right margin: room for the last tick label, clipped at 500px without it (S4). */}
+            <LineChart data={datosTendencia} margin={{ top: 8, right: 24, bottom: 5, left: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis
                 type="category"
-                dataKey="semana_label"
-                allowDuplicatedCategory={false}
+                dataKey="semana_inicio"
+                tickFormatter={(lunes: string) => formatearFechaDesdeDateUTC(parsearFechaUTC(lunes))}
                 interval={0}
                 stroke="var(--muted-foreground)"
                 style={{ fontSize: '12px' }}
               />
               <YAxis
                 domain={[0, 100]}
+                width={40}
                 stroke="var(--muted-foreground)"
                 style={{ fontSize: '12px' }}
                 label={{ value: '%', position: 'insideLeft' }}
@@ -335,14 +318,7 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
                 }}
                 labelStyle={{ color: 'var(--foreground)', fontWeight: 600 }}
                 formatter={(value: number) => [`${value}%`, 'Asistencia']}
-                labelFormatter={(label: any, payload: any[]) => {
-                  const p = payload && payload[0] && payload[0].payload
-                  if (p && p.semana_inicio) return formatearRangoSemana(String(p.semana_inicio))
-                  // fallback: derivar desde monday normalizado si tenemos etiqueta
-                  const tryDate = parsearFechaUTC(String(label))
-                  const monday = inicioSemanaLunesUTC(tryDate)
-                  return rangoSemanaDesdeMonday(monday)
-                }}
+                labelFormatter={(lunes: string) => formatearRangoSemana(String(lunes))}
               />
               <Line
                 type="monotone"
@@ -351,6 +327,7 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
                 strokeWidth={3}
                 dot={{ fill: 'var(--info)', r: 4 }}
                 activeDot={{ r: 6 }}
+                isAnimationActive={false}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -400,6 +377,7 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
                   dataKey="porcentaje"
                   fill="var(--brand-primary)"
                   radius={[8, 8, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -510,15 +488,17 @@ export default function ReporteSemanal({ reporte, incluirTodosInicial = true }: 
                   </Link>
                 ))}
               </div>
+            ) : sinAsistenciaRegistrada ? (
+              // S3: zero data is not good attendance.
+              <EstadoVacioSistema
+                titulo="Sin asistencia registrada esta semana"
+                subtitulo="Aquí verás los grupos por debajo del 70 % cuando registren su reunión."
+              />
             ) : (
-              <div className="text-center py-8">
-                <div className="mx-auto mb-2 w-fit rounded-full bg-success/10 p-3">
-                  <Sparkles className="h-5 w-5 text-success" aria-hidden="true" />
-                </div>
-                <TextoSistema variante="sutil">
-                  ¡Todos los grupos tienen buena asistencia!
-                </TextoSistema>
-              </div>
+              <EstadoVacioSistema
+                titulo="Ningún grupo por debajo del 70 %"
+                subtitulo="Cuenta los grupos con asistencia registrada esta semana."
+              />
             )
           })()}
         </TarjetaSistema>
