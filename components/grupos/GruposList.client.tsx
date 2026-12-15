@@ -130,7 +130,9 @@ export default function GruposListClient({
     // Another search is another list: every tab starts again at page 1.
     for (const pagina of ['page', 'page_actuales', 'page_pasados', 'page_mios', 'page_futuros']) params.delete(pagina)
     const consulta = params.toString()
-    router.replace(consulta ? `${pathname}?${consulta}` : pathname, { scroll: false })
+    // usePathname is typed string | null in the build's type check.
+    const ruta = pathname ?? '/grupos-vida'
+    router.replace(consulta ? `${ruta}?${consulta}` : ruta, { scroll: false })
   }, [pathname, router, sp])
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
