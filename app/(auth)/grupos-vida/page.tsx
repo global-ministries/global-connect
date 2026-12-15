@@ -57,6 +57,8 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
   const estado = Array.isArray(sp?.estado) ? sp?.estado[0] : sp?.estado
   const muni = Array.isArray(sp?.municipioId) ? sp?.municipioId[0] : sp?.municipioId
   const parr = Array.isArray(sp?.parroquiaId) ? sp?.parroquiaId[0] : sp?.parroquiaId
+  // Search by name, leader, segment or zone (S17): the RPC filters every tab; blank means no search.
+  const busqueda = (Array.isArray(sp?.q) ? sp?.q[0] : sp?.q)?.trim() || undefined
   const esEliminado = estado === 'eliminado'
   const p_activo = estado === 'activo' ? true : estado === 'inactivo' ? false : null
 
@@ -79,6 +81,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
         p_activo: p_activo ?? undefined,
         p_municipio_id: muni ?? undefined,
         p_parroquia_id: parr ?? undefined,
+        p_busqueda: busqueda,
         p_limit: pageSize,
         p_offset: offsetActuales,
         p_eliminado: esEliminado,
@@ -92,6 +95,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
         p_activo: p_activo ?? undefined,
         p_municipio_id: muni ?? undefined,
         p_parroquia_id: parr ?? undefined,
+        p_busqueda: busqueda,
         p_limit: pageSize,
         p_offset: offsetPasados,
         p_eliminado: esEliminado,
@@ -106,6 +110,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
         p_activo: p_activo ?? undefined,
         p_municipio_id: muni ?? undefined,
         p_parroquia_id: parr ?? undefined,
+        p_busqueda: busqueda,
         p_limit: pageSize,
         p_offset: offsetMios,
         p_eliminado: esEliminado,
@@ -122,6 +127,7 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
           p_activo: p_activo ?? undefined,
           p_municipio_id: muni ?? undefined,
           p_parroquia_id: parr ?? undefined,
+          p_busqueda: busqueda,
           p_limit: pageSize,
           p_offset: offsetFuturos,
           p_eliminado: esEliminado,

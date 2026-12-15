@@ -1,11 +1,13 @@
 "use client"
 
-import { useMemo, useState, useCallback, useEffect } from "react"
+import { useMemo, useState, useCallback, useEffect, type FormEvent } from "react"
 import Link from "next/link"
-import { Trash2, Plus, Users2, Filter } from "lucide-react"
+import { Trash2, Plus, Users2 } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import FiltrosGrupos, { type FiltrosGruposState } from "@/components/ui/FiltrosGrupos"
 import { PanelLateralSistema } from "@/components/ui/panel-lateral-sistema"
+import { BarraHerramientas, BotonFiltrosMovil } from "@/components/ui/barra-herramientas"
+import { EstadoVacioSistema } from "@/components/ui/estado-vacio-sistema"
 import { cn } from "@/lib/utils"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { TarjetaSistema, BotonSistema, BadgeSistema } from "@/components/ui/sistema-diseno"
@@ -111,6 +113,38 @@ export default function GruposListClient({
   const initialTab = (sp?.get('tab') as 'actuales' | 'pasados' | 'futuros' | 'mios' | null) || 'actuales'
   const [pestanaActiva, setPestanaActiva] = useState<'actuales' | 'pasados' | 'futuros' | 'mios'>(initialTab)
 
+  // Search as in Usuarios: the box edits a draft and Enter applies it as ?q= (the server filters every tab).
+  const q = (sp?.get('q') ?? '').trim()
+  const [borrador, setBorrador] = useState(q)
+  const [qVista, setQVista] = useState(q)
+  // The draft follows the applied search when the URL changes from outside (Back, a link).
+  if (qVista !== q) {
+    setQVista(q)
+    setBorrador(q)
+  }
+
+  const escribirBusqueda = useCallback((siguiente: string) => {
+    const params = new URLSearchParams(sp?.toString() || '')
+    if (siguiente) params.set('q', siguiente)
+    else params.delete('q')
+    // Another search is another list: every tab starts again at page 1.
+    for (const pagina of ['page', 'page_actuales', 'page_pasados', 'page_mios', 'page_futuros']) params.delete(pagina)
+    const consulta = params.toString()
+    router.replace(consulta ? `${pathname}?${consulta}` : pathname, { scroll: false })
+  }, [pathname, router, sp])
+
+  function buscar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const siguiente = borrador.trim()
+    setBorrador(siguiente)
+    if (siguiente !== q) escribirBusqueda(siguiente)
+  }
+
+  function limpiarBusqueda() {
+    setBorrador('')
+    escribirBusqueda('')
+  }
+
   const puedeGestionarEnLote = useMemo(() =>
     (userRoles || []).some(role =>
       ['admin', 'pastor', 'director-general'].includes(role)
@@ -204,10 +238,11 @@ export default function GruposListClient({
   const gruposMios = useMemo(() => (preMios && preMios.length > 0) ? preMios : internalGrupos.filter(g => !!g.soy_miembro), [preMios, internalGrupos])
   const mostrarFuturos = useMemo(() => {
     const esSuperior = (userRoles || []).some(r => ['admin', 'pastor', 'director-general', 'director-etapa'].includes(r))
-    return esSuperior && gruposFuturos.length > 0
-  }, [userRoles, gruposFuturos.length])
+    // The open tab stays while a search empties it, so its empty state can say why.
+    return esSuperior && (gruposFuturos.length > 0 || pestanaActiva === 'futuros')
+  }, [userRoles, gruposFuturos.length, pestanaActiva])
 
-  const mostrarMisGrupos = useMemo(() => hayMisGrupos || gruposMios.length > 0, [hayMisGrupos, gruposMios.length])
+  const mostrarMisGrupos = useMemo(() => hayMisGrupos || gruposMios.length > 0 || pestanaActiva === 'mios', [hayMisGrupos, gruposMios.length, pestanaActiva])
 
   const listaMostrada = useMemo(() => {
     let base: Grupo[]
@@ -296,6 +331,18 @@ export default function GruposListClient({
   }, [pageParam, pathname, router, sp])
 
   function Listado({ lista }: { lista: Grupo[] }) {
+    if (q && lista.length === 0) {
+      return (
+        <TarjetaSistema>
+          <EstadoVacioSistema
+            icono={Users2}
+            titulo={`Ningún grupo coincide con "${q}"`}
+            subtitulo="Prueba con otro nombre o usa «Limpiar búsqueda»."
+            accion={<BotonSistema type="button" variante="outline" tamaño="sm" onClick={limpiarBusqueda}>Limpiar búsqueda</BotonSistema>}
+          />
+        </TarjetaSistema>
+      )
+    }
     return (
       <>
         {/* Lista responsiva - Desktop: tabla, Móvil: tarjetas */}
@@ -328,9 +375,9 @@ export default function GruposListClient({
               <tbody className="divide-y divide-border">
                 {lista && lista.length > 0 ? (
                   lista.map((grupo) => (
-                    <tr key={grupo.id} className={cn("hover:bg-accent/50 transition-colors", selectedGroups.includes(grupo.id) && 'bg-orange-50')}>
+                    <tr key={grupo.id} className={cn("hover:bg-accent/50 transition-colors", selectedGroups.includes(grupo.id) && 'bg-brand-tint')}>
                       {puedeGestionarEnLote && (
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-2">
                           <Checkbox
                             checked={selectedGroups.includes(grupo.id)}
                             onCheckedChange={(checked) => {
@@ -344,16 +391,15 @@ export default function GruposListClient({
                           />
                         </td>
                       )}
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-6 py-2 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <div>
                             <Link href={`/grupos-vida/${grupo.id}`} className="hover:text-brand-text transition-colors">
                               <div className="flex items-center gap-2 font-medium text-foreground hover:underline cursor-pointer">
                                 <span>{grupo.nombre}</span>
+                                {/* Roles are categories, not statuses: neutral badge. */}
                                 {grupo.supervisado_por_mi && (
-                                  <span className="inline-flex items-center rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
-                                    Dir. etapa
-                                  </span>
+                                  <BadgeSistema variante="default" tamaño="sm">Dir. etapa</BadgeSistema>
                                 )}
                               </div>
                             </Link>
@@ -365,7 +411,7 @@ export default function GruposListClient({
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground align-top">
+                      <td className="px-6 py-2 whitespace-nowrap text-sm text-muted-foreground align-top">
                         {(() => {
                           if (!Array.isArray(grupo.lideres) || grupo.lideres.length === 0) return 'Sin líder asignado'
                           const leaders = grupo.lideres.filter(l => (l.rol || '').toLowerCase() === 'líder')
@@ -378,24 +424,24 @@ export default function GruposListClient({
                                 <span key={idx}>{n}</span>
                               ))}
                               {coliders.length > 0 && (
-                                <span className="mt-0.5 inline-flex w-max items-center rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 text-[10px] font-medium border border-orange-200">
+                                <BadgeSistema variante="default" tamaño="sm" className="mt-0.5 w-max">
                                   +{coliders.length} {coliders.length === 1 ? 'aprendiz' : 'aprendices'}
-                                </span>
+                                </BadgeSistema>
                               )}
                             </div>
                           )
                         })()}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-6 py-2 whitespace-nowrap">
                         {/* Segments are categories, not statuses: one neutral pill. */}
                         <BadgeSistema variante="default" tamaño="sm">
                           {grupo.segmento_nombre || "Sin segmento"}
                         </BadgeSistema>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground hidden lg:table-cell">
+                      <td className="px-6 py-2 whitespace-nowrap text-sm text-muted-foreground hidden lg:table-cell">
                         {grupo.temporada_nombre || "Sin temporada"}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
+                      <td className="px-6 py-2 whitespace-nowrap hidden lg:table-cell">
                         {grupo.eliminado ? (
                           <BadgeSistema variante="default" tamaño="sm" className="bg-danger/10 text-danger-text border-danger/30">Eliminado</BadgeSistema>
                         ) : grupo.activo ? (
@@ -405,7 +451,7 @@ export default function GruposListClient({
                         )}
                       </td>
                       {canDelete && (
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <td className="px-6 py-2 whitespace-nowrap text-sm">
                           {grupo.eliminado ? (
                             canRestore && (
                               <button
@@ -447,7 +493,7 @@ export default function GruposListClient({
         <div className="md:hidden space-y-4">
           {lista && lista.length > 0 ? (
             lista.map((grupo) => (
-              <TarjetaSistema key={grupo.id} className={cn("p-4 relative", puedeGestionarEnLote && "pr-12", selectedGroups.includes(grupo.id) && 'bg-orange-50 border-orange-200')}>
+              <TarjetaSistema key={grupo.id} className={cn("p-4 relative", puedeGestionarEnLote && "pr-12", selectedGroups.includes(grupo.id) && 'bg-brand-tint border-brand')}>
                 {puedeGestionarEnLote && (
                   <div className="absolute top-3 right-3">
                     <Checkbox
@@ -471,9 +517,7 @@ export default function GruposListClient({
                           <h3 className="font-semibold text-foreground truncate hover:underline cursor-pointer flex items-center gap-2">
                             <span className="truncate">{grupo.nombre}</span>
                             {grupo.supervisado_por_mi && (
-                              <span className="inline-flex flex-shrink-0 items-center rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
-                                Dir. etapa
-                              </span>
+                              <BadgeSistema variante="default" tamaño="sm" className="flex-shrink-0">Dir. etapa</BadgeSistema>
                             )}
                           </h3>
                         </Link>
@@ -507,9 +551,9 @@ export default function GruposListClient({
                                   <span key={idx}>{n}</span>
                                 ))}
                                 {coliders.length > 0 && (
-                                  <span className="mt-0.5 inline-flex w-max items-center rounded-full bg-orange-100 text-orange-700 px-1.5 py-0.5 text-[10px] font-medium border border-orange-200">
+                                  <BadgeSistema variante="default" tamaño="sm" className="mt-0.5 w-max">
                                     +{coliders.length} {coliders.length === 1 ? 'aprendiz' : 'aprendices'}
-                                  </span>
+                                  </BadgeSistema>
                                 )}
                               </span>
                             )
@@ -618,7 +662,7 @@ export default function GruposListClient({
   return (
     <div className="space-y-6">
       {puedeGestionarEnLote && selectedGroups.length > 0 && (
-        <TarjetaSistema className="p-4 bg-orange-50 border-orange-200">
+        <TarjetaSistema className="p-4 bg-brand-tint border-brand">
           <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4 gap-2">
             <span className="text-sm font-medium text-foreground whitespace-nowrap">{selectedGroups.length} seleccionados</span>
             <div className="flex items-center gap-2 flex-wrap">
@@ -635,6 +679,20 @@ export default function GruposListClient({
           </div>
         </TarjetaSistema>
       )}
+      <form role="search" onSubmit={buscar} className="space-y-1.5">
+        <BarraHerramientas
+          busqueda={{
+            valor: borrador,
+            onCambio: setBorrador,
+            placeholder: 'Buscar por nombre, líder, segmento o zona',
+            etiqueta: 'Buscar grupos',
+          }}
+          filtrosActivos={filtrosActivos}
+          onAbrirFiltros={() => setFiltrosAbiertos(true)}
+        />
+        {borrador.trim() !== q && <p className="px-1 text-xs text-muted-foreground">Enter para buscar</p>}
+      </form>
+
       {/* Figures of the tab: the shared metric cards (2×2 compact on phone, 4 from lg). */}
       <MetricasInicio
         etiqueta="Resumen de grupos"
@@ -658,23 +716,10 @@ export default function GruposListClient({
             {mostrarFuturos && <TabsTrigger value="futuros">Grupos Futuros</TabsTrigger>}
           </TabsList>
           <div className="flex items-center gap-2 shrink-0">
-            <BotonSistema
-              variante="outline"
-              tamaño="sm"
-              className="relative min-w-0"
-              aria-label={filtrosActivos > 0 ? `Filtros (${filtrosActivos} activos)` : "Filtros"}
-              aria-haspopup="dialog"
-              aria-expanded={filtrosAbiertos}
-              onClick={() => setFiltrosAbiertos(true)}
-            >
-              <Filter className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden sm:inline ml-2">Filtros</span>
-              {filtrosActivos > 0 && (
-                <span className="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-orange-600 text-white text-[10px] w-4 h-4 z-10">
-                  {filtrosActivos}
-                </span>
-              )}
-            </BotonSistema>
+            {/* The toolbar hides its Filtros below md; phones open the same panel from here. */}
+            <div className="md:hidden">
+              <BotonFiltrosMovil filtrosActivos={filtrosActivos} onClick={() => setFiltrosAbiertos(true)} />
+            </div>
             <PanelLateralSistema abierto={filtrosAbiertos} onAbiertoChange={setFiltrosAbiertos} titulo="Filtros de grupos">
               {/* FiltrosGrupos brings its own 24px padding; cancel the panel body padding. */}
               <div className="-mx-4 -my-4 sm:-mx-6">
