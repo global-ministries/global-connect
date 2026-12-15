@@ -122,6 +122,18 @@ describe('GruposListClient — búsqueda (S17)', () => {
     expect(screen.getByRole('searchbox', { name: 'Buscar grupos' })).toHaveValue('')
   })
 
+  it('renders no stray "0" under an empty search result (pagination is hidden without groups)', () => {
+    params = new URLSearchParams('q=zeta')
+    const { container } = montar({ totalCount: 0 })
+    const sueltos: string[] = []
+    const recorrido = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+    for (let nodo = recorrido.nextNode(); nodo; nodo = recorrido.nextNode()) {
+      if (nodo.textContent?.trim() === '0' && !nodo.parentElement?.closest('[data-metrica]')) sueltos.push(nodo.parentElement?.className ?? '')
+    }
+    expect(sueltos).toEqual([])
+    expect(screen.queryByText(/^Página /)).not.toBeInTheDocument()
+  })
+
   it('keeps the empty state reachable on the Mis grupos tab when the search leaves it empty', () => {
     params = new URLSearchParams('q=zeta&tab=mios')
     montar({ preActuales: GRUPOS, totalActuales: 2 })

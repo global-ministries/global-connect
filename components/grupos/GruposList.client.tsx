@@ -758,7 +758,7 @@ export default function GruposListClient({
       </TabsSistema>
 
       {/* Paginación y tamaño de página */}
-      {totalPorPestana && totalPorPestana > 0 && (
+      {(totalPorPestana ?? 0) > 0 && (
         <div className="pt-6 mt-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <span className="text-sm text-muted-foreground select-none">Página {Number(sp?.get(pageParam) || '1')} de {Math.max(1, Math.ceil((totalPorPestana || 0) / pageSize))}</span>
