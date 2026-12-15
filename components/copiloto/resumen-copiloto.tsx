@@ -45,7 +45,7 @@ import { rutaPendientes } from '@/lib/platform/talleres/rutas'
 import { cn } from '@/lib/utils'
 
 import { hace4 } from './bloques-copiloto'
-import { esSemanaReceso, miles, personasEnEsosGrupos, semanaSinReporte } from './partes-copiloto'
+import { esSemanaReceso, METRICAS_EN_COLUMNA, miles, personasEnEsosGrupos, semanaSinReporte } from './partes-copiloto'
 
 const ICONO_ATENCION: Record<IdAtencion, LucideIcon> = {
   'turnos-sin-cubrir': CalendarClock,
@@ -139,7 +139,7 @@ export function SeccionEnVivo({ vivo, de = 'ambos' }: { readonly vivo: EnVivo; r
       <EncabezadoSeccion id={id} titulo={vivo.hora ? `En vivo · servicio de ${hora12(vivo.hora)}` : 'En vivo'}>
         {de === 'estudiantes' ? <EnlaceSeccion href={RUTA_ESTUDIANTES_VIVO}>Abrir Estudiantes en vivo</EnlaceSeccion> : <EnlaceSeccion href={RUTA_NINOS_EN_VIVO}>Abrir Niños en vivo</EnlaceSeccion>}
       </EncabezadoSeccion>
-      <MetricasInicio etiqueta="En vivo" metricas={de === 'ninos' ? ninos : de === 'estudiantes' ? estudiantes : [...ninos, ...estudiantes]} />
+      <MetricasInicio etiqueta="En vivo" className={METRICAS_EN_COLUMNA} metricas={de === 'ninos' ? ninos : de === 'estudiantes' ? estudiantes : [...ninos, ...estudiantes]} />
     </section>
   )
 }
@@ -181,6 +181,7 @@ export function MetricasCopiloto({ datos, personas }: { readonly datos: DatosCop
     return (
       <MetricasInicio
         etiqueta="Resumen de tu alcance"
+        className={METRICAS_EN_COLUMNA}
         metricas={[
           gdv.grupos,
           asistencia,
@@ -196,6 +197,7 @@ export function MetricasCopiloto({ datos, personas }: { readonly datos: DatosCop
   return (
     <MetricasInicio
       etiqueta="Resumen de la iglesia"
+      className={METRICAS_EN_COLUMNA}
       metricas={[
         { id: 'personas', etiqueta: 'Personas', valor: personas?.personas ?? null, tono: 'muted', pista: personas?.nuevos != null ? `+${personas.nuevos} nuevas en 30 días` : undefined },
         asistencia,

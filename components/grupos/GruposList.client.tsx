@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useCallback, useEffect } from "react"
 import Link from "next/link"
-import { Trash2, Plus, Users2, Sparkles, UserPlus, Filter, ChevronDown, ChevronUp } from "lucide-react"
+import { Trash2, Plus, Users2, Filter } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import FiltrosGrupos, { type FiltrosGruposState } from "@/components/ui/FiltrosGrupos"
 import { PanelLateralSistema } from "@/components/ui/panel-lateral-sistema"
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { TarjetaSistema, BotonSistema, BadgeSistema } from "@/components/ui/sistema-diseno"
 import { BotonFlotante } from "@/components/ui/BotonFlotante"
+import { MetricasInicio } from "@/components/inicio/metricas-inicio"
 import { TabsSistema, TabsList, TabsTrigger, TabsContent } from "@/components/ui/TabsSistema"
 import { useNotificaciones } from "@/hooks/use-notificaciones"
 
@@ -52,43 +53,6 @@ function getFiltrosFromSearchParams(sp: SearchParamsLike | null): FiltrosGruposS
     municipioId: sp?.get('municipioId') || undefined,
     parroquiaId: sp?.get('parroquiaId') || undefined,
   }
-}
-
-// Helper: color por segmento (misma lógica que en server, mantenida aquí para client)
-const SEGMENTO_COLOR_MAP: Record<string, string> = {
-  WaumbaLand: "bg-amber-100 text-amber-800 border-amber-200",
-  Upstreet: "bg-sky-100 text-sky-800 border-sky-200",
-  Transit: "bg-indigo-100 text-indigo-800 border-indigo-200",
-  "Inside Out": "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
-  "The Living Room": "bg-rose-100 text-rose-800 border-rose-200",
-  Matrimonios: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  "Hombre +36": "bg-blue-100 text-blue-800 border-blue-200",
-  "Hombres de 26 a 35": "bg-blue-50 text-blue-800 border-blue-200",
-  "Mujeres +36": "bg-pink-100 text-pink-800 border-pink-200",
-  "Mujeres de 26 a 35": "bg-pink-50 text-pink-800 border-pink-200",
-}
-
-function segmentoBadgeClass(nombre?: string | null) {
-  if (!nombre) return "bg-muted text-muted-foreground border-border"
-  const exact = SEGMENTO_COLOR_MAP[nombre]
-  if (exact) return exact
-  const key = nombre
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-  if (key.includes("matrimon")) return "bg-rose-100 text-rose-800 border-rose-200"
-  if (key.includes("mujer")) return "bg-pink-100 text-pink-800 border-pink-200"
-  if (key.includes("hombre")) return "bg-blue-100 text-blue-800 border-blue-200"
-  if (key.includes("joven")) return "bg-violet-100 text-violet-800 border-violet-200"
-  if (key.includes("nino") || key.includes("niño")) return "bg-amber-100 text-amber-800 border-amber-200"
-  if (key.includes("adolesc")) return "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200"
-  if (key.includes("famil")) return "bg-emerald-100 text-emerald-800 border-emerald-200"
-  if (key.includes("discipul")) return "bg-cyan-100 text-cyan-800 border-cyan-200"
-  if (key.includes("lider")) return "bg-teal-100 text-teal-800 border-teal-200"
-  if (key.includes("mision")) return "bg-orange-100 text-orange-800 border-orange-200"
-  if (key.includes("visit")) return "bg-slate-100 text-slate-800 border-slate-200"
-  if (key.includes("nuevo")) return "bg-green-100 text-green-800 border-green-200"
-  return "bg-muted text-muted-foreground border-border"
 }
 
 export default function GruposListClient({
@@ -140,7 +104,6 @@ export default function GruposListClient({
   const pathname = usePathname()
   const sp = useSearchParams()
   const filtros = useMemo(() => getFiltrosFromSearchParams(sp), [sp])
-  const [mostrarTodosKpis, setMostrarTodosKpis] = useState(false)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [selectedGroups, setSelectedGroups] = useState<string[]>([])
   const [isUpdating, setIsUpdating] = useState(false)
@@ -383,9 +346,8 @@ export default function GruposListClient({
                       )}
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-16 h-10 bg-gradient-to-r from-orange-400 to-orange-500 rounded-lg flex-shrink-0"></div>
                           <div>
-                            <Link href={`/grupos-vida/${grupo.id}`} className="hover:text-orange-600 transition-colors">
+                            <Link href={`/grupos-vida/${grupo.id}`} className="hover:text-brand-text transition-colors">
                               <div className="flex items-center gap-2 font-medium text-foreground hover:underline cursor-pointer">
                                 <span>{grupo.nombre}</span>
                                 {grupo.supervisado_por_mi && (
@@ -425,11 +387,8 @@ export default function GruposListClient({
                         })()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <BadgeSistema
-                          variante="default"
-                          tamaño="sm"
-                          className={segmentoBadgeClass(grupo.segmento_nombre || undefined)}
-                        >
+                        {/* Segments are categories, not statuses: one neutral pill. */}
+                        <BadgeSistema variante="default" tamaño="sm">
                           {grupo.segmento_nombre || "Sin segmento"}
                         </BadgeSistema>
                       </td>
@@ -505,11 +464,10 @@ export default function GruposListClient({
                   </div>
                 )}
                 <div className="flex items-start gap-3">
-                  <div className="w-12 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-lg flex-shrink-0"></div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex-1 min-w-0">
-                        <Link href={`/grupos-vida/${grupo.id}`} className="hover:text-orange-600 transition-colors">
+                        <Link href={`/grupos-vida/${grupo.id}`} className="hover:text-brand-text transition-colors">
                           <h3 className="font-semibold text-foreground truncate hover:underline cursor-pointer flex items-center gap-2">
                             <span className="truncate">{grupo.nombre}</span>
                             {grupo.supervisado_por_mi && (
@@ -560,11 +518,7 @@ export default function GruposListClient({
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-medium">Segmento:</span>
-                        <BadgeSistema
-                          variante="default"
-                          tamaño="sm"
-                          className={segmentoBadgeClass(grupo.segmento_nombre || undefined)}
-                        >
+                        <BadgeSistema variante="default" tamaño="sm">
                           {grupo.segmento_nombre || "Sin segmento"}
                         </BadgeSistema>
                       </div>
@@ -681,45 +635,16 @@ export default function GruposListClient({
           </div>
         </TarjetaSistema>
       )}
-      {/* KPIs responsivos - Móvil: solo total + botón, Desktop: todos */}
-      <div className="md:hidden">
-        <div className="grid grid-cols-1 gap-4">
-          <KpiCard title="Total de Grupos" value={kpis.total} gradient="from-blue-500 to-cyan-500" Icon={Users2} />
-          {mostrarTodosKpis && (
-            <>
-              <KpiCard title="Grupos Activos" value={kpis.activos} gradient="from-green-500 to-emerald-500" Icon={Sparkles} />
-              <KpiCard title="Nuevos Grupos" subtitle="Este mes" value={kpis.nuevosMes} gradient="from-orange-500 to-red-500" Icon={UserPlus} />
-              <KpiCard title="Total Miembros" subtitle="En grupos" value={kpis.totalMiembros} gradient="from-purple-500 to-pink-500" Icon={Users2} />
-            </>
-          )}
-          <BotonSistema
-            variante="outline"
-            tamaño="sm"
-            onClick={() => setMostrarTodosKpis(!mostrarTodosKpis)}
-            className="w-full"
-          >
-            {mostrarTodosKpis ? (
-              <>
-                <ChevronUp className="w-4 h-4 mr-2" />
-                Mostrar menos
-              </>
-            ) : (
-              <>
-                <ChevronDown className="w-4 h-4 mr-2" />
-                Ver todas las estadísticas
-              </>
-            )}
-          </BotonSistema>
-        </div>
-      </div>
-
-      {/* Desktop: mostrar todas las KPIs */}
-      <div className="hidden md:grid md:grid-cols-4 gap-4">
-        <KpiCard title="Total de Grupos" value={kpis.total} gradient="from-blue-500 to-cyan-500" Icon={Users2} />
-        <KpiCard title="Grupos Activos" value={kpis.activos} gradient="from-green-500 to-emerald-500" Icon={Sparkles} />
-        <KpiCard title="Nuevos Grupos" subtitle="Este mes" value={kpis.nuevosMes} gradient="from-orange-500 to-red-500" Icon={UserPlus} />
-        <KpiCard title="Total Miembros" subtitle="En grupos" value={kpis.totalMiembros} gradient="from-purple-500 to-pink-500" Icon={Users2} />
-      </div>
+      {/* Figures of the tab: the shared metric cards (2×2 compact on phone, 4 from lg). */}
+      <MetricasInicio
+        etiqueta="Resumen de grupos"
+        metricas={[
+          { id: 'total', etiqueta: 'Total de grupos', valor: kpis.total, tono: 'muted' },
+          { id: 'activos', etiqueta: 'Grupos activos', valor: kpis.activos, total: kpis.total, tono: 'success' },
+          { id: 'nuevos', etiqueta: 'Nuevos este mes', valor: kpis.nuevosMes, tono: 'muted' },
+          { id: 'miembros', etiqueta: 'Miembros en grupos', valor: kpis.totalMiembros, tono: 'muted' },
+        ]}
+      />
 
       <h3 className="text-lg lg:text-xl font-bold text-foreground">Lista de Grupos</h3>
 
@@ -800,27 +725,6 @@ export default function GruposListClient({
         <BotonFlotante href="/grupos-vida/crear" label="Crear grupo" />
       )}
     </div>
-  )
-}
-
-function KpiCard({ title, subtitle, value, gradient, Icon }: { title: string; subtitle?: string; value: number; gradient: string; Icon: React.ComponentType<any> }) {
-  return (
-    <TarjetaSistema className="p-4 hover:scale-105 transition-transform duration-200">
-      <div className="flex items-center justify-between mb-3">
-        <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center text-white bg-gradient-to-br shadow-lg", gradient)}>
-          <Icon className="w-5 h-5" />
-        </div>
-        <div className="text-right">
-          <div className="text-2xl font-bold text-foreground">{value}</div>
-        </div>
-      </div>
-      <div>
-        <div className="text-sm font-medium text-foreground">{title}</div>
-        {subtitle && (
-          <div className="text-xs text-muted-foreground">{subtitle}</div>
-        )}
-      </div>
-    </TarjetaSistema>
   )
 }
 

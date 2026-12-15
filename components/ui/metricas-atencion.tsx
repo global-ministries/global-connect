@@ -47,6 +47,9 @@ export interface MetricasAtencionProps {
   readonly className?: string
 }
 
+// Same thousands format as MetricasInicio (1181 → «1.181»).
+const formato = new Intl.NumberFormat('es-VE')
+
 /** valor / total as a 0–100 percentage; total 0 reads as empty. */
 function porcentaje(valor: number, total: number): number {
   if (total <= 0) return 0
@@ -85,7 +88,7 @@ export function MetricasAtencion({ metricas, onAlternar, etiqueta, className }: 
             </span>
           ) : (
             <span className="font-mono text-[26px] font-semibold leading-none tracking-[-0.02em] text-foreground tabular-nums md:text-3xl">
-              {metrica.valor}
+              {formato.format(metrica.valor)}
             </span>
           )}
           {typeof metrica.valor === 'number' && metrica.total !== undefined && (

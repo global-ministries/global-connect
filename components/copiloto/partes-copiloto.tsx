@@ -23,6 +23,12 @@ const formato = new Intl.NumberFormat('es-VE')
 /** «1.214»: a count in the church's format. */
 export const miles = (n: number): string => formato.format(n)
 
+/**
+ * The blocks' column is 8/12 from lg (MarcoCopiloto): four metric cards there cut their labels («Asistencia d…»
+ * at 1280), so MetricasInicio stays 2 × 2 in it (odd/tasks/legacy-screens-anti-ai.md S7).
+ */
+export const METRICAS_EN_COLUMNA = 'lg:grid-cols-2'
+
 /** One block of the copiloto: a card region named by its heading, with an optional link to its page. */
 export function TarjetaBloque({
   id,
