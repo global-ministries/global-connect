@@ -41,8 +41,33 @@
 -- Optional: SELECT set_config('di.only', 'probe1,probe2', false); before the
 -- BEGIN restricts the per-function cases (a, b, c, d) to those probes, so a slow
 -- project can run the suite in several batches. Catalog cases always run.
--- obtener_kpis_grupos_para_usuario(uuid) is only callable while the
--- two-argument overload is absent, so its probe runs alone (see below).
+--
+-- The one-argument obtener_kpis_grupos_para_usuario(uuid) is gone: migration
+-- 20261003150000_candados_permiso_y_arreglos.sql:596 drops it on purpose (its
+-- note at :55-62: a call with only p_auth_id matched both overloads and failed
+-- with 42725; the dropped body equalled the (uuid, uuid DEFAULT NULL) one with
+-- p_campus_id NULL). So its cases (probe obtener_kpis_grupos_para_usuario_1)
+-- are removed and the suite asserts instead that the overload is absent from
+-- the live schema. The copy below still creates it, as 20261002100000 did; it
+-- is dropped right after the copy, like the 11-argument function above. The
+-- two-argument overload keeps every case (probe _2).
+--
+-- Four functions were redefined after 20261002100000, so their live body is no
+-- longer the one in the copy below:
+--   listar_eventos_grupo, obtener_evento_grupo, obtener_asistencia_evento
+--     20261003150000_candados_permiso_y_arreglos.sql:369, :426, :473 (adds the
+--     puede_ver_grupo gate). Covered by supabase/tests/fase3-candados-permiso.test.sql.
+--   obtener_detalle_grupo(uuid, uuid)
+--     20261208170000_gdv_ex_miembro_resumen.sql:47 and
+--     20261208520000_ex_lider_permisos.sql:212. Covered by
+--     supabase/tests/gdv-ex-miembro-resumen.test.sql and
+--     supabase/tests/ex-lider-permisos.test.sql (also read by
+--     casas-direccion-privada, definer-identidad-predicados and
+--     ayudantes-persona-sesion).
+-- The copy puts back their 20261002100000 bodies, so every case that compares
+-- the live function with the copy (a, a', c and the body lines of e) would
+-- compare two different definitions. Those cases leave these four out (table
+-- t_di_superseded); b, d and the other e checks still run for all nine probes.
 
 BEGIN;
 
@@ -211,12 +236,10 @@ SELECT p FROM unnest(ARRAY[
   'obtener_auditoria_miembros',
   'obtener_detalle_grupo',
   'obtener_grupos_para_usuario',
-  'obtener_kpis_grupos_para_usuario_1',
   'obtener_kpis_grupos_para_usuario_2',
   'obtener_eventos_con_notas'
 ]) p
-WHERE (coalesce(nullif(current_setting('di.only', true), ''), '') = ''
-       AND p <> 'obtener_kpis_grupos_para_usuario_1')
+WHERE coalesce(nullif(current_setting('di.only', true), ''), '') = ''
    OR p = ANY (string_to_array(current_setting('di.only', true), ','));
 
 -- The call of each probe for a given p_auth_id. The KPI timestamp column is
@@ -238,8 +261,6 @@ RETURNS text LANGUAGE sql AS $$
       format('SELECT public.obtener_detalle_grupo(%L, %L) AS j', p_arg, c.g)
     WHEN 'obtener_grupos_para_usuario' THEN
       format('SELECT * FROM public.obtener_grupos_para_usuario(%L, p_limit => 300)', p_arg)
-    WHEN 'obtener_kpis_grupos_para_usuario_1' THEN
-      format('SELECT total_grupos, total_con_lider, pct_con_lider, total_aprobados, pct_aprobados, promedio_miembros, desviacion_miembros, total_sin_director, pct_sin_director FROM public.obtener_kpis_grupos_para_usuario(%L::uuid)', p_arg)
     WHEN 'obtener_kpis_grupos_para_usuario_2' THEN
       format('SELECT total_grupos, total_con_lider, pct_con_lider, total_aprobados, pct_aprobados, promedio_miembros, desviacion_miembros, total_sin_director, pct_sin_director FROM public.obtener_kpis_grupos_para_usuario(%L::uuid, NULL::uuid)', p_arg)
     WHEN 'obtener_eventos_con_notas' THEN
@@ -255,7 +276,6 @@ BEGIN
   RETURN CASE p_probe
     WHEN 'buscar_usuarios_para_grupo' THEN 'ERR P0001 permiso_denegado'
     WHEN 'obtener_auditoria_miembros' THEN 'ERR 28000 Usuario no encontrado'
-    WHEN 'obtener_kpis_grupos_para_usuario_1' THEN 'ERR P0001 Usuario interno no encontrado'
     WHEN 'obtener_kpis_grupos_para_usuario_2' THEN 'ERR P0001 Usuario interno no encontrado'
     WHEN 'obtener_detalle_grupo' THEN pg_temp.dig('SELECT NULL::jsonb AS j')
     WHEN 'obtener_eventos_con_notas' THEN pg_temp.dig('SELECT ''[]''::jsonb AS j')
@@ -293,24 +313,13 @@ INSERT INTO t_di_fns(sig) VALUES
   ('public.obtener_auditoria_miembros(uuid,uuid,uuid,text,timestamp with time zone,timestamp with time zone,integer,integer,text)'),
   ('public.obtener_detalle_grupo(uuid,uuid)'),
   ('public.obtener_grupos_para_usuario(uuid,uuid,uuid,boolean,uuid,uuid,integer,integer,boolean,text,boolean,text)'),
-  ('public.obtener_kpis_grupos_para_usuario(uuid)'),
   ('public.obtener_kpis_grupos_para_usuario(uuid,uuid)'),
   ('public.obtener_eventos_con_notas(uuid,integer)');
 
--- obtener_kpis_grupos_para_usuario(uuid) cannot be called by SQL while the
--- (uuid, uuid DEFAULT NULL) overload exists: a call with one argument fails
--- with 42725 "function ... is not unique". So its cases run alone, with
--- di.only = 'obtener_kpis_grupos_para_usuario_1', after dropping the two-argument
--- overload inside this transaction (it is dropped again after the migration
--- block recreates it; everything is rolled back).
-DO $$
-BEGIN
-  IF current_setting('di.only', true) = 'obtener_kpis_grupos_para_usuario_1' THEN
-    DROP FUNCTION public.obtener_kpis_grupos_para_usuario(uuid, uuid);
-    DELETE FROM t_di_fns WHERE sig = 'public.obtener_kpis_grupos_para_usuario(uuid,uuid)';
-  END IF;
-END;
-$$;
+-- e. Catalog: the one-argument KPI overload is absent from the live schema
+-- (dropped by 20261003150000_candados_permiso_y_arreglos.sql:596; see the top).
+SELECT pg_temp.assert_eq('e catalog: public.obtener_kpis_grupos_para_usuario(uuid) is absent',
+  $q$SELECT to_regprocedure('public.obtener_kpis_grupos_para_usuario(uuid)') IS NULL$q$, 'true');
 
 CREATE OR REPLACE FUNCTION pg_temp.cat_of(p_sig text)
 RETURNS text LANGUAGE sql AS $$
@@ -349,6 +358,15 @@ SELECT p.oid::regprocedure::text AS sig, md5(pg_get_functiondef(p.oid)) AS md5
 CREATE TEMP TABLE t_di_src_old AS
 SELECT f.sig, p.prosrc AS src
   FROM t_di_fns f JOIN pg_proc p ON p.oid = f.sig::regprocedure;
+
+-- Functions whose live definition is newer than 20261002100000 (see the top):
+-- left out of the cases that compare the live function with the copy.
+CREATE TEMP TABLE t_di_superseded (probe text PRIMARY KEY, sig text NOT NULL) ON COMMIT DROP;
+INSERT INTO t_di_superseded(probe, sig) VALUES
+  ('listar_eventos_grupo',      'public.listar_eventos_grupo(uuid,uuid,integer,integer)'),
+  ('obtener_evento_grupo',      'public.obtener_evento_grupo(uuid,uuid)'),
+  ('obtener_asistencia_evento', 'public.obtener_asistencia_evento(uuid,uuid)'),
+  ('obtener_detalle_grupo',     'public.obtener_detalle_grupo(uuid,uuid)');
 
 -- Results BEFORE the migration, per person and function, from the live text.
 CREATE TEMP TABLE t_di_old (probe text, who text, val text, PRIMARY KEY (probe, who)) ON COMMIT DROP;
@@ -1245,31 +1263,29 @@ GRANT EXECUTE ON FUNCTION public.obtener_eventos_con_notas(uuid, integer) TO aut
 -- is the 12-argument one.
 DROP FUNCTION public.obtener_grupos_para_usuario(uuid, uuid, uuid, boolean, uuid, uuid, integer, integer, boolean, text, boolean);
 
--- See the note above: the one-argument KPI overload is only callable while the
--- two-argument one is absent.
-DO $$
-BEGIN
-  IF current_setting('di.only', true) = 'obtener_kpis_grupos_para_usuario_1' THEN
-    DROP FUNCTION public.obtener_kpis_grupos_para_usuario(uuid, uuid);
-  END IF;
-END;
-$$;
+-- See the note at the top: the copy recreated the one-argument
+-- obtener_kpis_grupos_para_usuario that 20261003150000 dropped; the live
+-- function is the (uuid, uuid DEFAULT NULL) one.
+DROP FUNCTION public.obtener_kpis_grupos_para_usuario(uuid);
 
 -- Cases ----------------------------------------------------------------------
 
 -- a / f. Own identity: the same result as before the migration, for the admin,
 -- the director general with two segments, the director de etapa and the leader.
+-- Not for t_di_superseded (a, a' and c compare the live result with the copy).
 INSERT INTO t_di_failures
 SELECT format('a own identity %s as %s: before %s, after %s', x.probe, x.who, x.val, x.nv)
   FROM (SELECT o.probe, o.who, o.val, pg_temp.run(o.probe, 'user', w.auth, w.auth) AS nv
-          FROM t_di_old o JOIN t_di_who w ON w.who = o.who) x
+          FROM t_di_old o JOIN t_di_who w ON w.who = o.who
+         WHERE o.probe NOT IN (SELECT probe FROM t_di_superseded)) x
  WHERE x.nv IS DISTINCT FROM x.val;
 
 -- a'. The same with the identity published only as JSON claims.
 INSERT INTO t_di_failures
 SELECT format('a own identity (JSON claims) %s as %s: before %s, after %s', x.probe, x.who, x.val, x.nv)
   FROM (SELECT o.probe, o.who, o.val, pg_temp.run(o.probe, 'user_json', w.auth, w.auth) AS nv
-          FROM t_di_old o JOIN t_di_who w ON w.who = o.who) x
+          FROM t_di_old o JOIN t_di_who w ON w.who = o.who
+         WHERE o.probe NOT IN (SELECT probe FROM t_di_superseded)) x
  WHERE x.nv IS DISTINCT FROM x.val;
 
 -- b. Foreign identity: the leader (and the directors) ask with the admin's id
@@ -1307,7 +1323,8 @@ SELECT format('c service client (%s) %s for %s: before %s, after %s', x.mode, x.
                pg_temp.run(o.probe, m.mode, NULL, w.auth) AS nv
           FROM t_di_old o
           JOIN t_di_who w ON w.who = o.who AND w.who IN ('admin', 'leader')
-          CROSS JOIN (VALUES ('service'), ('service_json')) m(mode)) x
+          CROSS JOIN (VALUES ('service'), ('service_json')) m(mode)
+         WHERE o.probe NOT IN (SELECT probe FROM t_di_superseded)) x
  WHERE x.nv IS DISTINCT FROM x.val;
 
 -- d. No session: the no-permission exit, for a real id and for NULL.
@@ -1366,6 +1383,7 @@ SELECT 'e PUBLIC can execute ' || f.sig
 
 -- e. Nothing else changed in the bodies: every line of the live body is still
 -- there, unchanged and in the same order (the migration only adds lines).
+-- Not for t_di_superseded: their live body is newer than the copy.
 CREATE OR REPLACE FUNCTION pg_temp.lost_line(p_old text, p_new text)
 RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
@@ -1391,7 +1409,8 @@ INSERT INTO t_di_failures
 SELECT 'e a line of the live body was changed or lost in ' || o.sig || ': '
        || pg_temp.lost_line(o.src, (SELECT p.prosrc FROM pg_proc p WHERE p.oid = o.sig::regprocedure))
   FROM t_di_src_old o
- WHERE pg_temp.lost_line(o.src, (SELECT p.prosrc FROM pg_proc p WHERE p.oid = o.sig::regprocedure)) IS NOT NULL;
+ WHERE o.sig NOT IN (SELECT sig FROM t_di_superseded)
+   AND pg_temp.lost_line(o.src, (SELECT p.prosrc FROM pg_proc p WHERE p.oid = o.sig::regprocedure)) IS NOT NULL;
 
 INSERT INTO t_di_failures
 SELECT 'e the casas function changed: ' || o.sig
