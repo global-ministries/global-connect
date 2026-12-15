@@ -1,20 +1,30 @@
--- Risk dashboard: each person counted once, at their worst level
--- (odd/tasks/legacy-screens-anti-ai.md, T2, S5: «Risk dashboard:
--- distribution sums 894 vs total 888 → find the mismatch»; L6: «count each
--- person once, at their worst level across their visible groups, so the
--- four levels sum to total_miembros»).
+-- Risk dashboard: each person counted once, at their worst level, and each
+-- visitor counted once (odd/tasks/legacy-screens-anti-ai.md, T2, S5: «Risk
+-- dashboard: distribution sums 894 vs total 888 → find the mismatch»; L6:
+-- «count each person once, at their worst level across their visible
+-- groups, so the four levels sum to total_miembros»; S18 and L14:
+-- visitantes_del_mes «scalar subquery over eventos_grupo of the visible
+-- groups, no join with the member view»).
 --
 -- What: obtener_dashboard_riesgo(p_auth_id, p_campus_id) (latest definition
--- in 20261208480000_gdv_asistencia_sin_recesos.sql, section 5) counts
--- miembros_sanos, miembros_en_atencion, miembros_en_riesgo and
--- miembros_criticos over one row per person (new CTE nivel_persona): the
--- person's worst nivel_riesgo (critico > riesgo > atencion > normal) across
--- the groups the caller sees. The four levels now sum to total_miembros.
+-- in 20261208480000_gdv_asistencia_sin_recesos.sql, section 5) changes two
+-- things in its stats CTE:
+--   1. miembros_sanos, miembros_en_atencion, miembros_en_riesgo and
+--      miembros_criticos count one row per person (new CTE nivel_persona):
+--      the person's worst nivel_riesgo (critico > riesgo > atencion >
+--      normal) across the groups the caller sees. The four levels now sum to
+--      total_miembros.
+--   2. visitantes_del_mes is a scalar subquery: the sum of conteo_visitantes
+--      of the events of the visible groups dated in the current month (same
+--      date rule, fecha >= date_trunc('month', now())). The eventos_grupo
+--      join of stats is gone.
 --
--- Why: v_salud_miembros_grupo has one row per member-group. The level counts
--- were COUNT(DISTINCT usuario_id) per level, so a person in two visible
--- groups with different levels counted in both levels, while total_miembros
--- (COUNT(DISTINCT usuario_id)) counted them once.
+-- Why: v_salud_miembros_grupo has one row per member-group. (1) The level
+-- counts were COUNT(DISTINCT usuario_id) per level, so a person in two
+-- visible groups with different levels counted in both levels, while
+-- total_miembros (COUNT(DISTINCT usuario_id)) counted them once. (2) stats
+-- joined eventos_grupo to that member view, so SUM(conteo_visitantes) added
+-- each event once per member of its group (3 members and 2 visitors gave 6).
 --
 -- Unchanged: signature, return keys, definer rights, search_path, caller
 -- check, roles and visible groups, total_miembros and every other key. The
@@ -25,7 +35,7 @@
 --
 -- Rollback: re-run the obtener_dashboard_riesgo definition and its
 -- REVOKE/GRANT from 20261208480000_gdv_asistencia_sin_recesos.sql
--- (section 5; the levels count per group again).
+-- (section 5; the levels count per group and the visitors per member again).
 
 CREATE OR REPLACE FUNCTION public.obtener_dashboard_riesgo(p_auth_id uuid, p_campus_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -88,8 +98,9 @@ BEGIN
       (SELECT COUNT(*) FROM nivel_persona np WHERE np.nivel_riesgo = 'normal') AS miembros_sanos,
       COUNT(DISTINCT v.usuario_id) AS total_miembros,
       (SELECT COUNT(*) FROM solicitudes_grupo sg WHERE sg.grupo_id IN (SELECT grupo_id FROM grupos_visibles) AND sg.estado = 'pendiente') AS solicitudes_pendientes,
-      COALESCE(SUM(eg2.conteo_visitantes) FILTER (WHERE eg2.fecha >= date_trunc('month', now())), 0) AS visitantes_del_mes
-    FROM grupos_visibles gv LEFT JOIN v_salud_miembros_grupo v ON v.grupo_id = gv.grupo_id LEFT JOIN eventos_grupo eg2 ON eg2.grupo_id = gv.grupo_id
+      -- S18: once per event, not once per member of its group.
+      (SELECT COALESCE(SUM(eg2.conteo_visitantes), 0) FROM eventos_grupo eg2 WHERE eg2.grupo_id IN (SELECT grupo_id FROM grupos_visibles) AND eg2.fecha >= date_trunc('month', now())) AS visitantes_del_mes
+    FROM grupos_visibles gv LEFT JOIN v_salud_miembros_grupo v ON v.grupo_id = gv.grupo_id
   ),
   distribucion AS (
     SELECT jsonb_agg(jsonb_build_object('nivel', sub.nivel, 'cantidad', sub.cantidad, 'porcentaje', CASE WHEN sub.total > 0 THEN ROUND(sub.cantidad::numeric / sub.total * 100, 1) ELSE 0 END)) AS datos
