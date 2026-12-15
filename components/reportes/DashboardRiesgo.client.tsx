@@ -147,7 +147,7 @@ export default function DashboardRiesgoClient({ data: d }: Props) {
                                             <td className="px-4 py-0.5 text-right">
                                                 <Link
                                                     href={`/grupos-vida/${m.grupo_id}/salud`}
-                                                    className="inline-flex min-h-9 items-center justify-end gap-1 rounded-xl px-2 text-xs font-medium text-info-text transition-colors duration-200 hover:bg-info/10 pointer-coarse:min-h-11"
+                                                    className="inline-flex min-h-9 items-center justify-end gap-1 whitespace-nowrap rounded-xl px-2 text-xs font-medium text-info-text transition-colors duration-200 hover:bg-info/10 pointer-coarse:min-h-11"
                                                 >
                                                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                                     Ver grupo

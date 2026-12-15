@@ -100,6 +100,9 @@ describe('DashboardRiesgoClient', () => {
     dibujar()
     const enTabla = screen.getAllByText('Sin asistencia registrada').find((el) => el.closest('td'))
     expect(enTabla).toHaveClass('whitespace-nowrap')
+    // "Ver grupo" wrapped to two lines in the narrow last column too.
+    const verGrupo = screen.getAllByRole('link', { name: /Ver grupo/ }).find((el) => el.closest('td'))
+    expect(verGrupo).toHaveClass('whitespace-nowrap')
   })
 
   it('keeps the risk table rows dense (py-2)', () => {
