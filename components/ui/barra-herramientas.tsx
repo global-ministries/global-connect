@@ -63,12 +63,14 @@ export interface BarraHerramientasProps {
   /** Filters applied from the sheet; shown as a badge on "Filtros". */
   readonly filtrosActivos: number
   readonly onAbrirFiltros: () => void
+  /** Whether the filters panel is open; when passed, "Filtros" exposes it as aria-expanded. */
+  readonly filtrosAbiertos?: boolean
   /** View switch, usually a `ControlSegmentado`; desktop and tablet only. */
   readonly vista?: React.ReactNode
   readonly className?: string
 }
 
-export function BarraHerramientas({ busqueda, filtrosActivos, onAbrirFiltros, vista, className }: BarraHerramientasProps) {
+export function BarraHerramientas({ busqueda, filtrosActivos, onAbrirFiltros, filtrosAbiertos, vista, className }: BarraHerramientasProps) {
   const campo = React.useRef<HTMLInputElement>(null)
 
   // "/" focuses the search on desktop, unless the user is typing somewhere else.
@@ -108,6 +110,7 @@ export function BarraHerramientas({ busqueda, filtrosActivos, onAbrirFiltros, vi
         variante="outline"
         icono={SlidersHorizontal}
         aria-label={nombreFiltros(filtrosActivos)}
+        aria-expanded={filtrosAbiertos}
         onClick={onAbrirFiltros}
         className="hidden md:inline-flex"
       >
@@ -122,14 +125,17 @@ export function BarraHerramientas({ busqueda, filtrosActivos, onAbrirFiltros, vi
 export interface BotonFiltrosMovilProps {
   readonly filtrosActivos: number
   readonly onClick: () => void
+  /** Whether the filters panel is open; when passed, the button exposes it as aria-expanded. */
+  readonly filtrosAbiertos?: boolean
 }
 
 /** The phone Filtros button for the `BarraNavegacionMovil` actions slot: 44px icon with a count badge. */
-export function BotonFiltrosMovil({ filtrosActivos, onClick }: BotonFiltrosMovilProps) {
+export function BotonFiltrosMovil({ filtrosActivos, onClick, filtrosAbiertos }: BotonFiltrosMovilProps) {
   return (
     <button
       type="button"
       aria-label={nombreFiltros(filtrosActivos)}
+      aria-expanded={filtrosAbiertos}
       onClick={onClick}
       className="focus-ring relative inline-flex size-11 items-center justify-center rounded-xl text-brand-text touch-manipulation active:bg-accent"
     >

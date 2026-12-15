@@ -691,6 +691,7 @@ export default function GruposListClient({
           }}
           filtrosActivos={filtrosActivos}
           onAbrirFiltros={() => setFiltrosAbiertos(true)}
+          filtrosAbiertos={filtrosAbiertos}
         />
         {borrador.trim() !== q && <p className="px-1 text-xs text-muted-foreground">Enter para buscar</p>}
       </form>
@@ -720,7 +721,7 @@ export default function GruposListClient({
           <div className="flex items-center gap-2 shrink-0">
             {/* The toolbar hides its Filtros below md; phones open the same panel from here. */}
             <div className="md:hidden">
-              <BotonFiltrosMovil filtrosActivos={filtrosActivos} onClick={() => setFiltrosAbiertos(true)} />
+              <BotonFiltrosMovil filtrosActivos={filtrosActivos} onClick={() => setFiltrosAbiertos(true)} filtrosAbiertos={filtrosAbiertos} />
             </div>
             <PanelLateralSistema abierto={filtrosAbiertos} onAbiertoChange={setFiltrosAbiertos} titulo="Filtros de grupos">
               {/* FiltrosGrupos brings its own 24px padding; cancel the panel body padding. */}
