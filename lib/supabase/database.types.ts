@@ -18577,6 +18577,7 @@ export type Database = {
         Args: {
           p_activo?: boolean
           p_auth_id: string
+          p_busqueda?: string
           p_eliminado?: boolean
           p_estado_temporal?: string
           p_limit?: number

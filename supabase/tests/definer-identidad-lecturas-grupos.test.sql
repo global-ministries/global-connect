@@ -24,6 +24,14 @@
 --
 -- The migration is copied byte for byte between the two marker comments below.
 --
+-- Since 20261214120000_grupos_buscar.sql, obtener_grupos_para_usuario has 12
+-- arguments (p_busqueda text DEFAULT NULL last) and the 11-argument one is
+-- gone. The suite needs that migration applied: its cases read the live
+-- 12-argument function. The copy below still creates the 11-argument one, as
+-- 20261002100000 did; that overload is dropped right after the copy, so the
+-- cases run on the live 12-argument function (which carries the same guard)
+-- and the named-argument calls are not ambiguous.
+--
 -- Run against STAGING inside BEGIN...ROLLBACK: nothing here is kept. One
 -- fixture row (an event with notes, fecha = today, in the leader's group) is
 -- inserted so the leaders' notes have data; it is rolled back. The last
@@ -284,7 +292,7 @@ INSERT INTO t_di_fns(sig) VALUES
   ('public.obtener_asistencia_evento(uuid,uuid)'),
   ('public.obtener_auditoria_miembros(uuid,uuid,uuid,text,timestamp with time zone,timestamp with time zone,integer,integer,text)'),
   ('public.obtener_detalle_grupo(uuid,uuid)'),
-  ('public.obtener_grupos_para_usuario(uuid,uuid,uuid,boolean,uuid,uuid,integer,integer,boolean,text,boolean)'),
+  ('public.obtener_grupos_para_usuario(uuid,uuid,uuid,boolean,uuid,uuid,integer,integer,boolean,text,boolean,text)'),
   ('public.obtener_kpis_grupos_para_usuario(uuid)'),
   ('public.obtener_kpis_grupos_para_usuario(uuid,uuid)'),
   ('public.obtener_eventos_con_notas(uuid,integer)');
@@ -1231,6 +1239,11 @@ GRANT EXECUTE ON FUNCTION public.obtener_kpis_grupos_para_usuario(uuid) TO authe
 GRANT EXECUTE ON FUNCTION public.obtener_kpis_grupos_para_usuario(uuid, uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.obtener_eventos_con_notas(uuid, integer) TO authenticated, service_role;
 -- <<< END migration 20261002100000_definer_identidad_lecturas_grupos.sql
+
+-- See the note at the top: the copy recreated the 11-argument
+-- obtener_grupos_para_usuario that 20261214120000 dropped; the live function
+-- is the 12-argument one.
+DROP FUNCTION public.obtener_grupos_para_usuario(uuid, uuid, uuid, boolean, uuid, uuid, integer, integer, boolean, text, boolean);
 
 -- See the note above: the one-argument KPI overload is only callable while the
 -- two-argument one is absent.
